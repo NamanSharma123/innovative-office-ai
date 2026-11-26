@@ -1,0 +1,44 @@
+# Requirement traceability — Phase 1
+Refs: `docs/specs/INDEX.md`. Result: PASS, FAIL or NOT RUN. Owner "dev" = implementation (this repo); "owner" = Innovative AI Solutions (named person unassigned). A PASS covers only the stated platform and artifact. Later-phase requirements are added at their phase; absence here does not waive them.
+
+| Req | Requirement | Ref | Task | Test ID | Result | Artifact | Owner |
+|---|---|---|---|---|---|---|---|
+| R-001 | Product specification preserved unchanged | C-MISSION | P1-03 | TEST-GOV-01 | PASS | tests/unit/test_governance.py | dev |
+| R-002 | Mandatory stack; no Rust/Tauri/Electron | C-MISSION, V3-SCOPE | P1-03 | TEST-GOV-02 | PASS | tests/unit/test_governance.py | dev |
+| R-003 | Supported Python and pinned, hashed dependencies | C-START, V2-AUDIT | P1-01 | TEST-DEP-01 | PASS | docs/dependencies/dependency-plan.md | dev |
+| R-004 | Windows runtime compatibility of the core stack | C-START | P1-01 | TEST-DEP-02 | PASS | docs/adr/0001-desktop-architecture.md | dev |
+| R-005 | Traceability matrix is well formed | V3-TEST | P1-03 | TEST-GOV-03 | PASS | tests/unit/test_traceability.py | dev |
+| R-010 | Health and version endpoint under /api/v1 | C-ARCH | P1-04 | TEST-API-01 | NOT RUN | | dev |
+| R-011 | JSON errors {code,message,request_id} | C-ARCH | P1-04 | TEST-API-02 | NOT RUN | | dev |
+| R-012 | OpenAPI schema matches endpoints | C-ARCH, V3-TEST | P1-04 | TEST-API-03 | NOT RUN | | dev |
+| R-013 | SR-01 authentication, deny by default | V2-SEC | P1-04 | TEST-SEC-01 | NOT RUN | | dev |
+| R-014 | SR-02 exact Host | V2-SEC | P1-04 | TEST-SEC-02 | NOT RUN | | dev |
+| R-015 | SR-03 exact Origin, no CORS, no cookies | V2-SEC | P1-04 | TEST-SEC-03 | NOT RUN | | dev |
+| R-016 | SR-05 CSP and security headers | V2-SEC | P1-04 | TEST-SEC-05 | NOT RUN | | dev |
+| R-017 | DEBUG off, loopback-only settings | V2-SEC | P1-04 | TEST-SEC-14 | NOT RUN | | dev |
+| R-018 | SR-20 request size limits | V2-SEC, V3-DB | P1-04 | TEST-SEC-20 | NOT RUN | | dev |
+| R-020 | Request correlation, Server-Timing, safe metrics | V3-METRICS | P1-05 | TEST-OBS-01 | NOT RUN | | dev |
+| R-021 | Redacted, rotating, bounded logs incl. disk-full | V3-DEBUG | P1-05 | TEST-OBS-02 | NOT RUN | | dev |
+| R-022 | No metrics listener beyond authenticated app APIs by default | V3-METRICS | P1-05 | TEST-OBS-03 | NOT RUN | | dev |
+| R-030 | SR-04 loopback ephemeral port, readiness, clean shutdown, no orphans | C-ARCH | P1-06 | TEST-LAUNCH-01 | NOT RUN | | dev |
+| R-040 | React dashboard, missing-engine and error states | C-UI | P1-07 | TEST-UI-01 | NOT RUN | | dev |
+| R-041 | Client action timing with performance.now() | V3-METRICS | P1-07 | TEST-UI-02 | NOT RUN | | dev |
+| R-042 | Bundled local assets only | V2-OFFLINE | P1-07 | TEST-UI-03 | NOT RUN | | dev |
+| R-043 | Keyboard, focus, screen reader and Hindi checks | V3-TEST | P1-07 | TEST-UI-04 | NOT RUN | | owner |
+| R-050 | SR-06 navigation lock and minimal bridge | V2-SEC | P1-08 | TEST-NAT-01 | NOT RUN | | dev |
+| R-051 | SR-07 picker grants and safe paths incl. Unicode/Hindi | V2-SEC | P1-08 | TEST-NAT-02 | NOT RUN | | dev |
+| R-060 | SQLite WAL, migrations, locks, recent files | V3-DB | P1-09 | TEST-DB-01 | NOT RUN | | dev |
+| R-061 | Jobs: states, 202, cancel, timeout, restart recovery, backpressure | C-ARCH, V3-DB | P1-09 | TEST-JOB-01 | NOT RUN | | dev |
+| R-062 | SR-09/10/11/19 bounds, restriction, no shell, cleanup | V2-SEC | P1-09 | TEST-SEC-09 | NOT RUN | | dev |
+| R-070 | Real create/open/save DOCX, XLSX, PPTX; missing engine state | C-PHASES | P1-10 | TEST-ENG-01 | NOT RUN | | dev |
+| R-071 | SR-08/12/13 hostile documents, macros off, bridge hardening | V2-SEC | P1-10 | TEST-SEC-08 | NOT RUN | | dev |
+| R-072 | Originals untouched, atomic outputs | C-DOD, C-PHASES | P1-11 | TEST-ENG-02 | NOT RUN | | dev |
+| R-073 | One real DOCX generation, opens in real editor | C-START | P1-11 | TEST-ENG-03 | NOT RUN | | dev |
+| R-080 | Health benchmark, startup, RSS, overhead (>=200 requests, >=20 starts) | V3-BENCH, C-PERF | P1-12 | TEST-PERF-01 | NOT RUN | | dev |
+| R-090 | SAST, SCA, native CVE, secret scan, SBOM, local API scan | V2-AUDIT, V3-TEST | P1-13 | TEST-SUP-01 | NOT RUN | | dev |
+| R-100 | Offline clean-VM install and launch, zero external connections incl. children | V2-OFFLINE | P1-14 | TEST-OFF-01 | NOT RUN | | owner |
+| R-101 | Threat model reviewed | V2-SEC, V2-AUDIT | P1-02 | TEST-AUD-01 | NOT RUN | security/threat-model/threat-model.md | owner |
+| R-102 | Phase 1 gate audit | all | P1-15 | TEST-AUD-02 | NOT RUN | | owner |
+| R-103 | Redistribution licenses and notices (incl. LibreOffice, WebView2 files, PyInstaller) | C-MISSION, V2-AUDIT | P1-14 | TEST-AUD-03 | NOT RUN | | owner |
+| R-104 | Linux and both macOS architectures native results | C-MISSION, V3-TEST | P1-15 | TEST-NAT-09 | NOT RUN | | owner |
+| R-105 | CI pipeline run on native runners | V3-TEST | P1-15 | TEST-CI-01 | NOT RUN | | owner |

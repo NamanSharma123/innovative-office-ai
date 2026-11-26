@@ -68,3 +68,10 @@ Next step: user decides approvals A–D in `docs/dependencies/dependency-plan.md
 - Installed (approved): CPython 3.14.10 side by side (3.14.0 unchanged); `.venv` 51 hash-checked packages; `npm ci --ignore-scripts` (238 signatures, 112 attestations, audit 0); LibreOffice 26.8.3.1 (UAC; msiexec exit 0; no MS file-type registration, update check/Quickstarter/shortcut disabled by install properties; effect of those properties not separately verified).
 - Runtime probes PASS (ADR 0001 table). UNO attempt 1 failed with `-I` (cannot import uno); attempt 2 with `-s -P -B` passed.
 - PyInstaller NOT RUN (approval E).
+
+## 2026-11-26 — P1-02, P1-03
+- P1-02: `security/threat-model/threat-model.md`, `docs/testing/test-plan.md`, `docs/inspection/traceability.md`. Author review only; owner and independent review pending (R-101).
+- P1-03: scaffold, test/lint/type harness (`scripts/check.ps1`), README setup, `third_party_licenses/`. A first scaffold command failed on shell quoting (created nothing; the check run after it was invalid); files were then written individually.
+- `scripts/check.ps1`: 7/7 PASS (pytest 6 passed, backend coverage 88% on a minimal codebase; Vitest 1 passed). Evidence `reports/checks/20261126T120137Z`.
+- `proxy-tools` ships no license file: obtain notice before release. Native components not in the license inventory.
+- Setup steps not verified on a clean machine.

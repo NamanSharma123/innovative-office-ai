@@ -35,6 +35,9 @@ def main() -> int:
         text = path.read_bytes().decode("utf-8", errors="replace")
         for number, line in enumerate(text.splitlines(), 1):
             for rule, pattern in RULES.items():
+                # Verbatim upstream license texts carry author addresses; all other rules still apply there.
+                if rule == "email-address" and name.startswith("third_party_licenses/"):
+                    continue
                 if re.search(pattern, line):
                     findings += 1
                     print(f"{name}:{number}: {rule}")
