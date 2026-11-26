@@ -1,0 +1,84 @@
+"""Loopback trust boundary (threat model SR-01, SR-02, SR-03, SR-05, SR-20).
+
+Authentication is a bearer header and the application sets no cookies, so a browser cannot attach
+credentials to a forged request. If cookies are ever introduced, CSRF protection becomes mandatory.
+"""
+
+from collections.abc import Callable
+
+from django.conf import settings
+from django.http import HttpRequest, HttpResponse
+
+from core import runtime
+from core.errors import error_response
+from core.request_context import assign_request_id
+
+AUTHENTICATED_KEY = "ioai.authenticated"
+SAFE_METHODS = frozenset({"GET", "HEAD"})
+ALLOWED_METHODS = SAFE_METHODS | {"POST"}
+
+CONTENT_SECURITY_POLICY = "; ".join(
+    (
+        "default-src 'none'",
+        "script-src 'self'",
+        "style-src 'self'",
+        "img-src 'self' data:",
+        "font-src 'self'",
+        "connect-src 'self'",
+        "base-uri 'none'",
+        "form-action 'none'",
+        "frame-ancestors 'none'",
+        "object-src 'none'",
+    )
+)
+SECURITY_HEADERS = {
+    "Content-Security-Policy": CONTENT_SECURITY_POLICY,
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "Cache-Control": "no-store",
+}
+
+
+class LoopbackGuardMiddleware:
+    def __init__(self, get_response: Callable[[HttpRequest], HttpResponse]) -> None:
+        self.get_response = get_response
+
+    def __call__(self, request: HttpRequest) -> HttpResponse:
+        request_id = assign_request_id(request)
+        # Never accept a client-supplied value for the internal flag.
+        request.META[AUTHENTICATED_KEY] = False
+        rejection = self._rejection(request)
+        response = error_response(request, rejection) if rejection else self.get_response(request)
+        for header, value in SECURITY_HEADERS.items():
+            response[header] = value
+        response["X-Request-ID"] = request_id
+        return response
+
+    def _rejection(self, request: HttpRequest) -> int | None:
+        session = runtime.current()
+        if session is None:
+            return 503
+        if request.META.get("HTTP_HOST") != session.authority:
+            return 400
+        method = request.method or ""
+        if method not in ALLOWED_METHODS:
+            # Includes OPTIONS: no CORS preflight is ever approved.
+            return 405
+        origin = request.META.get("HTTP_ORIGIN")
+        if origin is not None and origin != session.origin:
+            return 403
+        if origin is None and method not in SAFE_METHODS:
+            return 403
+        length = request.META.get("CONTENT_LENGTH") or "0"
+        if not (length.isascii() and length.isdigit()):
+            return 400
+        if int(length) > settings.DATA_UPLOAD_MAX_MEMORY_SIZE:
+            return 413
+        if request.path_info == "/api" or request.path_info.startswith("/api/"):
+            if not session.matches(request.META.get("HTTP_AUTHORIZATION", "")):
+                return 401
+            request.META[AUTHENTICATED_KEY] = True
+        return None

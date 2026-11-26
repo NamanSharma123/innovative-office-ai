@@ -24,6 +24,9 @@ Pop-Location
 ```
 Runs Ruff, mypy, ESLint, Vitest, the frontend build (with `tsc`), pytest with coverage and a pattern-based secret scan. Evidence goes to `reports\checks\<UTC>\`. This is not the security gate: SAST, SCA, Gitleaks, SBOM and API scanning are P1-13.
 
+After changing the API, regenerate the schema from `apps\backend` with `DJANGO_SETTINGS_MODULE=config.settings.schema`:
+`..\..\.venv\Scripts\python.exe manage.py spectacular --validate --fail-on-warn --file ..\..\docs\api\openapi.yaml`
+
 Runtime probes: `.venv\Scripts\python.exe scripts\diagnostics\runtime_check.py` (briefly opens a window). For UNO see the header of `scripts\diagnostics\uno_probe.py`.
 
 ## Layout

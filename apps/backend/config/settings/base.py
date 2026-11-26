@@ -6,11 +6,26 @@ DEBUG = False
 # Per-process value: nothing persistent is signed with it.
 SECRET_KEY = secrets.token_urlsafe(64)
 ALLOWED_HOSTS: list[str] = ["127.0.0.1"]
+USE_X_FORWARDED_HOST = False
 
 INSTALLED_APPS: list[str] = ["rest_framework"]
-MIDDLEWARE: list[str] = []
+MIDDLEWARE: list[str] = ["core.security_middleware.LoopbackGuardMiddleware"]
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"
+
+# JSON control requests only; documents are never uploaded through the API.
+DATA_UPLOAD_MAX_MEMORY_SIZE = 1024 * 1024
+DATA_UPLOAD_MAX_NUMBER_FIELDS = 200
+DATA_UPLOAD_MAX_NUMBER_FILES = 0
+
+REST_FRAMEWORK: dict[str, object] = {
+    "DEFAULT_AUTHENTICATION_CLASSES": [],
+    "DEFAULT_PERMISSION_CLASSES": ["core.permissions.HasLaunchSession"],
+    "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
+    "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
+    "EXCEPTION_HANDLER": "core.api_exceptions.api_exception_handler",
+    "UNAUTHENTICATED_USER": None,
+}
 
 # Persistence arrives with job and recent-file state (P1-09).
 DATABASES: dict[str, dict[str, str]] = {}

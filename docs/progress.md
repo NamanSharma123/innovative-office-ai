@@ -1,6 +1,6 @@
 # Progress
-Phase: 1 (started 2026-11-26). Current: P1-01 BLOCKED on dependency approval.
-Next step: user decides approvals A–D in `docs/dependencies/dependency-plan.md`.
+Phase: 1. DONE: P1-01 to P1-04 (P1-02 self-review only). Phase 1 gate: OPEN.
+Next step: P1-05 (request correlation, latency metrics, redacted bounded logs).
 
 ## 2026-11-26 — token-efficient development setup
 - SHA-256 of original `CLAUDE.md`, `docs/backup/CLAUDE.original.md`, `docs/specs/PRODUCT-CONTRACT.md` and kit copy: `4592dfacb415396b12cdd81bd53bc78cc75094c1d874072e13021e15af41f8ea`.
@@ -75,3 +75,9 @@ Next step: user decides approvals A–D in `docs/dependencies/dependency-plan.md
 - `scripts/check.ps1`: 7/7 PASS (pytest 6 passed, backend coverage 88% on a minimal codebase; Vitest 1 passed). Evidence `reports/checks/20261126T120137Z`.
 - `proxy-tools` ships no license file: obtain notice before release. Native components not in the license inventory.
 - Setup steps not verified on a clean machine.
+
+## 2026-11-26 — P1-04
+- Added `apps/backend/core/` (session, loopback guard, errors, DRF handler and permission, health view), `docs/api/openapi.yaml`, contract/security/loopback tests.
+- Resolved: DRF import cycle (two attempts): DRF handler split into `core/api_exceptions.py`; `APIView` imported only for typing. Ruff first-party import config added.
+- `scripts/check.ps1` 7/7 PASS: pytest 62 passed; backend coverage 95% (`security_middleware`, `runtime`, `permissions` 100%); Vitest 1 passed. Evidence `reports/checks/20261126T120809Z`.
+- Not covered yet: no server launcher (tests start Waitress themselves), static UI serving, webview under CSP, chunked/oversize bodies at server level (P1-06). Independent security review NOT RUN.

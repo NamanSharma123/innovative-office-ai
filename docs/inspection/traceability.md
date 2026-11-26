@@ -8,15 +8,15 @@ Refs: `docs/specs/INDEX.md`. Result: PASS, FAIL or NOT RUN. Owner "dev" = implem
 | R-003 | Supported Python and pinned, hashed dependencies | C-START, V2-AUDIT | P1-01 | TEST-DEP-01 | PASS | docs/dependencies/dependency-plan.md | dev |
 | R-004 | Windows runtime compatibility of the core stack | C-START | P1-01 | TEST-DEP-02 | PASS | docs/adr/0001-desktop-architecture.md | dev |
 | R-005 | Traceability matrix is well formed | V3-TEST | P1-03 | TEST-GOV-03 | PASS | tests/unit/test_traceability.py | dev |
-| R-010 | Health and version endpoint under /api/v1 | C-ARCH | P1-04 | TEST-API-01 | NOT RUN | | dev |
-| R-011 | JSON errors {code,message,request_id} | C-ARCH | P1-04 | TEST-API-02 | NOT RUN | | dev |
-| R-012 | OpenAPI schema matches endpoints | C-ARCH, V3-TEST | P1-04 | TEST-API-03 | NOT RUN | | dev |
-| R-013 | SR-01 authentication, deny by default | V2-SEC | P1-04 | TEST-SEC-01 | NOT RUN | | dev |
-| R-014 | SR-02 exact Host | V2-SEC | P1-04 | TEST-SEC-02 | NOT RUN | | dev |
-| R-015 | SR-03 exact Origin, no CORS, no cookies | V2-SEC | P1-04 | TEST-SEC-03 | NOT RUN | | dev |
-| R-016 | SR-05 CSP and security headers | V2-SEC | P1-04 | TEST-SEC-05 | NOT RUN | | dev |
-| R-017 | DEBUG off, loopback-only settings | V2-SEC | P1-04 | TEST-SEC-14 | NOT RUN | | dev |
-| R-018 | SR-20 request size limits | V2-SEC, V3-DB | P1-04 | TEST-SEC-20 | NOT RUN | | dev |
+| R-010 | Health and version endpoint under /api/v1 | C-ARCH | P1-04 | TEST-API-01 | PASS | tests/contract/test_api.py | dev |
+| R-011 | JSON errors {code,message,request_id} | C-ARCH | P1-04 | TEST-API-02 | PASS | tests/contract/test_api.py | dev |
+| R-012 | OpenAPI schema matches endpoints | C-ARCH, V3-TEST | P1-04 | TEST-API-03 | PASS | tests/contract/test_api.py | dev |
+| R-013 | SR-01 authentication, deny by default | V2-SEC | P1-04 | TEST-SEC-01 | PASS | tests/security/test_loopback_boundary.py | dev |
+| R-014 | SR-02 exact Host | V2-SEC | P1-04 | TEST-SEC-02 | PASS | tests/security/test_loopback_boundary.py | dev |
+| R-015 | SR-03 exact Origin, no CORS, no cookies | V2-SEC | P1-04 | TEST-SEC-03 | PASS | tests/security/test_loopback_boundary.py | dev |
+| R-016 | SR-05 CSP and security headers | V2-SEC | P1-04 | TEST-SEC-05 | PASS | tests/security/test_loopback_boundary.py | dev |
+| R-017 | DEBUG off, loopback-only settings | V2-SEC | P1-04 | TEST-SEC-14 | PASS | tests/security/test_settings.py | dev |
+| R-018 | SR-20 request size limits | V2-SEC, V3-DB | P1-04 | TEST-SEC-20 | PASS | tests/security/test_loopback_boundary.py | dev |
 | R-020 | Request correlation, Server-Timing, safe metrics | V3-METRICS | P1-05 | TEST-OBS-01 | NOT RUN | | dev |
 | R-021 | Redacted, rotating, bounded logs incl. disk-full | V3-DEBUG | P1-05 | TEST-OBS-02 | NOT RUN | | dev |
 | R-022 | No metrics listener beyond authenticated app APIs by default | V3-METRICS | P1-05 | TEST-OBS-03 | NOT RUN | | dev |

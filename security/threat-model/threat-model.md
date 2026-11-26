@@ -26,11 +26,11 @@ Status values: PLANNED, IMPLEMENTED (with passing test in traceability).
 
 | Threat | Boundary | Abuse case | Requirement | Task | Status |
 |---|---|---|---|---|---|
-| T-01 | TB2 | Unauthenticated local client calls the API | SR-01 token on every API route, constant-time compare, deny by default | P1-04 | PLANNED |
-| T-02 | TB2 | DNS rebinding reaches loopback | SR-02 exact Host including port | P1-04 | PLANNED |
-| T-03 | TB2 | Web page sends cross-origin requests | SR-03 exact Origin, no CORS, bearer header only | P1-04 | PLANNED |
+| T-01 | TB2 | Unauthenticated local client calls the API | SR-01 token on every API route, constant-time compare, deny by default | P1-04 | IMPLEMENTED (API boundary) |
+| T-02 | TB2 | DNS rebinding reaches loopback | SR-02 exact Host including port | P1-04 | IMPLEMENTED |
+| T-03 | TB2 | Web page sends cross-origin requests | SR-03 exact Origin, no CORS, bearer header only | P1-04 | IMPLEMENTED |
 | T-04 | TB2 | Service reachable from LAN | SR-04 bind 127.0.0.1 only, ephemeral port | P1-06 | PLANNED |
-| T-05 | TB1 | Script injection or remote content in UI | SR-05 CSP without inline/eval script, nosniff, no framing, local assets, escaped rendering | P1-04, P1-07 | PLANNED |
+| T-05 | TB1 | Script injection or remote content in UI | SR-05 CSP without inline/eval script, nosniff, no framing, local assets, escaped rendering | P1-04, P1-07 | PARTIAL: headers done; UI serving and webview behaviour P1-07/08 |
 | T-06 | TB1/3 | Navigation to remote page that then uses the bridge | SR-06 block remote navigation and new windows; bridge only for the app origin; token bootstrap once | P1-08 | PLANNED |
 | T-07 | TB3 | UI asks bridge or API for arbitrary files | SR-07 minimal bridge; picker grants; opaque IDs; canonical path, traversal/symlink/junction/UNC/device-name rejection; re-check at use | P1-08 | PLANNED |
 | T-08 | TB5 | Macro, external link or embedded object executes or fetches | SR-08 macros off, no remote link updates, dedicated hardened engine profile | P1-10 | PLANNED |
@@ -39,13 +39,13 @@ Status values: PLANNED, IMPLEMENTED (with passing test in traceability).
 | T-11 | TB4/6 | Shell or argument injection through file names | SR-11 argument lists, no shell; validate names | P1-09, P1-10 | PLANNED |
 | T-12 | TB7 | Local process connects to the UNO pipe and controls soffice | SR-12 random per-session pipe, shortest lifetime, no TCP listener; test other-user access; document same-user risk | P1-10 | PLANNED |
 | T-13 | TB6 | Inherited PYTHON* variables or planted module hijack the bridge | SR-13 clear PYTHON*, `-s -P -B`, absolute verified interpreter path, install-directory script; not writable by standard users | P1-10 | PLANNED |
-| T-14 | TB8 | Tokens, paths or document text leak into logs, metrics or errors | SR-14 redaction, bounded labels and logs, generic errors, DEBUG off | P1-04, P1-05 | PLANNED |
+| T-14 | TB8 | Tokens, paths or document text leak into logs, metrics or errors | SR-14 redaction, bounded labels and logs, generic errors, DEBUG off | P1-04, P1-05 | PARTIAL: generic errors, DEBUG off; logging P1-05 |
 | T-15 | TB8 | Disk full, corrupt or locked database, partial output overwrites original | SR-15 atomic outputs, originals untouched, WAL, bounded retry, safe failure | P1-09, P1-11 | PLANNED |
 | T-16 | all | Product or child process (engine, WebView2) makes external connections | SR-16 disable engine/webview online features; capture DNS/TCP/UDP incl. children on clean VM; document OS-owned traffic | P1-10, P1-14 | PLANNED |
 | T-17 | TB9 | Tampered installer, update, model or downgrade | SR-17 signatures and hashes verified before import, anti-downgrade, offline keys | P5, P6 | PLANNED |
 | T-18 | TB10 | Malicious or vulnerable dependency, secret in repo | SR-18 hash-pinned locks, advisory and secret scans, SBOM, reviewed changes, no keys in source | P1-03, P1-13 | PLANNED |
 | T-19 | TB8 | Orphan processes or temp files keep document data | SR-19 supervised process tree, cleanup on exit and crash recovery | P1-06, P1-09 | PLANNED |
-| T-20 | TB2 | Request flooding or large bodies stall the UI | SR-20 body limits, bounded threads and queues, 429/503 | P1-04, P1-09 | PLANNED |
+| T-20 | TB2 | Request flooding or large bodies stall the UI | SR-20 body limits, bounded threads and queues, 429/503 | P1-04, P1-09 | PARTIAL: declared body length limit; server limits and backpressure P1-06/09 |
 
 Later phases (add rows then): AI/RAG prompt injection (document text is data; no shell or file sending), model format and provenance, encrypted locker and recovery keys, offline entitlement, OEM golden-image identity.
 

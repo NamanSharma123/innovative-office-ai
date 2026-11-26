@@ -24,6 +24,7 @@ fail_under = 85
 [tool.ruff]
 line-length = 120
 target-version = "py314"
+src = ["apps/backend"]
 extend-exclude = ["apps/frontend"]
 
 [tool.ruff.lint]

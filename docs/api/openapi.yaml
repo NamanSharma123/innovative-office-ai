@@ -1,0 +1,59 @@
+openapi: 3.0.3
+info:
+  title: Innovative Office AI local API
+  version: 0.1.0
+  description: Authenticated loopback API. Errors use the Error schema.
+paths:
+  /api/v1/health/:
+    get:
+      operationId: api_v1_health_retrieve
+      description: Reports that the local backend is serving, with application and
+        API versions.
+      tags:
+      - api
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+          description: ''
+components:
+  schemas:
+    Error:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        request_id:
+          type: string
+      required:
+      - code
+      - message
+      - request_id
+    Health:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/StatusEnum'
+        version:
+          type: string
+        api_version:
+          type: string
+      required:
+      - api_version
+      - status
+      - version
+    StatusEnum:
+      enum:
+      - ok
+      type: string
+      description: '* `ok` - ok'
+  securitySchemes:
+    launchToken:
+      type: http
+      scheme: bearer
