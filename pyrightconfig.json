@@ -1,6 +1,6 @@
 {
   "venvPath": ".",
   "venv": ".venv",
-  "extraPaths": ["apps/backend"],
-  "include": ["apps/backend", "tests"]
+  "extraPaths": ["apps/backend", "apps/desktop"],
+  "include": ["apps/backend", "apps/desktop", "tests"]
 }

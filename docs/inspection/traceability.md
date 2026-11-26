@@ -22,7 +22,10 @@ Refs: `docs/specs/INDEX.md`. Result: PASS, FAIL or NOT RUN. Owner "dev" = implem
 | R-021 | Redacted, rotating, bounded logs incl. disk-full | V3-DEBUG | P1-05 | TEST-OBS-02 | PASS | tests/security/test_log_redaction.py | dev |
 | R-022 | No metrics listener beyond authenticated app APIs by default | V3-METRICS | P1-05 | TEST-OBS-03 | PASS | tests/security/test_observability_exposure.py | dev |
 | R-023 | Instrumentation overhead measured against a baseline (in-process only) | V3-METRICS | P1-05 | TEST-OBS-04 | PASS | docs/benchmarks/baseline.md | dev |
-| R-030 | SR-04 loopback ephemeral port, readiness, clean shutdown, no orphans | C-ARCH | P1-06 | TEST-LAUNCH-01 | NOT RUN | | dev |
+| R-030 | SR-04 loopback ephemeral port, readiness, clean shutdown (Windows) | C-ARCH | P1-06 | TEST-LAUNCH-01 | PASS | tests/integration/test_launcher.py | dev |
+| R-031 | Port cannot be taken over by another socket (Windows) | V2-SEC | P1-06 | TEST-LAUNCH-02 | PASS | tests/integration/test_launcher.py | dev |
+| R-032 | Server-level body, header and connection limits | V2-SEC | P1-06 | TEST-LAUNCH-03 | PASS | tests/integration/test_launcher.py | dev |
+| R-033 | Worker process trees die with the supervisor (Windows; no workers exist yet) | V3-DB | P1-06 | TEST-LAUNCH-08 | PASS | tests/integration/test_process_group.py | dev |
 | R-040 | React dashboard, missing-engine and error states | C-UI | P1-07 | TEST-UI-01 | NOT RUN | | dev |
 | R-041 | Client action timing with performance.now() | V3-METRICS | P1-07 | TEST-UI-02 | NOT RUN | | dev |
 | R-042 | Bundled local assets only | V2-OFFLINE | P1-07 | TEST-UI-03 | NOT RUN | | dev |

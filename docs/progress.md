@@ -1,6 +1,6 @@
 # Progress
-Phase: 1. DONE: P1-01 to P1-05 (P1-02 self-review only). Phase 1 gate: OPEN.
-Next step: P1-06 (launcher).
+Phase: 1. DONE: P1-01 to P1-06 (P1-02: self-review; owner review open). Phase 1 gate: OPEN.
+Next step: P1-07 (dashboard). P1-09 is also eligible.
 
 ## 2026-11-26 — token-efficient development setup
 - SHA-256 of original `CLAUDE.md`, `docs/backup/CLAUDE.original.md`, `docs/specs/PRODUCT-CONTRACT.md` and kit copy: `4592dfacb415396b12cdd81bd53bc78cc75094c1d874072e13021e15af41f8ea`.
@@ -89,3 +89,10 @@ Next step: P1-06 (launcher).
 - Resolved during checks: pytest-django blocked the private SQLite test (unblocked for that test); mypy missing psutil stubs (module override; `types-psutil` not installed); 3 lint findings.
 - `scripts/check.ps1` 7/7 PASS: pytest 97 passed, backend coverage 97%. Evidence `reports/checks/20261126T123038Z`. Overhead: `docs/benchmarks/baseline.md`.
 - Not yet fed: job, queue, UI-action metrics (later tasks). Lab Prometheus/Grafana provisioning and dashboards NOT done (no lab server installed).
+
+## 2026-11-26 — P1-06
+- Added `apps/desktop/ioai_launcher/` (exclusive loopback socket, Waitress limits, readiness, shutdown, safe startup errors, `--check`, per-OS data folder, Windows worker job object).
+- Static findings fixed: waitress mypy stubs (override; not installed), 2 Ruff.
+- `scripts/check.ps1` 7/7 PASS: pytest 125 passed; coverage 95% (`server.py` 93%, `process_group.py` 85%). Evidence `reports/checks/20261126T123426Z`. Integration tests repeated 5 times: 29 passed each; no leftover test processes found.
+- Backend startup (20 warm runs): ready p50 283 ms, p95 387 ms (`docs/benchmarks/baseline.md`).
+- NOT RUN: Linux/macOS, sleep/resume, frozen-build launcher, static UI serving (P1-07). The agent has not reviewed P1-05/P1-06 code.

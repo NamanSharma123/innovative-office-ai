@@ -18,6 +18,13 @@ npm audit signatures
 Pop-Location
 ```
 
+## Run
+There is no application window yet. The backend start/stop self-check:
+```powershell
+$env:PYTHONPATH = "apps\backend;apps\desktop"
+.venv\Scripts\python.exe -m ioai_launcher --check --data-dir "$env:TEMP\ioai-check"
+```
+
 ## Checks
 ```powershell
 .\scripts\check.ps1

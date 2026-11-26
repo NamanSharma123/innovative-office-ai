@@ -6,7 +6,7 @@ requires-python = ">=3.14,<3.15"
 
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "config.settings.desktop"
-pythonpath = ["apps/backend"]
+pythonpath = ["apps/backend", "apps/desktop"]
 testpaths = ["tests"]
 addopts = "--strict-markers -ra"
 xfail_strict = true
@@ -14,7 +14,7 @@ filterwarnings = ["error"]
 
 [tool.coverage.run]
 branch = true
-source = ["apps/backend"]
+source = ["apps/backend", "apps/desktop"]
 omit = ["apps/backend/manage.py", "apps/backend/config/settings/development.py", "apps/backend/config/wsgi.py"]
 
 [tool.coverage.report]
@@ -24,7 +24,7 @@ fail_under = 85
 [tool.ruff]
 line-length = 120
 target-version = "py314"
-src = ["apps/backend"]
+src = ["apps/backend", "apps/desktop"]
 extend-exclude = ["apps/frontend"]
 
 [tool.ruff.lint]
@@ -37,14 +37,14 @@ select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "PTH"]
 
 [tool.mypy]
 python_version = "3.14"
-mypy_path = "apps/backend"
-files = ["apps/backend"]
+mypy_path = "apps/backend:apps/desktop"
+files = ["apps/backend", "apps/desktop"]
 strict = true
 plugins = ["mypy_django_plugin.main", "mypy_drf_plugin.main"]
 
-# types-psutil is not an approved dependency; psutil results are validated by tests.
+# types-psutil and types-waitress are not approved dependencies; behaviour is covered by tests.
 [[tool.mypy.overrides]]
-module = ["psutil"]
+module = ["psutil", "waitress", "waitress.*"]
 ignore_missing_imports = true
 
 [tool.django-stubs]
