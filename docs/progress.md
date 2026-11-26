@@ -1,0 +1,57 @@
+# Progress
+Phase: setup complete; Phase 1 NOT STARTED (on user hold).
+Next step: wait for user instruction, then P1-01.
+
+## 2026-11-26 — token-efficient development setup
+- SHA-256 of original `CLAUDE.md`, `docs/backup/CLAUDE.original.md`, `docs/specs/PRODUCT-CONTRACT.md` and kit copy: `4592dfacb415396b12cdd81bd53bc78cc75094c1d874072e13021e15af41f8ea`.
+- Root `CLAUDE.md` replaced by the kit's concise version plus short guardrails; it delegates full requirements to the contract.
+- Moved SETUP/OVERNIGHT prompts to `docs/dev/` unchanged.
+- Added `.claude/` (settings, 3 rules, 2 agents, 2 skills), contract index, plan, ADR (Proposed), tasks, `.gitignore`.
+- Override: SETUP-PROMPT says begin the first P1 task; the user said not to. Not started.
+- Application tests, security scans, benchmarks, offline checks: NOT RUN (no application code).
+- Nothing installed.
+
+## Environment (this machine)
+| Item | Result |
+|---|---|
+| OS | Windows 11 Home Single Language 10.0.26300 x64; i5-1235U; 7.7 GB RAM; D: 149.9 GB free |
+| Python | 3.14.0 (default); 3.11.15 (uv-managed) |
+| Node / npm | 24.19.0 / 11.17.0 |
+| Git / uv | 2.51.0.windows.1 / 0.12.3; workspace is not a git repo |
+| Claude Code | 2.1.332 (VS Code bundled binary; `claude` not on PATH) |
+| WebView2 | 158.0.4370.33 |
+| LibreOffice / UNO | NOT FOUND (default paths, PATH, HKLM key) |
+| Tesseract, pyright, gitleaks, semgrep | not on PATH |
+| LSP/MCP | no project `.mcp.json`; only built-in plugins; VS Code diagnostics tool available |
+| Not checked | Python packages (Django, pywebview etc.), Bandit, pip-audit, Trivy, ZAP, installer/signing tools |
+
+## 2026-11-26 — plugin and tooling setup (partial)
+- Phase 1 still NOT STARTED.
+- Verified: bundled and standalone (`~/.local/bin/claude.exe`) CLI 2.1.332; standalone signature Valid (Anthropic, PBC); it is not on PATH. It was already present.
+- Verified: marketplace `claude-plugins-official` (GitHub anthropics/claude-plugins-official); all six requested plugins are listed.
+- Already present: pyright 1.1.414, typescript-language-server 6.1.0, typescript 6.0.3 (global npm). LSP initialize handshake PASS for both: `reports/lsp-check-20261126.log`. Plugin integration NOT RUN. This supersedes the earlier "pyright not on PATH" result.
+- BLOCKED: plugin install command denied by the auto mode classifier ("Undermining Oversight"). No plugin installed; no workaround attempted. MCP connectivity NOT RUN.
+- Review: `security-guidance` LLM reviews auto-install the agent SDK and add model calls; set env `ENABLE_CODE_SECURITY_REVIEW=0` before first load for pattern warnings only (this also forgoes its LLM reviews). Serena's manifest runs unpinned GitHub code via uvx. Context7 is a remote HTTP server (Upstash); no confidential code/data.
+- Set `model: sonnet`, `effortLevel: medium` (pre-change copy: `reports/settings.before-model.json`). Not yet confirmed in a new session.
+- Overnight prompt moved to `docs/dev/archive/`; reference removed from `/next-task`.
+- ccusage 20.1.2 (MIT, third party): registry metadata checked; not installed.
+- Pending approval: user PATH change, ccusage install, plugin installs.
+
+## 2026-11-26 — PATH and ccusage (user-approved)
+- Added `C:\Users\sharm\.local\bin` to user PATH (REG_EXPAND_SZ kept; 9 prior entries preserved; backup `reports/user-path.before.txt`). `claude` resolves to 2.1.332 with a rebuilt PATH. New terminal/VS Code restart needed.
+- ccusage 20.1.2 pre-install: tarball SHA-512 matched registry (wrapper and win32-x64); `npm audit signatures`: 2 verified signatures and attestations; `npm audit`: 0 known vulnerabilities; no install scripts. Native `ccusage.exe` is NotSigned (Authenticode).
+- Installed globally with `--ignore-scripts`; installed binary hash matches verified one. Developer tool only; must not ship.
+- ccusage telemetry disabled (persisted, verified without DO_NOT_TRACK). Verification `--help` runs from the temporary copy preceded the opt-out; whether they sent a ping is unverified.
+- Added `.ccusage/ccusage.json` (`offline: true`); config discovery verified with a scratch-folder test. `ccusage claude daily` exit 0: `reports/ccusage-daily-20261126.log`.
+- Permissions unchanged. Still pending: plugin installs (blocked earlier). Phase 1 NOT STARTED.
+
+## 2026-11-26 — development readiness check
+- Phase 1 NOT STARTED. Supersedes earlier "plugins not installed".
+- Plugins (project scope): enabled pyright-lsp 1.0.0, typescript-lsp 1.0.0, frontend-design 1.1.1; disabled security-guidance 2.0.21, serena and context7 (0fbfda5a91f4). Marketplace commit 0fbfda5a. frontend-design skill listed in session; not invoked.
+- Claude LSP tool PASS on scratch samples: Python hover/references; TypeScript hover/definition.
+- security-guidance: isolated Windows test with `ENABLE_CODE_SECURITY_REVIEW=0`: pattern hook flagged pickle/os.system, exit 0; SessionStart script created no SDK venv. `python3` is a Store alias; the launcher still ran. Not tested enabled in a live session. Left disabled pending approval.
+- Serena: hashed lock in `tools/serena/`; OSV advisories in 3 of 77 packages. Not enabled. Context7 connectivity NOT RUN (disabled).
+- Env: Python 3.14.0 and 3.11.15; Node 24.19.0; npm 11.17.0; Git 2.51.0; uv 0.12.3; WebView2 158.0.4370.33; .NET release 534296; Tesseract 5.4.0 (uninstall entry; PATH/languages unverified). LibreOffice not found; UNO NOT RUN.
+- Git initialized on `develop`; no commits, no remote. `.gitignore` extended; dry run lists no secret or report files by name (content secret scan NOT RUN).
+- `claude plugin validate .claude`: PASS. Contract hash unchanged.
+- Application tests, security scans, benchmarks, offline checks: NOT RUN.

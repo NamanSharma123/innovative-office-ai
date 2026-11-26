@@ -1,0 +1,23 @@
+# Tasks
+**HOLD: do not start Phase 1 until the user gives the next instruction.**
+2026-11-26: local git initialized on `develop` (no commit). P1-01 has preliminary metadata evidence in ADR 0001; it stays TODO.
+
+Status: TODO, IN PROGRESS, BLOCKED, DONE. Contract refs: `docs/specs/INDEX.md`. Every task also meets C-DOD and updates security evidence.
+
+| ID | Task | Depends | Refs | Done when (actually run) | Status |
+|---|---|---|---|---|---|
+| P1-01 | Read full contract; check dependency compatibility and licenses; list installs for approval; finalize ADR 0001; init git on a dev branch if approved | user go-ahead | C-START, C-ARCH, V2-AUDIT | ADR records evidence; user approved dependencies | TODO |
+| P1-02 | Initial threat model, data flows, requirement traceability, test plan | P1-01 | V2-SEC, V2-AUDIT, V3-TEST | `security/threat-model/`, `docs/testing/test-plan.md`, `docs/inspection/traceability.md` reviewed | TODO |
+| P1-03 | Scaffold, pinned lockfiles, test/lint/type harness, setup instructions, license inventory | P1-02 | C-LAYOUT, V3-TEST | pytest, Vitest, Ruff, ESLint, tsc and frontend build run | TODO |
+| P1-04 | DRF health/version, error schema, OpenAPI, per-launch auth, Host/Origin/CSRF, CSP, DEBUG off | P1-03 | C-ARCH, V2-SEC | API, contract and negative auth/rebinding tests | TODO |
+| P1-05 | Request IDs, latency middleware, safe metrics, bounded redacted logs | P1-04 | V3-METRICS, V3-DEBUG | Redaction, label, rotation and disk-full tests | TODO |
+| P1-06 | Waitress launcher on loopback, readiness, clean shutdown | P1-04 | C-ARCH | Smoke test: loopback only, no orphans | TODO |
+| P1-07 | React dashboard, local assets, missing-engine/error states, client timing | P1-04, P1-05 | C-UI, V3-DB, V3-METRICS | Vitest, build, keyboard checks | TODO |
+| P1-08 | pywebview window, minimal bridge, native file picker, opaque IDs, safe paths | P1-06, P1-07 | C-ARCH, V2-SEC | Native smoke; traversal/symlink/Unicode/Hindi path and navigation tests | TODO |
+| P1-09 | SQLite WAL, job/recent-file state, bounded workers, timeout/cancel/recovery | P1-04 | C-ARCH, V3-DB | Migration, lock, cancellation, restart tests | TODO |
+| P1-10 | LibreOffice adapter: detect, missing state, create/open/save DOCX/XLSX/PPTX, recent files, macros off | P1-08, P1-09, LibreOffice installed | C-ARCH, C-PHASES, V2-SEC | Real-engine tests; saved files parsed independently; hostile/malformed cases; no orphans | TODO |
+| P1-11 | One real DOCX generation operation, atomic output | P1-10 | C-START, C-DOD | Output parsed and opened in real editor | TODO |
+| P1-12 | Health benchmark, startup/RSS measurements, observability overhead | P1-10 | V3-BENCH, C-PERF | `docs/benchmarks/baseline.md` with measurements or NOT RUN | TODO |
+| P1-13 | SAST, SCA, secret scan, SBOM, authenticated local API scan | P1-11 | V2-AUDIT, V3-TEST | Reports saved; unavailable tools NOT RUN | TODO |
+| P1-14 | Offline clean-VM install/launch proof with network capture incl. child processes | P1-11, clean VM | V2-OFFLINE, V3-TEST | Evidence shows zero external runtime connections | TODO |
+| P1-15 | Phase 1 gate audit (`/phase-gate`), README, release notes | P1-12–14 | all | Every gate PASS, FAIL or NOT RUN with evidence | TODO |

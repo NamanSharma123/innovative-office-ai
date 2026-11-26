@@ -1,0 +1,54 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Read(**/*.pem)",
+      "Read(**/*.key)",
+      "Read(**/*.pfx)",
+      "Read(**/*.p12)",
+      "Edit(docs/backup/**)"
+    ],
+    "ask": [
+      "Edit(docs/specs/PRODUCT-CONTRACT.md)",
+      "Bash(git push *)",
+      "PowerShell(git push *)",
+      "Bash(git reset --hard *)",
+      "PowerShell(git reset --hard *)",
+      "Bash(pip install *)",
+      "PowerShell(pip install *)",
+      "Bash(python -m pip install *)",
+      "PowerShell(python -m pip install *)",
+      "Bash(uv add *)",
+      "PowerShell(uv add *)",
+      "Bash(uv sync *)",
+      "PowerShell(uv sync *)",
+      "Bash(uv pip install *)",
+      "PowerShell(uv pip install *)",
+      "Bash(npm install *)",
+      "PowerShell(npm install *)",
+      "Bash(npm ci *)",
+      "PowerShell(npm ci *)",
+      "Bash(npm publish *)",
+      "PowerShell(npm publish *)",
+      "Bash(winget install *)",
+      "PowerShell(winget install *)"
+    ],
+    "disableBypassPermissionsMode": "disable"
+  },
+  "model": "sonnet",
+  "disableClaudeAiConnectors": true,
+  "bashOutputMaxChars": 12000,
+  "enabledPlugins": {
+    "pyright-lsp@claude-plugins-official": true,
+    "typescript-lsp@claude-plugins-official": true,
+    "frontend-design@claude-plugins-official": true,
+    "serena@claude-plugins-official": false,
+    "context7@claude-plugins-official": false,
+    "security-guidance@claude-plugins-official": false
+  },
+  "effortLevel": "medium",
+  "claudeMdExcludes": [
+    "**/Innovative_Office_AI_Claude_Kit/CLAUDE.md"
+  ]
+}

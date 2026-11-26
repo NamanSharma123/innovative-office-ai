@@ -1,0 +1,36 @@
+# secrets
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.p12
+.claude/settings.local.json
+# dependencies and builds
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+dist/
+build/
+.pytest_cache/
+.coverage
+htmlcov/
+# local evidence and logs (retain locally; curated summaries go in docs/)
+/reports/
+*.log
+# runtime data and model weights
+*.sqlite3
+*.db
+*.gguf
+*.onnx
+*.safetensors
+# kit leftovers
+/Innovative_Office_AI_Claude_Kit/
+# dev tool caches
+.serena/
+.mypy_cache/
+.ruff_cache/
+coverage/
+*.tsbuildinfo
