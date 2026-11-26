@@ -1,5 +1,5 @@
 # Dependency plan (P1-01, 2026-11-26)
-Nothing here is installed yet. Exact transitive pins and hashes are in the lock files. Per-package licenses and advisories: `python-inventory.md`.
+A–D approved and installed 2026-11-26 (see ADR 0001 for evidence). Security, benchmark and packaging groups are NOT installed. Exact transitive pins and hashes are in the lock files. Per-package licenses and advisories: `python-inventory.md`.
 
 ## Python groups (target 3.14.10)
 | Group | Lock (pins) | Direct pins | Ships | Install at |
@@ -14,7 +14,7 @@ Nothing here is installed yet. Exact transitive pins and hashes are in the lock 
 
 The `django-stubs` 6.1.x line against Django 5.2 must be confirmed when mypy first runs.
 
-## Frontend (`requirements/frontend/`, moves to `apps/frontend/` in P1-03)
+## Frontend (`apps/frontend/`)
 - Ships: react 19.3.1, react-dom 19.3.1 (plus scheduler 0.28.0).
 - Dev/test: TypeScript 6.0.3, Vite 8.3.8, Tailwind 4.3.5, ESLint 10.15.0, typescript-eslint 8.74.0, Vitest 5.1.2, Testing Library, jsdom 31.0.1; full list in `package.json`.
 - 280 lock entries. Entries without own integrity hash: 6, all bundled inside a parent package. All resolved from registry.npmjs.org.
@@ -25,9 +25,11 @@ The `django-stubs` 6.1.x line against Django 5.2 must be confirmed when mypy fir
 |---|---|
 | OSV, 133 unique Python pins | no advisories listed |
 | `npm audit` on the lock | 0 vulnerabilities |
-| npm signature/attestation check | NOT RUN (needs installed packages); run after `npm ci` |
+| npm signature/attestation check after `npm ci --ignore-scripts` | PASS: 238 signatures, 112 attestations |
+| `proxy-tools` module source review | PASS: single proxy class, imports only `sys`, no I/O, network or dynamic code |
 | Wheel hash match, clr-loader, proxy-tools, pywebview | PASS |
-| Source review, native CVE review, runtime import/compatibility, Linux/macOS native | NOT RUN |
+| Windows runtime probes | PASS (ADR 0001) |
+| Other source review, native CVE review, PyInstaller, Linux/macOS native | NOT RUN |
 
 ## Licenses (declared metadata; not legal advice)
 - Python runtime: BSD, MIT, Apache-2.0, PSF-2.0, ZPL 2.1 (waitress). `clr-loader` declares none in metadata; its wheel LICENSE is MIT.
@@ -39,7 +41,10 @@ The `django-stubs` 6.1.x line against Django 5.2 must be confirmed when mypy fir
 - Gitleaks, Semgrep (1.187.0 resolves on Windows/3.14 metadata; not locked), Trivy, OWASP ZAP, Playwright: pin and verify at P1-07/P1-13.
 - Optional features (P2–P5), pin and review at their phase, never in the P1 install: pypdf, pypdfium2, Pillow; Tesseract + English/Hindi data, OpenCV; native TTS, whisper runtime, IndicTrans2, Argos; llama.cpp bindings, FAISS, models; vetted encryption library; signing tools. openpyxl and python-pptx become runtime in P2.
 
-## Approval requests
+## Approvals
+A–D: approved and completed (A used the official python.org zip, side by side). Pending **E**: `packaging.lock` (PyInstaller) in a separate environment, for a compatibility probe now and P1-14.
+
+### Original requests
 | ID | Item | Needed by | Source |
 |---|---|---|---|
 | A | Python 3.14.10 x64, per-user, signature verified; keeps 3.14.0 | P1-03 | python.org installer |

@@ -1,12 +1,12 @@
 # Tasks
 Phase 1 started 2026-11-26 (user approval). Attended work only.
-2026-11-26: P1-01 analysis done (ADR 0001, `docs/dependencies/`). Blocked only on dependency approvals A–C (D before P1-10). P1-02 is documentation work, but it waits for P1-01.
+2026-11-26: P1-01 DONE (approvals A–D). PyInstaller probe needs approval E (before P1-14).
 
 Status: TODO, IN PROGRESS, BLOCKED, DONE. Contract refs: `docs/specs/INDEX.md`. Every task also meets C-DOD and updates security evidence.
 
 | ID | Task | Depends | Refs | Done when (actually run) | Status |
 |---|---|---|---|---|---|
-| P1-01 | Read full contract; check dependency compatibility and licenses; list installs for approval; finalize ADR 0001; init git on a dev branch if approved | user go-ahead | C-START, C-ARCH, V2-AUDIT | ADR records evidence; user approved dependencies | BLOCKED: awaiting dependency approval |
+| P1-01 | Read full contract; check dependency compatibility and licenses; list installs for approval; finalize ADR 0001; init git on a dev branch if approved | user go-ahead | C-START, C-ARCH, V2-AUDIT | ADR records evidence; user approved dependencies | DONE |
 | P1-02 | Initial threat model, data flows, requirement traceability, test plan | P1-01 | V2-SEC, V2-AUDIT, V3-TEST | `security/threat-model/`, `docs/testing/test-plan.md`, `docs/inspection/traceability.md` reviewed | TODO |
 | P1-03 | Scaffold, pinned lockfiles, test/lint/type harness, setup instructions, license inventory | P1-02 | C-LAYOUT, V3-TEST | pytest, Vitest, Ruff, ESLint, tsc and frontend build run | TODO |
 | P1-04 | DRF health/version, error schema, OpenAPI, per-launch auth, Host/Origin/CSRF, CSP, DEBUG off | P1-03 | C-ARCH, V2-SEC | API, contract and negative auth/rebinding tests | TODO |

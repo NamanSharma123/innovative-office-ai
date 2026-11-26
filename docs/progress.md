@@ -63,3 +63,8 @@ Next step: user decides approvals A–D in `docs/dependencies/dependency-plan.md
 - Results: 16/16 resolution combinations OK; OSV 133 pins none listed; npm audit 0. Evidence: `reports/` (local, ignored). A first matrix run failed due to a script error (`-o /dev/null` on Windows) and was rerun.
 - NOT RUN: runtime/import tests, UNO, npm signature check, native CVE review, application tests, benchmarks, offline checks.
 - No packages installed into any project or system environment. Serena and security-guidance remain disabled; security settings unchanged.
+
+## 2026-11-26 — P1-01 closed
+- Installed (approved): CPython 3.14.10 side by side (3.14.0 unchanged); `.venv` 51 hash-checked packages; `npm ci --ignore-scripts` (238 signatures, 112 attestations, audit 0); LibreOffice 26.8.3.1 (UAC; msiexec exit 0; no MS file-type registration, update check/Quickstarter/shortcut disabled by install properties; effect of those properties not separately verified).
+- Runtime probes PASS (ADR 0001 table). UNO attempt 1 failed with `-I` (cannot import uno); attempt 2 with `-s -P -B` passed.
+- PyInstaller NOT RUN (approval E).

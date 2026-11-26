@@ -1,5 +1,5 @@
 # ADR 0001 — Desktop architecture
-Status: **Accepted for Phase 1 design** (2026-11-26, P1-01), subject to runtime verification and dependency approval. Nothing below has been run in the product yet.
+Status: **Accepted for Phase 1 design** (2026-11-26, P1-01), with Windows dev-machine runtime probes (below). No product code had run when accepted.
 
 ## Architecture (C-ARCH, V2, V3)
 - React static build served same-origin by Django/Waitress on 127.0.0.1, ephemeral port; pywebview opens that URL after health readiness. Use an external URL only: do not enable pywebview's own HTTP server.
@@ -24,6 +24,24 @@ Sources fetched 2026-11-26: `reports/python-support-20261126.log` (peps.python.o
 - Fallback: 3.13.17, if a runtime test shows a 3.14 incompatibility (pywebview 6.2.1 does not declare a 3.14 classifier). It is not the latest security release in binary form.
 - Obligation: 3.14 official binaries will also end when it enters its security phase (date to be verified against PEP 745). The release pipeline must then build CPython from verified source or upgrade. The installed 3.14.0 is outdated; do not build with it.
 
+## Windows runtime evidence (2026-11-26, this development machine only)
+| Check | Result | Evidence (`reports/`) |
+|---|---|---|
+| CPython 3.14.10 official python.org zip: SHA-256 and PSF signatures on core binaries | PASS (6 unsigned files: pip's vendored distlib launcher stubs) | session record |
+| Hash-enforced install of runtime, dev, test (51 packages), `uv pip check` | PASS | `install-python-20261126.log` |
+| Django 5.2.19 + DRF 3.18.3 served by Waitress 3.0.2 on 127.0.0.1 | PASS | `runtime-check-20261126.log` |
+| pythonnet 3.2.1; pywebview 6.2.1 WebView2 window loads loopback page and evaluates JS | PASS | same |
+| LibreOffice 26.8.3 (bundled Python 3.13.18): headless, named pipe, write DOCX/XLSX/PPTX, reopen DOCX, clean exit | PASS | `uno-probe-20261126.log` |
+| Those files parsed by python-docx/openpyxl/python-pptx on 3.14.10 | PASS | `uno-parse-20261126.log` |
+| App-to-bridge IPC, visible editor windows | NOT RUN (P1-10) |  |
+| PyInstaller | NOT RUN: install not yet approved (needed by P1-14) |  |
+| Linux, macOS, clean machine, offline | NOT RUN |  |
+
+Bridge launch rule found by the probe: LibreOffice's `python.exe` needs its own `PYTHON*` variables, so `-I` fails. Remove inherited `PYTHON*` variables and use `-s -P -B`.
+
+LibreOffice 26.8.3: installer SHA-256 matched and The Document Foundation signature valid. Advisories page lists the latest fixes in 26.2.7/26.8.2. Support end about 2027-06-13 comes from secondary sources (the official wiki blocked automated access): verify, and plan the upgrade.
+The Python zip replaces the proposed installer, which would have upgraded 3.14.0 in place. Location: `%LOCALAPPDATA%\Programs\IOAI-dev\cpython-3.14.10`.
+
 ## Other decisions
 - Django **5.2.19 LTS** (extended support to April 2028). Plan migration to the next LTS before then; 6.1 is not LTS.
 - Package management: uv with hash-pinned universal locks in `requirements/`; npm with `package-lock.json`. See `docs/dependencies/dependency-plan.md`.
@@ -33,7 +51,7 @@ Sources fetched 2026-11-26: `reports/python-support-20261126.log` (peps.python.o
 ## Platform constraints and open risks
 | Item | Risk / required evidence |
 |---|---|
-| UNO bridge | LibreOffice not installed: NOT RUN. Verify bundled interpreter, IPC, shutdown (P1-10) |
+| UNO bridge | Bundled interpreter and shutdown probed; app-to-bridge IPC and editor sessions pending (P1-10) |
 | pywebview Windows | Needs WebView2 runtime and .NET Framework (this machine: 158.0.4370.33, release 534296). Offline installer must supply or check both |
 | pywebview wheel | Bundles WebView2 DLLs, WebBrowserInterop DLLs and an Android jar; only its own license file seen. Confirm redistribution notices; exclude unused files |
 | pywebview Linux | Its metadata declares no GUI binding. GTK/WebKitGTK bindings must be supplied; compatibility of distro bindings with a bundled 3.14 is unverified and may require building them. Do not use a Qt backend that bundles a browser |
