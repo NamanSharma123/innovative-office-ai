@@ -10,7 +10,7 @@ Status: TODO, IN PROGRESS, BLOCKED, DONE. Contract refs: `docs/specs/INDEX.md`. 
 | P1-02 | Initial threat model, data flows, requirement traceability, test plan | P1-01 | V2-SEC, V2-AUDIT, V3-TEST | `security/threat-model/`, `docs/testing/test-plan.md`, `docs/inspection/traceability.md` reviewed | DONE (self-review only; owner review open: R-101, blocks P1-15) |
 | P1-03 | Scaffold, pinned lockfiles, test/lint/type harness, setup instructions, license inventory | P1-02 | C-LAYOUT, V3-TEST | pytest, Vitest, Ruff, ESLint, tsc and frontend build run | DONE |
 | P1-04 | DRF health/version, error schema, OpenAPI, per-launch auth, Host/Origin/CSRF, CSP, DEBUG off | P1-03 | C-ARCH, V2-SEC | API, contract and negative auth/rebinding tests | DONE |
-| P1-05 | Request IDs, latency middleware, safe metrics, bounded redacted logs | P1-04 | V3-METRICS, V3-DEBUG | Redaction, label, rotation and disk-full tests | TODO |
+| P1-05 | Request IDs, latency middleware, safe metrics, bounded redacted logs | P1-04 | V3-METRICS, V3-DEBUG | Redaction, label, rotation and disk-full tests | DONE |
 | P1-06 | Waitress launcher on loopback, readiness, clean shutdown | P1-04 | C-ARCH | Smoke test: loopback only, no orphans | TODO |
 | P1-07 | React dashboard, local assets, missing-engine/error states, client timing | P1-04, P1-05 | C-UI, V3-DB, V3-METRICS | Vitest, build, keyboard checks | TODO |
 | P1-08 | pywebview window, minimal bridge, native file picker, opaque IDs, safe paths | P1-06, P1-07 | C-ARCH, V2-SEC | Native smoke; traversal/symlink/Unicode/Hindi path and navigation tests | TODO |

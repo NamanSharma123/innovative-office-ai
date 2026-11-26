@@ -6,11 +6,11 @@ info:
 paths:
   /api/v1/health/:
     get:
-      operationId: api_v1_health_retrieve
+      operationId: health_retrieve
       description: Reports that the local backend is serving, with application and
         API versions.
       tags:
-      - api
+      - health
       security:
       - launchToken: []
       responses:
@@ -19,6 +19,22 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Health'
+          description: ''
+  /api/v1/system/resources/:
+    get:
+      operationId: system_resources_retrieve
+      description: 'Local diagnostics: process resources and recent server latency
+        percentiles.'
+      tags:
+      - system
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SystemResources'
           description: ''
 components:
   schemas:
@@ -48,11 +64,67 @@ components:
       - api_version
       - status
       - version
+    Latency:
+      type: object
+      properties:
+        route:
+          type: string
+        method:
+          type: string
+        count:
+          type: integer
+        p50_ms:
+          type: number
+          format: double
+        p95_ms:
+          type: number
+          format: double
+        p99_ms:
+          type: number
+          format: double
+      required:
+      - count
+      - method
+      - p50_ms
+      - p95_ms
+      - p99_ms
+      - route
     StatusEnum:
       enum:
       - ok
       type: string
       description: '* `ok` - ok'
+    SystemResources:
+      type: object
+      properties:
+        backend_rss_bytes:
+          type: integer
+          nullable: true
+        children_rss_bytes:
+          type: integer
+        child_processes:
+          type: integer
+        cpu_utilization_ratio:
+          type: number
+          format: double
+          nullable: true
+        disk_free_bytes:
+          type: integer
+          nullable: true
+        dropped_log_records:
+          type: integer
+        latency:
+          type: array
+          items:
+            $ref: '#/components/schemas/Latency'
+      required:
+      - backend_rss_bytes
+      - child_processes
+      - children_rss_bytes
+      - cpu_utilization_ratio
+      - disk_free_bytes
+      - dropped_log_records
+      - latency
   securitySchemes:
     launchToken:
       type: http

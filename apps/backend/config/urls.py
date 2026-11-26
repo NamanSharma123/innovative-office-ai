@@ -1,10 +1,18 @@
 """Root URL configuration. API routes are added under /api/v1/ as they are implemented."""
 
-from django.urls import path
+from django.conf import settings
+from django.urls import URLPattern, URLResolver, path
 
-from core.views import HealthView
+from core.views import HealthView, SystemResourcesView, metrics_exposition
 
-urlpatterns = [path("api/v1/health/", HealthView.as_view(), name="health")]
+urlpatterns: list[URLPattern | URLResolver] = [
+    path("api/v1/health/", HealthView.as_view(), name="health"),
+    path("api/v1/system/resources/", SystemResourcesView.as_view(), name="system-resources"),
+]
+
+# Absent from the product profile; see config.settings.engineering.
+if settings.IOAI_METRICS_EXPOSITION:
+    urlpatterns.append(path("metrics", metrics_exposition, name="metrics"))
 
 handler400 = "core.errors.bad_request"
 handler403 = "core.errors.permission_denied"

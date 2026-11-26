@@ -1,9 +1,11 @@
 """Loopback trust boundary (threat model SR-01, SR-02, SR-03, SR-05, SR-20).
 
+Every path requires a credential. A future public static route must be added as an explicit allow-list.
 Authentication is a bearer header and the application sets no cookies, so a browser cannot attach
 credentials to a forged request. If cookies are ever introduced, CSRF protection becomes mandatory.
 """
 
+import logging
 from collections.abc import Callable
 
 from django.conf import settings
@@ -11,11 +13,15 @@ from django.http import HttpRequest, HttpResponse
 
 from core import runtime
 from core.errors import error_response
+from core.logging_config import log_event
 from core.request_context import assign_request_id
+
+logger = logging.getLogger("ioai.security")
 
 AUTHENTICATED_KEY = "ioai.authenticated"
 SAFE_METHODS = frozenset({"GET", "HEAD"})
 ALLOWED_METHODS = SAFE_METHODS | {"POST"}
+METRICS_PATH = "/metrics"
 
 CONTENT_SECURITY_POLICY = "; ".join(
     (
@@ -50,8 +56,13 @@ class LoopbackGuardMiddleware:
         request_id = assign_request_id(request)
         # Never accept a client-supplied value for the internal flag.
         request.META[AUTHENTICATED_KEY] = False
-        rejection = self._rejection(request)
-        response = error_response(request, rejection) if rejection else self.get_response(request)
+        try:
+            rejection = self._rejection(request)
+            response = error_response(request, rejection) if rejection else self.get_response(request)
+        except Exception:
+            # Fail closed, and keep the error shape and security headers on this path too.
+            log_event(logger, "boundary_error", logging.ERROR, exc_info=True, request_id=request_id)
+            response = error_response(request, 500)
         for header, value in SECURITY_HEADERS.items():
             response[header] = value
         response["X-Request-ID"] = request_id
@@ -77,8 +88,11 @@ class LoopbackGuardMiddleware:
             return 400
         if int(length) > settings.DATA_UPLOAD_MAX_MEMORY_SIZE:
             return 413
-        if request.path_info == "/api" or request.path_info.startswith("/api/"):
-            if not session.matches(request.META.get("HTTP_AUTHORIZATION", "")):
-                return 401
-            request.META[AUTHENTICATED_KEY] = True
+        authorization = request.META.get("HTTP_AUTHORIZATION", "")
+        if request.path_info == METRICS_PATH and settings.IOAI_METRICS_EXPOSITION:
+            scrape = runtime.scrape_credential()
+            return None if scrape is not None and scrape.matches(authorization) else 401
+        if not session.matches(authorization):
+            return 401
+        request.META[AUTHENTICATED_KEY] = True
         return None

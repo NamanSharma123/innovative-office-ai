@@ -39,7 +39,7 @@ Status values: PLANNED, IMPLEMENTED (with passing test in traceability).
 | T-11 | TB4/6 | Shell or argument injection through file names | SR-11 argument lists, no shell; validate names | P1-09, P1-10 | PLANNED |
 | T-12 | TB7 | Local process connects to the UNO pipe and controls soffice | SR-12 random per-session pipe, shortest lifetime, no TCP listener; test other-user access; document same-user risk | P1-10 | PLANNED |
 | T-13 | TB6 | Inherited PYTHON* variables or planted module hijack the bridge | SR-13 clear PYTHON*, `-s -P -B`, absolute verified interpreter path, install-directory script; not writable by standard users | P1-10 | PLANNED |
-| T-14 | TB8 | Tokens, paths or document text leak into logs, metrics or errors | SR-14 redaction, bounded labels and logs, generic errors, DEBUG off | P1-04, P1-05 | PARTIAL: generic errors, DEBUG off; logging P1-05 |
+| T-14 | TB8 | Tokens, paths or document text leak into logs, metrics or errors | SR-14 redaction, bounded labels and logs, generic errors, DEBUG off | P1-04, P1-05 | IMPLEMENTED in backend (redacted logs); launcher wiring P1-06 |
 | T-15 | TB8 | Disk full, corrupt or locked database, partial output overwrites original | SR-15 atomic outputs, originals untouched, WAL, bounded retry, safe failure | P1-09, P1-11 | PLANNED |
 | T-16 | all | Product or child process (engine, WebView2) makes external connections | SR-16 disable engine/webview online features; capture DNS/TCP/UDP incl. children on clean VM; document OS-owned traffic | P1-10, P1-14 | PLANNED |
 | T-17 | TB9 | Tampered installer, update, model or downgrade | SR-17 signatures and hashes verified before import, anti-downgrade, offline keys | P5, P6 | PLANNED |

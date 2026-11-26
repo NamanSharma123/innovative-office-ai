@@ -18,9 +18,10 @@ Refs: `docs/specs/INDEX.md`. Result: PASS, FAIL or NOT RUN. Owner "dev" = implem
 | R-016 | SR-05 CSP and security headers | V2-SEC | P1-04 | TEST-SEC-05 | PASS | tests/security/test_loopback_boundary.py | dev |
 | R-017 | DEBUG off, loopback-only settings | V2-SEC | P1-04 | TEST-SEC-14 | PASS | tests/security/test_settings.py | dev |
 | R-018 | SR-20 request size limits | V2-SEC, V3-DB | P1-04 | TEST-SEC-20 | PASS | tests/security/test_loopback_boundary.py | dev |
-| R-020 | Request correlation, Server-Timing, safe metrics | V3-METRICS | P1-05 | TEST-OBS-01 | NOT RUN | | dev |
-| R-021 | Redacted, rotating, bounded logs incl. disk-full | V3-DEBUG | P1-05 | TEST-OBS-02 | NOT RUN | | dev |
-| R-022 | No metrics listener beyond authenticated app APIs by default | V3-METRICS | P1-05 | TEST-OBS-03 | NOT RUN | | dev |
+| R-020 | Request correlation, Server-Timing, safe metrics | V3-METRICS | P1-05 | TEST-OBS-01 | PASS | tests/security/test_observability_exposure.py | dev |
+| R-021 | Redacted, rotating, bounded logs incl. disk-full | V3-DEBUG | P1-05 | TEST-OBS-02 | PASS | tests/security/test_log_redaction.py | dev |
+| R-022 | No metrics listener beyond authenticated app APIs by default | V3-METRICS | P1-05 | TEST-OBS-03 | PASS | tests/security/test_observability_exposure.py | dev |
+| R-023 | Instrumentation overhead measured against a baseline (in-process only) | V3-METRICS | P1-05 | TEST-OBS-04 | PASS | docs/benchmarks/baseline.md | dev |
 | R-030 | SR-04 loopback ephemeral port, readiness, clean shutdown, no orphans | C-ARCH | P1-06 | TEST-LAUNCH-01 | NOT RUN | | dev |
 | R-040 | React dashboard, missing-engine and error states | C-UI | P1-07 | TEST-UI-01 | NOT RUN | | dev |
 | R-041 | Client action timing with performance.now() | V3-METRICS | P1-07 | TEST-UI-02 | NOT RUN | | dev |

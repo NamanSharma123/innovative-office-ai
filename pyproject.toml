@@ -42,5 +42,10 @@ files = ["apps/backend"]
 strict = true
 plugins = ["mypy_django_plugin.main", "mypy_drf_plugin.main"]
 
+# types-psutil is not an approved dependency; psutil results are validated by tests.
+[[tool.mypy.overrides]]
+module = ["psutil"]
+ignore_missing_imports = true
+
 [tool.django-stubs]
 django_settings_module = "config.settings.desktop"

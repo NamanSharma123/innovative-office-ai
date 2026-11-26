@@ -1,6 +1,6 @@
 # Progress
-Phase: 1. DONE: P1-01 to P1-04 (P1-02 self-review only). Phase 1 gate: OPEN.
-Next step: P1-05 (request correlation, latency metrics, redacted bounded logs).
+Phase: 1. DONE: P1-01 to P1-05 (P1-02 self-review only). Phase 1 gate: OPEN.
+Next step: P1-06 (launcher).
 
 ## 2026-11-26 — token-efficient development setup
 - SHA-256 of original `CLAUDE.md`, `docs/backup/CLAUDE.original.md`, `docs/specs/PRODUCT-CONTRACT.md` and kit copy: `4592dfacb415396b12cdd81bd53bc78cc75094c1d874072e13021e15af41f8ea`.
@@ -81,3 +81,11 @@ Next step: P1-05 (request correlation, latency metrics, redacted bounded logs).
 - Resolved: DRF import cycle (two attempts): DRF handler split into `core/api_exceptions.py`; `APIView` imported only for typing. Ruff first-party import config added.
 - `scripts/check.ps1` 7/7 PASS: pytest 62 passed; backend coverage 95% (`security_middleware`, `runtime`, `permissions` 100%); Vitest 1 passed. Evidence `reports/checks/20261126T120809Z`.
 - Not covered yet: no server launcher (tests start Waitress themselves), static UI serving, webview under CSP, chunked/oversize bodies at server level (P1-06). Independent security review NOT RUN.
+
+## 2026-11-26 — P1-05 and security review fixes
+- Internal `security-reviewer` review of 68668a3 (approved): no Critical/High. Dispositions: `security/threat-model/reviews/2026-11-26-p1-04-internal-review.md`. Not a VAPT.
+- Added latency middleware, p50/p95/p99 window, bounded-label Prometheus metrics, DB query timing, resource snapshot with `GET /api/v1/system/resources/`, redacted rotating JSON logs, engineering-only `/metrics` with a separate short-lived credential.
+- Fixed: F4 (token required on every path), F5 (WSGI forces product profile), boundary failure keeps error shape and headers.
+- Resolved during checks: pytest-django blocked the private SQLite test (unblocked for that test); mypy missing psutil stubs (module override; `types-psutil` not installed); 3 lint findings.
+- `scripts/check.ps1` 7/7 PASS: pytest 97 passed, backend coverage 97%. Evidence `reports/checks/20261126T123038Z`. Overhead: `docs/benchmarks/baseline.md`.
+- Not yet fed: job, queue, UI-action metrics (later tasks). Lab Prometheus/Grafana provisioning and dashboards NOT done (no lab server installed).

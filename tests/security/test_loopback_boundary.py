@@ -145,17 +145,42 @@ handler500 = "core.errors.server_error"
 
 
 @override_settings(ROOT_URLCONF=__name__)
-def test_drf_views_deny_even_outside_the_api_prefix(session: runtime.Session) -> None:
-    """TEST-SEC-01: the second layer does not depend on the URL prefix."""
+def test_every_path_requires_a_token_even_outside_the_api_prefix(session: runtime.Session) -> None:
+    """TEST-SEC-01: deny by default; no prefix is public."""
+    for url in ("/outside-api/", "//api/v1/health/", "/API/v1/health/", "/%2Fapi/v1/health/", "/", "/metrics"):
+        assert call(session, url=url, HTTP_AUTHORIZATION=None).status_code == 401, url
+    forged = call(session, url="/outside-api/", HTTP_AUTHORIZATION=None, **{"ioai.authenticated": True})
+    assert forged.status_code == 401
+
+
+def test_view_permission_is_an_independent_layer() -> None:
+    """TEST-SEC-01: DRF denies unless the guard marked the request."""
+    from django.test import RequestFactory
+
+    from core.security_middleware import AUTHENTICATED_KEY
+
     assert HasLaunchSession in DeniedByDefault().permission_classes
-    assert call(session, url="/outside-api/").status_code == 403
+    request = RequestFactory().get("/")
+    for value in (None, False, "True", 1):
+        request.META[AUTHENTICATED_KEY] = value
+        assert HasLaunchSession().has_permission(request, DeniedByDefault()) is False  # type: ignore[arg-type]
+    request.META[AUTHENTICATED_KEY] = True
+    assert HasLaunchSession().has_permission(request, DeniedByDefault()) is True  # type: ignore[arg-type]
 
 
-@override_settings(ROOT_URLCONF=__name__)
-def test_client_cannot_forge_authentication_flag(session: runtime.Session) -> None:
-    """TEST-SEC-01"""
-    response = call(session, url="/outside-api/", **{"ioai.authenticated": True})
-    assert response.status_code == 403
+def test_boundary_failure_is_closed_and_keeps_headers(session: runtime.Session) -> None:
+    """TEST-SEC-14"""
+    from django.test import RequestFactory
+
+    from core.security_middleware import LoopbackGuardMiddleware
+
+    def explode(_: Any) -> Any:
+        raise RuntimeError("private detail")
+
+    request = RequestFactory().get(URL, HTTP_HOST=session.authority, HTTP_AUTHORIZATION=f"Bearer {session.token}")
+    response = LoopbackGuardMiddleware(explode)(request)
+    assert response.status_code == 500 and b"private" not in response.content
+    assert "default-src 'none'" in response["Content-Security-Policy"]
 
 
 @override_settings(ROOT_URLCONF=__name__)

@@ -1,6 +1,7 @@
 """Settings shared by every profile. Secure by default."""
 
 import secrets
+import tempfile
 
 DEBUG = False
 # Per-process value: nothing persistent is signed with it.
@@ -9,7 +10,11 @@ ALLOWED_HOSTS: list[str] = ["127.0.0.1"]
 USE_X_FORWARDED_HOST = False
 
 INSTALLED_APPS: list[str] = ["rest_framework"]
-MIDDLEWARE: list[str] = ["core.security_middleware.LoopbackGuardMiddleware"]
+# Performance is outermost so that rejected requests are measured too.
+MIDDLEWARE: list[str] = [
+    "core.performance_middleware.PerformanceMiddleware",
+    "core.security_middleware.LoopbackGuardMiddleware",
+]
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"
 
@@ -26,6 +31,13 @@ REST_FRAMEWORK: dict[str, object] = {
     "EXCEPTION_HANDLER": "core.api_exceptions.api_exception_handler",
     "UNAUTHENTICATED_USER": None,
 }
+
+# Django's default logging is disabled; core.logging_config writes redacted local files (launcher).
+LOGGING_CONFIG = None
+
+# Volume measured by diagnostics; the launcher sets the real application data directory.
+IOAI_DATA_DIR = tempfile.gettempdir()
+IOAI_METRICS_EXPOSITION = False
 
 # Persistence arrives with job and recent-file state (P1-09).
 DATABASES: dict[str, dict[str, str]] = {}
