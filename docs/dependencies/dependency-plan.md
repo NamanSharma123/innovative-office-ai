@@ -42,7 +42,7 @@ The `django-stubs` 6.1.x line against Django 5.2 must be confirmed when mypy fir
 - Optional features (P2–P5), pin and review at their phase, never in the P1 install: pypdf, pypdfium2, Pillow; Tesseract + English/Hindi data, OpenCV; native TTS, whisper runtime, IndicTrans2, Argos; llama.cpp bindings, FAISS, models; vetted encryption library; signing tools. openpyxl and python-pptx become runtime in P2.
 
 ## Approvals
-A–D: approved and completed (A used the official python.org zip, side by side). Pending **E**: `packaging.lock` (PyInstaller) in a separate environment, for a compatibility probe now and P1-14.
+A–D: approved and completed (A used the official python.org zip, side by side). E approved and completed: `packaging.lock` in `.venv-packaging`; see `../benchmarks/packaging-probe.md`.
 
 ### Original requests
 | ID | Item | Needed by | Source |

@@ -34,7 +34,7 @@ Sources fetched 2026-11-26: `reports/python-support-20261126.log` (peps.python.o
 | LibreOffice 26.8.3 (bundled Python 3.13.18): headless, named pipe, write DOCX/XLSX/PPTX, reopen DOCX, clean exit | PASS | `uno-probe-20261126.log` |
 | Those files parsed by python-docx/openpyxl/python-pptx on 3.14.10 | PASS | `uno-parse-20261126.log` |
 | App-to-bridge IPC, visible editor windows | NOT RUN (P1-10) |  |
-| PyInstaller | NOT RUN: install not yet approved (needed by P1-14) |  |
+| PyInstaller 6.22.3 one-folder probe (approval E) | PASS on attempt 2; see `docs/benchmarks/packaging-probe.md` | `pyinstaller-*-20261126.log` |
 | Linux, macOS, clean machine, offline | NOT RUN |  |
 
 Bridge launch rule found by the probe: LibreOffice's `python.exe` needs its own `PYTHON*` variables, so `-I` fails. Remove inherited `PYTHON*` variables and use `-s -P -B`.
@@ -57,7 +57,7 @@ The Python zip replaces the proposed installer, which would have upgraded 3.14.0
 | pywebview Linux | Its metadata declares no GUI binding. GTK/WebKitGTK bindings must be supplied; compatibility of distro bindings with a bundled 3.14 is unverified and may require building them. Do not use a Qt backend that bundles a browser |
 | macOS | pyobjc resolves; native test and per-architecture signing NOT RUN |
 | `proxy-tools` | Source-only; `setup.py` reviewed (plain setuptools call, no custom commands); module source not reviewed; MIT declared, no license file in sdist. Build with pinned `build.lock`; ship the built wheel |
-| PyInstaller | 6.22.3 resolves; packaging and clean-machine run NOT RUN |
+| PyInstaller | Probe passes on the build machine; installer and clean-machine run NOT RUN |
 | Process restriction | OS-specific sandbox design pending (P1-02) with residual risks |
 | Native libraries | CPython, SQLite, lxml's libxml2/libxslt and .dll files are not covered by the OSV package check (V2-AUDIT native CVE review pending) |
 

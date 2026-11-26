@@ -9,6 +9,7 @@
 # dependencies and builds
 node_modules/
 .venv/
+.venv-*/
 venv/
 __pycache__/
 *.py[cod]

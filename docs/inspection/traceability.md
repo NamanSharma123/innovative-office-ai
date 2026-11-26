@@ -8,6 +8,7 @@ Refs: `docs/specs/INDEX.md`. Result: PASS, FAIL or NOT RUN. Owner "dev" = implem
 | R-003 | Supported Python and pinned, hashed dependencies | C-START, V2-AUDIT | P1-01 | TEST-DEP-01 | PASS | docs/dependencies/dependency-plan.md | dev |
 | R-004 | Windows runtime compatibility of the core stack | C-START | P1-01 | TEST-DEP-02 | PASS | docs/adr/0001-desktop-architecture.md | dev |
 | R-005 | Traceability matrix is well formed | V3-TEST | P1-03 | TEST-GOV-03 | PASS | tests/unit/test_traceability.py | dev |
+| R-006 | PyInstaller compatibility of the core stack on Windows (probe only) | C-PERF, V3-DB | P1-14 | TEST-DEP-03 | PASS | docs/benchmarks/packaging-probe.md | dev |
 | R-010 | Health and version endpoint under /api/v1 | C-ARCH | P1-04 | TEST-API-01 | PASS | tests/contract/test_api.py | dev |
 | R-011 | JSON errors {code,message,request_id} | C-ARCH | P1-04 | TEST-API-02 | PASS | tests/contract/test_api.py | dev |
 | R-012 | OpenAPI schema matches endpoints | C-ARCH, V3-TEST | P1-04 | TEST-API-03 | PASS | tests/contract/test_api.py | dev |
