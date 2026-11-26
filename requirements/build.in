@@ -1,0 +1,2 @@
+# Build backend for the one source-only package (proxy-tools); pass as --build-constraints
+setuptools

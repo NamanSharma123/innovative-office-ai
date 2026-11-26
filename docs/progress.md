@@ -1,6 +1,6 @@
 # Progress
-Phase: setup complete; Phase 1 NOT STARTED (on user hold).
-Next step: wait for user instruction, then P1-01.
+Phase: 1 (started 2026-11-26). Current: P1-01 BLOCKED on dependency approval.
+Next step: user decides approvals A–D in `docs/dependencies/dependency-plan.md`.
 
 ## 2026-11-26 — token-efficient development setup
 - SHA-256 of original `CLAUDE.md`, `docs/backup/CLAUDE.original.md`, `docs/specs/PRODUCT-CONTRACT.md` and kit copy: `4592dfacb415396b12cdd81bd53bc78cc75094c1d874072e13021e15af41f8ea`.
@@ -55,3 +55,11 @@ Next step: wait for user instruction, then P1-01.
 - Git initialized on `develop`; no commits, no remote. `.gitignore` extended; dry run lists no secret or report files by name (content secret scan NOT RUN).
 - `claude plugin validate .claude`: PASS. Contract hash unchanged.
 - Application tests, security scans, benchmarks, offline checks: NOT RUN.
+
+## 2026-11-26 — P1-01
+- Contract hash unchanged; it was read in full earlier in this session.
+- Baseline commit d532d2b (pattern secret scan `scripts/diagnostics/secret_scan.py`: 23 files, 0 findings; Gitleaks NOT RUN). Added `.gitattributes` to keep bytes/LF stable.
+- Done: Python comparison; Python 3.14.10 + Django 5.2.19 LTS selected; ADR 0001 updated; grouped hash locks in `requirements/`; inventory and plan in `docs/dependencies/`.
+- Results: 16/16 resolution combinations OK; OSV 133 pins none listed; npm audit 0. Evidence: `reports/` (local, ignored). A first matrix run failed due to a script error (`-o /dev/null` on Windows) and was rerun.
+- NOT RUN: runtime/import tests, UNO, npm signature check, native CVE review, application tests, benchmarks, offline checks.
+- No packages installed into any project or system environment. Serena and security-guidance remain disabled; security settings unchanged.

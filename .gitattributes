@@ -1,0 +1,4 @@
+# keep LF in repo and working copy; spec copies are byte-exact
+* text=auto eol=lf
+docs/specs/PRODUCT-CONTRACT.md -text
+docs/backup/* -text

@@ -1,0 +1,7 @@
+# Development only: lint, types, API schema generation
+-c runtime.lock
+drf-spectacular==0.30.0
+ruff==0.17.6
+mypy==2.4.1
+django-stubs
+djangorestframework-stubs

@@ -1,0 +1,4 @@
+# Security scans and SBOM (installed in a separate tool environment)
+bandit
+pip-audit
+cyclonedx-bom

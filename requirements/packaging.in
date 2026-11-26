@@ -1,0 +1,3 @@
+# Build only; needed for P1-14 clean-VM proof
+-c runtime.lock
+pyinstaller==6.22.3

@@ -1,0 +1,5 @@
+# proxy-tools (pywebview dependency) is source-only; declared metadata avoids building it during resolution.
+[[dependency-metadata]]
+name = "proxy-tools"
+version = "0.1.0"
+requires-dist = []
