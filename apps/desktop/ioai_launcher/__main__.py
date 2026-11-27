@@ -24,9 +24,11 @@ def main(argv: list[str] | None = None) -> int:
     import django
     from django.conf import settings
 
+    from core.logging_config import silence_unconfigured_logging
     from ioai_launcher.app_dirs import data_directory
     from ioai_launcher.server import LocalServer, StartupError
 
+    silence_unconfigured_logging()
     django.setup()
     server = LocalServer(options.data_dir or data_directory())
     try:

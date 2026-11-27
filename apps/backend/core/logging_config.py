@@ -100,8 +100,14 @@ def _log_uncaught_thread(args: threading.ExceptHookArgs) -> None:
         _log_uncaught(args.exc_type, args.exc_value, args.exc_traceback)
 
 
+def silence_unconfigured_logging() -> None:
+    """Review G2: without a handler, Python prints unredacted messages to stderr through `lastResort`."""
+    logging.lastResort = logging.NullHandler()
+
+
 def configure_logging(directory: Path, max_bytes: int = MAX_BYTES, file_count: int = FILE_COUNT) -> BoundedFileHandler:
     """Route every logger to bounded local files. Returns the handler so that the caller can close it."""
+    silence_unconfigured_logging()
     directory.mkdir(parents=True, exist_ok=True)
     handler = BoundedFileHandler(
         directory / LOG_FILE, maxBytes=max_bytes, backupCount=file_count - 1, encoding="utf-8", delay=True

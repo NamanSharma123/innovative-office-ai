@@ -36,6 +36,9 @@ WAITRESS_OPTIONS: dict[str, Any] = {
     "max_request_body_size": MAX_BODY_BYTES,
     # Above the body limit, so request bodies are never spooled to temporary files.
     "inbuf_overflow": 2 * MAX_BODY_BYTES,
+    # Above the largest response held in memory (the UI bundle cap), so responses are not spooled to the
+    # system temporary folder (review G4). Larger future outputs need the private folder from SR-21.
+    "outbuf_overflow": 17 * 1024 * 1024,
     "expose_tracebacks": False,
 }
 

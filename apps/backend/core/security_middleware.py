@@ -6,6 +6,8 @@ credentials to a forged request. If cookies are ever introduced, CSRF protection
 """
 
 import logging
+import threading
+import time
 from collections.abc import Callable
 
 from django.conf import settings
@@ -48,6 +50,42 @@ SECURITY_HEADERS = {
 }
 
 
+REJECTION_LOG_INTERVAL = 60.0
+
+
+class RejectionLog:
+    """Security events for refused requests (review G3), aggregated so that a flood cannot rotate away history.
+
+    At most one event per status and interval. `count` includes the refusals suppressed since the previous
+    event; refusals after the last event of a burst are only reported with the next one.
+    """
+
+    def __init__(self, interval: float = REJECTION_LOG_INTERVAL, clock: Callable[[], float] = time.monotonic) -> None:
+        self._interval = interval
+        self._clock = clock
+        self._lock = threading.Lock()
+        self._last: dict[int, float] = {}
+        self._pending: dict[int, int] = {}
+
+    def record(self, status: int, request_id: str) -> None:
+        with self._lock:
+            now = self._clock()
+            self._pending[status] = self._pending.get(status, 0) + 1
+            if status in self._last and now - self._last[status] < self._interval:
+                return
+            self._last[status] = now
+            count = self._pending.pop(status)
+        log_event(logger, "request_rejected", logging.WARNING, status=status, count=count, request_id=request_id)
+
+    def clear(self) -> None:
+        with self._lock:
+            self._last.clear()
+            self._pending.clear()
+
+
+REJECTIONS = RejectionLog()
+
+
 class LoopbackGuardMiddleware:
     def __init__(self, get_response: Callable[[HttpRequest], HttpResponse]) -> None:
         self.get_response = get_response
@@ -58,6 +96,8 @@ class LoopbackGuardMiddleware:
         request.META[AUTHENTICATED_KEY] = False
         try:
             rejection = self._rejection(request)
+            if rejection:
+                REJECTIONS.record(rejection, request_id)
             response = error_response(request, rejection) if rejection else self.get_response(request)
         except Exception:
             # Fail closed, and keep the error shape and security headers on this path too.

@@ -102,8 +102,10 @@ components:
           nullable: true
         children_rss_bytes:
           type: integer
+          nullable: true
         child_processes:
           type: integer
+          nullable: true
         cpu_utilization_ratio:
           type: number
           format: double

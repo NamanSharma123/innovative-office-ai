@@ -15,6 +15,22 @@ def _rss(process: psutil.Process) -> int | None:
         return None
 
 
+_cpu_primed = False
+
+
+def _cpu_ratio() -> float | None:
+    """Non-blocking utilisation since the previous call. The first call has no interval, so it reports None."""
+    global _cpu_primed
+    try:
+        value = psutil.cpu_percent(interval=None) / 100
+    except (psutil.Error, OSError):
+        return None
+    if not _cpu_primed:
+        _cpu_primed = True
+        return None
+    return float(value)
+
+
 def snapshot(data_directory: Path) -> dict[str, Any]:
     """Each process is counted once. Unavailable counters are reported as None, never as zero.
 
@@ -22,31 +38,34 @@ def snapshot(data_directory: Path) -> dict[str, Any]:
     """
     root = psutil.Process()
     try:
-        children = root.children(recursive=True)
+        children: list[psutil.Process] | None = root.children(recursive=True)
     except (psutil.Error, OSError):
-        children = []
+        children = None
     backend = _rss(root)
-    child_values = [value for value in (_rss(child) for child in children) if value is not None]
-    try:
-        # Non-blocking: utilisation since the previous call; the first value of a process is not meaningful.
-        cpu: float | None = psutil.cpu_percent(interval=None) / 100
-    except (psutil.Error, OSError):
-        cpu = None
+    child_rss: int | None = None
+    if children is not None:
+        values = [_rss(child) for child in children]
+        readable = [value for value in values if value is not None]
+        # A partial sum would look like a real total.
+        if len(readable) == len(values):
+            child_rss = sum(readable)
+    cpu = _cpu_ratio()
     try:
         disk: int | None = int(psutil.disk_usage(str(data_directory)).free)
     except (psutil.Error, OSError):
         disk = None
     if backend is not None:
         metrics.PROCESS_RSS.labels("backend").set(backend)
-    metrics.PROCESS_RSS.labels("children").set(sum(child_values))
+    if child_rss is not None:
+        metrics.PROCESS_RSS.labels("children").set(child_rss)
     if cpu is not None:
         metrics.CPU_RATIO.set(cpu)
     if disk is not None:
         metrics.DISK_FREE.set(disk)
     return {
         "backend_rss_bytes": backend,
-        "children_rss_bytes": sum(child_values),
-        "child_processes": len(children),
+        "children_rss_bytes": child_rss,
+        "child_processes": None if children is None else len(children),
         "cpu_utilization_ratio": cpu,
         "disk_free_bytes": disk,
     }

@@ -43,8 +43,8 @@ class LatencySerializer(serializers.Serializer[Any]):
 
 class SystemResourcesSerializer(serializers.Serializer[Any]):
     backend_rss_bytes = serializers.IntegerField(allow_null=True)
-    children_rss_bytes = serializers.IntegerField()
-    child_processes = serializers.IntegerField()
+    children_rss_bytes = serializers.IntegerField(allow_null=True)
+    child_processes = serializers.IntegerField(allow_null=True)
     cpu_utilization_ratio = serializers.FloatField(allow_null=True)
     disk_free_bytes = serializers.IntegerField(allow_null=True)
     dropped_log_records = serializers.IntegerField()
