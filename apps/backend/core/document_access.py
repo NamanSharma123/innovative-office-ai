@@ -74,8 +74,11 @@ def validate_document_path(raw: str) -> Path:
     if sys.platform == "win32" and _on_network_drive(raw[:2] + "\\"):
         raise AccessError("network_or_device_path")
     try:
-        if any(item.is_symlink() or item.is_junction() for item in (path, *path.parents)):
-            raise AccessError("link")
+        # From the drive root downward: examining "link\file" would already follow "link", possibly to a
+        # network share, so every folder must be shown to be real before anything beneath it is touched.
+        for item in (*reversed(path.parents), path):
+            if item.is_symlink() or item.is_junction():
+                raise AccessError("link")
         if not stat.S_ISREG(path.lstat().st_mode):
             raise AccessError("not_a_file")
         resolved = path.resolve(strict=True)

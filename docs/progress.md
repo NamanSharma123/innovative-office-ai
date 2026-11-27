@@ -1,6 +1,6 @@
 # Progress
-Phase: 1. DONE: P1-01 to P1-07, P1-09. P1-08: all tests pass except a real file-symlink test (NOT RUN). Threat model v0.4 awaits owner approval. Phase 1 gate: OPEN.
-Next step: BLOCKED. P1-10 depends on P1-08 (symlink test) and needs the sandbox decision before untrusted parsing.
+Phase: 1. DONE: P1-01 to P1-09 (P1-02: owner review open). Threat model v0.4 awaits owner approval. Phase 1 gate: OPEN.
+Next step: security review of P1-07 to P1-09 (running), then P1-10.
 
 ## 2026-11-26 — token-efficient development setup
 - SHA-256 of original `CLAUDE.md`, `docs/backup/CLAUDE.original.md`, `docs/specs/PRODUCT-CONTRACT.md` and kit copy: `4592dfacb415396b12cdd81bd53bc78cc75094c1d874072e13021e15af41f8ea`.
@@ -125,4 +125,11 @@ Next step: BLOCKED. P1-10 depends on P1-08 (symlink test) and needs the sandbox 
 - `scripts/check.ps1` run twice in a row, 7/7 PASS each: pytest 289 passed, 1 skipped (file symlink: NOT RUN), backend coverage 90.8%; Vitest 18 passed. Evidence `reports/checks/20261127T063821Z` and `20261127T064045Z`. Integration and contract tests also passed 15 consecutive runs.
 - NOT RUN: Linux/macOS, real disk-full, power-loss durability, soak, Locust, 4 GB machine, security review of P1-07 to P1-09.
 - Open: no OS sandbox (T-10); `core/private_dirs.py` line coverage 79% is below the 90% security-module target (untested Win32 error branches).
+
+## 2026-11-27 — P1-08 closed
+- Owner enabled Windows Developer Mode and reported `pytest tests/security/test_document_access.py -k symlinks -rs`: 1 passed, 25 deselected (3.30 s). Re-run by the agent: 1 passed, 25 deselected (0.81 s).
+- Hardening found while checking: the link walk examined the full path first, which follows intermediate links (possibly to a network share) before refusing. It now walks from the drive root downward.
+- Added `tests/security/test_symlink_escapes.py` with real links: disguised and relative targets, linked and chained paths, dangling link, link to a UNC share (not followed), file and folder swapped after a grant, picker API, private folders, UI bundle, profile cleanup and backup pruning.
+- `scripts/check.ps1` 7/7 PASS: pytest 297 passed, 0 skipped (includes `tests/native`: real window, navigation guards, authentication, file dialog, lifecycle, fail-closed, entry point); coverage 90.9%. Evidence `reports/checks/20261127T070425Z`. P1-08 DONE.
+- Desktop UI check: real window toured (7 screens; 1280x820 and 520x560; light and dark; backup, job completion, real service outage with automatic recovery) and the product entry point captured with its title bar. No horizontal overflow or unnamed controls. Evidence `reports/ui-review-20261127/` (local). Open: window shows the Python icon until packaging supplies the product icon (P1-14).
 

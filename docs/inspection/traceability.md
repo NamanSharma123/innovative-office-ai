@@ -38,7 +38,7 @@ Refs: `docs/specs/INDEX.md`. Result: PASS, FAIL or NOT RUN. Owner "dev" = implem
 | R-053 | Traversal, junction, UNC/device names, Unicode/Hindi paths, picker API | V2-SEC | P1-08 | TEST-NAT-05 | PASS | tests/security/test_document_access.py | dev |
 | R-054 | Real Windows file dialog: cancel and Hindi-path selection return no path | C-ARCH, V3-TEST | P1-08 | TEST-NAT-07 | PASS | tests/native/test_desktop_window.py | dev |
 | R-055 | Product entry point opens and closes cleanly; fails closed without guards | C-ARCH, V2-SEC | P1-08 | TEST-NAT-10 | PASS | tests/native/test_desktop_window.py | dev |
-| R-051 | SR-07 safe paths including a real file symlink (needs Developer Mode or elevation) | V2-SEC | P1-08 | TEST-NAT-02 | NOT RUN | | owner |
+| R-051 | SR-07 real file and folder symlink escapes refused (Windows, Developer Mode on) | V2-SEC | P1-08 | TEST-NAT-02 | PASS | tests/security/test_symlink_escapes.py | dev |
 | R-060 | SQLite WAL, migrations, locks, indexes, backup, recent-file state (store only) | V3-DB | P1-09 | TEST-DB-01 | PASS | tests/integration/test_storage.py | dev |
 | R-061 | Jobs: states, cancel, timeout, restart recovery, bounded workers (Windows processes) | C-ARCH, V3-DB | P1-09 | TEST-JOB-01 | PASS | tests/integration/test_jobs.py | dev |
 | R-063 | Job API: 202, idempotency, 429 backpressure over real HTTP | C-ARCH, V3-DB | P1-09 | TEST-JOB-02 | PASS | tests/contract/test_jobs_api.py | dev |
