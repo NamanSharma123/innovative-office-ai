@@ -315,10 +315,28 @@ def test_command_line_check_forces_product_profile_in_a_unicode_path(tmp_path: P
     assert (data / "logs" / LOG_FILE).is_file()
 
 
-def test_command_line_without_check_does_not_pretend_to_open_a_window(capsys: pytest.CaptureFixture[str]) -> None:
+def test_window_failures_are_shown_to_the_user_with_a_fixed_code(
+    tmp_path: Path, fake_ui: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """TEST-LAUNCH-07: the window itself is tested in tests/native."""
+    shown: list[str] = []
+    monkeypatch.setattr("ioai_launcher.__main__.show_error", shown.append)
+    monkeypatch.setattr("ioai_launcher.__main__.sys.platform", "win32")
+    monkeypatch.setattr("ioai_launcher.shell.run_desktop", lambda *_: (5, "webview_timeout"))
+    assert main(["--data-dir", str(tmp_path), "--ui-dir", str(fake_ui)]) == 5
+    assert shown == ["webview_timeout"]
+    monkeypatch.setattr("ioai_launcher.shell.run_desktop", lambda *_: (0, None))
+    assert main(["--data-dir", str(tmp_path), "--ui-dir", str(fake_ui)]) == 0
+    assert shown == ["webview_timeout"]
+
+
+def test_other_platforms_do_not_pretend_to_open_a_window(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
     """TEST-LAUNCH-07"""
+    monkeypatch.setattr("ioai_launcher.__main__.sys.platform", "linux")
     assert main([]) == 2
-    assert "not implemented" in capsys.readouterr().err
+    assert "only implemented for Windows" in capsys.readouterr().err
 
 
 def test_check_command_exit_codes(tmp_path: Path, fake_ui: Path, capsys: pytest.CaptureFixture[str]) -> None:

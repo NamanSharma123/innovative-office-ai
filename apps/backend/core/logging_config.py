@@ -120,7 +120,7 @@ def configure_logging(directory: Path, max_bytes: int = MAX_BYTES, file_count: i
             existing.close()
     root.addHandler(handler)
     root.setLevel(logging.INFO)
-    for name in ("django", "django.request", "django.security", "waitress"):
+    for name in ("django", "django.request", "django.security", "waitress", "pywebview"):
         child = logging.getLogger(name)
         child.handlers.clear()
         child.propagate = True

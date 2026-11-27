@@ -15,7 +15,8 @@ filterwarnings = ["error"]
 [tool.coverage.run]
 branch = true
 source = ["apps/backend", "apps/desktop"]
-omit = ["apps/backend/manage.py", "apps/backend/config/settings/development.py", "apps/backend/config/wsgi.py"]
+# shell.py runs only inside a real window, in a subprocess: tests/native covers it, line coverage does not.
+omit = ["apps/desktop/ioai_launcher/shell.py", "apps/backend/manage.py", "apps/backend/config/settings/development.py", "apps/backend/config/wsgi.py"]
 
 [tool.coverage.report]
 show_missing = true
@@ -44,7 +45,7 @@ plugins = ["mypy_django_plugin.main", "mypy_drf_plugin.main"]
 
 # types-psutil and types-waitress are not approved dependencies; behaviour is covered by tests.
 [[tool.mypy.overrides]]
-module = ["psutil", "waitress", "waitress.*"]
+module = ["psutil", "waitress", "waitress.*", "webview", "webview.*", "Microsoft.*"]
 ignore_missing_imports = true
 
 [tool.django-stubs]

@@ -4,6 +4,7 @@ from django.conf import settings
 from django.urls import URLPattern, URLResolver, path
 
 from core import ui_assets
+from core.document_views import DocumentPickView
 from core.views import HealthView, SystemResourcesView, metrics_exposition
 
 urlpatterns: list[URLPattern | URLResolver] = [
@@ -11,6 +12,7 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("", ui_assets.serve, name="ui-index"),
     path("assets/<str:name>", ui_assets.serve, name="ui-asset"),
     path("api/v1/health/", HealthView.as_view(), name="health"),
+    path("api/v1/documents/pick/", DocumentPickView.as_view(), name="documents-pick"),
     path("api/v1/system/resources/", SystemResourcesView.as_view(), name="system-resources"),
 ]
 

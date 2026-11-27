@@ -1,0 +1,64 @@
+"""The native file picker, reached through the authenticated API instead of a JavaScript bridge."""
+
+import logging
+import threading
+from collections.abc import Callable
+from typing import Any
+
+from rest_framework import serializers
+from rest_framework.generics import GenericAPIView
+from rest_framework.request import Request
+from rest_framework.response import Response
+
+from core.document_access import GRANTS, AccessError
+from core.errors import error_response
+from core.logging_config import log_event
+
+logger = logging.getLogger("ioai.documents")
+
+# Returns the chosen path, or None if the user cancelled.
+FilePicker = Callable[[], str | None]
+
+_picker: FilePicker | None = None
+_busy = threading.Lock()
+
+
+def set_file_picker(picker: FilePicker | None) -> None:
+    """Registered by the desktop shell only; without it the endpoint reports that it is unavailable."""
+    global _picker
+    _picker = picker
+
+
+class PickedDocumentSerializer(serializers.Serializer[Any]):
+    id = serializers.CharField()
+    name = serializers.CharField()
+
+
+class PickResultSerializer(serializers.Serializer[Any]):
+    selected = serializers.BooleanField()
+    document = PickedDocumentSerializer(allow_null=True)
+
+
+class DocumentPickView(GenericAPIView[Any]):
+    """Shows the operating system file picker. Takes no input: a client can never name a path."""
+
+    serializer_class = PickResultSerializer
+
+    def post(self, request: Request) -> Any:
+        picker = _picker
+        if picker is None:
+            return error_response(request._request, 503)
+        if not _busy.acquire(blocking=False):
+            return error_response(request._request, 429)
+        try:
+            chosen = picker()
+            if chosen is None:
+                return Response(self.get_serializer({"selected": False, "document": None}).data)
+            grant = GRANTS.grant(chosen)
+        except AccessError as error:
+            log_event(logger, "document_refused", logging.WARNING, error_code=error.code)
+            return error_response(request._request, 400)
+        finally:
+            _busy.release()
+        document = {"id": grant.document_id, "name": grant.name}
+        return Response(self.get_serializer({"selected": True, "document": document}).data)

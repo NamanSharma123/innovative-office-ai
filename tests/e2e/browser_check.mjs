@@ -1,7 +1,7 @@
 /**
  * Drives headless Edge over the DevTools protocol against the real local server. Developer tool only.
  * Input (stdin JSON, so the token never appears in a command line): {url, token, edge, profile, outDir, reloads}.
- * The token bridge is a TEST STAND-IN injected here; the real native bridge is P1-08.
+ * Request interception here is a TEST STAND-IN for the desktop shell's header injection (tests/native covers the real one).
  * Output: one JSON report on stdout. Network results cover this page only, not browser or OS processes.
  */
 import { spawn } from 'node:child_process';
@@ -41,7 +41,12 @@ const requests = [];
 const problems = [];
 socket.onmessage = ({ data }) => {
   const message = JSON.parse(data);
-  if (message.id) {
+  if (message.method === 'Fetch.requestPaused') {
+    const { requestId, request } = message.params;
+    const headers = Object.entries({ ...request.headers, Authorization: `Bearer ${token}` })
+      .map(([name, value]) => ({ name, value }));
+    void send('Fetch.continueRequest', { requestId, headers }).catch(() => {});
+  } else if (message.id) {
     const pending = waiting.get(message.id);
     waiting.delete(message.id);
     if (message.error) pending.reject(new Error(message.error.message));
@@ -116,19 +121,21 @@ try {
       }
     }).observe(document, { subtree: true, childList: true, characterData: true });` });
 
-  // 1. Without any bridge, the shell must stop before calling the API.
+  // 1. Without the shell's credential, the page is refused and stops asking.
   await send('Page.navigate', { url });
   await waitStatus('Not connected');
-  report.noBridge = {
+  await sleep(2500);
+  report.noSession = {
     alert: await text('[role=alert] p'),
     apiRequests: requests.filter((u) => u.includes('/api/')).length,
     csp: await evaluate('window.__csp'),
   };
   await screenshot('no-session.png');
+  // The refusal itself is logged by the browser as a 401 error; it is expected only here.
+  report.noSession.problems = problems.splice(0);
 
-  // 2. With the stand-in bridge.
-  await send('Page.addScriptToEvaluateOnNewDocument', { source:
-    `window.pywebview = { api: { get_session_token: () => Promise.resolve(${JSON.stringify(token)}) } };` });
+  // 2. With the stand-in credential.
+  await send('Fetch.enable', { patterns: [{ urlPattern: `${url}api/v1/*` }] });
   const loads = [];
   for (let index = 0; index <= reloads; index += 1) {
     await evaluate('window.__stale = true');

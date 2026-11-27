@@ -33,8 +33,12 @@ Refs: `docs/specs/INDEX.md`. Result: PASS, FAIL or NOT RUN. Owner "dev" = implem
 | R-041 | Client action timing with performance.now() (shown locally; office_ui_action_duration_seconds not fed) | V3-METRICS | P1-07 | TEST-UI-02 | PASS | tests/e2e/test_browser_dashboard.py | dev |
 | R-042 | Bundled local assets only; page makes no non-loopback request (not a process-level capture) | V2-OFFLINE | P1-07 | TEST-UI-03 | PASS | tests/security/test_ui_serving.py | dev |
 | R-043 | Keyboard, focus, screen reader and Hindi checks | V3-TEST | P1-07 | TEST-UI-04 | NOT RUN | | owner |
-| R-050 | SR-06 navigation lock and minimal bridge | V2-SEC | P1-08 | TEST-NAT-01 | NOT RUN | | dev |
-| R-051 | SR-07 picker grants and safe paths incl. Unicode/Hindi | V2-SEC | P1-08 | TEST-NAT-02 | NOT RUN | | dev |
+| R-050 | SR-06 navigation lock; no JavaScript bridge (real window, Windows) | V2-SEC | P1-08 | TEST-NAT-01 | PASS | tests/native/test_desktop_window.py | dev |
+| R-052 | SR-24 token only added natively; absent from page, logs and data files (real window) | V2-SEC, C-ARCH | P1-08 | TEST-NAT-03 | PASS | tests/native/test_desktop_window.py | dev |
+| R-053 | Traversal, junction, UNC/device names, Unicode/Hindi paths, picker API | V2-SEC | P1-08 | TEST-NAT-05 | PASS | tests/security/test_document_access.py | dev |
+| R-054 | Real Windows file dialog: cancel and Hindi-path selection return no path | C-ARCH, V3-TEST | P1-08 | TEST-NAT-07 | PASS | tests/native/test_desktop_window.py | dev |
+| R-055 | Product entry point opens and closes cleanly; fails closed without guards | C-ARCH, V2-SEC | P1-08 | TEST-NAT-10 | PASS | tests/native/test_desktop_window.py | dev |
+| R-051 | SR-07 safe paths including a real file symlink (needs Developer Mode or elevation) | V2-SEC | P1-08 | TEST-NAT-02 | NOT RUN | | owner |
 | R-060 | SQLite WAL, migrations, locks, recent files | V3-DB | P1-09 | TEST-DB-01 | NOT RUN | | dev |
 | R-061 | Jobs: states, 202, cancel, timeout, restart recovery, backpressure | C-ARCH, V3-DB | P1-09 | TEST-JOB-01 | NOT RUN | | dev |
 | R-062 | SR-09/10/11/19 bounds, restriction, no shell, cleanup | V2-SEC | P1-09 | TEST-SEC-09 | NOT RUN | | dev |
@@ -43,6 +47,7 @@ Refs: `docs/specs/INDEX.md`. Result: PASS, FAIL or NOT RUN. Owner "dev" = implem
 | R-072 | Originals untouched, atomic outputs | C-DOD, C-PHASES | P1-11 | TEST-ENG-02 | NOT RUN | | dev |
 | R-073 | One real DOCX generation, opens in real editor | C-START | P1-11 | TEST-ENG-03 | NOT RUN | | dev |
 | R-080 | Health benchmark, startup, RSS, overhead (>=200 requests, >=20 starts) | V3-BENCH, C-PERF | P1-12 | TEST-PERF-01 | NOT RUN | | dev |
+| R-081 | Warm desktop startup p95 <=3 s (source build: measured 6.1 s) | C-PERF | P1-12 | TEST-PERF-02 | FAIL | docs/benchmarks/baseline.md | dev |
 | R-090 | SAST, SCA, native CVE, secret scan, SBOM, local API scan | V2-AUDIT, V3-TEST | P1-13 | TEST-SUP-01 | NOT RUN | | dev |
 | R-100 | Offline clean-VM install and launch, zero external connections incl. children | V2-OFFLINE | P1-14 | TEST-OFF-01 | NOT RUN | | owner |
 | R-101 | Threat model reviewed | V2-SEC, V2-AUDIT | P1-02 | TEST-AUD-01 | NOT RUN | security/threat-model/threat-model.md | owner |

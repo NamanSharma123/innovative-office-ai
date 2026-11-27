@@ -36,5 +36,23 @@ Bundle (Vite 8.3.8): main JS 235.12 kB (74.51 kB gzip), CSS 12.40 kB (3.76 kB gz
 
 **Not** the product dashboard budget: no desktop window, no WebView2 host, no process or backend start, no cold start.
 
+## Desktop startup in the real window (2026-11-27, P1-08)
+`.venv\Scripts\python.exe benchmarks\startup\desktop_startup.py 20`: 20 launches after 1 discarded run, source build (not packaged), warm file cache, new WebView2 profile each launch (product behaviour), WebView2 158.0.4370.33, developer machine with uncontrolled load. Nearest-rank. Includes up to about 20 ms of harness polling. "Ready" is the dashboard showing "Local service ready".
+
+| Measure (ms) | min | p50 | p95 | max |
+|---|---|---|---|---|
+| New process to ready | 2634 | 3496 | **6076** | 7959 |
+| From `run_desktop` entry: server ready | 28 | 41 | 79 | 80 |
+| window shown | 823 | 1053 | 2237 | 2781 |
+| page loaded | 1574 | 1983 | 3355 | 4805 |
+| dashboard ready | 1691 | 2159 | 3567 | 5120 |
+
+| Memory at ready, 7 processes (MB) | min | p50 | p95 | max |
+|---|---|---|---|---|
+| Sum of resident sets (shared pages counted more than once) | 446 | 448 | 451 | 452 |
+| Sum of private (USS) memory (lower bound) | 169 | 170 | 171 | 171 |
+
+**Targets missed or unproven (C-PERF):** warm startup p95 <=3 s is **missed** (6.1 s; p50 also above 3 s). The 150-300 MB RSS target is **not met by the resident-set sum**; USS is below it but excludes shared memory. Unprofiled candidates: interpreter and import time before `run_desktop` (about 1.3 s at p50), WebView2 creation and the fresh profile. No optimisation or release claim yet (P1-12). Cold startup and 4 GB hardware NOT RUN. Raw output: `reports/desktop-startup-20261127.log`.
+
 ## NOT RUN
-Health p95 over HTTP, cold startup, warm and cold dashboard startup, process-tree RSS, Locust load and soak, OCR and document timings (P1-12 and later). Packaging probe timings are in `packaging-probe.md` and are not product startup.
+Health p95 over HTTP, cold startup, cold dashboard startup, Locust load and soak, OCR and document timings (P1-12 and later). Packaging probe timings are in `packaging-probe.md` and are not product startup.

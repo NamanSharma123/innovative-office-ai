@@ -3,8 +3,7 @@ import type { Connection } from '../lib/useConnection';
 const LABELS: Record<Connection['state'], string> = {
   connecting: 'Connecting to the local service',
   connected: 'Local service ready',
-  no_session: 'Not connected',
-  refused: 'Connection refused',
+  refused: 'Not connected',
   unreachable: 'Local service not responding',
 };
 
@@ -19,10 +18,8 @@ export function StatusBadge({ connection }: { connection: Connection }) {
 
 function explain(connection: Connection): string | null {
   switch (connection.state) {
-    case 'no_session':
-      return 'This screen has no secure session. Open Innovative Office AI from its desktop application.';
     case 'refused':
-      return `The local service did not accept this session. Close Innovative Office AI and open it again.${
+      return `This screen has no secure session. Open Innovative Office AI from its desktop application, or close it and open it again.${
         connection.requestId ? ` Reference: ${connection.requestId}` : ''
       }`;
     case 'unreachable':

@@ -1,4 +1,8 @@
-/** The only network access in the UI: same-origin, bearer-authenticated calls to the local API. */
+/**
+ * The only network access in the UI: same-origin calls to the local API. The UI holds no credential. The
+ * desktop shell adds it to these requests inside WebView2 (threat model SR-24), so a page opened any other
+ * way is refused by the server.
+ */
 import type { NetworkTiming } from './timing';
 
 export type ApiPath = `/api/v1/${string}`;
@@ -79,11 +83,10 @@ const SAFE_PATH = /^\/api\/v1\/(?:[a-z0-9-]+\/)+$/;
 
 export async function apiGet<T>(
   path: ApiPath,
-  token: string,
   guard: Guard<T>,
   { signal, timeoutMs = 5000 }: RequestOptions = {},
 ): Promise<Exchange<T>> {
-  // The credential must never be attached to anything but a fixed local API path.
+  // The shell attaches the credential to local API requests only; the UI also refuses anything else.
   if (!SAFE_PATH.test(path)) throw new ApiError('invalid_path', 'The request was not sent.');
   const controller = new AbortController();
   const cancel = () => controller.abort();
@@ -93,7 +96,7 @@ export async function apiGet<T>(
   const started = performance.now();
   try {
     const response = await fetch(path, {
-      headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+      headers: { Accept: 'application/json' },
       cache: 'no-store',
       credentials: 'omit',
       redirect: 'error',

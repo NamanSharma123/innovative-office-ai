@@ -4,6 +4,28 @@ info:
   version: 0.1.0
   description: Authenticated loopback API. Errors use the Error schema.
 paths:
+  /api/v1/documents/pick/:
+    post:
+      operationId: documents_pick_create
+      description: 'Shows the operating system file picker. Takes no input: a client
+        can never name a path.'
+      tags:
+      - documents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PickResult'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PickResult'
+          description: ''
   /api/v1/health/:
     get:
       operationId: health_retrieve
@@ -89,6 +111,28 @@ components:
       - p95_ms
       - p99_ms
       - route
+    PickResult:
+      type: object
+      properties:
+        selected:
+          type: boolean
+        document:
+          allOf:
+          - $ref: '#/components/schemas/PickedDocument'
+          nullable: true
+      required:
+      - document
+      - selected
+    PickedDocument:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+      required:
+      - id
+      - name
     StatusEnum:
       enum:
       - ok

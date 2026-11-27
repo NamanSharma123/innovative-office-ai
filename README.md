@@ -19,17 +19,22 @@ Pop-Location
 ```
 
 ## Run
-There is no application window yet. The backend start/stop self-check:
+Windows only. Build the UI first, then open the window from the repository root:
 ```powershell
+Push-Location apps\frontend; npm run build; Pop-Location
 $env:PYTHONPATH = "apps\backend;apps\desktop"
+.venv\Scripts\python.exe -m ioai_launcher
+```
+Headless start/stop self-check:
+```powershell
 .venv\Scripts\python.exe -m ioai_launcher --check --data-dir "$env:TEMP\ioai-check"
 ```
-
+The dashboard shows which features are not available. `--ui-dir` selects another compiled UI folder.
 ## Checks
 ```powershell
 .\scripts\check.ps1
 ```
-Runs Ruff, mypy, ESLint, Vitest, the frontend build (with `tsc`), pytest with coverage and a pattern-based secret scan. Evidence goes to `reports\checks\<UTC>\`. This is not the security gate: SAST, SCA, Gitleaks, SBOM and API scanning are P1-13.
+The native and browser tests open the real window briefly, operate its file dialog and use headless Edge; do not type while they run. Runs Ruff, mypy, ESLint, Vitest, the frontend build (with `tsc`), pytest with coverage and a pattern-based secret scan. Evidence goes to `reports\checks\<UTC>\`. This is not the security gate: SAST, SCA, Gitleaks, SBOM and API scanning are P1-13.
 
 After changing the API, regenerate the schema from `apps\backend` with `DJANGO_SETTINGS_MODULE=config.settings.schema`:
 `..\..\.venv\Scripts\python.exe manage.py spectacular --validate --fail-on-warn --file ..\..\docs\api\openapi.yaml`

@@ -1,0 +1,137 @@
+"""Access grants for documents the user picked (SR-07, TB3).
+
+Paths enter only from the operating system's picker. The UI receives an opaque ID and the file name,
+never a path, and every later use validates the path again and checks it is still the same file.
+"""
+
+import re
+import secrets
+import stat
+import sys
+import threading
+from collections import OrderedDict
+from dataclasses import dataclass
+from pathlib import Path
+
+ALLOWED_SUFFIXES = (".docx", ".xlsx", ".pptx", ".odt", ".ods", ".odp", ".pdf")
+MAX_GRANTS = 256
+MAX_PATH_CHARS = 32_000
+_DRIVE_PATH = re.compile(r"[A-Za-z]:[\\/]")
+_RESERVED = frozenset(
+    {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"}
+    | {f"{prefix}{digit}" for prefix in ("COM", "LPT") for digit in "0123456789¹²³"}
+)
+_DRIVE_REMOTE = 4
+
+
+class AccessError(Exception):
+    """Carries only a fixed code; never a path."""
+
+    def __init__(self, code: str) -> None:
+        super().__init__(code)
+        self.code = code
+
+
+def _on_network_drive(drive_root: str) -> bool:
+    if sys.platform != "win32":
+        return False
+    import ctypes
+
+    return int(ctypes.windll.kernel32.GetDriveTypeW(drive_root)) == _DRIVE_REMOTE
+
+
+def _check_text(raw: str) -> None:
+    if not raw or len(raw) > MAX_PATH_CHARS or any(ord(char) < 32 for char in raw):
+        raise AccessError("invalid_path")
+    if raw.startswith(("\\\\", "//")):
+        # UNC shares and the \\?\ and \\.\ device namespaces.
+        raise AccessError("network_or_device_path")
+    if sys.platform == "win32":
+        if not _DRIVE_PATH.match(raw):
+            raise AccessError("not_absolute")
+        parts = re.split(r"[\\/]", raw[3:])
+    else:
+        if not raw.startswith("/"):
+            raise AccessError("not_absolute")
+        parts = raw[1:].split("/")
+    for part in parts:
+        if part in ("", ".", ".."):
+            raise AccessError("traversal")
+        if sys.platform == "win32":
+            if any(char in part for char in ':*?"<>|'):
+                # Includes NTFS alternate data streams.
+                raise AccessError("invalid_name")
+            if part.endswith((".", " ")) or part.split(".", 1)[0].rstrip().upper() in _RESERVED:
+                raise AccessError("invalid_name")
+
+
+def validate_document_path(raw: str) -> Path:
+    """Returns the path of an existing regular document file on a local drive, reached without links."""
+    _check_text(raw)
+    path = Path(raw)
+    if path.suffix.lower() not in ALLOWED_SUFFIXES:
+        raise AccessError("unsupported_type")
+    if sys.platform == "win32" and _on_network_drive(raw[:2] + "\\"):
+        raise AccessError("network_or_device_path")
+    try:
+        if any(item.is_symlink() or item.is_junction() for item in (path, *path.parents)):
+            raise AccessError("link")
+        if not stat.S_ISREG(path.lstat().st_mode):
+            raise AccessError("not_a_file")
+        resolved = path.resolve(strict=True)
+    except FileNotFoundError as error:
+        raise AccessError("not_found") from error
+    except (OSError, ValueError) as error:
+        raise AccessError("unreadable") from error
+    if str(resolved).startswith("\\\\"):
+        raise AccessError("network_or_device_path")
+    return resolved
+
+
+@dataclass(frozen=True)
+class Grant:
+    document_id: str
+    name: str
+
+
+class GrantStore:
+    """In memory only: grants end with the session. The oldest grant is dropped when full."""
+
+    def __init__(self, capacity: int = MAX_GRANTS) -> None:
+        self._capacity = capacity
+        self._lock = threading.Lock()
+        self._grants: OrderedDict[str, tuple[Path, tuple[int, int]]] = OrderedDict()
+
+    def grant(self, raw_path: str) -> Grant:
+        path = validate_document_path(raw_path)
+        info = path.stat()
+        document_id = secrets.token_urlsafe(24)
+        with self._lock:
+            while len(self._grants) >= self._capacity:
+                self._grants.popitem(last=False)
+            self._grants[document_id] = (path, (info.st_dev, info.st_ino))
+        return Grant(document_id, path.name)
+
+    def resolve(self, document_id: str) -> Path:
+        """Check again at use time: the file may have been replaced or turned into a link since the grant.
+
+        A race remains between this check and the caller opening the file; callers that parse content
+        must open it once and work from that handle or a private copy.
+        """
+        with self._lock:
+            entry = self._grants.get(document_id)
+        if entry is None:
+            raise AccessError("unknown_document")
+        path, identity = entry
+        current = validate_document_path(str(path))
+        info = current.stat()
+        if (info.st_dev, info.st_ino) != identity:
+            raise AccessError("file_changed")
+        return current
+
+    def clear(self) -> None:
+        with self._lock:
+            self._grants.clear()
+
+
+GRANTS = GrantStore()

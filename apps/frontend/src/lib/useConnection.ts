@@ -2,13 +2,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { ApiError, apiGet, isHealth, type Health } from './api';
-import type { TokenSource } from './session';
 import { startAction, type PendingAction } from './timing';
 
 export type Connection =
   | { state: 'connecting' }
-  | { state: 'connected'; health: Health; token: string }
-  | { state: 'no_session' }
+  | { state: 'connected'; health: Health }
   | { state: 'refused'; requestId: string | null }
   | { state: 'unreachable'; code: string };
 
@@ -19,7 +17,7 @@ export function retryDelay(failures: number): number {
   return RETRY_DELAYS_MS[Math.min(Math.max(failures, 1), RETRY_DELAYS_MS.length) - 1] ?? 30_000;
 }
 
-export function useConnection(tokenSource: TokenSource): { connection: Connection; retry: () => void } {
+export function useConnection(): { connection: Connection; retry: () => void } {
   const [connection, setConnection] = useState<Connection>({ state: 'connecting' });
   const [attempt, setAttempt] = useState(0);
   const manualStart = useRef<number | null>(null);
@@ -41,18 +39,11 @@ export function useConnection(tokenSource: TokenSource): { connection: Connectio
       else if (manualStart.current !== null) measured = startAction('service_check', manualStart.current);
       manualStart.current = null;
 
-      const token = await tokenSource();
-      if (controller.signal.aborted) return;
-      if (token === null) {
-        // No bridge means no credential: stop instead of polling. "Try again" asks once more.
-        setConnection({ state: 'no_session' });
-        return;
-      }
       try {
-        const { data, network } = await apiGet('/api/v1/health/', token, isHealth, { signal: controller.signal });
+        const { data, network } = await apiGet('/api/v1/health/', isHealth, { signal: controller.signal });
         failures = 0;
         startupMeasured.current = true;
-        setConnection({ state: 'connected', health: data, token });
+        setConnection({ state: 'connected', health: data });
         measured?.rendered('ok', network);
         timer = setTimeout(check, HEALTHY_INTERVAL_MS);
       } catch (error) {
@@ -63,6 +54,7 @@ export function useConnection(tokenSource: TokenSource): { connection: Connectio
           refused ? { state: 'refused', requestId: failure.requestId } : { state: 'unreachable', code: failure.code },
         );
         measured?.rendered('error', failure.network);
+        // A refused page has no desktop session: stop instead of polling.
         if (!refused) {
           failures += 1;
           timer = setTimeout(check, retryDelay(failures));
@@ -75,7 +67,7 @@ export function useConnection(tokenSource: TokenSource): { connection: Connectio
       controller.abort();
       clearTimeout(timer);
     };
-  }, [tokenSource, attempt]);
+  }, [attempt]);
 
   const retry = useCallback(() => {
     manualStart.current = performance.now();

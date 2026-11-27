@@ -1,6 +1,6 @@
 # Progress
-Phase: 1. DONE: P1-01 to P1-07 (threat model v0.2 awaits owner approval). Phase 1 gate: OPEN.
-Next step: P1-08 (desktop window). P1-09 is also eligible.
+Phase: 1. DONE: P1-01 to P1-07. P1-08: all tests pass except a real file-symlink test (NOT RUN). Threat model v0.3 awaits owner approval. Phase 1 gate: OPEN.
+Next step: P1-09 (eligible: depends on P1-04). P1-10 waits for P1-08 to close.
 
 ## 2026-11-26 — token-efficient development setup
 - SHA-256 of original `CLAUDE.md`, `docs/backup/CLAUDE.original.md`, `docs/specs/PRODUCT-CONTRACT.md` and kit copy: `4592dfacb415396b12cdd81bd53bc78cc75094c1d874072e13021e15af41f8ea`.
@@ -109,4 +109,12 @@ Next step: P1-08 (desktop window). P1-09 is also eligible.
 - Screenshots of home and settings (1280 light/dark, 480 dark) viewed by the agent.
 - NOT RUN: screen reader, Hindi text rendering (UI is English only), manual keyboard review, WebView2 host, 4 GB machine. The UI-serving change has had no security review.
 - Not done: real missing-engine detection (P1-10, R-044); theme is not saved (needs P1-09); UI timings are not sent to the server metric.
+
+## 2026-11-27 — P1-08
+- `ioai_launcher/shell.py`, `webview_policy.py`, `profile_dirs.py`; `core/document_access.py`, `core/document_views.py` (`POST /api/v1/documents/pick/`). `python -m ioai_launcher` now opens the window (Windows). No UI button for the picker until opening works (P1-10).
+- Design change (ADR 0001 amendment, threat model v0.3, awaiting approval): no pywebview bridge; the token is added natively and never reaches JavaScript. `lib/session.ts` removed.
+- Resolved during checks: first real run showed "Not connected" because the .NET enum conversion raised `TypeError` (failed closed, 401); fixed. A guard failure would have left a window for 30 s; now closed at once. Secret scan flagged two fake user-info URLs in a navigation test; strings are now built from parts. Lint findings fixed.
+- `scripts/check.ps1` 7/7 PASS: pytest 245 passed, 1 skipped (file symlink: NOT RUN), backend coverage 93.7% (`shell.py` excluded: covered only by `tests/native`); Vitest 14 passed. Evidence `reports/checks/20261127T054411Z` (`native/` report and screenshots). `check.ps1` now opens the real window briefly and operates its file dialog.
+- Desktop startup (20 launches): process to ready p50 3.5 s, p95 6.1 s (target 3 s: MISSED); RSS sum 448 MB, USS 170 MB. See `docs/benchmarks/baseline.md`.
+- NOT RUN: file symlink, frame/permission/download blocks, drag-and-drop, sleep/resume, missing-WebView2 machine, packaged build, standard-user account, network capture, screen reader. No security review of P1-07/P1-08 code.
 

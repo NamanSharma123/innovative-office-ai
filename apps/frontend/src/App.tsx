@@ -4,7 +4,6 @@ import { ConnectionAlert, StatusBadge } from './components/ConnectionStatus';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { BrandMark, Icon } from './components/icons';
 import { ROUTES, useRoute, type RouteId } from './lib/router';
-import { createBridgeTokenSource, type TokenSource } from './lib/session';
 import { useConnection, type Connection } from './lib/useConnection';
 import Home from './pages/Home';
 
@@ -18,8 +17,6 @@ const PAGES = {
 };
 const Settings = lazy(() => import('./pages/Settings'));
 
-const bridgeTokenSource = createBridgeTokenSource();
-
 function CurrentPage({ route, connection }: { route: RouteId; connection: Connection }) {
   if (route === 'home') return <Home />;
   if (route === 'settings') return <Settings connection={connection} />;
@@ -27,9 +24,9 @@ function CurrentPage({ route, connection }: { route: RouteId; connection: Connec
   return <Selected />;
 }
 
-export function App({ tokenSource = bridgeTokenSource }: { tokenSource?: TokenSource }) {
+export function App() {
   const route = useRoute();
-  const { connection, retry } = useConnection(tokenSource);
+  const { connection, retry } = useConnection();
   return (
     <div className="app-shell">
       {/* A button: a hash link would collide with the hash routes. */}

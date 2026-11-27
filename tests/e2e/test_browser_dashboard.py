@@ -1,7 +1,7 @@
 """The built dashboard in a real Chromium engine, served by the real local server.
 
-Uses headless Edge as a stand-in for WebView2 and an injected stand-in for the token bridge: it does not
-test the desktop window or the native bridge (P1-08). Skips are NOT RUN, never passes.
+Uses headless Edge as a stand-in for WebView2, and request interception as a stand-in for the desktop
+shell's credential injection: tests/native covers the real window. Skips are NOT RUN, never passes.
 """
 
 import json
@@ -70,15 +70,16 @@ def report(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
     return data
 
 
-def test_without_a_bridge_no_api_call_is_made(report: dict[str, Any]) -> None:
+def test_without_a_credential_the_page_is_refused_and_stops(report: dict[str, Any]) -> None:
     """TEST-UI-01"""
-    assert "no secure session" in report["noBridge"]["alert"]
-    assert report["noBridge"]["apiRequests"] == 0
+    assert "no secure session" in report["noSession"]["alert"]
+    assert report["noSession"]["apiRequests"] == 1
+    assert all("401" in problem for problem in report["noSession"]["problems"])
 
 
 def test_policy_allows_the_build_and_nothing_remote_is_requested(report: dict[str, Any]) -> None:
     """TEST-UI-03: page requests only; browser and OS processes are not captured (TEST-OFF-01)."""
-    assert report["csp"] == [] and report["noBridge"]["csp"] == []
+    assert report["csp"] == [] and report["noSession"]["csp"] == []
     assert report["foreignRequests"] == []
     assert report["problems"] == []
 

@@ -63,3 +63,11 @@ The Python zip replaces the proposed installer, which would have upgraded 3.14.0
 
 ## Consequences
 A launcher is not an embedded editor. Native builds and signing need each target OS.
+
+## Amendment 2026-11-27 (P1-08): native credential injection, no JavaScript bridge
+**Proposed with threat model v0.3; awaiting owner approval.**
+- pywebview's `js_api`/`expose` are not used. In 6.2.1 `js_bridge_call` resolves arbitrary dotted names (including `__` names), returns tracebacks to JavaScript, and its stubs need `new Function`, which the CSP forbids.
+- The launch token is added by a WebView2 `WebResourceRequested` handler; web messages and host objects are off; native features are authenticated API calls.
+- Cost: three `EdgeChrome` methods are replaced, so pywebview is pinned at 6.2.1, the version is checked at launch, and any upgrade needs `tests/native` to pass.
+- A new WebView2 profile per launch is stored under the application data folder and deleted on exit or at the next launch. Startup cost of this choice is not yet isolated (P1-12).
+

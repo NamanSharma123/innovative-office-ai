@@ -20,16 +20,15 @@ type Diagnostics =
   | { state: 'ready'; data: Resources; timings: readonly ActionTiming[] }
   | { state: 'error'; message: string; requestId: string | null };
 
-function useDiagnostics(token: string | null) {
+function useDiagnostics() {
   const [result, setResult] = useState<Diagnostics>({ state: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const startedAt = useRef<number | undefined>(undefined);
 
   useEffect(() => {
-    if (token === null) return;
     const controller = new AbortController();
     const action = startAction('load_diagnostics', startedAt.current);
-    apiGet('/api/v1/system/resources/', token, isResources, { signal: controller.signal }).then(
+    apiGet('/api/v1/system/resources/', isResources, { signal: controller.signal }).then(
       ({ data, network }) => {
         if (controller.signal.aborted) return;
         setResult({ state: 'ready', data, timings: recorded() });
@@ -43,7 +42,7 @@ function useDiagnostics(token: string | null) {
       },
     );
     return () => controller.abort();
-  }, [token, attempt]);
+  }, [attempt]);
 
   const refresh = useCallback(() => {
     startedAt.current = performance.now();
@@ -66,8 +65,8 @@ function Facts({ items }: { items: [string, string][] }) {
   );
 }
 
-function DiagnosticsPanel({ token }: { token: string }) {
-  const { result, refresh } = useDiagnostics(token);
+function DiagnosticsPanel() {
+  const { result, refresh } = useDiagnostics();
   return (
     <div className="space-y-4">
       <button type="button" className="button" onClick={refresh} disabled={result.state === 'loading'}>
@@ -152,7 +151,7 @@ export default function Settings({ connection }: { connection: Connection }) {
       </Section>
       <Section title="Diagnostics">
         {connection.state === 'connected' ? (
-          <DiagnosticsPanel token={connection.token} />
+          <DiagnosticsPanel />
         ) : (
           <p className="text-muted">Diagnostics need a connection to the local service.</p>
         )}
