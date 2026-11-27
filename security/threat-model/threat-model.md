@@ -1,4 +1,4 @@
-# Threat model — Phase 1 (v0.3, 2026-11-27)
+# Threat model — Phase 1 (v0.4, 2026-11-27)
 Status: **AWAITING OWNER APPROVAL** (see the approval section at the end). Author draft plus two static reviews by an internal AI agent (`reviews/`). **Independent review pending** (V2-AUDIT). This is not a VAPT.
 
 ## Scope and assets
@@ -23,7 +23,7 @@ The launcher creates a token of at least 256 bits per launch. The server runs in
 
 **No JavaScript bridge.** pywebview 6.2.1's bridge resolves any dotted attribute name posted by a page, returns Python tracebacks to it and uses `new Function` (source reading). Web messages and host objects are disabled, its message and new-window handlers are replaced, and nothing is exposed to the page. Native actions are authenticated API calls (the file picker takes no input). These hooks depend on library internals: the version is pinned and checked, and a window whose guards did not install is closed.
 
-The static shell is the only unauthenticated content and holds no secret or user data. It is read into memory at startup from a launcher-chosen folder; only GET/HEAD on those exact paths skip the bearer check (Host, method, Origin and size checks still apply). Any local process can therefore read the shell. UI serving and the desktop window were added after both reviews: **not yet reviewed by the review agent or independently.**
+The static shell is the only unauthenticated content and holds no secret or user data. It is read into memory at startup from a launcher-chosen folder; only GET/HEAD on those exact paths skip the bearer check (Host, method, Origin and size checks still apply). Any local process can therefore read the shell. UI serving, the desktop window and the job service were added after both reviews: **not yet reviewed by the review agent or independently.**
 
 ## Threats and requirements
 Status values: PLANNED, IMPLEMENTED (with passing test in traceability).
@@ -38,19 +38,19 @@ Status values: PLANNED, IMPLEMENTED (with passing test in traceability).
 | T-06 | TB1/3 | Navigation to remote page that then uses the bridge | SR-06 only the app document may be navigated to; block frames, new windows, permissions, external schemes, downloads; no bridge | P1-08 | IMPLEMENTED (Windows). Navigation and new-window blocks observed in the real window; frame, permission and download blocks not exercised |
 | T-07 | TB3 | UI asks bridge or API for arbitrary files | SR-07 picker grants; opaque IDs; canonical path, traversal/symlink/junction/UNC/device-name/network-drive rejection; re-check at use | P1-08 | IMPLEMENTED (Windows); real file-symlink test NOT RUN. A check-to-open race remains: parsers must open once (P1-10) |
 | T-08 | TB5 | Macro, external link or embedded object executes or fetches | SR-08 macros off, no remote link updates, dedicated hardened engine profile | P1-10 | PLANNED |
-| T-09 | TB5 | Zip bomb, huge page count, malformed file exhausts or crashes | SR-09 size/expansion/entry/time/memory bounds before and during parsing; parsing outside the UI process | P1-09, P1-10 | PLANNED |
-| T-10 | TB4 | Parser or engine exploit gains user's rights | SR-10 restricted native processes (OS-specific design) with residual risk documented; process separation alone is not a sandbox | P1-09, P1-10 | PLANNED |
-| T-11 | TB4/6 | Shell or argument injection through file names | SR-11 argument lists, no shell; validate names | P1-09, P1-10 | PLANNED |
+| T-09 | TB5 | Zip bomb, huge page count, malformed file exhausts or crashes | SR-09 size/expansion/entry/time/memory bounds before and during parsing; parsing outside the UI process | P1-09, P1-10 | PARTIAL: process jobs have time, memory, process-count and protocol-size limits (Windows). Document size/expansion/page bounds P1-10 |
+| T-10 | TB4 | Parser or engine exploit gains user's rights | SR-10 restricted native processes (OS-specific design) with residual risk documented; process separation alone is not a sandbox | P1-09, P1-10 | **OPEN**: resource limits only; no privilege, file or network restriction (see Sandbox evaluation) |
+| T-11 | TB4/6 | Shell or argument injection through file names | SR-11 argument lists, no shell; validate names | P1-09, P1-10 | PARTIAL: workers use argument lists, restricted options, registry-only targets and a clean environment; engine invocation P1-10 |
 | T-12 | TB7 | Local process connects to the UNO pipe and controls soffice | SR-12 random per-session pipe, shortest lifetime, no TCP listener; test other-user access; document same-user risk | P1-10 | PLANNED |
 | T-13 | TB6 | Inherited PYTHON* variables or planted module hijack the bridge | SR-13 clear PYTHON*, `-s -P -B`, absolute verified interpreter path, install-directory script; not writable by standard users | P1-10 | PLANNED |
 | T-14 | TB8 | Tokens, paths or document text leak into logs, metrics or errors | SR-14 redaction, bounded labels and logs, generic errors, DEBUG off, no unconfigured stderr fallback, value-free aggregated rejection events | P1-04, P1-05 | IMPLEMENTED (errors and logs; review G2, G3 fixed) |
-| T-15 | TB8 | Disk full, corrupt or locked database, partial output overwrites original | SR-15 atomic outputs, originals untouched, WAL, bounded retry, safe failure | P1-09, P1-11 | PLANNED |
+| T-15 | TB8 | Disk full, corrupt or locked database, partial output overwrites original | SR-15 atomic outputs, originals untouched, WAL, bounded retry, safe failure | P1-09, P1-11 | PARTIAL: atomic helper, WAL, lock retry, damaged/newer database refused untouched. Real disk-full and document outputs P1-11 |
 | T-16 | all | Product or child process (engine, WebView2) makes external connections | SR-16 disable engine/webview online features; capture DNS/TCP/UDP incl. children on clean VM; document OS-owned traffic | P1-10, P1-14 | PLANNED |
 | T-17 | TB9 | Tampered installer, update, model or downgrade | SR-17 signatures and hashes verified before import, anti-downgrade, offline keys | P5, P6 | PLANNED |
 | T-18 | TB10 | Malicious or vulnerable dependency, secret in repo | SR-18 hash-pinned locks, advisory and secret scans, SBOM, reviewed changes, no keys in source | P1-03, P1-13 | PLANNED |
-| T-19 | TB8 | Orphan processes or temp files keep document data | SR-19 supervised process tree, cleanup on exit and crash recovery | P1-06, P1-09 | PARTIAL: Windows worker job object and server shutdown tested; engine processes and temp files P1-09/10 |
-| T-20 | TB2 | Request flooding or large bodies stall the UI | SR-20 body, header, thread and connection limits; job backpressure with 429/503 | P1-04, P1-09 | PARTIAL: server and application limits tested. Excess connections wait in the backlog; no 429 exists yet (P1-09). Slow-client stall is open (R-A) |
-| T-21 | TB4/8 | Redirected or shared TEMP exposes documents; Windows ignores tempfile modes | SR-21 app-owned folder with owner-only non-inherited ACL, verified at startup | P1-09 | PLANNED |
+| T-19 | TB8 | Orphan processes or temp files keep document data | SR-19 supervised process tree, cleanup on exit and crash recovery | P1-06, P1-09 | PARTIAL: whole worker tree ends on cancel, timeout, shutdown and supervisor death; work folders removed at once or at next start (Windows). Engine processes P1-10 |
+| T-20 | TB2 | Request flooding or large bodies stall the UI | SR-20 body, header, thread and connection limits; job backpressure with 429/503 | P1-04, P1-09 | PARTIAL: server and application limits tested; job queue capped at 32 with 429 and Retry-After. Excess connections wait in the backlog. Slow-client stall is open (R-A) |
+| T-21 | TB4/8 | Redirected or shared TEMP exposes documents; Windows ignores tempfile modes | SR-21 app-owned folders with protected ACL (current user and SYSTEM), verified at startup | P1-09 | IMPLEMENTED (Windows): db, tmp, backups, logs, webview; checked with icacls. POSIX modes untested natively. The chosen data folder itself is not changed |
 | T-22 | TB2 | Another process binds the same port and captures the token | SR-22 exclusive-use listening socket created by the launcher (other OSes: verify) | P1-06 | IMPLEMENTED (Windows) |
 | T-23 | TB2 | Inherited variables select a debug settings profile | SR-23 product entry points force the profile and refuse DEBUG; dev profiles not packaged | P1-06 | IMPLEMENTED (entry points); packaging check P1-14 |
 | T-24 | TB3 | Bridge gives the token to any loaded page, or a reload loses it | SR-24 credential added natively only for the app's own API fetches; never in JavaScript; reload keeps working | P1-08 | IMPLEMENTED (Windows) |
@@ -61,14 +61,21 @@ Later phases (add rows then): AI/RAG prompt injection (document text is data; no
 | ID | Severity | Open item | Due |
 |---|---|---|---|
 | F8 | Medium | UNO pipe, orphaned `soffice.bin`, link updates | P1-10 |
-| F9 | Medium | Private temporary folder with owner-only ACL | P1-09 |
 | G1 | Low | Slow-client connection exhaustion | accept (R-A) or revisit |
-| G6 | Info | Process-lifecycle edge cases | P1-09 |
+| G6 | Info | Fixed in P1-09 (suspended start closes the assignment window; tree exit confirmed; spawn error not masked; options allow-listed; no restart after unclean stop). Not re-reviewed | confirm at review |
 
 Engineering `/metrics`: only the guard logic is tested. No runtime code issues a scrape credential, so a working lab scrape does not exist and is not claimed. When built, the credential must not appear in a URL or on a command line; a Prometheus `credentials_file` is acceptable only in the documented lab profile.
 
 ## Resolved in P1-08 (developer verification only)
 F3: no token transfer to JavaScript (tests TEST-NAT-01, TEST-NAT-03). F11: the application works under the CSP in the real window; pywebview's own bridge is not used.
+
+## Sandbox evaluation (T-10, P1-09; paper evaluation, nothing prototyped)
+| Windows option | Limits | Gap or cost |
+|---|---|---|
+| Job object (implemented) | memory, process count, lifetime | no file, registry, network or privilege restriction |
+| Restricted or low-integrity token | writes to most user locations | reads of user files and network access remain; engine compatibility unknown |
+| AppContainer / LPAC | files, registry and network by capability | strongest candidate; needs per-job file grants and a compatibility trial with Python and LibreOffice |
+Recommendation: trial AppContainer with a headless LibreOffice conversion in P1-10, **before** any untrusted document is parsed automatically. Until a restriction exists, a parser exploit runs with the user's rights. No P1-09 job parses untrusted input.
 
 ## Known residual and open risks
 - R-B: the Windows file dialog is operating-system UI. A user can type a URL or browse to a network location in it, and Windows itself may then connect (T-16). Network paths are refused afterwards, but the connection may already have happened. Test in P1-14.
@@ -77,9 +84,9 @@ F3: no token transfer to JavaScript (tests TEST-NAT-01, TEST-NAT-03). F11: the a
 - R-A (G1): any local process, without a token, can occupy all server connections by sending bytes slowly and stall the UI. Availability only; not runtime-tested.
 - Port exclusivity (T-22) is verified on Windows only. Waitress sets SO_REUSEADDR on POSIX; Linux and macOS need native tests before any claim.
 - Waitress's own protocol-error replies are plain text without the application's headers or error shape (they carry no Server header in tests).
-- The worker job object has a short window between process creation and assignment, and is not a sandbox. Linux and macOS have no process supervision yet.
+- The worker job object is not a sandbox. Linux and macOS have no process supervision, so process jobs fail there.
 - Same-user processes: can see the pipe name on the soffice command line and a UNO connection allows code execution as that user (T-12).
-- No OS sandbox is designed yet (T-10). Windows candidates (restricted token, job object, AppContainer) need evaluation in P1-09; Linux and macOS separately.
+- No OS sandbox exists (T-10); see below. Linux and macOS need separate designs.
 - WebView2 and LibreOffice may attempt network access by themselves (T-16): unmeasured.
 - Dependency checks cover Python/npm advisories only, not native libraries.
 
@@ -90,8 +97,8 @@ Decisions requested:
 1. Accept the scope, attackers and the exclusions (compromised OS or administrator; same-user malware).
 2. Accept the session design (per-launch bearer token added natively by the desktop shell, never visible to JavaScript, no bridge, no cookies; relies on version-pinned pywebview hooks).
 3. Accept R-A (slow-client stall, availability only) as a documented residual for Phase 1, or require mitigation.
-4. Accept that no OS sandbox exists yet (T-10), with the design evaluated in P1-09 before untrusted parsing ships.
-5. Accept that F8, F9 and G6 stay open until the listed tasks, each blocking the feature it protects.
+4. Accept that no OS sandbox exists (T-10), with the recommended AppContainer trial required before untrusted documents are parsed.
+5. Accept that F8 stays open until P1-10, blocking the feature it protects.
 6. Accept R-B (the OS file dialog can connect to a network when the user directs it) pending P1-14 evidence.
 
 | Field | Value |

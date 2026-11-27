@@ -10,6 +10,13 @@ from core import runtime
 PORT = 50123
 
 
+@pytest.fixture(autouse=True)
+def _real_database_files(django_db_blocker: pytest.FixtureRequest) -> Iterator[None]:
+    """Tests use real SQLite files under tmp_path. The default database name is empty, so nothing else can."""
+    with django_db_blocker.unblock():  # type: ignore[attr-defined]
+        yield
+
+
 @pytest.fixture
 def session() -> Iterator[runtime.Session]:
     active = runtime.Session(port=PORT, token=runtime.new_token())

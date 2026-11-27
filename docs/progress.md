@@ -1,6 +1,6 @@
 # Progress
-Phase: 1. DONE: P1-01 to P1-07. P1-08: all tests pass except a real file-symlink test (NOT RUN). Threat model v0.3 awaits owner approval. Phase 1 gate: OPEN.
-Next step: P1-09 (eligible: depends on P1-04). P1-10 waits for P1-08 to close.
+Phase: 1. DONE: P1-01 to P1-07, P1-09. P1-08: all tests pass except a real file-symlink test (NOT RUN). Threat model v0.4 awaits owner approval. Phase 1 gate: OPEN.
+Next step: BLOCKED. P1-10 depends on P1-08 (symlink test) and needs the sandbox decision before untrusted parsing.
 
 ## 2026-11-26 — token-efficient development setup
 - SHA-256 of original `CLAUDE.md`, `docs/backup/CLAUDE.original.md`, `docs/specs/PRODUCT-CONTRACT.md` and kit copy: `4592dfacb415396b12cdd81bd53bc78cc75094c1d874072e13021e15af41f8ea`.
@@ -117,4 +117,12 @@ Next step: P1-09 (eligible: depends on P1-04). P1-10 waits for P1-08 to close.
 - `scripts/check.ps1` 7/7 PASS: pytest 245 passed, 1 skipped (file symlink: NOT RUN), backend coverage 93.7% (`shell.py` excluded: covered only by `tests/native`); Vitest 14 passed. Evidence `reports/checks/20261127T054411Z` (`native/` report and screenshots). `check.ps1` now opens the real window briefly and operates its file dialog.
 - Desktop startup (20 launches): process to ready p50 3.5 s, p95 6.1 s (target 3 s: MISSED); RSS sum 448 MB, USS 170 MB. See `docs/benchmarks/baseline.md`.
 - NOT RUN: file symlink, frame/permission/download blocks, drag-and-drop, sleep/resume, missing-WebView2 machine, packaged build, standard-user account, network capture, screen reader. No security review of P1-07/P1-08 code.
+
+## 2026-11-27 — P1-09
+- `apps/backend/jobs/` (models, migration 0001, database, manager, process runner, worker, kinds, API), `core/private_dirs.py`, `core/atomic.py`, `ioai_launcher/storage.py`; process supervisor gained limits and suspended start. One shipped job kind: application database backup. UI: real Jobs page, backup button in Settings. Recent-file store exists; nothing records until P1-10.
+- Resolved during checks: my rewrite of `process_group.py` renamed the class and dropped an exception type (existing tests caught it; original interface restored, tests unchanged); import-before-setup in `__main__`; an order-dependent CPU test exposed by the G5 fix; an unclosed in-memory connection in a P1-05 test; leaked worker pipes; grandchildren holding the work folder after cancel (now waits for the job object to empty); a damaged database left a locked connection (now pre-checked read-only).
+- Flaky P1-06 tests found (oversized headers/bodies): Windows could reset the connection before the client read the refusal because input was left unread. Tests now send exactly the limit and still require 400/431/413. 40/40 repeats each; server behaviour unchanged: a real client sending far past a limit may see a reset instead of the status.
+- `scripts/check.ps1` run twice in a row, 7/7 PASS each: pytest 289 passed, 1 skipped (file symlink: NOT RUN), backend coverage 90.8%; Vitest 18 passed. Evidence `reports/checks/20261127T063821Z` and `20261127T064045Z`. Integration and contract tests also passed 15 consecutive runs.
+- NOT RUN: Linux/macOS, real disk-full, power-loss durability, soak, Locust, 4 GB machine, security review of P1-07 to P1-09.
+- Open: no OS sandbox (T-10); `core/private_dirs.py` line coverage 79% is below the 90% security-module target (untested Win32 error branches).
 

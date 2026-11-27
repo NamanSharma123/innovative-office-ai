@@ -64,6 +64,35 @@ export const isResources: Guard<Resources> = (value): value is Resources =>
   typeof value.dropped_log_records === 'number' &&
   Array.isArray(value.latency);
 
+export interface Job {
+  id: string;
+  kind: string;
+  state: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
+  cancel_requested: boolean;
+  progress: number;
+  error_code: string;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+}
+
+const JOB_STATES = ['queued', 'running', 'succeeded', 'failed', 'cancelled'];
+
+export const isJob: Guard<Job> = (value): value is Job =>
+  isObject(value) &&
+  typeof value.id === 'string' && /^[0-9a-f]{32}$/.test(value.id) &&
+  typeof value.kind === 'string' &&
+  JOB_STATES.includes(value.state as string) &&
+  typeof value.cancel_requested === 'boolean' &&
+  typeof value.progress === 'number' &&
+  typeof value.error_code === 'string' &&
+  typeof value.created_at === 'string';
+
+export const isJobList: Guard<Job[]> = (value): value is Job[] => Array.isArray(value) && value.every(isJob);
+
+export const isJobAccepted: Guard<{ job_id: string }> = (value): value is { job_id: string } =>
+  isObject(value) && typeof value.job_id === 'string';
+
 function serverTiming(header: string | null, name: string): number | null {
   const match = header?.match(new RegExp(`(?:^|,)\\s*${name};dur=([0-9]+(?:\\.[0-9]+)?)`));
   return match ? Number(match[1]) : null;
@@ -81,7 +110,17 @@ export interface RequestOptions {
 
 const SAFE_PATH = /^\/api\/v1\/(?:[a-z0-9-]+\/)+$/;
 
-export async function apiGet<T>(
+export function apiGet<T>(path: ApiPath, guard: Guard<T>, options?: RequestOptions): Promise<Exchange<T>> {
+  return request('GET', path, guard, options);
+}
+
+/** Actions take no input: the body is always an empty JSON object. */
+export function apiPost<T>(path: ApiPath, guard: Guard<T>, options?: RequestOptions): Promise<Exchange<T>> {
+  return request('POST', path, guard, options);
+}
+
+async function request<T>(
+  method: 'GET' | 'POST',
   path: ApiPath,
   guard: Guard<T>,
   { signal, timeoutMs = 5000 }: RequestOptions = {},
@@ -96,7 +135,11 @@ export async function apiGet<T>(
   const started = performance.now();
   try {
     const response = await fetch(path, {
-      headers: { Accept: 'application/json' },
+      method,
+      headers: method === 'POST'
+        ? { Accept: 'application/json', 'Content-Type': 'application/json' }
+        : { Accept: 'application/json' },
+      body: method === 'POST' ? '{}' : undefined,
       cache: 'no-store',
       credentials: 'omit',
       redirect: 'error',

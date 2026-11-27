@@ -18,6 +18,9 @@ from waitress.server import create_server
 
 from core import metrics, runtime, ui_assets
 from core.logging_config import BoundedFileHandler, configure_logging, log_event, shutdown_logging
+from core.private_dirs import PrivateDirectoryError, ensure_private_directory
+from ioai_launcher.storage import InstanceRunning, Storage
+from jobs.database import StorageError
 
 logger = logging.getLogger("ioai.launcher")
 
@@ -84,6 +87,7 @@ class LocalServer:
         self._socket: socket.socket | None = None
         self._holds_lock = False
         self._used = False
+        self.storage: Storage | None = None
 
     def start(self) -> runtime.Session:
         if self._used or not LocalServer._active.acquire(blocking=False):
@@ -113,10 +117,24 @@ class LocalServer:
             raise StartupError("debug_enabled")
         try:
             self.data_directory.mkdir(parents=True, exist_ok=True)
-            self._log_handler = configure_logging(self.data_directory / "logs")
+            self._log_handler = configure_logging(ensure_private_directory(self.data_directory / "logs"))
+        except PrivateDirectoryError as error:
+            raise StartupError("private_storage_unavailable") from error
         except OSError as error:
             raise StartupError("data_directory_unavailable") from error
         settings.IOAI_DATA_DIR = str(self.data_directory)
+        self.storage = Storage(self.data_directory)
+        try:
+            self.storage.open()
+        except InstanceRunning as error:
+            raise StartupError("already_running") from error
+        except PrivateDirectoryError as error:
+            raise StartupError("private_storage_unavailable") from error
+        except StorageError as error:
+            # A fixed code; a damaged or newer database is left as it is.
+            raise StartupError(str(error)) from error
+        except OSError as error:
+            raise StartupError("data_directory_unavailable") from error
         if self.ui_directory is not None:
             try:
                 bundle = ui_assets.load_bundle(self.ui_directory)
@@ -185,11 +203,14 @@ class LocalServer:
             self._socket.close()
             self._socket = None
         self.session = None
+        if self.storage is not None:
+            clean = self.storage.close(timeout) and clean
+            self.storage = None
         if self._log_handler is not None:
             log_event(logger, "server_stopped", logging.INFO if clean else logging.ERROR)
             shutdown_logging(self._log_handler)
             self._log_handler = None
-        if self._holds_lock:
+        if self._holds_lock and clean:
             self._holds_lock = False
             LocalServer._active.release()
         return clean

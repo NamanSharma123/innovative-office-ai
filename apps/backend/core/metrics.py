@@ -33,6 +33,16 @@ DB_QUERIES = Counter("office_db_queries_total", "Database queries.", registry=RE
 STARTUP_DURATION = Gauge(
     "office_startup_duration_seconds", "Backend start until first authenticated health response.", registry=REGISTRY
 )
+JOB_BUCKETS = (*BUCKETS, 120.0, 300.0, 600.0)
+JOB_QUEUE_WAIT = Histogram(
+    "office_job_queue_wait_seconds", "Time from submission to start.", ["type"], buckets=JOB_BUCKETS, registry=REGISTRY
+)
+JOB_DURATION = Histogram(
+    "office_job_duration_seconds", "Job run time.", ["type", "outcome"], buckets=JOB_BUCKETS, registry=REGISTRY
+)
+JOBS_TOTAL = Counter("office_jobs_total", "Finished jobs.", ["type", "outcome"], registry=REGISTRY)
+JOBS_QUEUED = Gauge("office_jobs_queued", "Jobs waiting to start.", registry=REGISTRY)
+WORKERS_ACTIVE = Gauge("office_workers_active", "Jobs running now.", registry=REGISTRY)
 PROCESS_RSS = Gauge("office_process_rss_bytes", "Resident memory by process role.", ["role"], registry=REGISTRY)
 CPU_RATIO = Gauge("office_cpu_utilization_ratio", "System CPU utilisation from 0 to 1.", registry=REGISTRY)
 DISK_FREE = Gauge("office_disk_free_bytes", "Free bytes on the application data volume.", registry=REGISTRY)

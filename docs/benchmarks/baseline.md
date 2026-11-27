@@ -54,5 +54,18 @@ Bundle (Vite 8.3.8): main JS 235.12 kB (74.51 kB gzip), CSS 12.40 kB (3.76 kB gz
 
 **Targets missed or unproven (C-PERF):** warm startup p95 <=3 s is **missed** (6.1 s; p50 also above 3 s). The 150-300 MB RSS target is **not met by the resident-set sum**; USS is below it but excludes shared memory. Unprofiled candidates: interpreter and import time before `run_desktop` (about 1.3 s at p50), WebView2 creation and the fresh profile. No optimisation or release claim yet (P1-12). Cold startup and 4 GB hardware NOT RUN. Raw output: `reports/desktop-startup-20261127.log`.
 
+## Job API over loopback HTTP (2026-11-27, P1-09)
+`.venv\Scripts\python.exe benchmarks\jobs_api.py 200`: one sequential client on one connection, real server and SQLite (WAL, synchronous=FULL), database-backup jobs, history up to the 200-job cap, developer machine. 200 samples each after 20 warm-up requests, one run, nearest-rank.
+
+| Request (ms) | p50 | p95 | p99 | max | contract target (p95) |
+|---|---|---|---|---|---|
+| GET health | 6.0 | 20.2 | 27.5 | 31.2 | <=30 |
+| POST backup (job submit, 202) | 41.1 | 71.6 | 87.8 | 132.9 | <=200 |
+| GET jobs list | 19.2 | 38.9 | 54.0 | 94.1 | <=100 |
+
+12 submissions met the 32-job queue limit (429) and were retried; refusals are not timed. Within targets for this workload only: **not** the controlled reference run or the Locust load test. Health was measured with job history present and background jobs possibly running. Raw output: `reports/jobs-api-20261127.log`.
+
+Dashboard timings in headless Edge varied between runs on this machine: warm ready p95 128 ms to 304 ms (Edge also updated from 158.0.4370.33 to .45 during the session; cause not isolated).
+
 ## NOT RUN
-Health p95 over HTTP, cold startup, cold dashboard startup, Locust load and soak, OCR and document timings (P1-12 and later). Packaging probe timings are in `packaging-probe.md` and are not product startup.
+cold startup, cold dashboard startup, Locust load and soak, OCR and document timings (P1-12 and later). Packaging probe timings are in `packaging-probe.md` and are not product startup.

@@ -29,7 +29,7 @@ Headless start/stop self-check:
 ```powershell
 .venv\Scripts\python.exe -m ioai_launcher --check --data-dir "$env:TEMP\ioai-check"
 ```
-The dashboard shows which features are not available. `--ui-dir` selects another compiled UI folder.
+Data is kept in `%LOCALAPPDATA%\InnovativeOfficeAI` (`db`, `logs`, `backups`, `tmp`); only one instance per data folder can run. The dashboard shows which features are not available. `--ui-dir` selects another compiled UI folder.
 ## Checks
 ```powershell
 .\scripts\check.ps1

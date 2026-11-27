@@ -11,6 +11,7 @@ MESSAGES: dict[int, tuple[str, str]] = {
     404: ("not_found", "The resource was not found."),
     405: ("method_not_allowed", "The method is not allowed."),
     406: ("not_acceptable", "The requested response format is not available."),
+    409: ("conflict", "The request conflicts with an earlier request."),
     413: ("payload_too_large", "The request body is too large."),
     415: ("unsupported_media_type", "The content type is not supported."),
     429: ("too_many_requests", "Too many requests. Try again shortly."),

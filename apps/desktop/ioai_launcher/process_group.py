@@ -1,14 +1,21 @@
-"""Orphan prevention for backend worker processes: a Windows Job Object with kill-on-close.
+"""Supervision of worker process trees (SR-19, SR-11).
 
-Only worker trees are placed in a group, never the launcher itself, so that user editor windows are not
-killed when the application exits. Limitations: not a sandbox; a child could create a descendant in the
-instant before assignment; Linux and macOS are not implemented yet and fail closed.
+Windows: a job object kills every member when the supervisor closes it or dies, and can cap memory and
+process count. A member is created suspended and assigned before it runs. This is supervision and
+resource limiting, **not** a security sandbox: members keep the user's rights (T-10).
+Other platforms: not implemented yet; supervision there must be built and tested natively.
 """
 
+import contextlib
 import subprocess
 import sys
+import time
 from collections.abc import Sequence
-from typing import Any
+from types import TracebackType
+from typing import Any, Self
+
+_ALLOWED_OPTIONS = frozenset({"stdin", "stdout", "stderr", "cwd", "env"})
+
 
 
 class UnsupportedPlatformError(RuntimeError):
@@ -19,86 +26,150 @@ if sys.platform == "win32":
     import ctypes
     from ctypes import wintypes
 
-    _KILL_ON_JOB_CLOSE = 0x2000
+    import psutil
+
+    _LIMIT_ACTIVE_PROCESS = 0x00000008
+    _LIMIT_JOB_MEMORY = 0x00000200
+    _KILL_ON_JOB_CLOSE = 0x00002000
     _EXTENDED_LIMIT_INFORMATION = 9
+    _BASIC_ACCOUNTING_INFORMATION = 1
+    _CREATE_SUSPENDED = 0x00000004
 
     class _BasicLimits(ctypes.Structure):
         _fields_ = [
-            ("PerProcessUserTimeLimit", ctypes.c_int64), ("PerJobUserTimeLimit", ctypes.c_int64),
-            ("LimitFlags", wintypes.DWORD), ("MinimumWorkingSetSize", ctypes.c_size_t),
-            ("MaximumWorkingSetSize", ctypes.c_size_t), ("ActiveProcessLimit", wintypes.DWORD),
-            ("Affinity", ctypes.c_size_t), ("PriorityClass", wintypes.DWORD), ("SchedulingClass", wintypes.DWORD),
+            ("PerProcessUserTimeLimit", ctypes.c_longlong),
+            ("PerJobUserTimeLimit", ctypes.c_longlong),
+            ("LimitFlags", wintypes.DWORD),
+            ("MinimumWorkingSetSize", ctypes.c_size_t),
+            ("MaximumWorkingSetSize", ctypes.c_size_t),
+            ("ActiveProcessLimit", wintypes.DWORD),
+            ("Affinity", ctypes.c_size_t),
+            ("PriorityClass", wintypes.DWORD),
+            ("SchedulingClass", wintypes.DWORD),
+        ]
+
+    class _Accounting(ctypes.Structure):
+        _fields_ = [
+            *((name, ctypes.c_longlong) for name in ("user", "kernel", "period_user", "period_kernel")),
+            *((name, wintypes.DWORD) for name in ("page_faults", "total", "active", "terminated")),
         ]
 
     class _IoCounters(ctypes.Structure):
-        _fields_ = [(name, ctypes.c_uint64) for name in ("a", "b", "c", "d", "e", "f")]
+        _fields_ = [(name, ctypes.c_ulonglong) for name in "abcdef"]
 
     class _ExtendedLimits(ctypes.Structure):
         _fields_ = [
-            ("BasicLimitInformation", _BasicLimits), ("IoInfo", _IoCounters),
-            ("ProcessMemoryLimit", ctypes.c_size_t), ("JobMemoryLimit", ctypes.c_size_t),
-            ("PeakProcessMemoryUsed", ctypes.c_size_t), ("PeakJobMemoryUsed", ctypes.c_size_t),
+            ("BasicLimitInformation", _BasicLimits),
+            ("IoInfo", _IoCounters),
+            ("ProcessMemoryLimit", ctypes.c_size_t),
+            ("JobMemoryLimit", ctypes.c_size_t),
+            ("PeakProcessMemoryUsed", ctypes.c_size_t),
+            ("PeakJobMemoryUsed", ctypes.c_size_t),
         ]
-
-    _kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    _kernel32.CreateJobObjectW.restype = wintypes.HANDLE
-    _kernel32.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
-    _kernel32.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
-    _kernel32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
-    _kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
-
-    def _create_job() -> int:
-        handle = _kernel32.CreateJobObjectW(None, None)
-        if not handle:
-            raise ctypes.WinError(ctypes.get_last_error())
-        limits = _ExtendedLimits()
-        limits.BasicLimitInformation.LimitFlags = _KILL_ON_JOB_CLOSE
-        if not _kernel32.SetInformationJobObject(
-            handle, _EXTENDED_LIMIT_INFORMATION, ctypes.byref(limits), ctypes.sizeof(limits)
-        ):
-            error = ctypes.WinError(ctypes.get_last_error())
-            _kernel32.CloseHandle(handle)
-            raise error
-        return int(handle)
-
-    def _assign(job: int, process_handle: int) -> None:
-        if not _kernel32.AssignProcessToJobObject(job, process_handle):
-            raise ctypes.WinError(ctypes.get_last_error())
-
-    def _close(job: int) -> None:
-        _kernel32.CloseHandle(job)
 
 
 class ProcessGroup:
-    """Every process started through spawn() dies when the group closes or this process dies."""
+    """Every process started through the group, and its descendants, ends when the group closes."""
 
-    def __init__(self) -> None:
+    def __init__(self, memory_limit_bytes: int | None = None, process_limit: int | None = None) -> None:
         if sys.platform != "win32":
             raise UnsupportedPlatformError("supervised process groups are only implemented on Windows")
-        self._job: int | None = _create_job()
-        self._processes: list[subprocess.Popen[Any]] = []
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.CreateJobObjectW.restype = wintypes.HANDLE
+        kernel32.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
+        kernel32.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+        kernel32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+        kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+        kernel32.TerminateJobObject.argtypes = [wintypes.HANDLE, wintypes.UINT]
+        kernel32.QueryInformationJobObject.argtypes = [
+            wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD, ctypes.c_void_p
+        ]
+        handle = kernel32.CreateJobObjectW(None, None)
+        if not handle:
+            raise ctypes.WinError(ctypes.get_last_error())
+        limits = _ExtendedLimits()
+        # Breakaway is not allowed.
+        flags = _KILL_ON_JOB_CLOSE
+        if memory_limit_bytes is not None:
+            flags |= _LIMIT_JOB_MEMORY
+            limits.JobMemoryLimit = memory_limit_bytes
+        if process_limit is not None:
+            flags |= _LIMIT_ACTIVE_PROCESS
+            limits.BasicLimitInformation.ActiveProcessLimit = process_limit
+        limits.BasicLimitInformation.LimitFlags = flags
+        if not kernel32.SetInformationJobObject(
+            handle, _EXTENDED_LIMIT_INFORMATION, ctypes.byref(limits), ctypes.sizeof(limits)
+        ):
+            error = ctypes.get_last_error()
+            kernel32.CloseHandle(handle)
+            raise ctypes.WinError(error)
+        self._kernel32: Any = kernel32
+        self._handle: Any = handle
+        self._processes: list[subprocess.Popen[bytes]] = []
 
-    def spawn(self, arguments: Sequence[str], **options: Any) -> subprocess.Popen[Any]:
-        """Argument list only; a shell is never used."""
-        if isinstance(arguments, str | bytes) or options.pop("shell", False):
-            raise ValueError("pass an argument list; shells are not allowed")
-        if sys.platform != "win32" or self._job is None:
-            raise RuntimeError("process group is closed")
-        process = subprocess.Popen(list(arguments), shell=False, **options)  # noqa: S603
+    def spawn(self, command: Sequence[str], **options: Any) -> subprocess.Popen[bytes]:
+        """Arguments are always a list; a shell is never used. Only stream, directory and environment options."""
+        if isinstance(command, str | bytes) or set(options) - _ALLOWED_OPTIONS:
+            raise ValueError("commands must be argument lists with only stream, cwd and env options")
+        if self._handle is None:
+            raise RuntimeError("the worker group is closed")
+        flags = 0
+        if sys.platform == "win32":
+            flags = subprocess.CREATE_NO_WINDOW | _CREATE_SUSPENDED
+        process: subprocess.Popen[bytes] = subprocess.Popen(  # noqa: S603 - argument list, no shell
+            list(command), shell=False, close_fds=True, creationflags=flags, **options
+        )
         try:
-            _assign(self._job, int(process._handle))  # type: ignore[attr-defined]
-        except OSError:
-            # Never leave an unsupervised worker running.
+            if not self._kernel32.AssignProcessToJobObject(self._handle, int(process._handle)):  # type: ignore[attr-defined]
+                raise OSError("the process could not be assigned to the worker group")
+            if sys.platform == "win32":
+                psutil.Process(process.pid).resume()
+        except Exception:
+            # The original error is reported even if the cleanup wait fails.
             process.kill()
-            process.wait(timeout=10)
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                process.wait(timeout=10)
             raise
         self._processes.append(process)
         return process
 
-    def close(self, timeout: float = 10.0) -> None:
-        if sys.platform == "win32" and self._job is not None:
-            _close(self._job)
-            self._job = None
+    def _active_processes(self) -> int | None:
+        if sys.platform != "win32":
+            return None
+        counts = _Accounting()
+        if not self._kernel32.QueryInformationJobObject(
+            self._handle, _BASIC_ACCOUNTING_INFORMATION, ctypes.byref(counts), ctypes.sizeof(counts), None
+        ):
+            return None
+        return int(counts.active)
+
+    def close(self, timeout: float = 10.0) -> bool:
+        """Kills all members and waits until none is left, descendants included. Idempotent.
+
+        False if that could not be confirmed in time. Closing the handle still enforces kill-on-close.
+        """
+        if self._handle is None:
+            return True
+        deadline = time.monotonic() + timeout
+        self._kernel32.TerminateJobObject(self._handle, 1)
+        remaining = self._active_processes()
+        while remaining and time.monotonic() < deadline:
+            time.sleep(0.01)
+            remaining = self._active_processes()
+        self._kernel32.CloseHandle(self._handle)
+        self._handle = None
+        clean = remaining == 0
         for process in self._processes:
-            process.wait(timeout=timeout)
+            try:
+                process.wait(timeout=max(0.1, deadline - time.monotonic()))
+            except subprocess.TimeoutExpired:
+                clean = False
         self._processes.clear()
+        return clean
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(
+        self, kind: type[BaseException] | None, value: BaseException | None, trace: TracebackType | None
+    ) -> None:
+        self.close()

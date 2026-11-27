@@ -68,12 +68,16 @@ def check_query_tracking() -> None:
             cursor.execute("SELECT 3")
         assert stats.count == 3, "wrapper must be removed on exit"
     finally:
-        connection.close()
+        # Django's close() is a no-op for in-memory databases, so close the driver connection.
+        if connection.connection is not None:
+            connection.connection.close()
     assert b"confidential-parameter" not in metrics.exposition()
 
 
 def test_resource_snapshot_reports_real_values(tmp_path: Path) -> None:
     """TEST-OBS-01"""
+    # The first CPU sample of a process has no interval and is reported as None (review G5).
+    resources.snapshot(tmp_path)
     result = resources.snapshot(tmp_path)
     assert result["backend_rss_bytes"] > 1_000_000
     assert result["disk_free_bytes"] > 0

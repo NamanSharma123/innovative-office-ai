@@ -39,9 +39,11 @@ Refs: `docs/specs/INDEX.md`. Result: PASS, FAIL or NOT RUN. Owner "dev" = implem
 | R-054 | Real Windows file dialog: cancel and Hindi-path selection return no path | C-ARCH, V3-TEST | P1-08 | TEST-NAT-07 | PASS | tests/native/test_desktop_window.py | dev |
 | R-055 | Product entry point opens and closes cleanly; fails closed without guards | C-ARCH, V2-SEC | P1-08 | TEST-NAT-10 | PASS | tests/native/test_desktop_window.py | dev |
 | R-051 | SR-07 safe paths including a real file symlink (needs Developer Mode or elevation) | V2-SEC | P1-08 | TEST-NAT-02 | NOT RUN | | owner |
-| R-060 | SQLite WAL, migrations, locks, recent files | V3-DB | P1-09 | TEST-DB-01 | NOT RUN | | dev |
-| R-061 | Jobs: states, 202, cancel, timeout, restart recovery, backpressure | C-ARCH, V3-DB | P1-09 | TEST-JOB-01 | NOT RUN | | dev |
-| R-062 | SR-09/10/11/19 bounds, restriction, no shell, cleanup | V2-SEC | P1-09 | TEST-SEC-09 | NOT RUN | | dev |
+| R-060 | SQLite WAL, migrations, locks, indexes, backup, recent-file state (store only) | V3-DB | P1-09 | TEST-DB-01 | PASS | tests/integration/test_storage.py | dev |
+| R-061 | Jobs: states, cancel, timeout, restart recovery, bounded workers (Windows processes) | C-ARCH, V3-DB | P1-09 | TEST-JOB-01 | PASS | tests/integration/test_jobs.py | dev |
+| R-063 | Job API: 202, idempotency, 429 backpressure over real HTTP | C-ARCH, V3-DB | P1-09 | TEST-JOB-02 | PASS | tests/contract/test_jobs_api.py | dev |
+| R-064 | SR-21 private folders with verified ACL (Windows) | V2-SEC | P1-09 | TEST-SEC-09 | PASS | tests/integration/test_storage.py | dev |
+| R-062 | SR-09/10 document bounds and OS restriction of native parsing | V2-SEC | P1-10 | TEST-SEC-10 | NOT RUN | | dev |
 | R-070 | Real create/open/save DOCX, XLSX, PPTX; missing engine state | C-PHASES | P1-10 | TEST-ENG-01 | NOT RUN | | dev |
 | R-071 | SR-08/12/13 hostile documents, macros off, bridge hardening | V2-SEC | P1-10 | TEST-SEC-08 | NOT RUN | | dev |
 | R-072 | Originals untouched, atomic outputs | C-DOD, C-PHASES | P1-11 | TEST-ENG-02 | NOT RUN | | dev |

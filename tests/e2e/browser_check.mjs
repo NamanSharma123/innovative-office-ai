@@ -195,8 +195,16 @@ try {
   report.contrast = contrast;
 
   await viewport(1280, 860);
+  // A real job, started and followed through the UI.
+  await evaluate("location.hash = '#/settings'");
+  await waitHeading('Settings');
+  await evaluate("[...document.querySelectorAll('button')].find((b) => b.textContent === 'Back up application data').click()");
+  await waitFor(async () => ((await text('main')) ?? '').includes('Backup started'), 'backup accepted');
   await evaluate("location.hash = '#/jobs'");
   await waitHeading('Jobs');
+  await waitFor(async () => ((await text('main li')) ?? '').includes('Completed'), 'backup completed');
+  report.jobRow = await text('main li');
+  await screenshot('jobs-with-backup.png');
   await evaluate("location.hash = '#/settings'");
   await waitFor(() => evaluate("!!document.querySelector('.data-table tbody tr')"), 'timing table');
   report.diagnostics = await text('.facts + .space-y-4, main');

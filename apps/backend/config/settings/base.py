@@ -9,7 +9,7 @@ SECRET_KEY = secrets.token_urlsafe(64)
 ALLOWED_HOSTS: list[str] = ["127.0.0.1"]
 USE_X_FORWARDED_HOST = False
 
-INSTALLED_APPS: list[str] = ["rest_framework"]
+INSTALLED_APPS: list[str] = ["rest_framework", "jobs"]
 # Performance is outermost so that rejected requests are measured too.
 MIDDLEWARE: list[str] = [
     "core.performance_middleware.PerformanceMiddleware",
@@ -39,8 +39,20 @@ LOGGING_CONFIG = None
 IOAI_DATA_DIR = tempfile.gettempdir()
 IOAI_METRICS_EXPOSITION = False
 
-# Persistence arrives with job and recent-file state (P1-09).
-DATABASES: dict[str, dict[str, str]] = {}
+# The launcher sets NAME to a file in a private folder (jobs.database). While it is empty, every use fails.
+DATABASES: dict[str, dict[str, object]] = {
+    "default": {
+        "ENGINE": "django.db.backends.sqlite3",
+        "NAME": "",
+        "OPTIONS": {
+            "timeout": 5,
+            # Take the write lock at the start of a transaction, so waiting happens in busy_timeout.
+            "transaction_mode": "IMMEDIATE",
+            "init_command": "PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;",
+        },
+    }
+}
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 USE_TZ = True
 USE_I18N = True

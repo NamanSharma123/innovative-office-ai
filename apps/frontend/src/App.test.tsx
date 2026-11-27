@@ -28,7 +28,9 @@ beforeEach(() => {
   window.location.hash = '';
   clearTimings();
   fetchMock.mockReset();
-  fetchMock.mockImplementation(async (input) => reply(String(input).includes('resources') ? RESOURCES : HEALTH));
+  fetchMock.mockImplementation(async (input) =>
+    reply(String(input).includes('resources') ? RESOURCES : String(input).includes('jobs') ? [] : HEALTH),
+  );
   vi.stubGlobal('fetch', fetchMock);
 });
 

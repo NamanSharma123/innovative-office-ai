@@ -9,6 +9,7 @@ import math
 import os
 import shutil
 import subprocess
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -28,7 +29,13 @@ def nearest_rank(values: list[float], fraction: float) -> float:
 
 
 @pytest.fixture(scope="module")
-def report(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
+def report(tmp_path_factory: pytest.TempPathFactory, django_db_blocker: Any) -> Iterator[dict[str, Any]]:
+    # Module scope starts before the per-test database permission, and the server opens a real database file.
+    with django_db_blocker.unblock():
+        yield run_browser(tmp_path_factory)
+
+
+def run_browser(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
     node = shutil.which("node")
     if node is None or not EDGE.is_file() or not (DIST / "index.html").is_file():
         pytest.skip("NOT RUN: needs Node, Microsoft Edge and a built frontend")
@@ -117,6 +124,11 @@ def test_text_contrast(report: dict[str, Any]) -> None:
     """TEST-UI-04: computed text contrast against WCAG AA ratios, both themes."""
     assert sum(row["checked"] for row in report["contrast"]) > 200
     assert [row for row in report["contrast"] if row["failures"]] == []
+
+
+def test_a_real_backup_job_runs_from_the_interface(report: dict[str, Any]) -> None:
+    """TEST-UI-07"""
+    assert "Back up application data" in report["jobRow"] and "Completed" in report["jobRow"]
 
 
 def test_client_timing_is_recorded(report: dict[str, Any]) -> None:

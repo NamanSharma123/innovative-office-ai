@@ -127,12 +127,16 @@ def test_oversized_bodies_are_refused_by_the_server(running: LocalServer, kind: 
     """TEST-LAUNCH-03: review finding F1, without a token."""
     session = running.session
     assert session is not None
-    size = 1024 * 1024 + 200_000
+    # The client sends nothing the server will leave unread: otherwise Windows may answer the server's close
+    # with a TCP reset that discards the 413 before the client reads it (seen intermittently).
     headers = [f"Host: {session.authority}", f"Origin: {session.origin}"]
     if kind == "declared":
-        payload = request_bytes(session, [*headers, f"Content-Length: {size}"], "POST", b"x" * size)
+        # Refused from the header alone, before any body arrives.
+        payload = request_bytes(session, [*headers, f"Content-Length: {1024 * 1024 + 200_000}"], "POST")
     else:
-        body = f"{size:x}\r\n".encode() + b"x" * size + b"\r\n0\r\n\r\n"
+        # A chunk announced above the limit; exactly the limit is sent, framing included.
+        prefix = f"{1024 * 1024 + 1:x}\r\n".encode()
+        body = prefix + b"x" * (1024 * 1024 - len(prefix))
         payload = request_bytes(session, [*headers, "Transfer-Encoding: chunked"], "POST", body)
     assert status_of(raw(session.port, payload)) == 413
 
@@ -141,7 +145,9 @@ def test_oversized_headers_are_refused(running: LocalServer) -> None:
     """TEST-LAUNCH-03"""
     session = running.session
     assert session is not None
-    response = raw(session.port, request_bytes(session, [*standard(session), "X-Large: " + "a" * 20_000]))
+    # Waitress refuses once the count reaches the limit. Sending exactly that leaves nothing unread (see below).
+    head = "\r\n".join([f"GET {HEALTH} HTTP/1.1", *standard(session), "X-Large: "]).encode("latin-1")
+    response = raw(session.port, head + b"a" * (16 * 1024 - len(head)))
     assert status_of(response) in {400, 431}
 
 

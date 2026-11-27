@@ -43,10 +43,12 @@ def main(argv: list[str] | None = None) -> int:
 
     from core.logging_config import silence_unconfigured_logging
     from ioai_launcher.app_dirs import data_directory
-    from ioai_launcher.server import LocalServer, StartupError
 
     silence_unconfigured_logging()
     django.setup()
+    # The server imports database models, which need Django to be set up first.
+    from ioai_launcher.server import LocalServer, StartupError
+
     if not options.check:
         from ioai_launcher.shell import run_desktop
 

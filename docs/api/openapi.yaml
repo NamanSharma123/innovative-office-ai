@@ -42,6 +42,93 @@ paths:
               schema:
                 $ref: '#/components/schemas/Health'
           description: ''
+  /api/v1/jobs/:
+    get:
+      operationId: jobs_list
+      description: The newest jobs, at most 50.
+      tags:
+      - jobs
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Job'
+          description: ''
+  /api/v1/jobs/{job_id}/:
+    get:
+      operationId: jobs_retrieve
+      parameters:
+      - in: path
+        name: job_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - jobs
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+          description: ''
+  /api/v1/jobs/{job_id}/cancel/:
+    post:
+      operationId: jobs_cancel_create
+      description: Requests cancellation. The reply shows whether it is already confirmed
+        (state `cancelled`).
+      parameters:
+      - in: path
+        name: job_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - jobs
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Job'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+          description: ''
+  /api/v1/system/backup/:
+    post:
+      operationId: system_backup_create
+      description: Starts a backup of the application database. It does not include
+        user documents.
+      tags:
+      - system
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JobAccepted'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobAccepted'
+          description: ''
   /api/v1/system/resources/:
     get:
       operationId: system_resources_retrieve
@@ -86,6 +173,51 @@ components:
       - api_version
       - status
       - version
+    Job:
+      type: object
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+        state:
+          $ref: '#/components/schemas/StateEnum'
+        cancel_requested:
+          type: boolean
+        progress:
+          type: integer
+          maximum: 100
+          minimum: 0
+        error_code:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        started_at:
+          type: string
+          format: date-time
+          nullable: true
+        finished_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - cancel_requested
+      - created_at
+      - error_code
+      - finished_at
+      - id
+      - kind
+      - progress
+      - started_at
+      - state
+    JobAccepted:
+      type: object
+      properties:
+        job_id:
+          type: string
+      required:
+      - job_id
     Latency:
       type: object
       properties:
@@ -133,6 +265,20 @@ components:
       required:
       - id
       - name
+    StateEnum:
+      enum:
+      - queued
+      - running
+      - succeeded
+      - failed
+      - cancelled
+      type: string
+      description: |-
+        * `queued` - queued
+        * `running` - running
+        * `succeeded` - succeeded
+        * `failed` - failed
+        * `cancelled` - cancelled
     StatusEnum:
       enum:
       - ok

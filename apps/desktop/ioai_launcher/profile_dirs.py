@@ -11,10 +11,12 @@ import sys
 from pathlib import Path
 from typing import IO
 
+from core.private_dirs import ensure_private_directory
+
 _NAME = re.compile(r"profile-[0-9a-f]{32}")
 
 
-def _try_lock(handle: IO[bytes]) -> bool:
+def try_lock(handle: IO[bytes]) -> bool:
     try:
         if sys.platform == "win32":
             import msvcrt
@@ -45,7 +47,7 @@ def remove_stale_profiles(root: Path) -> int:
         lock_path = root / f"{entry.name}.lock"
         try:
             with lock_path.open("a+b") as handle:
-                if not _try_lock(handle):
+                if not try_lock(handle):
                     continue
                 shutil.rmtree(entry, ignore_errors=True)
             if not entry.exists():
@@ -65,14 +67,13 @@ def remove_stale_profiles(root: Path) -> int:
 
 class ProfileDirectory:
     def __init__(self, root: Path) -> None:
-        root.mkdir(parents=True, exist_ok=True)
-        if _is_link(root):
-            raise OSError("profile root is a link")
+        # Profiles hold page cache and state: readable by the current user only (SR-21).
+        ensure_private_directory(root)
         name = f"profile-{secrets.token_hex(16)}"
         self.path = root / name
         self._lock_path = root / f"{name}.lock"
         self._handle: IO[bytes] | None = self._lock_path.open("a+b")
-        if not _try_lock(self._handle):
+        if not try_lock(self._handle):
             raise OSError("new profile is already locked")
         self.path.mkdir()
 

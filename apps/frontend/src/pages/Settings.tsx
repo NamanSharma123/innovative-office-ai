@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { Page, Section } from '../components/ui';
-import { ApiError, apiGet, isResources, type Resources } from '../lib/api';
+import { ApiError, apiGet, apiPost, isJobAccepted, isResources, type Resources } from '../lib/api';
 import { THEMES, setTheme, useTheme, type Theme } from '../lib/theme';
 import { recorded, startAction, type ActionTiming } from '../lib/timing';
 import type { Connection } from '../lib/useConnection';
@@ -120,6 +120,36 @@ function DiagnosticsPanel() {
   );
 }
 
+function BackupPanel() {
+  const [state, setState] = useState<{ state: 'idle' | 'starting' | 'started' } | { state: 'error'; message: string }>(
+    { state: 'idle' },
+  );
+  const start = async () => {
+    setState({ state: 'starting' });
+    try {
+      await apiPost('/api/v1/system/backup/', isJobAccepted);
+      setState({ state: 'started' });
+    } catch (error) {
+      setState({ state: 'error', message: error instanceof ApiError ? error.message : 'The request failed.' });
+    }
+  };
+  return (
+    <div className="panel p-4">
+      <p className="max-w-prose">
+        Copies the application's own records, such as job history, to a private folder on this computer. It does
+        <strong> not </strong>back up your documents. The five newest copies are kept.
+      </p>
+      <button type="button" className="button mt-3" onClick={() => void start()} disabled={state.state === 'starting'}>
+        Back up application data
+      </button>
+      {state.state === 'started' && (
+        <p role="status" className="mt-2">Backup started. See <a className="underline" href="#/jobs">Jobs</a> for the result.</p>
+      )}
+      {state.state === 'error' && <p role="alert" className="mt-2">The backup did not start. {state.message}</p>}
+    </div>
+  );
+}
+
 export default function Settings({ connection }: { connection: Connection }) {
   const theme = useTheme();
   return (
@@ -148,6 +178,13 @@ export default function Settings({ connection }: { connection: Connection }) {
             ['Licence and activation', 'Not available in this build'],
           ]}
         />
+      </Section>
+      <Section title="Application data">
+        {connection.state === 'connected' ? (
+          <BackupPanel />
+        ) : (
+          <p className="text-muted">Backup needs a connection to the local service.</p>
+        )}
       </Section>
       <Section title="Diagnostics">
         {connection.state === 'connected' ? (
