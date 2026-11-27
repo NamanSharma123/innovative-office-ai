@@ -23,5 +23,18 @@ Raw output (local): `reports/instrumentation-overhead-20261126.log`. `tests/perf
 
 **Not** the product startup budget: no window, WebView2, dashboard or cold start. Raw output: `reports/backend-startup-20261126.log`.
 
+## Dashboard in headless Edge (2026-11-27, P1-07)
+`tests/e2e` (run by `scripts/check.ps1`): real Waitress server in the test process, built UI, Edg/158.0.4370.33 headless, stand-in token bridge, one browser process, 1 first load then 20 reloads (`Cache-Control: no-store`, so assets are fetched again). Times are from navigation start, nearest-rank. Values are from one run; two earlier runs gave warm ready p95 of 150 and 179 ms.
+
+| Measure | samples | p50 ms | p95 ms |
+|---|---|---|---|
+| Dashboard showing "Local service ready" | 20 | 101 | 128 |
+| First contentful paint (entry missing on some reloads) | 9 | 108 | 144 |
+| First load in a new browser profile, ready | 1 | 134 | |
+
+Bundle (Vite 8.3.8): main JS 235.12 kB (74.51 kB gzip), CSS 12.40 kB (3.76 kB gzip), lazy Settings chunk 4.76 kB; the other lazy chunks are under 0.6 kB each. The server does not compress.
+
+**Not** the product dashboard budget: no desktop window, no WebView2 host, no process or backend start, no cold start.
+
 ## NOT RUN
 Health p95 over HTTP, cold startup, warm and cold dashboard startup, process-tree RSS, Locust load and soak, OCR and document timings (P1-12 and later). Packaging probe timings are in `packaging-probe.md` and are not product startup.

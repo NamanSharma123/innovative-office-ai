@@ -27,7 +27,7 @@ class PerformanceMiddleware:
         seconds = (time.perf_counter_ns() - started) / 1e9
         match = request.resolver_match
         # The route template, never the requested path.
-        route = match.route if match else metrics.UNMATCHED
+        route = (match.route or "/") if match else metrics.UNMATCHED
         method = request.method if request.method in metrics.METHODS else "OTHER"
         size = 0 if response.streaming else len(response.content)
         metrics.record_request(route, method, response.status_code, seconds, size)

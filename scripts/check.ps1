@@ -30,6 +30,7 @@ Invoke-Step 'vitest' $frontend 'npm.cmd' @('run', '--silent', 'test', '--', '--c
 Invoke-Step 'frontend-build' $frontend 'npm.cmd' @('run', '--silent', 'build')
 # pytest runs after the build so that built assets are inspected.
 $env:COVERAGE_FILE = Join-Path $out '.coverage'
+$env:IOAI_E2E_REPORT_DIR = Join-Path $out 'browser'
 Invoke-Step 'pytest' $root $py @('-m', 'pytest', '-p', 'no:cacheprovider', '--cov', "--cov-report=term-missing", "--cov-report=xml:$out\coverage.xml", "--junitxml=$out\junit.xml")
 Invoke-Step 'secret-pattern-scan' $root $py @('-I', 'scripts\diagnostics\secret_scan.py')
 

@@ -1,0 +1,162 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+import { Page, Section } from '../components/ui';
+import { ApiError, apiGet, isResources, type Resources } from '../lib/api';
+import { THEMES, setTheme, useTheme, type Theme } from '../lib/theme';
+import { recorded, startAction, type ActionTiming } from '../lib/timing';
+import type { Connection } from '../lib/useConnection';
+
+const THEME_LABELS: Record<Theme, string> = { system: 'Match Windows or system', light: 'Light', dark: 'Dark' };
+const UNKNOWN = 'Unavailable';
+
+export function megabytes(bytes: number | null): string {
+  return bytes === null ? UNKNOWN : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+const ms = (value: number | null | undefined) => (value == null ? '-' : value.toFixed(1));
+
+type Diagnostics =
+  | { state: 'loading' }
+  | { state: 'ready'; data: Resources; timings: readonly ActionTiming[] }
+  | { state: 'error'; message: string; requestId: string | null };
+
+function useDiagnostics(token: string | null) {
+  const [result, setResult] = useState<Diagnostics>({ state: 'loading' });
+  const [attempt, setAttempt] = useState(0);
+  const startedAt = useRef<number | undefined>(undefined);
+
+  useEffect(() => {
+    if (token === null) return;
+    const controller = new AbortController();
+    const action = startAction('load_diagnostics', startedAt.current);
+    apiGet('/api/v1/system/resources/', token, isResources, { signal: controller.signal }).then(
+      ({ data, network }) => {
+        if (controller.signal.aborted) return;
+        setResult({ state: 'ready', data, timings: recorded() });
+        action.rendered('ok', network);
+      },
+      (error: unknown) => {
+        if (controller.signal.aborted) return;
+        const failure = error instanceof ApiError ? error : new ApiError('unreachable', 'The request failed.');
+        setResult({ state: 'error', message: failure.message, requestId: failure.requestId });
+        action.rendered('error', failure.network);
+      },
+    );
+    return () => controller.abort();
+  }, [token, attempt]);
+
+  const refresh = useCallback(() => {
+    startedAt.current = performance.now();
+    setResult({ state: 'loading' });
+    setAttempt((value) => value + 1);
+  }, []);
+  return { result, refresh };
+}
+
+function Facts({ items }: { items: [string, string][] }) {
+  return (
+    <dl className="facts panel">
+      {items.map(([term, value]) => (
+        <div key={term}>
+          <dt>{term}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function DiagnosticsPanel({ token }: { token: string }) {
+  const { result, refresh } = useDiagnostics(token);
+  return (
+    <div className="space-y-4">
+      <button type="button" className="button" onClick={refresh} disabled={result.state === 'loading'}>
+        Refresh diagnostics
+      </button>
+      {result.state === 'loading' && <p role="status">Reading diagnostics</p>}
+      {result.state === 'error' && (
+        <div role="alert" className="alert">
+          <p>
+            Diagnostics could not be read. {result.message}
+            {result.requestId ? ` Reference: ${result.requestId}` : ''}
+          </p>
+        </div>
+      )}
+      {result.state === 'ready' && (
+        <>
+          <Facts
+            items={[
+              ['Service memory', megabytes(result.data.backend_rss_bytes)],
+              ['Helper process memory', megabytes(result.data.children_rss_bytes)],
+              ['Helper processes', result.data.child_processes?.toString() ?? UNKNOWN],
+              ['Computer processor use', result.data.cpu_utilization_ratio === null ? UNKNOWN : `${(result.data.cpu_utilization_ratio * 100).toFixed(0)}%`],
+              ['Free disk space for app data', megabytes(result.data.disk_free_bytes)],
+              ['Log records that could not be written', result.data.dropped_log_records.toString()],
+            ]}
+          />
+          <div className="panel overflow-x-auto" tabIndex={0} role="region" aria-label="Screen response times">
+            <table className="data-table">
+              <caption>Screen response times in this window, in milliseconds</caption>
+              <thead>
+                <tr><th scope="col">Action</th><th scope="col">Result</th><th scope="col">Total</th><th scope="col">Request</th><th scope="col">Service</th><th scope="col">Display</th></tr>
+              </thead>
+              <tbody>
+                {result.timings.slice(-10).map((sample, index) => (
+                  <tr key={index}>
+                    <th scope="row">{sample.action.replace('_', ' ')}</th>
+                    <td>{sample.outcome}</td>
+                    <td>{ms(sample.totalMs)}</td>
+                    <td>{ms(sample.network?.fetchMs)}</td>
+                    <td>{ms(sample.network?.serverMs)}</td>
+                    <td>{ms(sample.renderMs)}</td>
+                  </tr>
+                ))}
+                {result.timings.length === 0 && <tr><td colSpan={6}>No samples yet.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+export default function Settings({ connection }: { connection: Connection }) {
+  const theme = useTheme();
+  return (
+    <Page title="Settings">
+      <Section title="Appearance">
+        <fieldset className="panel p-4">
+          <legend className="sr-only">Colour theme</legend>
+          <div className="flex flex-wrap gap-5">
+            {THEMES.map((option) => (
+              <label key={option} className="flex items-center gap-2">
+                <input type="radio" name="theme" checked={theme === option} onChange={() => setTheme(option)} />
+                {THEME_LABELS[option]}
+              </label>
+            ))}
+          </div>
+          <p className="status-note mt-3">This choice applies until you close the application.</p>
+        </fieldset>
+      </Section>
+      <Section title="This installation">
+        <Facts
+          items={[
+            ['Application version', connection.state === 'connected' ? connection.health.version : UNKNOWN],
+            ['Local API version', connection.state === 'connected' ? connection.health.api_version : UNKNOWN],
+            ['Office editor', 'Not checked: this build cannot detect it yet'],
+            ['AI models and language packs', 'Not supported yet'],
+            ['Licence and activation', 'Not available in this build'],
+          ]}
+        />
+      </Section>
+      <Section title="Diagnostics">
+        {connection.state === 'connected' ? (
+          <DiagnosticsPanel token={connection.token} />
+        ) : (
+          <p className="text-muted">Diagnostics need a connection to the local service.</p>
+        )}
+      </Section>
+    </Page>
+  );
+}

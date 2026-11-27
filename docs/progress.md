@@ -1,6 +1,6 @@
 # Progress
-Phase: 1. DONE: P1-01 to P1-06 (P1-02: self-review; owner review open). Phase 1 gate: OPEN.
-Next step: P1-07 (dashboard). P1-09 is also eligible.
+Phase: 1. DONE: P1-01 to P1-07 (threat model v0.2 awaits owner approval). Phase 1 gate: OPEN.
+Next step: P1-08 (desktop window). P1-09 is also eligible.
 
 ## 2026-11-26 — token-efficient development setup
 - SHA-256 of original `CLAUDE.md`, `docs/backup/CLAUDE.original.md`, `docs/specs/PRODUCT-CONTRACT.md` and kit copy: `4592dfacb415396b12cdd81bd53bc78cc75094c1d874072e13021e15af41f8ea`.
@@ -96,3 +96,17 @@ Next step: P1-07 (dashboard). P1-09 is also eligible.
 - `scripts/check.ps1` 7/7 PASS: pytest 125 passed; coverage 95% (`server.py` 93%, `process_group.py` 85%). Evidence `reports/checks/20261126T123426Z`. Integration tests repeated 5 times: 29 passed each; no leftover test processes found.
 - Backend startup (20 warm runs): ready p50 283 ms, p95 387 ms (`docs/benchmarks/baseline.md`).
 - NOT RUN: Linux/macOS, sleep/resume, frozen-build launcher, static UI serving (P1-07). The agent has not reviewed P1-05/P1-06 code.
+
+## 2026-11-27 — security review of P1-05/P1-06
+- Internal agent review (static): no Critical/High/Medium. G2–G5 fixed with tests; G1 and G6 open. Record: `security/threat-model/reviews/2026-11-27-p1-05-06-internal-review.md`. Threat model v0.2 AWAITING OWNER APPROVAL (R-101 stays NOT RUN).
+- `scripts/check.ps1` 7/7 PASS: pytest 130 passed, coverage 95%. Evidence `reports/checks/20261127T051040Z`. Commit e8ef1f9.
+
+## 2026-11-27 — P1-07
+- Dashboard in `apps/frontend/src` (7 routes, lazy pages, light/dark, health and diagnostics from the real API, no controls for missing features). In-memory UI serving: `core/ui_assets.py`, guard allow-list, launcher `--ui-dir`.
+- Token comes only from `window.pywebview.api.get_session_token()`; the native side is P1-08.
+- Resolved during checks: one jsdom focus-order test failed after other tests (passes in a clean document; moved first, and Tab order re-verified in Edge); page focus now follows real navigation only; browser harness handled missing paint entries; favicon request removed.
+- `scripts/check.ps1` 7/7 PASS: pytest 167 passed (includes 8 browser tests), backend coverage 95.6%; Vitest 17 passed. Evidence `reports/checks/20261127T052408Z` (browser report and screenshots in `browser/`). `--check`: 9 UI files, clean shutdown.
+- Screenshots of home and settings (1280 light/dark, 480 dark) viewed by the agent.
+- NOT RUN: screen reader, Hindi text rendering (UI is English only), manual keyboard review, WebView2 host, 4 GB machine. The UI-serving change has had no security review.
+- Not done: real missing-engine detection (P1-10, R-044); theme is not saved (needs P1-09); UI timings are not sent to the server metric.
+

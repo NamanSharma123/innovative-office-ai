@@ -26,9 +26,12 @@ Refs: `docs/specs/INDEX.md`. Result: PASS, FAIL or NOT RUN. Owner "dev" = implem
 | R-031 | Port cannot be taken over by another socket (Windows) | V2-SEC | P1-06 | TEST-LAUNCH-02 | PASS | tests/integration/test_launcher.py | dev |
 | R-032 | Server-level body, header and connection limits | V2-SEC | P1-06 | TEST-LAUNCH-03 | PASS | tests/integration/test_launcher.py | dev |
 | R-033 | Worker process trees die with the supervisor (Windows; no workers exist yet) | V3-DB | P1-06 | TEST-LAUNCH-08 | PASS | tests/integration/test_process_group.py | dev |
-| R-040 | React dashboard, missing-engine and error states | C-UI | P1-07 | TEST-UI-01 | NOT RUN | | dev |
-| R-041 | Client action timing with performance.now() | V3-METRICS | P1-07 | TEST-UI-02 | NOT RUN | | dev |
-| R-042 | Bundled local assets only | V2-OFFLINE | P1-07 | TEST-UI-03 | NOT RUN | | dev |
+| R-040 | React dashboard: navigation, tool cards, unavailable and service error states (headless Edge, Windows) | C-UI | P1-07 | TEST-UI-01 | PASS | tests/e2e/test_browser_dashboard.py | dev |
+| R-044 | Missing-engine state from real engine detection | C-UI, C-PHASES | P1-10 | TEST-UI-05 | NOT RUN | | dev |
+| R-045 | Automated Tab/Enter, focus, overflow (3 widths) and text contrast (2 themes) checks | C-UI, V3-TEST | P1-07 | TEST-UI-06 | PASS | tests/e2e/test_browser_dashboard.py | dev |
+| R-046 | Public UI shell: exact allow-list, no request-derived paths, no token (SR-05) | V2-SEC, C-ARCH | P1-07 | TEST-SEC-21 | PASS | tests/security/test_ui_serving.py | dev |
+| R-041 | Client action timing with performance.now() (shown locally; office_ui_action_duration_seconds not fed) | V3-METRICS | P1-07 | TEST-UI-02 | PASS | tests/e2e/test_browser_dashboard.py | dev |
+| R-042 | Bundled local assets only; page makes no non-loopback request (not a process-level capture) | V2-OFFLINE | P1-07 | TEST-UI-03 | PASS | tests/security/test_ui_serving.py | dev |
 | R-043 | Keyboard, focus, screen reader and Hindi checks | V3-TEST | P1-07 | TEST-UI-04 | NOT RUN | | owner |
 | R-050 | SR-06 navigation lock and minimal bridge | V2-SEC | P1-08 | TEST-NAT-01 | NOT RUN | | dev |
 | R-051 | SR-07 picker grants and safe paths incl. Unicode/Hindi | V2-SEC | P1-08 | TEST-NAT-02 | NOT RUN | | dev |

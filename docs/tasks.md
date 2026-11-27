@@ -12,7 +12,7 @@ Status: TODO, IN PROGRESS, BLOCKED, DONE. Contract refs: `docs/specs/INDEX.md`. 
 | P1-04 | DRF health/version, error schema, OpenAPI, per-launch auth, Host/Origin/CSRF, CSP, DEBUG off | P1-03 | C-ARCH, V2-SEC | API, contract and negative auth/rebinding tests | DONE |
 | P1-05 | Request IDs, latency middleware, safe metrics, bounded redacted logs | P1-04 | V3-METRICS, V3-DEBUG | Redaction, label, rotation and disk-full tests | DONE |
 | P1-06 | Waitress launcher on loopback, readiness, clean shutdown | P1-04 | C-ARCH | Smoke test: loopback only, no orphans | DONE |
-| P1-07 | React dashboard, local assets, missing-engine/error states, client timing | P1-04, P1-05 | C-UI, V3-DB, V3-METRICS | Vitest, build, keyboard checks | TODO |
+| P1-07 | React dashboard, local assets, missing-engine/error states, client timing | P1-04, P1-05 | C-UI, V3-DB, V3-METRICS | Vitest, build, keyboard checks | DONE (real engine detection moved to P1-10: R-044; screen reader and Hindi checks NOT RUN: R-043) |
 | P1-08 | pywebview window, minimal bridge, native file picker, opaque IDs, safe paths | P1-06, P1-07 | C-ARCH, V2-SEC | Native smoke; traversal/symlink/Unicode/Hindi path and navigation tests | TODO |
 | P1-09 | SQLite WAL, job/recent-file state, bounded workers, timeout/cancel/recovery | P1-04 | C-ARCH, V3-DB | Migration, lock, cancellation, restart tests | TODO |
 | P1-10 | LibreOffice adapter: detect, missing state, create/open/save DOCX/XLSX/PPTX, recent files, macros off | P1-08, P1-09, LibreOffice installed | C-ARCH, C-PHASES, V2-SEC | Real-engine tests; saved files parsed independently; hostile/malformed cases; no orphans | TODO |

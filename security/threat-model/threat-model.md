@@ -19,7 +19,7 @@ Not defended: a compromised OS or administrator (V2-SEC). Malware already runnin
 Document bytes stay on the machine. The API carries opaque document IDs, never client-chosen paths; paths enter only through the OS picker (or OS open-file events) handled by the launcher.
 
 ## Session design (decision)
-The launcher creates a token of at least 256 bits per launch. The server runs in the launcher process, so the token is not passed by command line, environment, file or URL. The UI obtains it once through a bridge call and keeps it in memory; every API call sends `Authorization: Bearer`. No cookies are used, so cookie CSRF does not apply; if cookies are ever added, CSRF protection becomes mandatory. The server also enforces exact `Host` (`127.0.0.1:<port>`), exact `Origin` on unsafe methods (and on any request that sends one), no CORS headers, and a restrictive CSP. The static shell is the only unauthenticated content and holds no secret or user data.
+The launcher creates a token of at least 256 bits per launch. The server runs in the launcher process, so the token is not passed by command line, environment, file or URL. The UI obtains it once through a bridge call and keeps it in memory; every API call sends `Authorization: Bearer`. No cookies are used, so cookie CSRF does not apply; if cookies are ever added, CSRF protection becomes mandatory. The server also enforces exact `Host` (`127.0.0.1:<port>`), exact `Origin` on unsafe methods (and on any request that sends one), no CORS headers, and a restrictive CSP. The static shell is the only unauthenticated content and holds no secret or user data. It is read into memory at startup from a launcher-chosen folder; only GET/HEAD on those exact paths skip the bearer check (Host, method, Origin and size checks still apply). Any local process can therefore read the shell. Added after both reviews: not yet reviewed by the review agent or independently.
 
 ## Threats and requirements
 Status values: PLANNED, IMPLEMENTED (with passing test in traceability).
@@ -30,7 +30,7 @@ Status values: PLANNED, IMPLEMENTED (with passing test in traceability).
 | T-02 | TB2 | DNS rebinding reaches loopback | SR-02 exact Host including port | P1-04 | IMPLEMENTED |
 | T-03 | TB2 | Web page sends cross-origin requests | SR-03 exact Origin, no CORS, bearer header only | P1-04 | IMPLEMENTED |
 | T-04 | TB2 | Service reachable from LAN | SR-04 bind 127.0.0.1 only, ephemeral port | P1-06 | IMPLEMENTED (Windows) |
-| T-05 | TB1 | Script injection or remote content in UI | SR-05 CSP without inline/eval script, nosniff, no framing, local assets, escaped rendering | P1-04, P1-07 | PARTIAL: headers done; UI serving and webview behaviour P1-07/08 |
+| T-05 | TB1 | Script injection or remote content in UI | SR-05 CSP without inline/eval script, nosniff, no framing, local assets, escaped rendering | P1-04, P1-07 | PARTIAL: headers, in-memory exact-path UI serving and CSP verified in headless Edge; webview behaviour P1-08 |
 | T-06 | TB1/3 | Navigation to remote page that then uses the bridge | SR-06 block remote navigation and new windows; bridge only for the app origin; token bootstrap once | P1-08 | PLANNED |
 | T-07 | TB3 | UI asks bridge or API for arbitrary files | SR-07 minimal bridge; picker grants; opaque IDs; canonical path, traversal/symlink/junction/UNC/device-name rejection; re-check at use | P1-08 | PLANNED |
 | T-08 | TB5 | Macro, external link or embedded object executes or fetches | SR-08 macros off, no remote link updates, dedicated hardened engine profile | P1-10 | PLANNED |

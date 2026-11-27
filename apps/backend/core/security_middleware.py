@@ -1,6 +1,7 @@
 """Loopback trust boundary (threat model SR-01, SR-02, SR-03, SR-05, SR-20).
 
-Every path requires a credential. A future public static route must be added as an explicit allow-list.
+Every path requires a credential. The one exception is GET/HEAD for the exact paths of the compiled UI shell
+(core.ui_assets), which still pass the Host, method, Origin and size checks and are never marked authenticated.
 Authentication is a bearer header and the application sets no cookies, so a browser cannot attach
 credentials to a forged request. If cookies are ever introduced, CSRF protection becomes mandatory.
 """
@@ -13,7 +14,7 @@ from collections.abc import Callable
 from django.conf import settings
 from django.http import HttpRequest, HttpResponse
 
-from core import runtime
+from core import runtime, ui_assets
 from core.errors import error_response
 from core.logging_config import log_event
 from core.request_context import assign_request_id
@@ -128,6 +129,8 @@ class LoopbackGuardMiddleware:
             return 400
         if int(length) > settings.DATA_UPLOAD_MAX_MEMORY_SIZE:
             return 413
+        if method in SAFE_METHODS and ui_assets.lookup(request.path_info) is not None:
+            return None
         authorization = request.META.get("HTTP_AUTHORIZATION", "")
         if request.path_info == METRICS_PATH and settings.IOAI_METRICS_EXPOSITION:
             scrape = runtime.scrape_credential()

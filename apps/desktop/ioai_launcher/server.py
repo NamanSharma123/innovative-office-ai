@@ -16,7 +16,7 @@ from django.core.wsgi import get_wsgi_application
 from waitress import wasyncore
 from waitress.server import create_server
 
-from core import metrics, runtime
+from core import metrics, runtime, ui_assets
 from core.logging_config import BoundedFileHandler, configure_logging, log_event, shutdown_logging
 
 logger = logging.getLogger("ioai.launcher")
@@ -71,8 +71,10 @@ class LocalServer:
 
     _active = threading.Lock()
 
-    def __init__(self, data_directory: Path, ready_timeout: float = 15.0) -> None:
+    def __init__(self, data_directory: Path, ready_timeout: float = 15.0, ui_directory: Path | None = None) -> None:
         self.data_directory = data_directory
+        self.ui_directory = ui_directory
+        self.ui_file_count = 0
         self.ready_timeout = ready_timeout
         self.session: runtime.Session | None = None
         self.startup_seconds: float | None = None
@@ -115,6 +117,13 @@ class LocalServer:
         except OSError as error:
             raise StartupError("data_directory_unavailable") from error
         settings.IOAI_DATA_DIR = str(self.data_directory)
+        if self.ui_directory is not None:
+            try:
+                bundle = ui_assets.load_bundle(self.ui_directory)
+            except ui_assets.UiBundleError as error:
+                raise StartupError("ui_unavailable") from error
+            ui_assets.activate(bundle)
+            self.ui_file_count = len(bundle)
         try:
             self._socket = bind_loopback_socket()
         except OSError as error:
@@ -160,6 +169,7 @@ class LocalServer:
         # Revoke the credential first: requests still in flight are refused from here on.
         if self._holds_lock:
             runtime.configure(None)
+            ui_assets.activate(None)
         server, thread = self._server, self._thread
         self._server = self._thread = None
         if server is not None:

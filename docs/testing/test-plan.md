@@ -9,6 +9,7 @@ Governs: C-DOD, V3-TEST, V3-BENCH, V2-AUDIT. Results are **PASS, FAIL or NOT RUN
 | API/contract | `tests/contract` | DRF APIClient, OpenAPI schema | error schema and authentication |
 | Security negative | `tests/security` | pytest | each SR in the threat model gets abuse-case tests |
 | Integration | `tests/integration` | real Waitress, SQLite, LibreOffice | no mocked engine success; missing engine is NOT RUN or a tested missing state |
+| Browser | `tests/e2e` | headless Edge over CDP from Node (no added dependency) | real server and build; stand-in token bridge; not a webview or bridge test |
 | Native | `tests/native` | platform smoke harness | pywebview and editor windows; Playwright alone is insufficient |
 | Offline / installers | `tests/offline`, `tests/installers` | network capture on clean VM | P1-14 |
 | Performance | `benchmarks/` | harness, later Locust | measured only; sample counts and hardware recorded |

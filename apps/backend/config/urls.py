@@ -3,9 +3,13 @@
 from django.conf import settings
 from django.urls import URLPattern, URLResolver, path
 
+from core import ui_assets
 from core.views import HealthView, SystemResourcesView, metrics_exposition
 
 urlpatterns: list[URLPattern | URLResolver] = [
+    # Public UI shell, allow-listed by core.ui_assets. Routes use fixed templates in metrics labels.
+    path("", ui_assets.serve, name="ui-index"),
+    path("assets/<str:name>", ui_assets.serve, name="ui-asset"),
     path("api/v1/health/", HealthView.as_view(), name="health"),
     path("api/v1/system/resources/", SystemResourcesView.as_view(), name="system-resources"),
 ]

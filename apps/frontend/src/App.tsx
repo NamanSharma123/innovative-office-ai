@@ -1,9 +1,71 @@
-/** Scaffold shell. The dashboard is built in P1-07; nothing here pretends to work. */
-export function App() {
+import { Suspense, lazy } from 'react';
+
+import { ConnectionAlert, StatusBadge } from './components/ConnectionStatus';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { BrandMark, Icon } from './components/icons';
+import { ROUTES, useRoute, type RouteId } from './lib/router';
+import { createBridgeTokenSource, type TokenSource } from './lib/session';
+import { useConnection, type Connection } from './lib/useConnection';
+import Home from './pages/Home';
+
+// The first screen is in the main bundle; the others load when first opened.
+const PAGES = {
+  recent: lazy(() => import('./pages/Recent')),
+  templates: lazy(() => import('./pages/Templates')),
+  tools: lazy(() => import('./pages/Tools')),
+  ai: lazy(() => import('./pages/Ai')),
+  jobs: lazy(() => import('./pages/Jobs')),
+};
+const Settings = lazy(() => import('./pages/Settings'));
+
+const bridgeTokenSource = createBridgeTokenSource();
+
+function CurrentPage({ route, connection }: { route: RouteId; connection: Connection }) {
+  if (route === 'home') return <Home />;
+  if (route === 'settings') return <Settings connection={connection} />;
+  const Selected = PAGES[route];
+  return <Selected />;
+}
+
+export function App({ tokenSource = bridgeTokenSource }: { tokenSource?: TokenSource }) {
+  const route = useRoute();
+  const { connection, retry } = useConnection(tokenSource);
   return (
-    <main className="p-8">
-      <h1 className="text-2xl font-semibold">Innovative Office AI</h1>
-      <p>Foundation build. Office features are not available yet.</p>
-    </main>
+    <div className="app-shell">
+      {/* A button: a hash link would collide with the hash routes. */}
+      <button type="button" className="skip-link" onClick={() => document.getElementById('content')?.focus()}>
+        Skip to content
+      </button>
+      <nav className="sidebar" aria-label="Main">
+        <p className="brand">
+          <BrandMark />
+          <span className="brand-name">Innovative Office AI</span>
+        </p>
+        <ul>
+          {ROUTES.map((item) => (
+            <li key={item.id}>
+              <a href={`#/${item.id}`} aria-current={route === item.id ? 'page' : undefined}>
+                <Icon name={item.id} />
+                <span>{item.label}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+        <p className="sidebar-note">Works on this computer. No cloud services.</p>
+      </nav>
+      <div className="workspace">
+        <header className="topbar">
+          <StatusBadge connection={connection} />
+        </header>
+        <main id="content" tabIndex={-1}>
+          <ConnectionAlert connection={connection} retry={retry} />
+          <ErrorBoundary key={route}>
+            <Suspense fallback={<p role="status" className="p-8">Loading screen</p>}>
+              <CurrentPage route={route} connection={connection} />
+            </Suspense>
+          </ErrorBoundary>
+        </main>
+      </div>
+    </div>
   );
 }

@@ -298,13 +298,13 @@ def test_exclusive_socket_is_loopback_and_ephemeral() -> None:
         assert first.getsockname()[1] != second.getsockname()[1] != 0
 
 
-def test_command_line_check_forces_product_profile_in_a_unicode_path(tmp_path: Path) -> None:
+def test_command_line_check_forces_product_profile_in_a_unicode_path(tmp_path: Path, fake_ui: Path) -> None:
     """TEST-LAUNCH-07"""
     data = tmp_path / "data folder हिन्दी"
     environment = {**os.environ, "DJANGO_SETTINGS_MODULE": "config.settings.development",
                    "PYTHONPATH": os.pathsep.join([str(ROOT / "apps/backend"), str(ROOT / "apps/desktop")])}
     result = subprocess.run(  # noqa: S603 - fixed argument list
-        [sys.executable, "-m", "ioai_launcher", "--check", "--data-dir", str(data)],
+        [sys.executable, "-m", "ioai_launcher", "--check", "--data-dir", str(data), "--ui-dir", str(fake_ui)],
         cwd=tmp_path, env=environment, capture_output=True, text=True, timeout=90, check=False,
     )
     assert result.returncode == 0, result.stderr
@@ -321,12 +321,16 @@ def test_command_line_without_check_does_not_pretend_to_open_a_window(capsys: py
     assert "not implemented" in capsys.readouterr().err
 
 
-def test_check_command_exit_codes(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_check_command_exit_codes(tmp_path: Path, fake_ui: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """TEST-LAUNCH-07"""
-    assert main(["--check", "--data-dir", str(tmp_path)]) == 0
-    assert json.loads(capsys.readouterr().out)["clean_shutdown"] is True
+    ui = ["--ui-dir", str(fake_ui)]
+    assert main(["--check", "--data-dir", str(tmp_path), *ui]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["clean_shutdown"] is True and report["ui_files"] == 2
+    assert main(["--check", "--data-dir", str(tmp_path), "--ui-dir", str(tmp_path / "none")]) == 3
+    assert json.loads(capsys.readouterr().out) == {"ready": False, "error": "ui_unavailable"}
     blocker = tmp_path / "file"
     blocker.write_text("x", encoding="utf-8")
-    assert main(["--check", "--data-dir", str(blocker / "inside")]) == 3
+    assert main(["--check", "--data-dir", str(blocker / "inside"), *ui]) == 3
     assert json.loads(capsys.readouterr().out) == {"ready": False, "error": "data_directory_unavailable"}
     assert runtime.current() is None
