@@ -33,6 +33,17 @@ def processes_using(path: Path) -> list[int]:
     return found
 
 
+def stop_test_editors(data: Path) -> None:
+    """Safety net: an editor opened with this run's temporary profile never survives the test."""
+    needle = (data / "editor-profile").as_uri().lower()
+    for process in psutil.process_iter(["cmdline"]):
+        if needle in " ".join(process.info["cmdline"] or []).lower():
+            try:
+                process.kill()
+            except psutil.Error:
+                continue
+
+
 @pytest.fixture(scope="module")
 def run(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
     if not (DIST / "index.html").is_file():
@@ -55,6 +66,7 @@ def run(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
         [sys.executable, str(HARNESS), str(data), str(DIST), str(out), str(report_path)],
         env=environment, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=150, check=False,
     )
+    stop_test_editors(data)
     assert report_path.is_file(), result.stderr[-3000:]
     report: dict[str, Any] = json.loads(report_path.read_text(encoding="utf-8"))
     token = report.pop("token_for_leak_check", None)
@@ -135,6 +147,19 @@ def test_the_real_file_dialog_grants_an_id_without_revealing_the_path(run: dict[
     assert chosen["body"]["document"]["name"] == "रिपोर्ट २०२६.docx"
     assert dialog["folder_name_in_reply"] is False
     assert "चुनी" not in run["log"] and "docx" not in run["log"]
+
+
+def test_creating_a_document_through_the_real_dialog_and_editor(run: dict[str, Any]) -> None:
+    """TEST-ENG-08"""
+    from engine.detect import detect
+
+    if detect().state != "available":
+        pytest.skip("NOT RUN: supported LibreOffice not installed")
+    flow = run["create_flow"]
+    assert flow["message"] == "Document saved. LibreOffice is opening it in a separate window."
+    assert flow["file_exists"] and flow["recent_listed"]
+    assert "मेरा पत्र" in flow["editor_title"] and "Writer" in flow["editor_title"]
+    assert "मेरा" not in run["log"] and "docx" not in run["log"]
 
 
 def test_closing_the_window_cleans_up(run: dict[str, Any]) -> None:

@@ -248,7 +248,17 @@ def run_desktop(
             )
             return str(chosen[0]) if chosen else None
 
+        def pick_destination(suffix: str) -> str | None:
+            chosen = window.create_file_dialog(
+                webview.FileDialog.SAVE, directory=dialog_folder(), save_filename="Untitled" + suffix,
+                file_types=(f"Document (*{suffix})",),
+            )
+            if not chosen:
+                return None
+            return str(chosen) if isinstance(chosen, str) else str(chosen[0])
+
         document_views.set_file_picker(pick_document)
+        document_views.set_save_picker(pick_destination)
         threading.Thread(target=_watch_guards, args=(state, guard_timeout), daemon=True).start()
         if inspector is not None:
             window.events.loaded += lambda: _run_once(state, inspector, session)
@@ -263,6 +273,7 @@ def run_desktop(
         code, failure = EXIT_WINDOW_FAILED, state.failure or "window_failed"
     finally:
         document_views.set_file_picker(None)
+        document_views.set_save_picker(None)
         GRANTS.clear()
         if failure:
             log_event(logger, "startup_failed", logging.ERROR, error_code=failure)

@@ -27,7 +27,7 @@ Refs: `docs/specs/INDEX.md`. Result: PASS, FAIL or NOT RUN. Owner "dev" = implem
 | R-032 | Server-level body, header and connection limits | V2-SEC | P1-06 | TEST-LAUNCH-03 | PASS | tests/integration/test_launcher.py | dev |
 | R-033 | Worker process trees die with the supervisor (Windows; no workers exist yet) | V3-DB | P1-06 | TEST-LAUNCH-08 | PASS | tests/integration/test_process_group.py | dev |
 | R-040 | React dashboard: navigation, tool cards, unavailable and service error states (headless Edge, Windows) | C-UI | P1-07 | TEST-UI-01 | PASS | tests/e2e/test_browser_dashboard.py | dev |
-| R-044 | Missing-engine state from real engine detection | C-UI, C-PHASES | P1-10 | TEST-UI-05 | NOT RUN | | dev |
+| R-044 | Missing and unsupported engine states from real detection; no document actions offered | C-UI, C-PHASES | P1-10 | TEST-UI-05 | PASS | tests/engine/test_documents_api.py | dev |
 | R-045 | Automated Tab/Enter, focus, overflow (3 widths) and text contrast (2 themes) checks | C-UI, V3-TEST | P1-07 | TEST-UI-06 | PASS | tests/e2e/test_browser_dashboard.py | dev |
 | R-046 | Public UI shell: exact allow-list, no request-derived paths, no token (SR-05) | V2-SEC, C-ARCH | P1-07 | TEST-SEC-21 | PASS | tests/security/test_ui_serving.py | dev |
 | R-041 | Client action timing with performance.now() (shown locally; office_ui_action_duration_seconds not fed) | V3-METRICS | P1-07 | TEST-UI-02 | PASS | tests/e2e/test_browser_dashboard.py | dev |
@@ -44,8 +44,11 @@ Refs: `docs/specs/INDEX.md`. Result: PASS, FAIL or NOT RUN. Owner "dev" = implem
 | R-063 | Job API: 202, idempotency, 429 backpressure over real HTTP | C-ARCH, V3-DB | P1-09 | TEST-JOB-02 | PASS | tests/contract/test_jobs_api.py | dev |
 | R-064 | SR-21 private folders with verified ACL (Windows) | V2-SEC | P1-09 | TEST-SEC-09 | PASS | tests/integration/test_storage.py | dev |
 | R-062 | SR-09/10 document bounds and OS restriction of native parsing | V2-SEC | P1-10 | TEST-SEC-10 | NOT RUN | | dev |
-| R-070 | Real create/open/save DOCX, XLSX, PPTX; missing engine state | C-PHASES | P1-10 | TEST-ENG-01 | NOT RUN | | dev |
-| R-071 | SR-08/12/13 hostile documents, macros off, bridge hardening | V2-SEC | P1-10 | TEST-SEC-08 | NOT RUN | | dev |
+| R-070 | Real creation and verified save of blank DOCX, XLSX, PPTX; open in the native window; recent files (saving the user's edits in the editor: NOT RUN) | C-PHASES | P1-10 | TEST-ENG-01 | PASS | tests/engine/test_engine_real.py | dev |
+| R-074 | Real desktop flow: button, Windows save dialog, engine, LibreOffice window, Hindi names | C-PHASES, V3-TEST | P1-10 | TEST-ENG-08 | PASS | tests/native/test_desktop_window.py | dev |
+| R-075 | Cancel, timeout, malformed input and broken output; no headless engine orphans | C-DOD, V2-SEC | P1-10 | TEST-ENG-09 | PASS | tests/engine/test_engine_real.py | dev |
+| R-076 | SR-08 on-load/on-close macros blocked and hardened settings effective (headless) | V2-SEC | P1-10 | TEST-SEC-23 | PASS | tests/engine/test_engine_real.py | dev |
+| R-071 | SR-08/12 remote links not fetched; UNO pipe refused to another user | V2-SEC, V2-OFFLINE | P1-10 | TEST-SEC-08 | NOT RUN | | owner |
 | R-072 | Originals untouched, atomic outputs | C-DOD, C-PHASES | P1-11 | TEST-ENG-02 | NOT RUN | | dev |
 | R-073 | One real DOCX generation, opens in real editor | C-START | P1-11 | TEST-ENG-03 | NOT RUN | | dev |
 | R-080 | Health benchmark, startup, RSS, overhead (>=200 requests, >=20 starts) | V3-BENCH, C-PERF | P1-12 | TEST-PERF-01 | NOT RUN | | dev |

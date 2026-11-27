@@ -1,6 +1,6 @@
 # Progress
-Phase: 1. DONE: P1-01 to P1-09 (P1-02: owner review open). Threat model v0.4 awaits owner approval. Phase 1 gate: OPEN.
-Next step: P1-10 (prerequisites met: P1-08 closed; review blockers H2/H6 fixed).
+Phase: 1. DONE: P1-01 to P1-09 (P1-02: owner review open). P1-10: implemented, two security checks open. Threat model v0.6 awaits owner approval. Phase 1 gate: OPEN.
+Next step: BLOCKED. Close P1-10 (remote-link behaviour; other-user UNO pipe test) before P1-11.
 
 ## 2026-11-26 — token-efficient development setup
 - SHA-256 of original `CLAUDE.md`, `docs/backup/CLAUDE.original.md`, `docs/specs/PRODUCT-CONTRACT.md` and kit copy: `4592dfacb415396b12cdd81bd53bc78cc75094c1d874072e13021e15af41f8ea`.
@@ -138,3 +138,13 @@ Next step: P1-10 (prerequisites met: P1-08 closed; review blockers H2/H6 fixed).
 - `core/private_dirs.py` coverage 79% → 93% with real access-list cases and injected Windows call failures.
 - `scripts/check.ps1` 7/7 PASS: pytest 329 passed, 0 skipped; coverage 91.8%. Evidence `reports/checks/20261127T071648Z`.
 - AppContainer experiment (`docs/adr/0002-engine-isolation-evaluation.md`): outside files and external network blocked; LibreOffice UNO and headless conversion both hung (control outside the container passed). No sandbox adopted.
+
+## 2026-11-27 — P1-10 (implemented, open)
+- `apps/backend/engine/` (detect with version check, hardened profiles, UNO worker under LibreOffice's Python, supervised adapter, native editor launch, service, API: engine, documents create/open/recent). Save dialog added to the shell. Home, Recent, Settings and Jobs show real document actions and engine states. `run_worker` is shared by job and engine processes.
+- Rule in force (ADR 0002): headless engine only on documents it creates from blank; user files only in the native window on explicit action. Existing files are never replaced.
+- Findings from real-engine tests: calls through the scripting API run macros even under the hardened profile (product code is tested never to invoke document scripts); document events did not fire for hidden loads, so macro tests load visibly; three attempts failed to make LibreOffice fetch a linked image or section even when permitted, so link blocking is unverified (stopped per the three-attempt rule); two unused or unreadable configuration keys removed.
+- **Test incident:** the first native save-dialog test failed to enter the file name, so the dialog saved a blank `Untitled.docx` in the user's real Documents folder and left a test editor running. No existing file was changed (the product refuses to replace files). The editor was closed and the file and its lock were moved to the session scratch folder. The harness now starts all dialogs in a temporary folder, types into the identified box only, cancels if the text does not match, and always stops test editors. Verified: Documents unchanged on the following runs.
+- Resolved during checks: an editor process handle was discarded while running; a wrong profile assertion.
+- Measurements: `docs/benchmarks/baseline.md`.
+- NOT RUN: remote-link blocking, other-user pipe access, macro blocking in the interactive editor, saving user edits in the editor, large or complex document fidelity, fonts/layout/formula/chart fixtures (C-DOD), network capture, Linux, macOS, packaged build, absent-LibreOffice machine (detection tested against an empty location). No security review of P1-10 or of the H-finding fixes.
+

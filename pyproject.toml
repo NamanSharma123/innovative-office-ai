@@ -16,7 +16,7 @@ filterwarnings = ["error"]
 branch = true
 source = ["apps/backend", "apps/desktop"]
 # shell.py runs only inside a real window, in a subprocess: tests/native covers it, line coverage does not.
-omit = ["apps/desktop/ioai_launcher/shell.py", "apps/backend/manage.py", "apps/backend/config/settings/development.py", "apps/backend/config/wsgi.py"]
+omit = ["apps/backend/engine/uno_worker.py", "apps/desktop/ioai_launcher/shell.py", "apps/backend/manage.py", "apps/backend/config/settings/development.py", "apps/backend/config/wsgi.py"]
 
 [tool.coverage.report]
 show_missing = true
@@ -44,7 +44,8 @@ mypy_path = "apps/backend:apps/desktop"
 files = ["apps/backend", "apps/desktop"]
 strict = true
 plugins = ["mypy_django_plugin.main", "mypy_drf_plugin.main"]
-exclude = ["/migrations/"]
+# uno_worker.py runs under LibreOffice's Python with its untyped `uno` module; tests/engine runs it for real.
+exclude = ["/migrations/", "/engine/uno_worker\\.py$"]
 
 # types-psutil and types-waitress are not approved dependencies; behaviour is covered by tests.
 [[tool.mypy.overrides]]

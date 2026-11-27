@@ -54,6 +54,8 @@ class JobKind:
     process_limit: int = 8
     # Extra import roots for the worker; trusted application values only.
     python_paths: tuple[Path, ...] = ()
+    # False: a job still queued when the application closed is not started at the next launch.
+    resumable: bool = True
 
     def __post_init__(self) -> None:
         if (self.handler is None) == (self.target is None):

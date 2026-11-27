@@ -32,6 +32,10 @@ def main() -> int:
             raise RuntimeError("simulated guard failure")
 
         shell._install_guards = broken
+    sandbox = data.parent / "dialog-sandbox"
+    sandbox.mkdir(parents=True, exist_ok=True)
+    shell.dialog_folder = lambda: str(sandbox)
+
     report: dict[str, Any] = {}
 
     def inspect(state: Any, session: Any) -> None:
@@ -129,6 +133,7 @@ def _inspect(state: Any, session: Any, report: dict[str, Any], data: Path, out: 
     report["probe"] = wait(lambda: js("window.__probe"), "fetch probe")
 
     report["file_dialog"] = _file_dialog_checks(js, wait, data)
+    report["create_flow"] = _create_flow(state, js, wait, data, out)
 
     # Reload must keep working: the credential lives in the native layer.
     js("window.__stale = true; location.reload(); true")
@@ -168,6 +173,84 @@ def _file_dialog_checks(js: Any, wait: Any, data: Path) -> dict[str, Any]:
     return results
 
 
+def _create_flow(state: Any, js: Any, wait: Any, data: Path, out: Path) -> dict[str, Any]:
+    """The whole product path: dashboard button, real Windows save dialog, real engine, real editor window."""
+    target = data.parent / "नया दस्तावेज़" / "मेरा पत्र.docx"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    button = "[...document.querySelectorAll('button')].find((b) => b.textContent === 'New Writer document')"
+    js("location.hash = '#/home'; true")
+    wait(lambda: js(f"!!{button}"), "create button")
+    _capture(state, out / "desktop-home-engine.png")
+    js(f"{button}.click(); true")
+    dialog = wait(_find_dialog, "save dialog")
+    time.sleep(1.0)
+    started = time.monotonic()
+    _answer_dialog(dialog, str(target), suggested="Untitled.docx")
+    try:
+        message = wait(
+            lambda: js(
+                "[...document.querySelectorAll('main [role]')].map((e) => e.textContent)"
+                ".find((t) => /Document saved|not created|could not|cannot/.test(t)) ?? null"
+            ),
+            "creation result",
+            150,
+        )
+        elapsed = (time.monotonic() - started) * 1000
+        editor = data / "editor-profile"
+        listed = "document.querySelector('main').textContent.includes('मेरा पत्र.docx')"
+        title = wait(lambda: _editor_title(editor, "मेरा पत्र"), "editor window", 90)
+        _capture(state, out / "desktop-home-created.png")
+        result = {
+            "message": message, "file_exists": target.is_file(), "editor_title": title,
+            "click_to_message_ms": round(elapsed),
+            "editor_visible_ms": round((time.monotonic() - started) * 1000),
+            "recent_listed": bool(wait(lambda: js(listed), "recent entry")),
+        }
+        return result
+    finally:
+        _kill_processes(editor)
+
+
+def _using(profile: Path) -> list[Any]:
+    needle = profile.as_uri().lower()
+    found = []
+    for process in psutil.process_iter(["cmdline"]):
+        if needle in " ".join(process.info["cmdline"] or []).lower():
+            found.append(process)
+            try:
+                found.extend(process.children(recursive=True))
+            except psutil.Error:
+                continue
+    return found
+
+
+def _editor_title(profile: Path, expected: str) -> str | None:
+    import ctypes
+    from ctypes import wintypes
+
+    ids = {process.pid for process in _using(profile)}
+    for handle, _, _ in _windows():
+        owner = wintypes.DWORD()
+        ctypes.windll.user32.GetWindowThreadProcessId(wintypes.HWND(handle), ctypes.byref(owner))
+        if owner.value in ids and ctypes.windll.user32.IsWindowVisible(wintypes.HWND(handle)):
+            text = ctypes.create_unicode_buffer(512)
+            ctypes.windll.user32.GetWindowTextW(wintypes.HWND(handle), text, 512)
+            if expected in text.value:
+                return text.value
+    return None
+
+
+def _kill_processes(profile: Path) -> None:
+    """Test cleanup only: the product leaves the user's editor running."""
+    processes = _using(profile)
+    for process in processes:
+        try:
+            process.kill()
+        except psutil.Error:
+            continue
+    psutil.wait_procs(processes, timeout=15)
+
+
 def _windows(parent: int | None = None) -> list[tuple[int, str, int]]:
     """(handle, class name, control id) of top-level windows, or of a window's descendants."""
     import ctypes
@@ -203,23 +286,50 @@ def _find_dialog() -> int | None:
     return None
 
 
-def _answer_dialog(dialog: int, path: str | None) -> None:
+def _answer_dialog(dialog: int, path: str | None, suggested: str = "") -> None:
+    """Cancels, or types `path` into the file name box and accepts only after reading it back.
+
+    `suggested` is the name a save dialog proposes; it identifies the right box there. If the box cannot be
+    identified or does not hold the typed path, the dialog is cancelled so that nothing is saved.
+    """
     import ctypes
     from ctypes import wintypes
 
     user32 = ctypes.windll.user32
     user32.SendMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, ctypes.c_void_p]
     user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
-    if path is None:
+
+    def cancel() -> None:
         user32.PostMessageW(dialog, 0x0111, 2, 0)  # WM_COMMAND, IDCANCEL
+
+    def read(handle: int) -> str:
+        buffer = ctypes.create_unicode_buffer(2048)
+        user32.SendMessageW(handle, 0x000D, 2048, ctypes.cast(buffer, ctypes.c_void_p))  # WM_GETTEXT
+        return buffer.value
+
+    if path is None:
+        cancel()
         return
-    children = _windows(dialog)
-    # The file name box is the edit control with id 1148 (inside ComboBoxEx32).
-    edits = [handle for handle, name, identifier in children if name == "Edit" and identifier == 1148]
-    if not edits:
-        raise RuntimeError(f"file name box not found: {sorted({(n, i) for _, n, i in children})}")
-    text = ctypes.create_unicode_buffer(path)
-    user32.SendMessageW(edits[0], 0x000C, 0, ctypes.cast(text, ctypes.c_void_p))  # WM_SETTEXT
+    boxes = [(handle, identifier) for handle, name, identifier in _windows(dialog) if name == "Edit"]
+    if suggested:
+        stem = Path(suggested).stem
+        matches = [handle for handle, _ in boxes if read(handle) in (suggested, stem)]
+    else:
+        matches = [handle for handle, identifier in boxes if identifier == 1148]
+    if len(matches) != 1:
+        found = [(identifier, read(handle)) for handle, identifier in boxes]
+        cancel()
+        raise RuntimeError(f"file name box not identified: {found}")
+    # Typed like a user: the current save dialog shows text set with WM_SETTEXT but saves the old name.
+    user32.SendMessageW(matches[0], 0x00B1, 0, ctypes.c_void_p(-1))  # EM_SETSEL: select everything
+    units = path.encode("utf-16-le")
+    for index in range(0, len(units), 2):
+        unit = int.from_bytes(units[index : index + 2], "little")
+        user32.SendMessageW(matches[0], 0x0102, unit, None)  # WM_CHAR
+    time.sleep(0.3)
+    if read(matches[0]) != path:
+        cancel()
+        raise RuntimeError("the file name was not accepted by the dialog")
     user32.PostMessageW(dialog, 0x0111, 1, 0)  # WM_COMMAND, IDOK
 
 

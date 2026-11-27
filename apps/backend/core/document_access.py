@@ -116,6 +116,31 @@ def validate_document_path(raw: str) -> Path:
     return resolved
 
 
+def validate_output_path(raw: str, suffix: str) -> Path:
+    """A new file of the given type, in an existing local folder reached without links. Never an existing file."""
+    _check_text(raw)
+    path = Path(raw)
+    if path.suffix.lower() != suffix:
+        raise AccessError("unsupported_type")
+    _check_allowed(path)
+    if sys.platform == "win32" and _on_network_drive(raw[:2] + "\\"):
+        raise AccessError("network_or_device_path")
+    try:
+        for folder in reversed(path.parents):
+            if folder.is_symlink() or folder.is_junction():
+                raise AccessError("link")
+        if not path.parent.is_dir():
+            raise AccessError("not_found")
+        if path.is_symlink() or path.exists():
+            raise AccessError("target_exists")
+        parent = path.parent.resolve(strict=True)
+    except (OSError, ValueError) as error:
+        raise AccessError("unreadable") from error
+    if str(parent).startswith("\\\\"):
+        raise AccessError("network_or_device_path")
+    return parent / path.name
+
+
 @dataclass(frozen=True)
 class Grant:
     document_id: str

@@ -18,6 +18,8 @@ _IDEMPOTENCY_KEY = re.compile(r"[A-Za-z0-9_-]{8,64}")
 _FIELDS = (
     "id", "kind", "state", "cancel_requested", "progress", "error_code", "created_at", "started_at", "finished_at"
 )
+# Loaded to derive `notice`; never serialised.
+_LOADED = (*_FIELDS, "result")
 
 _manager: JobManager | None = None
 
@@ -27,6 +29,10 @@ def set_manager(manager: JobManager | None) -> None:
     _manager = manager
 
 
+def current_manager() -> JobManager | None:
+    return _manager
+
+
 class JobSerializer(serializers.Serializer[Any]):
     id = serializers.CharField()
     kind = serializers.CharField()
@@ -34,9 +40,15 @@ class JobSerializer(serializers.Serializer[Any]):
     cancel_requested = serializers.BooleanField()
     progress = serializers.IntegerField(min_value=0, max_value=100)
     error_code = serializers.CharField(allow_blank=True)
+    notice = serializers.SerializerMethodField()
     created_at = serializers.DateTimeField()
     started_at = serializers.DateTimeField(allow_null=True)
     finished_at = serializers.DateTimeField(allow_null=True)
+
+    def get_notice(self, job: Job) -> str:
+        """A fixed code for a succeeded job that needs attention. The result itself is never returned."""
+        result = job.result if isinstance(job.result, dict) else {}
+        return "editor_not_started" if result.get("editor_started") is False else ""
 
 
 class JobAcceptedSerializer(serializers.Serializer[Any]):
@@ -53,7 +65,7 @@ class JobListView(ListAPIView[Any]):
     serializer_class = JobSerializer
 
     def get_queryset(self) -> Any:
-        return Job.objects.only(*_FIELDS).order_by("-created_at")[:LIST_LIMIT]
+        return Job.objects.only(*_LOADED).order_by("-created_at")[:LIST_LIMIT]
 
     def get(self, request: Request, *args: Any, **kwargs: Any) -> Any:
         if _manager is None:
@@ -67,7 +79,7 @@ class JobDetailView(GenericAPIView[Any]):
     def get(self, request: Request, job_id: str) -> Any:
         if _manager is None:
             return error_response(request._request, 503)
-        job = Job.objects.only(*_FIELDS).filter(pk=job_id).first() if JOB_ID.fullmatch(job_id) else None
+        job = Job.objects.only(*_LOADED).filter(pk=job_id).first() if JOB_ID.fullmatch(job_id) else None
         if job is None:
             return error_response(request._request, 404)
         return Response(_serialize(job))

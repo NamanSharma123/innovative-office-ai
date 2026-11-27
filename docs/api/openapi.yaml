@@ -4,6 +4,50 @@ info:
   version: 0.1.0
   description: Authenticated loopback API. Errors use the Error schema.
 paths:
+  /api/v1/documents/create/:
+    post:
+      operationId: documents_create_create
+      description: Asks where to save with the operating system dialog, then creates
+        a blank document as a job.
+      tags:
+      - documents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateResult'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateResult'
+          description: ''
+  /api/v1/documents/open/:
+    post:
+      operationId: documents_open_create
+      description: Opens a recent document, or one chosen in the operating system
+        dialog, in the LibreOffice window.
+      tags:
+      - documents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpenResult'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenResult'
+          description: ''
   /api/v1/documents/pick/:
     post:
       operationId: documents_pick_create
@@ -25,6 +69,37 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PickResult'
+          description: ''
+  /api/v1/documents/recent/:
+    get:
+      operationId: documents_recent_retrieve
+      description: 'Recently opened documents on this computer: names and times only.'
+      tags:
+      - documents
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Recent'
+          description: ''
+  /api/v1/engine/:
+    get:
+      operationId: engine_retrieve
+      description: Whether a supported LibreOffice installation was found when the
+        application started.
+      tags:
+      - engine
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Engine'
           description: ''
   /api/v1/health/:
     get:
@@ -147,6 +222,38 @@ paths:
           description: ''
 components:
   schemas:
+    CreateResult:
+      type: object
+      properties:
+        selected:
+          type: boolean
+        job_id:
+          type: string
+          nullable: true
+      required:
+      - job_id
+      - selected
+    Engine:
+      type: object
+      properties:
+        state:
+          $ref: '#/components/schemas/EngineStateEnum'
+        version:
+          type: string
+          nullable: true
+      required:
+      - state
+      - version
+    EngineStateEnum:
+      enum:
+      - available
+      - missing
+      - unsupported
+      type: string
+      description: |-
+        * `available` - available
+        * `missing` - missing
+        * `unsupported` - unsupported
     Error:
       type: object
       properties:
@@ -181,7 +288,7 @@ components:
         kind:
           type: string
         state:
-          $ref: '#/components/schemas/StateEnum'
+          $ref: '#/components/schemas/JobStateEnum'
         cancel_requested:
           type: boolean
         progress:
@@ -190,6 +297,11 @@ components:
           minimum: 0
         error_code:
           type: string
+        notice:
+          type: string
+          description: A fixed code for a succeeded job that needs attention. The
+            result itself is never returned.
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -208,6 +320,7 @@ components:
       - finished_at
       - id
       - kind
+      - notice
       - progress
       - started_at
       - state
@@ -218,6 +331,20 @@ components:
           type: string
       required:
       - job_id
+    JobStateEnum:
+      enum:
+      - queued
+      - running
+      - succeeded
+      - failed
+      - cancelled
+      type: string
+      description: |-
+        * `queued` - queued
+        * `running` - running
+        * `succeeded` - succeeded
+        * `failed` - failed
+        * `cancelled` - cancelled
     Latency:
       type: object
       properties:
@@ -243,6 +370,17 @@ components:
       - p95_ms
       - p99_ms
       - route
+    OpenResult:
+      type: object
+      properties:
+        opened:
+          type: boolean
+        name:
+          type: string
+          nullable: true
+      required:
+      - name
+      - opened
     PickResult:
       type: object
       properties:
@@ -265,20 +403,20 @@ components:
       required:
       - id
       - name
-    StateEnum:
-      enum:
-      - queued
-      - running
-      - succeeded
-      - failed
-      - cancelled
-      type: string
-      description: |-
-        * `queued` - queued
-        * `running` - running
-        * `succeeded` - succeeded
-        * `failed` - failed
-        * `cancelled` - cancelled
+    Recent:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        opened_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - name
+      - opened_at
     StatusEnum:
       enum:
       - ok

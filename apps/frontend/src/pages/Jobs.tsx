@@ -7,7 +7,10 @@ import { retryDelay } from '../lib/useConnection';
 export const ACTIVE_POLL_MS = 1_000;
 export const IDLE_POLL_MS = 5_000;
 
-const KIND_LABELS: Record<string, string> = { database_backup: 'Back up application data' };
+const KIND_LABELS: Record<string, string> = {
+  database_backup: 'Back up application data',
+  document_create: 'Create a document',
+};
 const STATE_LABELS: Record<Job['state'], string> = {
   queued: 'Waiting', running: 'Running', succeeded: 'Completed', failed: 'Failed', cancelled: 'Cancelled',
 };
@@ -15,6 +18,8 @@ const ERROR_LABELS: Record<string, string> = {
   interrupted: 'The application closed before this finished.',
   timeout: 'It took too long and was stopped.',
   backup_failed: 'The copy could not be written. Check free disk space.',
+  target_exists: 'A file with that name already existed. Nothing was replaced.',
+  save_failed: 'The file could not be saved. Check free space and access to the folder.',
 };
 
 export const isActive = (job: Job) => job.state === 'queued' || job.state === 'running';

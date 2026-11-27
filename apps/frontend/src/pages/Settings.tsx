@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { engineDescription, useEngine } from '../components/documents';
 import { Page, Section } from '../components/ui';
 import { ApiError, apiGet, apiPost, isJobAccepted, isResources, type Resources } from '../lib/api';
 import { THEMES, setTheme, useTheme, type Theme } from '../lib/theme';
@@ -152,6 +153,7 @@ function BackupPanel() {
 
 export default function Settings({ connection }: { connection: Connection }) {
   const theme = useTheme();
+  const engine = useEngine();
   return (
     <Page title="Settings">
       <Section title="Appearance">
@@ -173,7 +175,7 @@ export default function Settings({ connection }: { connection: Connection }) {
           items={[
             ['Application version', connection.state === 'connected' ? connection.health.version : UNKNOWN],
             ['Local API version', connection.state === 'connected' ? connection.health.api_version : UNKNOWN],
-            ['Office editor', 'Not checked: this build cannot detect it yet'],
+            ['Office editor', engineDescription(engine)],
             ['AI models and language packs', 'Not supported yet'],
             ['Licence and activation', 'Not available in this build'],
           ]}

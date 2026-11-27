@@ -1,4 +1,4 @@
-# Threat model — Phase 1 (v0.5, 2026-11-27)
+# Threat model — Phase 1 (v0.6, 2026-11-27)
 Status: **AWAITING OWNER APPROVAL** (see the approval section at the end). Author draft plus two static reviews by an internal AI agent (`reviews/`). **Independent review pending** (V2-AUDIT). This is not a VAPT.
 
 ## Scope and assets
@@ -37,12 +37,12 @@ Status values: PLANNED, IMPLEMENTED (with passing test in traceability).
 | T-05 | TB1 | Script injection or remote content in UI | SR-05 CSP without inline/eval script, nosniff, no framing, local assets, escaped rendering | P1-04, P1-07 | IMPLEMENTED (Windows): headers, in-memory exact-path UI serving; CSP verified in headless Edge, app verified in the real window |
 | T-06 | TB1/3 | Navigation to remote page that then uses the bridge | SR-06 only the app document may be navigated to; block frames, new windows, permissions, external schemes, downloads; no bridge | P1-08 | IMPLEMENTED (Windows). Navigation and new-window blocks observed in the real window; frame, permission and download blocks not exercised |
 | T-07 | TB3 | UI asks bridge or API for arbitrary files | SR-07 picker grants; opaque IDs; canonical path, traversal/symlink/junction/UNC/device-name/network-drive/online-only-file rejection; re-check at use (substituted drives over network drives, DFS and real cloud providers untested) | P1-08 | IMPLEMENTED (Windows), real symlink escape tests pass. A check-to-open race remains: parsers must open once (P1-10) |
-| T-08 | TB5 | Macro, external link or embedded object executes or fetches | SR-08 macros off, no remote link updates, dedicated hardened engine profile | P1-10 | PLANNED |
+| T-08 | TB5 | Macro, external link or embedded object executes or fetches | SR-08 macros off, no remote link updates, dedicated hardened engine profile | P1-10 | PARTIAL: separate hardened engine and editor profiles; settings read back from the running engine; on-load and on-close document macros blocked (with permissive control, headless engine, visible load). **Link blocking behaviour unverified** (no control made LibreOffice fetch). Macro blocking in the interactive editor NOT RUN. A user can change settings inside the editor. Calls through the scripting API bypass macro security, so product code never invokes document scripts |
 | T-09 | TB5 | Zip bomb, huge page count, malformed file exhausts or crashes | SR-09 size/expansion/entry/time/memory bounds before and during parsing; parsing outside the UI process | P1-09, P1-10 | PARTIAL: process jobs have time, memory, process-count and protocol-size limits (Windows). Document size/expansion/page bounds P1-10 |
 | T-10 | TB4 | Parser or engine exploit gains user's rights | SR-10 restricted native processes (OS-specific design) with residual risk documented; process separation alone is not a sandbox | P1-09, P1-10 | **OPEN**: resource limits only; no privilege, file or network restriction (see Sandbox evaluation) |
-| T-11 | TB4/6 | Shell or argument injection through file names | SR-11 argument lists, no shell; validate names | P1-09, P1-10 | PARTIAL: workers use argument lists, restricted options, registry-only targets and a clean environment; engine invocation P1-10 |
-| T-12 | TB7 | Local process connects to the UNO pipe and controls soffice | SR-12 random per-session pipe, shortest lifetime, no TCP listener; test other-user access; document same-user risk | P1-10 | PLANNED |
-| T-13 | TB6 | Inherited PYTHON* variables or planted module hijack the bridge | SR-13 clear PYTHON*, `-s -P -B`, absolute verified interpreter path, install-directory script; not writable by standard users | P1-10 | PLANNED |
+| T-11 | TB4/6 | Shell or argument injection through file names | SR-11 argument lists, no shell; validate names | P1-09, P1-10 | IMPLEMENTED (Windows): argument lists only for workers, engine and editor; document paths validated and absolute |
+| T-12 | TB7 | Local process connects to the UNO pipe and controls soffice | SR-12 random per-session pipe, shortest lifetime, no TCP listener; test other-user access; document same-user risk | P1-10 | PARTIAL: new random pipe per operation, no TCP socket seen in sampling. **Other-user access test NOT RUN**; same-user processes can see the name |
+| T-13 | TB6 | Inherited PYTHON* variables or planted module hijack the bridge | SR-13 clear PYTHON*, `-s -P -B`, absolute verified interpreter path, install-directory script; not writable by standard users | P1-10 | PARTIAL: clean environment, `-s -P -B`, engine found only through the machine registry key or Program Files with a version check. Install-directory write protection is a packaging check (P1-14); engine binaries are not signature-verified |
 | T-14 | TB8 | Tokens, paths or document text leak into logs, metrics or errors | SR-14 redaction, bounded labels and logs, generic errors, DEBUG off, no unconfigured stderr fallback, value-free aggregated rejection events | P1-04, P1-05 | IMPLEMENTED (errors and logs; review G2, G3 fixed) |
 | T-15 | TB8 | Disk full, corrupt or locked database, partial output overwrites original | SR-15 atomic outputs, originals untouched, WAL, bounded retry, safe failure | P1-09, P1-11 | PARTIAL: atomic helper, WAL, lock retry, damaged/newer database refused untouched. Real disk-full and document outputs P1-11 |
 | T-16 | all | Product or child process (engine, WebView2) makes external connections | SR-16 disable engine/webview online features; capture DNS/TCP/UDP incl. children on clean VM; document OS-owned traffic | P1-10, P1-14 | PLANNED |
@@ -60,7 +60,7 @@ Later phases (add rows then): AI/RAG prompt injection (document text is data; no
 ## Open review findings
 | ID | Severity | Open item | Due |
 |---|---|---|---|
-| F8 | Medium | UNO pipe, orphaned `soffice.bin`, link updates | P1-10 |
+| F8 | Medium | Orphaned `soffice.bin`: fixed for the headless engine (tested). Open: other-user pipe test; link-blocking behaviour | P1-10 |
 | G1 | Low | Slow-client connection exhaustion | accept (R-A) or revisit |
 | G6 | Info | Fixed in P1-09 (suspended start closes the assignment window; tree exit confirmed; spawn error not masked; options allow-listed; no restart after unclean stop). Not re-reviewed | confirm at review |
 
@@ -82,7 +82,9 @@ Measured experiment in `docs/adr/0002-engine-isolation-evaluation.md`: a no-capa
 - The worker job object is not a sandbox. Linux and macOS have no process supervision, so process jobs fail there.
 - Same-user processes: can see the pipe name on the soffice command line and a UNO connection allows code execution as that user (T-12).
 - No OS sandbox exists (T-10); see below. Linux and macOS need separate designs.
-- WebView2 and LibreOffice may attempt network access by themselves (T-16): unmeasured.
+- WebView2 and LibreOffice may attempt network access by themselves (T-16): only sampled sockets of the headless engine (none seen). The interactive editor is unmeasured.
+- R-E: the native editor runs outside the job object and keeps running after the application closes, on purpose (unsaved work). It parses the opened file with the user's rights.
+- R-F: between validating a document path and LibreOffice opening it, the file could be swapped.
 - Dependency checks cover Python/npm advisories only, not native libraries.
 
 ## Owner approval
@@ -93,7 +95,8 @@ Decisions requested:
 2. Accept the session design (per-launch bearer token added natively by the desktop shell, never visible to JavaScript, no bridge, no cookies; relies on version-pinned pywebview hooks).
 3. Accept R-A (slow-client stall, availability only) as a documented residual for Phase 1, or require mitigation.
 4. Accept that no OS sandbox exists (T-10) and the rule in force in ADR 0002 (no automatic parsing of user files); choose an ADR 0002 option before conversion, preview or batch features.
-5. Accept that F8 stays open until P1-10, blocking the feature it protects.
+5. Accept or reject the open F8 items (other-user pipe test, link-blocking behaviour); until then P1-10 stays open.
+7. Accept R-E and R-F, and that a user may open their own, possibly untrusted, files in the native editor without a sandbox.
 6. Accept R-B (the OS file dialog can connect to a network when the user directs it) pending P1-14 evidence.
 
 | Field | Value |

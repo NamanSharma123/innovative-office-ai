@@ -6,6 +6,7 @@ from django.urls import URLPattern, URLResolver, path
 from core import ui_assets
 from core.document_views import DocumentPickView
 from core.views import HealthView, SystemResourcesView, metrics_exposition
+from engine.views import DocumentCreateView, DocumentOpenView, EngineView, RecentDocumentsView
 from jobs.views import DatabaseBackupView, JobCancelView, JobDetailView, JobListView
 
 urlpatterns: list[URLPattern | URLResolver] = [
@@ -14,6 +15,10 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("assets/<str:name>", ui_assets.serve, name="ui-asset"),
     path("api/v1/health/", HealthView.as_view(), name="health"),
     path("api/v1/documents/pick/", DocumentPickView.as_view(), name="documents-pick"),
+    path("api/v1/documents/create/", DocumentCreateView.as_view(), name="documents-create"),
+    path("api/v1/documents/open/", DocumentOpenView.as_view(), name="documents-open"),
+    path("api/v1/documents/recent/", RecentDocumentsView.as_view(), name="documents-recent"),
+    path("api/v1/engine/", EngineView.as_view(), name="engine"),
     path("api/v1/system/backup/", DatabaseBackupView.as_view(), name="system-backup"),
     path("api/v1/jobs/", JobListView.as_view(), name="jobs"),
     path("api/v1/jobs/<str:job_id>/", JobDetailView.as_view(), name="job-detail"),

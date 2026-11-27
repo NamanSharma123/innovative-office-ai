@@ -1,0 +1,123 @@
+"""Runs under LibreOffice's own Python. Standard library and `uno` only.
+
+Starts a headless soffice with a dedicated profile and a random named pipe (no TCP listener), creates one
+blank document, reloads it to check that it opens, and ends the engine. Protocol as in jobs.worker_main.
+It loads no file other than the one it has just created.
+"""
+
+import contextlib
+import json
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+FILTERS = {
+    "writer": ("private:factory/swriter", "MS Word 2007 XML", "com.sun.star.text.TextDocument"),
+    "sheets": ("private:factory/scalc", "Calc MS Excel 2007 XML", "com.sun.star.sheet.SpreadsheetDocument"),
+    "slides": (
+        "private:factory/simpress",
+        "Impress MS PowerPoint 2007 XML",
+        "com.sun.star.presentation.PresentationDocument",
+    ),
+}
+CONNECT_SECONDS = 90
+
+
+def main() -> int:
+    request = json.loads(sys.stdin.readline())
+    channel = sys.stdout
+
+    def send(message):
+        channel.write(json.dumps(message) + "\n")
+        channel.flush()
+
+    try:
+        send({"result": run(request["params"], send)})
+    except Failure as failure:
+        send({"error": str(failure)})
+        return 1
+    except Exception:
+        # UNO exception text can contain paths or document content.
+        send({"error": "engine_error"})
+        return 1
+    return 0
+
+
+class Failure(Exception):
+    pass
+
+
+def run(params, send):
+    import uno
+    from com.sun.star.beans import PropertyValue
+
+    def prop(name, value):
+        item = PropertyValue()
+        item.Name, item.Value = name, value
+        return item
+
+    factory, filter_name, service = FILTERS[params["type"]]
+    started = time.monotonic()
+    process = subprocess.Popen(  # noqa: S603 - argument list built by the parent from the detected installation
+        [
+            params["soffice"], "-env:UserInstallation=" + params["profile_url"], "--headless", "--invisible",
+            "--nologo", "--nodefault", "--norestore", "--nolockcheck",
+            "--accept=pipe,name=" + params["pipe"] + ";urp;",
+        ],
+        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    desktop = None
+    try:
+        send({"progress": 10})
+        local = uno.getComponentContext()
+        resolver = local.ServiceManager.createInstanceWithContext("com.sun.star.bridge.UnoUrlResolver", local)
+        while True:
+            try:
+                context = resolver.resolve("uno:pipe,name=" + params["pipe"] + ";urp;StarOffice.ComponentContext")
+                break
+            except Exception:
+                if process.poll() is not None:
+                    raise Failure("engine_stopped") from None
+                if time.monotonic() - started > CONNECT_SECONDS:
+                    raise Failure("engine_not_ready") from None
+                time.sleep(0.1)
+        connected = time.monotonic()
+        send({"progress": 40})
+        desktop = context.ServiceManager.createInstanceWithContext("com.sun.star.frame.Desktop", context)
+        # MacroExecutionMode 0 = never execute; UpdateDocMode 0 = do not update links.
+        safe = (prop("Hidden", True), prop("MacroExecutionMode", 0), prop("UpdateDocMode", 0))
+        target = Path(params["output"])
+        document = desktop.loadComponentFromURL(factory, "_blank", 0, safe)
+        try:
+            document.storeToURL(target.as_uri(), (prop("FilterName", filter_name),))
+        finally:
+            document.close(True)
+        created = time.monotonic()
+        send({"progress": 75})
+        reopened = desktop.loadComponentFromURL(target.as_uri(), "_blank", 0, safe)
+        if reopened is None:
+            raise Failure("output_did_not_open")
+        try:
+            if not reopened.supportsService(service):
+                raise Failure("output_wrong_type")
+        finally:
+            reopened.close(True)
+        return {
+            "engine_start_ms": round((connected - started) * 1000),
+            "create_ms": round((created - connected) * 1000),
+            "reopen_ms": round((time.monotonic() - created) * 1000),
+        }
+    finally:
+        if desktop is not None:
+            # The bridge may drop while the engine shuts down.
+            with contextlib.suppress(Exception):
+                desktop.terminate()
+        try:
+            process.wait(timeout=30)
+        except subprocess.TimeoutExpired:
+            process.kill()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

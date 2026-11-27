@@ -9,6 +9,9 @@ import psutil
 
 from core.logging_config import log_event
 from core.private_dirs import ensure_private_directory
+from engine import views as engine_views
+from engine.detect import Engine, detect
+from engine.service import EngineService
 from ioai_launcher.profile_dirs import try_lock
 from jobs import database, views
 from jobs.kinds import database_backup_kind
@@ -24,8 +27,10 @@ class InstanceRunning(RuntimeError):
 class Storage:
     """Only these named subfolders are restricted; the chosen data folder itself is never modified."""
 
-    def __init__(self, data_directory: Path) -> None:
+    def __init__(self, data_directory: Path, engine: Engine | None = None) -> None:
         self.data_directory = data_directory
+        # Detected at open() unless the caller provides one (tests).
+        self.engine = engine
         self.manager: JobManager | None = None
         self._lock_handle: IO[bytes] | None = None
         self._previous_tempdir: str | None = None
@@ -48,20 +53,27 @@ class Storage:
         tempfile.tempdir = str(folders["tmp"])
         self._opened = True
         path = database.open_database(folders["db"])
+        self.engine = self.engine or detect()
+        # LibreOffice manages this profile's contents, so only the folder itself is verified.
+        profile = ensure_private_directory(self.data_directory / "editor-profile")
+        service = EngineService(self.engine, profile, folders["tmp"])
         manager = JobManager(
-            [database_backup_kind(path, folders["backups"])],
+            [database_backup_kind(path, folders["backups"]), service.create_kind()],
             folders["tmp"],
             process_workers=default_process_workers(psutil.virtual_memory().total),
         )
         manager.start()
         self.manager = manager
         views.set_manager(manager)
+        engine_views.set_service(service)
+        log_event(logger, f"engine_{self.engine.state}")
         return manager
 
     def close(self, timeout: float = 10.0) -> bool:
         """Idempotent. False if a job did not stop in time."""
         clean = True
         views.set_manager(None)
+        engine_views.set_service(None)
         if self.manager is not None:
             clean = self.manager.stop(timeout)
             self.manager = None

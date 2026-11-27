@@ -2,6 +2,7 @@ import { Suspense, lazy } from 'react';
 
 import { ConnectionAlert, StatusBadge } from './components/ConnectionStatus';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { EngineProvider } from './components/documents';
 import { BrandMark, Icon } from './components/icons';
 import { ROUTES, useRoute, type RouteId } from './lib/router';
 import { useConnection, type Connection } from './lib/useConnection';
@@ -9,16 +10,18 @@ import Home from './pages/Home';
 
 // The first screen is in the main bundle; the others load when first opened.
 const PAGES = {
-  recent: lazy(() => import('./pages/Recent')),
   templates: lazy(() => import('./pages/Templates')),
   tools: lazy(() => import('./pages/Tools')),
   ai: lazy(() => import('./pages/Ai')),
   jobs: lazy(() => import('./pages/Jobs')),
 };
 const Settings = lazy(() => import('./pages/Settings'));
+const Recent = lazy(() => import('./pages/Recent'));
 
 function CurrentPage({ route, connection }: { route: RouteId; connection: Connection }) {
-  if (route === 'home') return <Home />;
+  const connected = connection.state === 'connected';
+  if (route === 'home') return <Home connected={connected} />;
+  if (route === 'recent') return <Recent connected={connected} />;
   if (route === 'settings') return <Settings connection={connection} />;
   const Selected = PAGES[route];
   return <Selected />;
@@ -28,6 +31,7 @@ export function App() {
   const route = useRoute();
   const { connection, retry } = useConnection();
   return (
+    <EngineProvider connected={connection.state === 'connected'}>
     <div className="app-shell">
       {/* A button: a hash link would collide with the hash routes. */}
       <button type="button" className="skip-link" onClick={() => document.getElementById('content')?.focus()}>
@@ -64,5 +68,6 @@ export function App() {
         </main>
       </div>
     </div>
+    </EngineProvider>
   );
 }

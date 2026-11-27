@@ -28,9 +28,13 @@ beforeEach(() => {
   window.location.hash = '';
   clearTimings();
   fetchMock.mockReset();
-  fetchMock.mockImplementation(async (input) =>
-    reply(String(input).includes('resources') ? RESOURCES : String(input).includes('jobs') ? [] : HEALTH),
-  );
+  fetchMock.mockImplementation(async (input) => {
+    const path = String(input);
+    if (path.includes('resources')) return reply(RESOURCES);
+    if (path.includes('jobs') || path.includes('recent')) return reply([]);
+    if (path.includes('engine')) return reply({ state: 'missing', version: null });
+    return reply(HEALTH);
+  });
   vi.stubGlobal('fetch', fetchMock);
 });
 
@@ -79,6 +83,7 @@ test('home lists every required tool without offering actions that do not exist'
     'Generator', 'Image Extractor', 'Assistant', 'Draw', 'Locker', 'Batch'];
   for (const name of names) expect(within(main).getByRole('heading', { level: 3, name })).toBeTruthy();
   expect(within(main).getAllByText('Not available in this build')).toHaveLength(names.length);
+  expect(await within(main).findByText(/LibreOffice was not found/)).toBeTruthy();
   await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Local service ready'));
   expect(within(main).queryAllByRole('button')).toHaveLength(0);
   expect(within(main).queryAllByRole('link')).toHaveLength(0);

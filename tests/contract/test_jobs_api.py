@@ -64,7 +64,8 @@ def test_backup_is_accepted_runs_and_produces_a_real_copy(server: tuple[LocalSer
     job = wait_for_state(api, body["job_id"], "succeeded")
     assert job["progress"] == 100
     assert set(job) == {
-        "id", "kind", "state", "cancel_requested", "progress", "error_code", "created_at", "started_at", "finished_at",
+        "id", "kind", "state", "cancel_requested", "progress", "error_code", "notice", "created_at", "started_at",
+        "finished_at",
     }
     copies = list((data / "backups").glob("app-*.sqlite3"))
     assert len(copies) == 1

@@ -1,0 +1,216 @@
+/** Real document actions. Buttons appear only when a supported LibreOffice installation was found. */
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+
+import {
+  ApiError, apiGet, apiPost, isCreateResult, isEngine, isJob, isOpenResult, isRecentList,
+  type Engine, type RecentDocument,
+} from '../lib/api';
+import type { DocumentType } from '../lib/catalog';
+import { PageArt } from './icons';
+import { EmptyState, NOT_AVAILABLE } from './ui';
+
+// The request waits while the user is in the Windows file dialog.
+export const DIALOG_TIMEOUT_MS = 15 * 60 * 1000;
+export const JOB_POLL_MS = 500;
+
+export type EngineState = Engine | { state: 'checking' } | { state: 'unknown' };
+
+const EngineContext = createContext<EngineState>({ state: 'checking' });
+export const useEngine = () => useContext(EngineContext);
+
+export function EngineProvider({ connected, children }: { connected: boolean; children: ReactNode }) {
+  const [engine, setEngine] = useState<EngineState>({ state: 'checking' });
+  useEffect(() => {
+    if (!connected) return;
+    const controller = new AbortController();
+    apiGet('/api/v1/engine/', isEngine, { signal: controller.signal }).then(
+      ({ data }) => setEngine(data),
+      () => {
+        if (!controller.signal.aborted) setEngine({ state: 'unknown' });
+      },
+    );
+    return () => controller.abort();
+  }, [connected]);
+  return <EngineContext.Provider value={engine}>{children}</EngineContext.Provider>;
+}
+
+export function engineDescription(engine: EngineState): string {
+  switch (engine.state) {
+    case 'available':
+      return `LibreOffice ${engine.version ?? ''} found. Documents open in its own window.`.replace('  ', ' ');
+    case 'missing':
+      return 'LibreOffice was not found on this computer. Install LibreOffice, then open Innovative Office AI again.';
+    case 'unsupported':
+      return `LibreOffice ${engine.version ?? '(unknown version)'} is not a supported version. This build was tested with LibreOffice 26.8.`;
+    case 'checking':
+      return 'Checking for the office editor';
+    default:
+      return 'The office editor could not be checked.';
+  }
+}
+
+type Feedback = { kind: 'status' | 'alert'; text: string } | null;
+
+const OPEN_FAILURES: Record<string, string> = {
+  not_found: 'That file is no longer there.',
+  bad_request: 'That file cannot be opened. Choose a document stored on this computer.',
+  unavailable: 'The office editor could not be started.',
+};
+const CREATE_FAILURES: Record<string, string> = {
+  conflict: 'A file with that name already exists. Choose a new name; existing files are never replaced.',
+  bad_request: 'That location cannot be used. Choose a folder stored on this computer.',
+};
+const JOB_FAILURES: Record<string, string> = {
+  target_exists: 'A file with that name appeared before saving. Nothing was replaced.',
+  save_failed: 'The file could not be saved. Check free space and access to the folder.',
+  save_location_refused: 'The chosen folder can no longer be used.',
+};
+
+function describe(error: unknown, table: Record<string, string>): string {
+  if (!(error instanceof ApiError)) return 'The request failed.';
+  return table[error.code] ?? error.message;
+}
+
+export function useDocumentActions(onChanged: () => void) {
+  const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState<Feedback>(null);
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+
+  const run = useCallback(
+    async (action: () => Promise<Feedback>, failures: Record<string, string>) => {
+      setBusy(true);
+      setFeedback(null);
+      let result: Feedback;
+      try {
+        result = await action();
+      } catch (error) {
+        result = { kind: 'alert', text: describe(error, failures) };
+      }
+      if (!alive.current) return;
+      setFeedback(result);
+      setBusy(false);
+      onChanged();
+    },
+    [onChanged],
+  );
+
+  const create = (type: DocumentType) =>
+    run(async () => {
+      const { data } = await apiPost('/api/v1/documents/create/', isCreateResult, {
+        timeoutMs: DIALOG_TIMEOUT_MS, body: { type: type.id },
+      });
+      if (!data.selected || !data.job_id) return null;
+      if (alive.current) setFeedback({ kind: 'status', text: `Creating the ${type.name} document` });
+      for (;;) {
+        await new Promise((resolve) => setTimeout(resolve, JOB_POLL_MS));
+        if (!alive.current) return null;
+        const { data: job } = await apiGet(`/api/v1/jobs/${data.job_id}/`, isJob);
+        if (job.state === 'queued' || job.state === 'running') continue;
+        if (job.state === 'cancelled') return { kind: 'status', text: 'Creating the document was cancelled.' };
+        if (job.state === 'failed') {
+          return { kind: 'alert', text: JOB_FAILURES[job.error_code] ?? `The document was not created (${job.error_code}).` };
+        }
+        return job.notice === 'editor_not_started'
+          ? { kind: 'alert', text: 'The document was saved, but LibreOffice could not be started.' }
+          : { kind: 'status', text: 'Document saved. LibreOffice is opening it in a separate window.' };
+      }
+    }, CREATE_FAILURES);
+
+  const open = (recentId?: number) =>
+    run(async () => {
+      const { data } = await apiPost('/api/v1/documents/open/', isOpenResult, {
+        timeoutMs: DIALOG_TIMEOUT_MS, body: recentId === undefined ? {} : { recent_id: recentId },
+      });
+      return data.opened ? { kind: 'status', text: `LibreOffice is opening ${data.name} in a separate window.` } : null;
+    }, OPEN_FAILURES);
+
+  return { busy, feedback, create, open };
+}
+
+export type DocumentActions = ReturnType<typeof useDocumentActions>;
+
+export function FeedbackMessage({ feedback }: { feedback: Feedback }) {
+  if (!feedback) return null;
+  return <p role={feedback.kind} className={feedback.kind === 'alert' ? 'alert !mx-0 mb-3' : 'mb-3'}>{feedback.text}</p>;
+}
+
+export function DocumentTiles({ types, actions }: { types: readonly DocumentType[]; actions: DocumentActions }) {
+  const available = useEngine().state === 'available';
+  return (
+    <ul className="grid gap-4 sm:grid-cols-3">
+      {types.map((type) => (
+        <li key={type.id} className="document-tile" data-type={type.id}>
+          <PageArt type={type.id} />
+          <div>
+            <h3 className="text-lg font-semibold">{type.name}</h3>
+            <p className="text-sm text-muted">{type.summary} ({type.formats})</p>
+            {available ? (
+              <button type="button" className="button mt-3" disabled={actions.busy} onClick={() => void actions.create(type)}>
+                New {type.name} document
+              </button>
+            ) : (
+              <p className="status-note mt-2">{NOT_AVAILABLE}</p>
+            )}
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function useRecentDocuments(connected: boolean) {
+  const [documents, setDocuments] = useState<RecentDocument[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [version, setVersion] = useState(0);
+  useEffect(() => {
+    if (!connected) return;
+    const controller = new AbortController();
+    apiGet('/api/v1/documents/recent/', isRecentList, { signal: controller.signal }).then(
+      ({ data }) => {
+        setDocuments(data);
+        setFailed(false);
+      },
+      () => {
+        if (!controller.signal.aborted) setFailed(true);
+      },
+    );
+    return () => controller.abort();
+  }, [connected, version]);
+  const refresh = useCallback(() => setVersion((value) => value + 1), []);
+  return { documents, failed, refresh };
+}
+
+export function RecentList({ documents, failed, actions, limit }: {
+  documents: RecentDocument[] | null; failed: boolean; actions: DocumentActions; limit?: number;
+}) {
+  const available = useEngine().state === 'available';
+  if (failed) return <p role="alert">Recent files could not be read.</p>;
+  if (documents === null) return <p className="text-muted">Recent files appear when the local service is connected.</p>;
+  if (documents.length === 0) {
+    return <EmptyState title="No recent files to show">Documents you create or open here are listed on this computer only.</EmptyState>;
+  }
+  return (
+    <ul className="panel divide-y divide-line">
+      {documents.slice(0, limit).map((item) => (
+        <li key={item.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold break-words">{item.name}</p>
+            <p className="status-note">{new Date(item.opened_at).toLocaleString()}</p>
+          </div>
+          {available && (
+            <button type="button" className="button" disabled={actions.busy} onClick={() => void actions.open(item.id)}
+              aria-label={`Open ${item.name}`}>
+              Open
+            </button>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}

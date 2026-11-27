@@ -67,5 +67,25 @@ Bundle (Vite 8.3.8): main JS 235.12 kB (74.51 kB gzip), CSS 12.40 kB (3.76 kB gz
 
 Dashboard timings in headless Edge varied between runs on this machine: warm ready p95 128 ms to 304 ms (Edge also updated from 158.0.4370.33 to .45 during the session; cause not isolated).
 
+## LibreOffice engine and editor (2026-11-27, P1-10)
+`.venv\Scripts\python.exe benchmarks\engine_create.py 10`: LibreOffice 26.8.3.1, blank documents through the real job service, a new engine and new profile per operation, developer machine, warm file cache, one run of the script. Nearest-rank over 10 samples per type (a p95 of 10 samples is the maximum). Memory and CPU are sampled every 100 ms over the engine process tree and can miss short peaks.
+
+| | Writer p50 / max | Sheets p50 / max | Slides p50 / max |
+|---|---|---|---|
+| Job total: engine, create, verify, publish (ms) | 3353 / 3873 | 2849 / 3113 | 3095 / 3298 |
+| of which engine start (ms) | 2130 / 2341 | 2228 / 2436 | 2128 / 2336 |
+| create and store (ms) | 342 / 422 | 158 / 340 | 362 / 505 |
+| reload check (ms) | 404 / 518 | 50 / 99 | 112 / 143 |
+| Queue wait (ms) | 3.8 / 7.5 | 3.9 / 4.2 | 3.8 / 10.0 |
+| Engine tree peak RSS sum / USS (MB) | 248 / 119 | 182 / 68 | 202 / 85 |
+| Engine processor time (s) | 1.7 / 2.0 | 1.3 / 1.6 | 1.7 / 1.7 |
+
+Native editor, window showing the document: p50 1.82 s, p95 2.02 s (10 launches after 1 discarded profile-creating launch, one small synthetic DOCX). One real-dialog desktop run: 5.4 s from confirming the save to the success message, 7.8 s until the editor window was seen (first editor launch with a new profile).
+
+Against C-PERF: normal document open <=4 s was met for this small warm-profile case only. Creating a blank document takes about 3 s, mostly engine start; if the 2 s template-generation target is applied to it, it is missed. A long-lived engine would be faster but shares state between documents; not changed.
+
+## Desktop startup repeated after P1-10 (2026-11-27)
+`desktop_startup.py 20`, same method as the P1-08 run: process to ready p50 2396 ms, p95 3204 ms, max 4314 ms (target p95 <=3 s: **still missed**). Memory at ready: RSS sum p50 453 MB, USS 175 MB (RSS target **not met**). The earlier run measured p95 6076 ms; the difference was not isolated and is attributed to no change in the product. Both runs are kept for P1-12.
+
 ## NOT RUN
-cold startup, cold dashboard startup, Locust load and soak, OCR and document timings (P1-12 and later). Packaging probe timings are in `packaging-probe.md` and are not product startup.
+cold startup, cold dashboard startup, Locust load and soak, OCR and large-document timings (P1-12 and later). Packaging probe timings are in `packaging-probe.md` and are not product startup.

@@ -1,0 +1,95 @@
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+
+import Home from '../pages/Home';
+import { EngineProvider } from './documents';
+
+const JOB_ID = 'b'.repeat(32);
+const job = (state: string, extra: object = {}) => ({
+  id: JOB_ID, kind: 'document_create', state, cancel_requested: false, progress: 0, error_code: '', notice: '',
+  created_at: '2026-11-27T10:00:00Z', started_at: null, finished_at: null, ...extra,
+});
+const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+const fetchMock = vi.fn<typeof fetch>();
+
+function service(overrides: Record<string, () => Response> = {}, engine = { state: 'available', version: '26.8.3.1' }) {
+  fetchMock.mockImplementation(async (input) => {
+    const path = String(input);
+    const override = overrides[path];
+    if (override) return override();
+    if (path === '/api/v1/engine/') return reply(engine);
+    if (path === '/api/v1/documents/recent/') return reply([{ id: 7, name: 'पत्र.docx', opened_at: '2026-11-27T10:00:00Z' }]);
+    return reply({ code: 'not_found', message: 'missing' }, 404);
+  });
+}
+
+const show = () => render(<EngineProvider connected><Home connected /></EngineProvider>);
+const posts = () => fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST');
+
+beforeEach(() => {
+  fetchMock.mockReset();
+  vi.stubGlobal('fetch', fetchMock);
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+test.each([
+  [{ state: 'missing', version: null }, 'LibreOffice was not found'],
+  [{ state: 'unsupported', version: '7.6.4.1' }, 'LibreOffice 7.6.4.1 is not a supported version'],
+])('without a supported engine (%o) no document action is offered', async (engine, text) => {
+  service({}, engine as { state: string; version: string });
+  show();
+  expect(await screen.findByText(new RegExp(text))).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /New .* document|Open a file|^Open / })).toBeNull();
+  expect(await screen.findByText('पत्र.docx')).toBeTruthy();
+});
+
+test('creating sends only the type and reports success after the job succeeds', async () => {
+  let polls = 0;
+  service({
+    '/api/v1/documents/create/': () => reply({ selected: true, job_id: JOB_ID }, 202),
+    [`/api/v1/jobs/${JOB_ID}/`]: () => reply(job(++polls < 2 ? 'running' : 'succeeded')),
+  });
+  const user = userEvent.setup();
+  show();
+  await user.click(await screen.findByRole('button', { name: 'New Sheets document' }));
+  expect(await screen.findByText(/Document saved/, {}, { timeout: 4000 })).toBeTruthy();
+  expect(posts()[0]?.[1]?.body).toBe('{"type":"sheets"}');
+});
+
+test.each([
+  [job('failed', { error_code: 'target_exists' }), 'Nothing was replaced'],
+  [job('failed', { error_code: 'engine_error' }), 'not created (engine_error)'],
+  [job('succeeded', { notice: 'editor_not_started' }), 'could not be started'],
+  [job('cancelled'), 'was cancelled'],
+])('a job that ends %o is reported truthfully', async (final, text) => {
+  service({
+    '/api/v1/documents/create/': () => reply({ selected: true, job_id: JOB_ID }, 202),
+    [`/api/v1/jobs/${JOB_ID}/`]: () => reply(final),
+  });
+  const user = userEvent.setup();
+  show();
+  await user.click(await screen.findByRole('button', { name: 'New Writer document' }));
+  expect(await screen.findByText(new RegExp(text.replace(/[()]/g, '\\$&')), {}, { timeout: 4000 })).toBeTruthy();
+  expect(screen.queryByText(/LibreOffice is opening it/)).toBeNull();
+});
+
+test('a cancelled dialog says nothing, refusals are explained, and recent files reopen by id', async () => {
+  service({
+    '/api/v1/documents/create/': () => reply({ code: 'conflict', message: 'x' }, 409),
+    '/api/v1/documents/open/': () => reply({ opened: false, name: null }),
+  });
+  const user = userEvent.setup();
+  show();
+  await user.click(await screen.findByRole('button', { name: 'Open a file' }));
+  await waitFor(() => expect(posts()).toHaveLength(1));
+  expect(posts()[0]?.[1]?.body).toBe('{}');
+  expect(screen.queryByRole('alert')).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'New Writer document' }));
+  expect((await screen.findByRole('alert')).textContent).toContain('never replaced');
+  await user.click(screen.getByRole('button', { name: 'Open पत्र.docx' }));
+  await waitFor(() => expect(posts().at(-1)?.[1]?.body).toBe('{"recent_id":7}'));
+});

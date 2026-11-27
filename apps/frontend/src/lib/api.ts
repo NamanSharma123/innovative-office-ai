@@ -71,6 +71,7 @@ export interface Job {
   cancel_requested: boolean;
   progress: number;
   error_code: string;
+  notice?: string;
   created_at: string;
   started_at: string | null;
   finished_at: string | null;
@@ -93,6 +94,36 @@ export const isJobList: Guard<Job[]> = (value): value is Job[] => Array.isArray(
 export const isJobAccepted: Guard<{ job_id: string }> = (value): value is { job_id: string } =>
   isObject(value) && typeof value.job_id === 'string';
 
+export interface Engine {
+  state: 'available' | 'missing' | 'unsupported';
+  version: string | null;
+}
+
+export const isEngine: Guard<Engine> = (value): value is Engine =>
+  isObject(value) && ['available', 'missing', 'unsupported'].includes(value.state as string) &&
+  (value.version === null || typeof value.version === 'string');
+
+export interface RecentDocument {
+  id: number;
+  name: string;
+  opened_at: string;
+}
+
+export const isRecentList: Guard<RecentDocument[]> = (value): value is RecentDocument[] =>
+  Array.isArray(value) && value.every((item) =>
+    isObject(item) && typeof item.id === 'number' && typeof item.name === 'string' && typeof item.opened_at === 'string');
+
+export const isCreateResult: Guard<{ selected: boolean; job_id: string | null }> = (
+  value,
+): value is { selected: boolean; job_id: string | null } =>
+  isObject(value) && typeof value.selected === 'boolean' &&
+  (value.job_id === null || (typeof value.job_id === 'string' && /^[0-9a-f]{32}$/.test(value.job_id)));
+
+export const isOpenResult: Guard<{ opened: boolean; name: string | null }> = (
+  value,
+): value is { opened: boolean; name: string | null } =>
+  isObject(value) && typeof value.opened === 'boolean' && (value.name === null || typeof value.name === 'string');
+
 function serverTiming(header: string | null, name: string): number | null {
   const match = header?.match(new RegExp(`(?:^|,)\\s*${name};dur=([0-9]+(?:\\.[0-9]+)?)`));
   return match ? Number(match[1]) : null;
@@ -106,6 +137,8 @@ export interface Exchange<T> {
 export interface RequestOptions {
   signal?: AbortSignal;
   timeoutMs?: number;
+  /** Small fixed choices only. The client never sends paths. */
+  body?: { type?: string; recent_id?: number };
 }
 
 const SAFE_PATH = /^\/api\/v1\/(?:[a-z0-9-]+\/)+$/;
@@ -114,7 +147,7 @@ export function apiGet<T>(path: ApiPath, guard: Guard<T>, options?: RequestOptio
   return request('GET', path, guard, options);
 }
 
-/** Actions take no input: the body is always an empty JSON object. */
+/** Without a body, an empty JSON object is sent. */
 export function apiPost<T>(path: ApiPath, guard: Guard<T>, options?: RequestOptions): Promise<Exchange<T>> {
   return request('POST', path, guard, options);
 }
@@ -123,7 +156,7 @@ async function request<T>(
   method: 'GET' | 'POST',
   path: ApiPath,
   guard: Guard<T>,
-  { signal, timeoutMs = 5000 }: RequestOptions = {},
+  { signal, timeoutMs = 5000, body: input }: RequestOptions = {},
 ): Promise<Exchange<T>> {
   // The shell attaches the credential to local API requests only; the UI also refuses anything else.
   if (!SAFE_PATH.test(path)) throw new ApiError('invalid_path', 'The request was not sent.');
@@ -139,7 +172,7 @@ async function request<T>(
       headers: method === 'POST'
         ? { Accept: 'application/json', 'Content-Type': 'application/json' }
         : { Accept: 'application/json' },
-      body: method === 'POST' ? '{}' : undefined,
+      body: method === 'POST' ? JSON.stringify(input ?? {}) : undefined,
       cache: 'no-store',
       credentials: 'omit',
       redirect: 'error',

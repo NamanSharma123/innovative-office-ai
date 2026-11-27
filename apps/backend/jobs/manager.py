@@ -103,6 +103,9 @@ class JobManager:
                 interrupted = Job.objects.filter(state=JobState.RUNNING).update(
                     state=JobState.FAILED, error_code="interrupted", finished_at=now
                 )
+                Job.objects.filter(
+                    state=JobState.QUEUED, kind__in=[k.name for k in self.kinds.values() if not k.resumable]
+                ).update(state=JobState.FAILED, error_code="interrupted", finished_at=now)
                 Job.objects.filter(state=JobState.QUEUED).exclude(kind__in=self.kinds).update(
                     state=JobState.FAILED, error_code="unknown_kind", finished_at=now
                 )

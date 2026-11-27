@@ -30,18 +30,24 @@ _KEEP_ENVIRONMENT = ("SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "NUMBER_OF_PROCESSOR
 _THREAD_LIMITS = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")
 
 
-def worker_environment(workdir: Path, python_paths: tuple[Path, ...]) -> dict[str, str]:
+def clean_environment(workdir: Path) -> dict[str, str]:
+    """A minimal environment with private temporary folders. No PYTHON* variables."""
     environment = {name: os.environ[name] for name in _KEEP_ENVIRONMENT if name in os.environ}
     system_root = environment.get("SYSTEMROOT")
     environment["PATH"] = str(Path(system_root) / "System32") if system_root else "/usr/bin:/bin"
     environment["TEMP"] = environment["TMP"] = environment["TMPDIR"] = str(workdir)
-    environment["PYTHONPATH"] = os.pathsep.join(str(path) for path in (BACKEND_ROOT, *python_paths))
     environment["PYTHONDONTWRITEBYTECODE"] = "1"
     environment.update(dict.fromkeys(_THREAD_LIMITS, "1"))
     return environment
 
 
-def _remove_workdir(workdir: Path, attempts: int = 20) -> None:
+def worker_environment(workdir: Path, python_paths: tuple[Path, ...]) -> dict[str, str]:
+    environment = clean_environment(workdir)
+    environment["PYTHONPATH"] = os.pathsep.join(str(path) for path in (BACKEND_ROOT, *python_paths))
+    return environment
+
+
+def remove_workdir(workdir: Path, attempts: int = 20) -> None:
     """Windows can release a dead process's file handles slightly late. Leftovers go at the next start."""
     for _ in range(attempts):
         shutil.rmtree(workdir, ignore_errors=True)
@@ -76,24 +82,43 @@ def run_process_job(
     report: Callable[[int], None],
 ) -> dict[str, Any]:
     """Returns the result, or raises JobFailed or JobStopped. The whole process tree is gone on return."""
+    workdir = ensure_private_directory(temp_root / f"job-{job_id}")
+    try:
+        request = {"target": kind.target, "params": params, "workdir": str(workdir)}
+        return run_worker(
+            [sys.executable, "-s", "-P", "-B", "-m", "jobs.worker_main"],
+            worker_environment(workdir, kind.python_paths), workdir, request,
+            kind.memory_limit_bytes, kind.process_limit, stop, deadline, report,
+        )
+    finally:
+        remove_workdir(workdir)
+
+
+def run_worker(
+    command: list[str],
+    environment: dict[str, str],
+    workdir: Path,
+    request: dict[str, Any],
+    memory_limit_bytes: int,
+    process_limit: int,
+    stop: threading.Event,
+    deadline: float,
+    report: Callable[[int], None],
+) -> dict[str, Any]:
+    """Runs one command that speaks the worker protocol, inside its own limited process group."""
     if sys.platform != "win32":
         raise JobFailed("unsupported_platform")
     from ioai_launcher.process_group import ProcessGroup
 
-    workdir = ensure_private_directory(temp_root / f"job-{job_id}")
     group = None
     reader = None
     writer = None
     process = None
     lines: queue.Queue[bytes | None] = queue.Queue(maxsize=100)
     try:
-        group = ProcessGroup(memory_limit_bytes=kind.memory_limit_bytes, process_limit=kind.process_limit)
-        process = group.spawn(
-            [sys.executable, "-s", "-P", "-B", "-m", "jobs.worker_main"],
-            stdin=-1, stdout=-1, stderr=-3, cwd=str(workdir), env=worker_environment(workdir, kind.python_paths),
-        )
+        group = ProcessGroup(memory_limit_bytes=memory_limit_bytes, process_limit=process_limit)
+        process = group.spawn(command, stdin=-1, stdout=-1, stderr=-3, cwd=str(workdir), env=environment)
         assert process.stdin is not None and process.stdout is not None  # noqa: S101 - pipes were requested
-        request = {"target": kind.target, "params": params, "workdir": str(workdir)}
         payload = json.dumps(request).encode() + b"\n"
         writer = threading.Thread(target=_send_request, args=(process.stdin, payload), daemon=True)
         writer.start()
@@ -115,7 +140,6 @@ def run_process_job(
                 if stream is not None and not (user is not None and user.is_alive()):
                     with contextlib.suppress(OSError):
                         stream.close()
-        _remove_workdir(workdir)
 
 
 def _send_request(stream: IO[bytes], payload: bytes) -> None:

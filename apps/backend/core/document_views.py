@@ -19,8 +19,26 @@ logger = logging.getLogger("ioai.documents")
 # Returns the chosen path, or None if the user cancelled.
 FilePicker = Callable[[], str | None]
 
+# Takes the required suffix; returns the chosen destination, or None if the user cancelled.
+SavePicker = Callable[[str], str | None]
+
 _picker: FilePicker | None = None
-_busy = threading.Lock()
+_save_picker: SavePicker | None = None
+# One operating system dialog at a time.
+dialog_lock = threading.Lock()
+
+
+def file_picker() -> FilePicker | None:
+    return _picker
+
+
+def save_picker() -> SavePicker | None:
+    return _save_picker
+
+
+def set_save_picker(picker: SavePicker | None) -> None:
+    global _save_picker
+    _save_picker = picker
 
 
 def set_file_picker(picker: FilePicker | None) -> None:
@@ -48,7 +66,7 @@ class DocumentPickView(GenericAPIView[Any]):
         picker = _picker
         if picker is None:
             return error_response(request._request, 503)
-        if not _busy.acquire(blocking=False):
+        if not dialog_lock.acquire(blocking=False):
             return error_response(request._request, 429)
         try:
             chosen = picker()
@@ -59,6 +77,6 @@ class DocumentPickView(GenericAPIView[Any]):
             log_event(logger, "document_refused", logging.WARNING, error_code=error.code)
             return error_response(request._request, 400)
         finally:
-            _busy.release()
+            dialog_lock.release()
         document = {"id": grant.document_id, "name": grant.name}
         return Response(self.get_serializer({"selected": True, "document": document}).data)
