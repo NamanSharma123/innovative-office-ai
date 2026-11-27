@@ -83,7 +83,9 @@ def run_process_job(
     workdir = ensure_private_directory(temp_root / f"job-{job_id}")
     group = None
     reader = None
+    writer = None
     process = None
+    lines: queue.Queue[bytes | None] = queue.Queue(maxsize=100)
     try:
         group = ProcessGroup(memory_limit_bytes=kind.memory_limit_bytes, process_limit=kind.process_limit)
         process = group.spawn(
@@ -92,12 +94,9 @@ def run_process_job(
         )
         assert process.stdin is not None and process.stdout is not None  # noqa: S101 - pipes were requested
         request = {"target": kind.target, "params": params, "workdir": str(workdir)}
-        try:
-            process.stdin.write(json.dumps(request).encode() + b"\n")
-            process.stdin.close()
-        except OSError as error:
-            raise JobFailed("worker_crashed") from error
-        lines: queue.Queue[bytes | None] = queue.Queue(maxsize=100)
+        payload = json.dumps(request).encode() + b"\n"
+        writer = threading.Thread(target=_send_request, args=(process.stdin, payload), daemon=True)
+        writer.start()
         reader = threading.Thread(target=_read_lines, args=(process.stdout, lines), daemon=True)
         reader.start()
         return _supervise(process, lines, stop, deadline, report)
@@ -107,14 +106,33 @@ def run_process_job(
         if group is not None:
             group.close()
         if reader is not None:
-            reader.join(timeout=5)
+            _drain(lines, reader)
+        if writer is not None:
+            writer.join(timeout=5)
         if process is not None:
-            for stream in (process.stdin, process.stdout):
-                # Closing a pipe that the dead worker never read can report a broken pipe.
-                if stream is not None and not (reader is not None and reader.is_alive()):
+            # A stream still in use by a helper thread is left to that thread.
+            for stream, user in ((process.stdin, writer), (process.stdout, reader)):
+                if stream is not None and not (user is not None and user.is_alive()):
                     with contextlib.suppress(OSError):
                         stream.close()
         _remove_workdir(workdir)
+
+
+def _send_request(stream: IO[bytes], payload: bytes) -> None:
+    # A worker that never reads would block this write; killing the group breaks the pipe and ends it.
+    with contextlib.suppress(OSError, ValueError):
+        stream.write(payload)
+    with contextlib.suppress(OSError, ValueError):
+        stream.close()
+
+
+def _drain(lines: queue.Queue[bytes | None], reader: threading.Thread, timeout: float = 5.0) -> None:
+    """After the workers are gone, empty the bounded queue so that a blocked reader can finish (review H2)."""
+    deadline = time.monotonic() + timeout
+    while reader.is_alive() and time.monotonic() < deadline:
+        with contextlib.suppress(queue.Empty):
+            lines.get(timeout=0.02)
+    reader.join(timeout=max(0.0, deadline - time.monotonic()))
 
 
 def _supervise(

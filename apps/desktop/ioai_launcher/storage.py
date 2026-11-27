@@ -41,7 +41,8 @@ class Storage:
             raise InstanceRunning
         self._lock_handle = handle
         folders = {
-            name: ensure_private_directory(self.data_directory / name) for name in ("db", "tmp", "backups")
+            name: ensure_private_directory(self.data_directory / name, check_contents=True)
+            for name in ("db", "tmp", "backups")
         }
         self._previous_tempdir = tempfile.tempdir
         tempfile.tempdir = str(folders["tmp"])

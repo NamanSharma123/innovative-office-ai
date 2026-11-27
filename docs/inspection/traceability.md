@@ -50,6 +50,7 @@ Refs: `docs/specs/INDEX.md`. Result: PASS, FAIL or NOT RUN. Owner "dev" = implem
 | R-073 | One real DOCX generation, opens in real editor | C-START | P1-11 | TEST-ENG-03 | NOT RUN | | dev |
 | R-080 | Health benchmark, startup, RSS, overhead (>=200 requests, >=20 starts) | V3-BENCH, C-PERF | P1-12 | TEST-PERF-01 | NOT RUN | | dev |
 | R-081 | Warm desktop startup p95 <=3 s (source build: measured 6.1 s) | C-PERF | P1-12 | TEST-PERF-02 | FAIL | docs/benchmarks/baseline.md | dev |
+| R-065 | Review H1-H6, H9, H10 fixes; private-folder module coverage 93% (target 90%) | V2-SEC, V3-TEST | P1-09 | TEST-SEC-22 | PASS | tests/security/test_review_h_findings.py | dev |
 | R-090 | SAST, SCA, native CVE, secret scan, SBOM, local API scan | V2-AUDIT, V3-TEST | P1-13 | TEST-SUP-01 | NOT RUN | | dev |
 | R-100 | Offline clean-VM install and launch, zero external connections incl. children | V2-OFFLINE | P1-14 | TEST-OFF-01 | NOT RUN | | owner |
 | R-101 | Threat model reviewed | V2-SEC, V2-AUDIT | P1-02 | TEST-AUD-01 | NOT RUN | security/threat-model/threat-model.md | owner |

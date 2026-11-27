@@ -22,6 +22,13 @@ _RESERVED = frozenset(
     | {f"{prefix}{digit}" for prefix in ("COM", "LPT") for digit in "0123456789¹²³"}
 )
 _DRIVE_REMOTE = 4
+# Opening a file with any of these makes Windows fetch its content, possibly from a network (review H3).
+_RECALL_ATTRIBUTES = 0x00001000 | 0x00040000 | 0x00400000  # offline, recall on open, recall on data access
+_REPARSE_ATTRIBUTE = 0x00000400
+# Cloud-provider tags (0x9000?01A) with local content are ordinary files in synchronised folders.
+_CLOUD_TAG_MASK, _CLOUD_TAG = 0xFFFF0FFF, 0x9000001A
+# The file dialog downloads a typed web address into the browser cache and returns that local copy (H4).
+_DOWNLOAD_CACHE_FOLDERS = frozenset({"inetcache", "temporary internet files"})
 
 
 class AccessError(Exception):
@@ -65,12 +72,25 @@ def _check_text(raw: str) -> None:
                 raise AccessError("invalid_name")
 
 
+def _check_allowed(path: Path) -> None:
+    if path.suffix.lower() not in ALLOWED_SUFFIXES:
+        raise AccessError("unsupported_type")
+    if any(part.lower() in _DOWNLOAD_CACHE_FOLDERS for part in path.parts[:-1]):
+        raise AccessError("download_cache")
+
+
+def _check_attributes(attributes: int, reparse_tag: int) -> None:
+    if attributes & _RECALL_ATTRIBUTES:
+        raise AccessError("not_stored_locally")
+    if attributes & _REPARSE_ATTRIBUTE and reparse_tag & _CLOUD_TAG_MASK != _CLOUD_TAG:
+        raise AccessError("special_file")
+
+
 def validate_document_path(raw: str) -> Path:
     """Returns the path of an existing regular document file on a local drive, reached without links."""
     _check_text(raw)
     path = Path(raw)
-    if path.suffix.lower() not in ALLOWED_SUFFIXES:
-        raise AccessError("unsupported_type")
+    _check_allowed(path)
     if sys.platform == "win32" and _on_network_drive(raw[:2] + "\\"):
         raise AccessError("network_or_device_path")
     try:
@@ -79,8 +99,10 @@ def validate_document_path(raw: str) -> Path:
         for item in (*reversed(path.parents), path):
             if item.is_symlink() or item.is_junction():
                 raise AccessError("link")
-        if not stat.S_ISREG(path.lstat().st_mode):
+        info = path.lstat()
+        if not stat.S_ISREG(info.st_mode):
             raise AccessError("not_a_file")
+        _check_attributes(getattr(info, "st_file_attributes", 0), getattr(info, "st_reparse_tag", 0))
         resolved = path.resolve(strict=True)
     except FileNotFoundError as error:
         raise AccessError("not_found") from error
@@ -88,6 +110,9 @@ def validate_document_path(raw: str) -> Path:
         raise AccessError("unreadable") from error
     if str(resolved).startswith("\\\\"):
         raise AccessError("network_or_device_path")
+    # Short names are expanded by now: the rules must also hold for the real name.
+    _check_text(str(resolved))
+    _check_allowed(resolved)
     return resolved
 
 

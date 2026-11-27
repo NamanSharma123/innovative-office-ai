@@ -11,14 +11,20 @@ import sys
 from pathlib import Path
 
 _SYSTEM_SID = "S-1-5-18"
+_ADMINISTRATORS_SID = "S-1-5-32-544"
+MAX_CHECKED_ENTRIES = 5000
 
 
 class PrivateDirectoryError(OSError):
     """Carries only a fixed code."""
 
 
-def ensure_private_directory(path: Path) -> Path:
-    """Creates the folder if needed, restricts it and verifies the result. Fails closed."""
+def ensure_private_directory(path: Path, check_contents: bool = False) -> Path:
+    """Creates the folder if needed, restricts it and verifies the result. Fails closed.
+
+    `check_contents` also verifies everything already inside: a planted file with its own protected access
+    list keeps that list when the folder is restricted (review H1).
+    """
     path.mkdir(parents=True, exist_ok=True)
     if path.is_symlink() or path.is_junction() or not path.is_dir():
         raise PrivateDirectoryError("not_a_plain_directory")
@@ -27,18 +33,42 @@ def ensure_private_directory(path: Path) -> Path:
     else:
         path.chmod(0o700)
     verify_private_directory(path)
+    if check_contents:
+        verify_contents(path)
     return path
 
 
+def verify_contents(root: Path) -> None:
+    """Every existing entry must have a trusted owner and grant access to nobody else. Links are refused."""
+    checked = 0
+    pending = [root]
+    while pending:
+        for entry in pending.pop().iterdir():
+            checked += 1
+            if checked > MAX_CHECKED_ENTRIES:
+                raise PrivateDirectoryError("too_many_entries")
+            if entry.is_symlink() or entry.is_junction():
+                raise PrivateDirectoryError("link_inside")
+            _verify_access(entry, require_protected=False)
+            if entry.is_dir():
+                pending.append(entry)
+
+
 def verify_private_directory(path: Path) -> None:
+    _verify_access(path, require_protected=True)
+
+
+def _verify_access(path: Path, require_protected: bool) -> None:
     if sys.platform == "win32":
         user = _current_user_sid()
-        sddl = _read_dacl(path)
-        match = re.fullmatch(r"D:([A-Z]*)((?:\([^()]*\))+)", sddl)
-        if match is None or "P" not in match.group(1):
+        owner, flags, entries = _parse_security(_read_security(path))
+        # Windows writes some accounts as two-letter aliases, so compare with its own spelling (review H10).
+        allowed = {user, _SYSTEM_SID, "SY", _canonical_sid(user)}
+        # Elevated processes create objects owned by Administrators; administrators are out of scope.
+        if owner not in allowed | {_ADMINISTRATORS_SID, "BA"}:
+            raise PrivateDirectoryError("unexpected_owner")
+        if require_protected and "P" not in flags:
             raise PrivateDirectoryError("access_list_inherited")
-        entries = [entry.split(";") for entry in re.findall(r"\(([^()]*)\)", match.group(2))]
-        allowed = {user, _SYSTEM_SID, "SY"}
         if any(len(entry) != 6 or entry[0] != "A" or entry[5] not in allowed for entry in entries):
             raise PrivateDirectoryError("access_list_too_broad")
     else:
@@ -47,10 +77,19 @@ def verify_private_directory(path: Path) -> None:
             raise PrivateDirectoryError("access_too_broad")
 
 
+def _parse_security(sddl: str) -> tuple[str, str, list[list[str]]]:
+    """(owner, DACL flags, entries) of an `O:...D:...` string. Anything unexpected fails closed."""
+    match = re.fullmatch(r"O:([A-Z]{2}|S-[0-9-]+)D:([A-Z]*)((?:\([^()]*\))+)", sddl)
+    if match is None:
+        raise PrivateDirectoryError("access_list_unreadable")
+    return match.group(1), match.group(2), [item.split(";") for item in re.findall(r"\(([^()]*)\)", match.group(3))]
+
+
 if sys.platform == "win32":
     import ctypes
     from ctypes import wintypes
 
+    _OWNER = 0x00000001
     _DACL = 0x00000004
     _PROTECTED_DACL = 0x80000000
     _SE_FILE_OBJECT = 1
@@ -126,7 +165,34 @@ if sys.platform == "win32":
         finally:
             _free(descriptor)
 
-    def _read_dacl(path: Path) -> str:
+    def _canonical_sid(sid: str) -> str:
+        """The spelling Windows itself uses for this SID in SDDL text."""
+        advapi = _advapi()
+        advapi.ConvertStringSecurityDescriptorToSecurityDescriptorW.argtypes = [
+            wintypes.LPCWSTR, wintypes.DWORD, ctypes.POINTER(ctypes.c_void_p), ctypes.c_void_p
+        ]
+        descriptor = ctypes.c_void_p()
+        if not advapi.ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            f"O:{sid}", 1, ctypes.byref(descriptor), None
+        ):
+            raise PrivateDirectoryError("access_list_invalid")
+        try:
+            advapi.ConvertSecurityDescriptorToStringSecurityDescriptorW.argtypes = [
+                ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD, ctypes.POINTER(ctypes.c_void_p), ctypes.c_void_p
+            ]
+            text = ctypes.c_void_p()
+            if not advapi.ConvertSecurityDescriptorToStringSecurityDescriptorW(
+                descriptor, 1, _OWNER, ctypes.byref(text), None
+            ):
+                raise PrivateDirectoryError("access_list_unreadable")
+            try:
+                return ctypes.wstring_at(text).removeprefix("O:")
+            finally:
+                _free(text)
+        finally:
+            _free(descriptor)
+
+    def _read_security(path: Path) -> str:
         advapi = _advapi()
         advapi.GetNamedSecurityInfoW.argtypes = [
             wintypes.LPCWSTR, ctypes.c_int, wintypes.DWORD, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
@@ -135,7 +201,7 @@ if sys.platform == "win32":
         advapi.GetNamedSecurityInfoW.restype = wintypes.DWORD
         descriptor = ctypes.c_void_p()
         if advapi.GetNamedSecurityInfoW(
-            str(path), _SE_FILE_OBJECT, _DACL, None, None, None, None, ctypes.byref(descriptor)
+            str(path), _SE_FILE_OBJECT, _OWNER | _DACL, None, None, None, None, ctypes.byref(descriptor)
         ):
             raise PrivateDirectoryError("access_list_unreadable")
         try:
@@ -144,7 +210,7 @@ if sys.platform == "win32":
             ]
             text = ctypes.c_void_p()
             if not advapi.ConvertSecurityDescriptorToStringSecurityDescriptorW(
-                descriptor, 1, _DACL, ctypes.byref(text), None
+                descriptor, 1, _OWNER | _DACL, ctypes.byref(text), None
             ):
                 raise PrivateDirectoryError("access_list_unreadable")
             try:

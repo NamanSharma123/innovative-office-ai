@@ -58,3 +58,8 @@ def exhaust_memory(params: dict[str, Any], workdir: Path, progress: Report) -> d
 
 def flood(params: dict[str, Any], workdir: Path, progress: Report) -> dict[str, Any]:
     return {"huge": "x" * 200_000}
+
+
+def chatter(params: dict[str, Any], workdir: Path, progress: Report) -> dict[str, Any]:
+    while True:
+        progress(1)

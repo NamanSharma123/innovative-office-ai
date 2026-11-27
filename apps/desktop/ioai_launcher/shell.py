@@ -148,8 +148,8 @@ def _patch_pywebview(session: runtime.Session, state: ShellState) -> None:
     original_ready = edge_chrome.on_webview_ready
 
     def on_webview_ready(self: Any, sender: Any, args: Any) -> None:
-        original_ready(self, sender, args)
         try:
+            original_ready(self, sender, args)
             if not args.IsSuccess:
                 raise RuntimeError("WebView2 did not initialise")
             _install_guards(self, session, state)
@@ -175,6 +175,11 @@ def _patch_pywebview(session: runtime.Session, state: ShellState) -> None:
     edge_chrome.on_webview_ready = on_webview_ready
     edge_chrome.on_new_window_request = on_new_window_request
     edge_chrome.on_script_notify = on_script_notify
+
+
+def dialog_folder() -> str:
+    documents = Path.home() / "Documents"
+    return str(documents if documents.is_dir() else Path.home())
 
 
 def _quiet_library_logging() -> None:
@@ -238,7 +243,9 @@ def run_desktop(
 
         def pick_document() -> str | None:
             patterns = ";".join(f"*{suffix}" for suffix in ALLOWED_SUFFIXES)
-            chosen = window.create_file_dialog(webview.FileDialog.OPEN, file_types=(f"Documents ({patterns})",))
+            chosen = window.create_file_dialog(
+                webview.FileDialog.OPEN, directory=dialog_folder(), file_types=(f"Documents ({patterns})",)
+            )
             return str(chosen[0]) if chosen else None
 
         document_views.set_file_picker(pick_document)

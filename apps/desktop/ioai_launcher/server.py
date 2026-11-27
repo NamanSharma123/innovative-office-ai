@@ -117,7 +117,8 @@ class LocalServer:
             raise StartupError("debug_enabled")
         try:
             self.data_directory.mkdir(parents=True, exist_ok=True)
-            self._log_handler = configure_logging(ensure_private_directory(self.data_directory / "logs"))
+            logs = ensure_private_directory(self.data_directory / "logs", check_contents=True)
+            self._log_handler = configure_logging(logs)
         except PrivateDirectoryError as error:
             raise StartupError("private_storage_unavailable") from error
         except OSError as error:

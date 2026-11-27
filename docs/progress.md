@@ -1,6 +1,6 @@
 # Progress
 Phase: 1. DONE: P1-01 to P1-09 (P1-02: owner review open). Threat model v0.4 awaits owner approval. Phase 1 gate: OPEN.
-Next step: security review of P1-07 to P1-09 (running), then P1-10.
+Next step: P1-10 (prerequisites met: P1-08 closed; review blockers H2/H6 fixed).
 
 ## 2026-11-26 — token-efficient development setup
 - SHA-256 of original `CLAUDE.md`, `docs/backup/CLAUDE.original.md`, `docs/specs/PRODUCT-CONTRACT.md` and kit copy: `4592dfacb415396b12cdd81bd53bc78cc75094c1d874072e13021e15af41f8ea`.
@@ -133,3 +133,8 @@ Next step: security review of P1-07 to P1-09 (running), then P1-10.
 - `scripts/check.ps1` 7/7 PASS: pytest 297 passed, 0 skipped (includes `tests/native`: real window, navigation guards, authentication, file dialog, lifecycle, fail-closed, entry point); coverage 90.9%. Evidence `reports/checks/20261127T070425Z`. P1-08 DONE.
 - Desktop UI check: real window toured (7 screens; 1280x820 and 520x560; light and dark; backup, job completion, real service outage with automatic recovery) and the product entry point captured with its title bar. No horizontal overflow or unnamed controls. Evidence `reports/ui-review-20261127/` (local). Open: window shows the Python icon until packaging supplies the product icon (P1-14).
 
+## 2026-11-27 — security review of P1-07 to P1-09, and engine isolation evaluation
+- Internal agent review (static, user-approved): no Critical/High/Medium; H1–H10. Fixed H1–H3, H5, H6, H9, H10; H4 partial; H7, H8 for P1-14. Record in `security/threat-model/reviews/`. Fixes not re-reviewed. Threat model v0.5, still AWAITING OWNER APPROVAL.
+- `core/private_dirs.py` coverage 79% → 93% with real access-list cases and injected Windows call failures.
+- `scripts/check.ps1` 7/7 PASS: pytest 329 passed, 0 skipped; coverage 91.8%. Evidence `reports/checks/20261127T071648Z`.
+- AppContainer experiment (`docs/adr/0002-engine-isolation-evaluation.md`): outside files and external network blocked; LibreOffice UNO and headless conversion both hung (control outside the container passed). No sandbox adopted.

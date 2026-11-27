@@ -1,4 +1,4 @@
-# Threat model — Phase 1 (v0.4, 2026-11-27)
+# Threat model — Phase 1 (v0.5, 2026-11-27)
 Status: **AWAITING OWNER APPROVAL** (see the approval section at the end). Author draft plus two static reviews by an internal AI agent (`reviews/`). **Independent review pending** (V2-AUDIT). This is not a VAPT.
 
 ## Scope and assets
@@ -21,9 +21,9 @@ Document bytes stay on the machine. The API carries opaque document IDs, never c
 ## Session design (decision)
 The launcher creates a token of at least 256 bits per launch. The server runs in the launcher process, so the token is not passed by command line, environment, file or URL. **The token never enters JavaScript** (changed in v0.3; v0.2 had the UI fetch it through a bridge call). Inside WebView2 the native layer sets `Authorization: Bearer` on a request only if it is a fetch/XHR, to the exact app origin under `/api/v1/`, made while the window shows the application document; any hook error leaves the request without a credential. No cookies are used, so cookie CSRF does not apply; if cookies are ever added, CSRF protection becomes mandatory. The server also enforces exact `Host` (`127.0.0.1:<port>`), exact `Origin` on unsafe methods (and on any request that sends one), no CORS headers, and a restrictive CSP. Reload works because the credential stays native. Script running in the application origin could still call the API (CSP and local-only assets limit that), but it cannot read or export the token.
 
-**No JavaScript bridge.** pywebview 6.2.1's bridge resolves any dotted attribute name posted by a page, returns Python tracebacks to it and uses `new Function` (source reading). Web messages and host objects are disabled, its message and new-window handlers are replaced, and nothing is exposed to the page. Native actions are authenticated API calls (the file picker takes no input). These hooks depend on library internals: the version is pinned and checked, and a window whose guards did not install is closed.
+**No JavaScript bridge.** pywebview 6.2.1's bridge resolves any dotted attribute name posted by a page, returns Python tracebacks to it and uses `new Function` (source reading). Web messages and host objects are disabled and its message and new-window handlers are replaced. pywebview still injects its `window.pywebview` script after each navigation; it has no channel to Python and exposes no native function (TM-1). Native actions are authenticated API calls (the file picker takes no input). These hooks depend on library internals: the version is pinned and checked, and a window whose guards did not install is closed.
 
-The static shell is the only unauthenticated content and holds no secret or user data. It is read into memory at startup from a launcher-chosen folder; only GET/HEAD on those exact paths skip the bearer check (Host, method, Origin and size checks still apply). Any local process can therefore read the shell. UI serving, the desktop window and the job service were added after both reviews: **not yet reviewed by the review agent or independently.**
+The static shell is the only unauthenticated content and holds no secret or user data. It is read into memory at startup from a launcher-chosen folder; only GET/HEAD on those exact paths skip the bearer check (Host, method, Origin and size checks still apply). Any local process can therefore read the shell. UI serving, the desktop window and the job service had a third static review by the internal agent (`reviews/2026-11-27-p1-07-09-internal-review.md`). Its fixes were not re-reviewed, and **no independent review has been done**.
 
 ## Threats and requirements
 Status values: PLANNED, IMPLEMENTED (with passing test in traceability).
@@ -36,7 +36,7 @@ Status values: PLANNED, IMPLEMENTED (with passing test in traceability).
 | T-04 | TB2 | Service reachable from LAN | SR-04 bind 127.0.0.1 only, ephemeral port | P1-06 | IMPLEMENTED (Windows) |
 | T-05 | TB1 | Script injection or remote content in UI | SR-05 CSP without inline/eval script, nosniff, no framing, local assets, escaped rendering | P1-04, P1-07 | IMPLEMENTED (Windows): headers, in-memory exact-path UI serving; CSP verified in headless Edge, app verified in the real window |
 | T-06 | TB1/3 | Navigation to remote page that then uses the bridge | SR-06 only the app document may be navigated to; block frames, new windows, permissions, external schemes, downloads; no bridge | P1-08 | IMPLEMENTED (Windows). Navigation and new-window blocks observed in the real window; frame, permission and download blocks not exercised |
-| T-07 | TB3 | UI asks bridge or API for arbitrary files | SR-07 picker grants; opaque IDs; canonical path, traversal/symlink/junction/UNC/device-name/network-drive rejection; re-check at use | P1-08 | IMPLEMENTED (Windows), real symlink escape tests pass. A check-to-open race remains: parsers must open once (P1-10) |
+| T-07 | TB3 | UI asks bridge or API for arbitrary files | SR-07 picker grants; opaque IDs; canonical path, traversal/symlink/junction/UNC/device-name/network-drive/online-only-file rejection; re-check at use (substituted drives over network drives, DFS and real cloud providers untested) | P1-08 | IMPLEMENTED (Windows), real symlink escape tests pass. A check-to-open race remains: parsers must open once (P1-10) |
 | T-08 | TB5 | Macro, external link or embedded object executes or fetches | SR-08 macros off, no remote link updates, dedicated hardened engine profile | P1-10 | PLANNED |
 | T-09 | TB5 | Zip bomb, huge page count, malformed file exhausts or crashes | SR-09 size/expansion/entry/time/memory bounds before and during parsing; parsing outside the UI process | P1-09, P1-10 | PARTIAL: process jobs have time, memory, process-count and protocol-size limits (Windows). Document size/expansion/page bounds P1-10 |
 | T-10 | TB4 | Parser or engine exploit gains user's rights | SR-10 restricted native processes (OS-specific design) with residual risk documented; process separation alone is not a sandbox | P1-09, P1-10 | **OPEN**: resource limits only; no privilege, file or network restriction (see Sandbox evaluation) |
@@ -48,9 +48,9 @@ Status values: PLANNED, IMPLEMENTED (with passing test in traceability).
 | T-16 | all | Product or child process (engine, WebView2) makes external connections | SR-16 disable engine/webview online features; capture DNS/TCP/UDP incl. children on clean VM; document OS-owned traffic | P1-10, P1-14 | PLANNED |
 | T-17 | TB9 | Tampered installer, update, model or downgrade | SR-17 signatures and hashes verified before import, anti-downgrade, offline keys | P5, P6 | PLANNED |
 | T-18 | TB10 | Malicious or vulnerable dependency, secret in repo | SR-18 hash-pinned locks, advisory and secret scans, SBOM, reviewed changes, no keys in source | P1-03, P1-13 | PLANNED |
-| T-19 | TB8 | Orphan processes or temp files keep document data | SR-19 supervised process tree, cleanup on exit and crash recovery | P1-06, P1-09 | PARTIAL: whole worker tree ends on cancel, timeout, shutdown and supervisor death; work folders removed at once or at next start (Windows). Engine processes P1-10 |
+| T-19 | TB8 | Orphan processes or temp files keep document data | SR-19 supervised process tree, cleanup on exit and crash recovery | P1-06, P1-09 | PARTIAL: every process that stays in the job object ends on cancel, timeout, shutdown and supervisor death (processes started through WMI, Task Scheduler or out-of-process COM would escape it); work folders removed at once or at next start (Windows). Engine processes P1-10 |
 | T-20 | TB2 | Request flooding or large bodies stall the UI | SR-20 body, header, thread and connection limits; job backpressure with 429/503 | P1-04, P1-09 | PARTIAL: server and application limits tested; job queue capped at 32 with 429 and Retry-After. Excess connections wait in the backlog. Slow-client stall is open (R-A) |
-| T-21 | TB4/8 | Redirected or shared TEMP exposes documents; Windows ignores tempfile modes | SR-21 app-owned folders with protected ACL (current user and SYSTEM), verified at startup | P1-09 | IMPLEMENTED (Windows): db, tmp, backups, logs, webview; checked with icacls. POSIX modes untested natively. The chosen data folder itself is not changed |
+| T-21 | TB4/8 | Redirected or shared TEMP exposes documents; Windows ignores tempfile modes | SR-21 app-owned folders with protected ACL (current user and SYSTEM), verified at startup | P1-09 | IMPLEMENTED (Windows): db, tmp, backups, logs, webview; owner and access list checked, and every existing entry except under webview; checked with icacls. POSIX modes untested natively. The chosen data folder itself is not changed |
 | T-22 | TB2 | Another process binds the same port and captures the token | SR-22 exclusive-use listening socket created by the launcher (other OSes: verify) | P1-06 | IMPLEMENTED (Windows) |
 | T-23 | TB2 | Inherited variables select a debug settings profile | SR-23 product entry points force the profile and refuse DEBUG; dev profiles not packaged | P1-06 | IMPLEMENTED (entry points); packaging check P1-14 |
 | T-24 | TB3 | Bridge gives the token to any loaded page, or a reload loses it | SR-24 credential added natively only for the app's own API fetches; never in JavaScript; reload keeps working | P1-08 | IMPLEMENTED (Windows) |
@@ -69,16 +69,11 @@ Engineering `/metrics`: only the guard logic is tested. No runtime code issues a
 ## Resolved in P1-08 (developer verification only)
 F3: no token transfer to JavaScript (tests TEST-NAT-01, TEST-NAT-03). F11: the application works under the CSP in the real window; pywebview's own bridge is not used.
 
-## Sandbox evaluation (T-10, P1-09; paper evaluation, nothing prototyped)
-| Windows option | Limits | Gap or cost |
-|---|---|---|
-| Job object (implemented) | memory, process count, lifetime | no file, registry, network or privilege restriction |
-| Restricted or low-integrity token | writes to most user locations | reads of user files and network access remain; engine compatibility unknown |
-| AppContainer / LPAC | files, registry and network by capability | strongest candidate; needs per-job file grants and a compatibility trial with Python and LibreOffice |
-Recommendation: trial AppContainer with a headless LibreOffice conversion in P1-10, **before** any untrusted document is parsed automatically. Until a restriction exists, a parser exploit runs with the user's rights. No P1-09 job parses untrusted input.
+## Sandbox evaluation (T-10)
+Measured experiment in `docs/adr/0002-engine-isolation-evaluation.md`: a no-capability AppContainer blocked outside files and external network, but **LibreOffice did not run inside it**. No OS sandbox is in use. Job objects only limit memory, process count and lifetime. Rule in force: the headless engine handles only documents the application creates from blank; a user's file is opened only in the native LibreOffice window on explicit user action; nothing parses user files automatically. A parser exploit in a file the user opens runs with the user's rights.
 
 ## Known residual and open risks
-- R-B: the Windows file dialog is operating-system UI. A user can type a URL or browse to a network location in it, and Windows itself may then connect (T-16). Network paths are refused afterwards, but the connection may already have happened. Test in P1-14.
+- R-B: the Windows file dialog is operating-system UI in the application process. If a user types a URL or browses to a network location, Windows may connect, outside the webview's network restrictions (T-16). UNC and mapped-drive results and download-cache copies are refused afterwards, but the connection has already happened; a download saved elsewhere would be accepted. Test in P1-14.
 - R-C: WebView2 offline arguments and settings are defence in depth. A one-moment socket sample of its processes showed no non-loopback connection; this is **not** a network capture (P1-14).
 - R-D: administrator WebView2 policies in the registry can override settings (administrators are out of scope).
 - R-A (G1): any local process, without a token, can occupy all server connections by sending bytes slowly and stall the UI. Availability only; not runtime-tested.
@@ -97,7 +92,7 @@ Decisions requested:
 1. Accept the scope, attackers and the exclusions (compromised OS or administrator; same-user malware).
 2. Accept the session design (per-launch bearer token added natively by the desktop shell, never visible to JavaScript, no bridge, no cookies; relies on version-pinned pywebview hooks).
 3. Accept R-A (slow-client stall, availability only) as a documented residual for Phase 1, or require mitigation.
-4. Accept that no OS sandbox exists (T-10), with the recommended AppContainer trial required before untrusted documents are parsed.
+4. Accept that no OS sandbox exists (T-10) and the rule in force in ADR 0002 (no automatic parsing of user files); choose an ADR 0002 option before conversion, preview or batch features.
 5. Accept that F8 stays open until P1-10, blocking the feature it protects.
 6. Accept R-B (the OS file dialog can connect to a network when the user directs it) pending P1-14 evidence.
 
