@@ -241,7 +241,10 @@ components:
         version:
           type: string
           nullable: true
+        opening_enabled:
+          type: boolean
       required:
+      - opening_enabled
       - state
       - version
     EngineStateEnum:
@@ -249,11 +252,13 @@ components:
       - available
       - missing
       - unsupported
+      - untrusted
       type: string
       description: |-
         * `available` - available
         * `missing` - missing
         * `unsupported` - unsupported
+        * `untrusted` - untrusted
     Error:
       type: object
       properties:

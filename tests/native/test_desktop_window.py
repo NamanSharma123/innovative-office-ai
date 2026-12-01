@@ -35,7 +35,7 @@ def processes_using(path: Path) -> list[int]:
 
 def stop_test_editors(data: Path) -> None:
     """Safety net: an editor opened with this run's temporary profile never survives the test."""
-    needle = (data / "editor-profile").as_uri().lower()
+    needle = (data / "editor-profiles").as_uri().lower() + "/"
     for process in psutil.process_iter(["cmdline"]):
         if needle in " ".join(process.info["cmdline"] or []).lower():
             try:

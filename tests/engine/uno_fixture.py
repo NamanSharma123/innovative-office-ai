@@ -68,6 +68,67 @@ def open_document(desktop, params):
     return result
 
 
+def _load(desktop, path):
+    options = (prop("MacroExecutionMode", 0), prop("UpdateDocMode", 0))
+    document = desktop.loadComponentFromURL(Path(path).as_uri(), "_blank", 0, options)
+    if document is None:
+        raise RuntimeError("not opened")
+    return document
+
+
+def _edit(document, kind, text):
+    if kind == "writer":
+        body = document.Text
+        body.insertString(body.getEnd(), text, False)
+    elif kind == "sheets":
+        sheet = document.Sheets.getByIndex(0)
+        sheet.getCellByPosition(0, 0).setValue(2)
+        sheet.getCellByPosition(0, 1).setValue(3)
+        sheet.getCellByPosition(0, 2).setFormula("=SUM(A1:A2)*7")
+        sheet.getCellByPosition(1, 0).setString(text)
+    else:
+        from com.sun.star.awt import Point, Size
+
+        shape = document.createInstance("com.sun.star.drawing.TextShape")
+        shape.setPosition(Point(2000, 2000))
+        shape.setSize(Size(20000, 3000))
+        document.DrawPages.getByIndex(0).add(shape)
+        shape.setString(text)
+
+
+def _read(document, kind):
+    if kind == "writer":
+        return {"text": document.Text.getString()}
+    if kind == "sheets":
+        sheet = document.Sheets.getByIndex(0)
+        total = sheet.getCellByPosition(0, 2)
+        return {"text": sheet.getCellByPosition(1, 0).getString(), "formula": total.getFormula(),
+                "value": total.getValue()}
+    page = document.DrawPages.getByIndex(0)
+    texts = [page.getByIndex(i).getString() for i in range(page.getCount()) if hasattr(page.getByIndex(i), "getString")]
+    return {"text": "".join(texts)}
+
+
+def edit_save_reopen(desktop, params):
+    """In a visible LibreOffice: open, edit, save in place, close, reopen, read, then change a value again."""
+    kind = params["kind"]
+    document = _load(desktop, params["path"])
+    visible = bool(document.getCurrentController().getFrame().getContainerWindow().isVisible())
+    _edit(document, kind, params["text"])
+    modified = bool(document.isModified())
+    document.store()
+    saved = not document.isModified()
+    document.close(True)
+    reopened = _load(desktop, params["path"])
+    result = {"visible": visible, "was_modified": modified, "saved": saved, **_read(reopened, kind)}
+    if kind == "sheets":
+        # The saved formula is live, not a stored number.
+        reopened.Sheets.getByIndex(0).getCellByPosition(0, 0).setValue(10)
+        result["recalculated"] = reopened.Sheets.getByIndex(0).getCellByPosition(0, 2).getValue()
+    reopened.close(True)
+    return result
+
+
 def read_settings(context, params):
     """The values the running engine actually uses, read through its configuration service."""
     provider = context.ServiceManager.createInstanceWithContext(
@@ -86,10 +147,24 @@ def read_settings(context, params):
     return {"values": values}
 
 
+def trust_folder(profile_url, folder):
+    """TEST ONLY: marks a folder as trusted in this throwaway profile, before the engine starts."""
+    registry = Path(uno.fileUrlToSystemPath(profile_url)) / "user" / "registrymodifications.xcu"
+    item = (
+        '<item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="SecureURL" oor:op="fuse">'
+        "<value><it>" + Path(folder).as_uri() + "</it></value></prop></item>"
+    )
+    text = registry.read_text(encoding="utf-8").replace("</oor:items>", item + "</oor:items>")
+    registry.write_text(text, encoding="utf-8")
+
+
 def main() -> int:
     request = json.loads(sys.stdin.readline())["params"]
+    if request.get("trusted"):
+        trust_folder(request["profile_url"], request["trusted"])
+    mode = [] if request.get("visible") else ["--headless", "--invisible"]
     process = subprocess.Popen([  # noqa: S603 - test-created arguments
-        request["soffice"], "-env:UserInstallation=" + request["profile_url"], "--headless", "--invisible",
+        request["soffice"], "-env:UserInstallation=" + request["profile_url"], *mode,
         "--nologo", "--nodefault", "--norestore", "--nolockcheck", "--accept=pipe,name=" + request["pipe"] + ";urp;",
     ], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     desktop = None
@@ -109,7 +184,11 @@ def main() -> int:
         if request["action"] == "read_settings":
             result = read_settings(context, request)
         else:
-            actions = {"make_macro_document": make_macro_document, "open_document": open_document}
+            actions = {
+                "make_macro_document": make_macro_document,
+                "open_document": open_document,
+                "edit_save_reopen": edit_save_reopen,
+            }
             result = actions[request["action"]](desktop, request)
         print(json.dumps({"result": result}), flush=True)
         return 0

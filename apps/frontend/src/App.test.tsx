@@ -6,7 +6,7 @@ import { App } from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { setTheme } from './lib/theme';
 import { clearTimings, recorded } from './lib/timing';
-import { megabytes } from './pages/Settings';
+import { formatSize } from './pages/Settings';
 
 const HEALTH = { status: 'ok', version: '0.1.0', api_version: 'v1' };
 const RESOURCES = {
@@ -32,7 +32,7 @@ beforeEach(() => {
     const path = String(input);
     if (path.includes('resources')) return reply(RESOURCES);
     if (path.includes('jobs') || path.includes('recent')) return reply([]);
-    if (path.includes('engine')) return reply({ state: 'missing', version: null });
+    if (path.includes('engine')) return reply({ state: 'missing', version: null, opening_enabled: false });
     return reply(HEALTH);
   });
   vi.stubGlobal('fetch', fetchMock);
@@ -82,6 +82,8 @@ test('home lists every required tool without offering actions that do not exist'
   const names = ['Writer', 'Sheets', 'Slides', 'PDF', 'Photo to Word or Excel', 'Translator', 'Voice Reader and Typing',
     'Generator', 'Image Extractor', 'Assistant', 'Draw', 'Locker', 'Batch'];
   for (const name of names) expect(within(main).getByRole('heading', { level: 3, name })).toBeTruthy();
+  // One visible note per group of planned tools; every unavailable item still says so to screen readers.
+  expect(within(main).getAllByText(/None of them can be used in this build yet/)).toHaveLength(2);
   expect(within(main).getAllByText('Not available in this build')).toHaveLength(names.length);
   expect(await within(main).findByText(/LibreOffice was not found/)).toBeTruthy();
   await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Local service ready'));
@@ -112,8 +114,8 @@ test('settings shows real diagnostics, unknown values as unavailable, and applie
   window.location.hash = '#/settings';
   const user = userEvent.setup();
   render(<App />);
-  expect(await screen.findByText('50.0 MB')).toBeTruthy();
-  const helper = screen.getByText('Helper process memory').parentElement;
+  expect(await screen.findByText('50 MB')).toBeTruthy();
+  const helper = screen.getByText('Memory used by its helper programs').parentElement;
   expect(helper?.textContent).toContain('Unavailable');
   expect(screen.getByText('0.1.0')).toBeTruthy();
   await user.click(screen.getByRole('radio', { name: 'Dark' }));
@@ -147,6 +149,8 @@ test('a screen that fails to render shows a recoverable error', () => {
 });
 
 test('unknown sizes are never shown as zero', () => {
-  expect(megabytes(null)).toBe('Unavailable');
-  expect(megabytes(0)).toBe('0.0 MB');
+  expect(formatSize(null)).toBe('Unavailable');
+  expect([0, 52_428_800, 1023 * 1024 ** 2, 1024 ** 3, 159 * 1024 ** 3].map(formatSize)).toEqual(
+    ['0.0 MB', '50 MB', '1023 MB', '1.0 GB', '159.0 GB'],
+  );
 });

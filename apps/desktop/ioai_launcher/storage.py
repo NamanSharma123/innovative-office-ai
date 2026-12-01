@@ -11,6 +11,7 @@ from core.logging_config import log_event
 from core.private_dirs import ensure_private_directory
 from engine import views as engine_views
 from engine.detect import Engine, detect
+from engine.editor import remove_unused_profiles
 from engine.service import EngineService
 from ioai_launcher.profile_dirs import try_lock
 from jobs import database, views
@@ -54,9 +55,10 @@ class Storage:
         self._opened = True
         path = database.open_database(folders["db"])
         self.engine = self.engine or detect()
-        # LibreOffice manages this profile's contents, so only the folder itself is verified.
-        profile = ensure_private_directory(self.data_directory / "editor-profile")
-        service = EngineService(self.engine, profile, folders["tmp"])
+        # Holds one new profile per editor launch; the application creates each one itself.
+        profiles = ensure_private_directory(self.data_directory / "editor-profiles")
+        remove_unused_profiles(profiles)
+        service = EngineService(self.engine, profiles, folders["tmp"])
         manager = JobManager(
             [database_backup_kind(path, folders["backups"]), service.create_kind()],
             folders["tmp"],

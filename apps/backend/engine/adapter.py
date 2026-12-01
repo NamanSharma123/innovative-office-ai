@@ -1,8 +1,6 @@
-"""Supervised engine operations and the native editor launch."""
+"""Supervised headless engine operations. The visible editor is in engine.editor."""
 
-import os
 import secrets
-import subprocess
 import threading
 import time
 import zipfile
@@ -81,44 +79,3 @@ def create_blank_document(
         return output, timings
     finally:
         _engine_slot.release()
-
-
-def editor_environment() -> dict[str, str]:
-    """The user's environment without variables that change which Python code or profile is loaded."""
-    blocked = ("PYTHON", "URE_", "UNO_", "SAL_", "WEBVIEW2_")
-    return {name: value for name, value in os.environ.items() if not name.upper().startswith(blocked)}
-
-
-def editor_command(engine: Engine, profile: Path, document: Path) -> list[str]:
-    # An absolute path starts with a drive letter, so it cannot be read as an option.
-    return [str(engine.soffice), f"-env:UserInstallation={profile.as_uri()}", "--norestore", "--nologo", str(document)]
-
-
-# Handles of editors started by this process, kept until they have exited so that they are reaped.
-_editors: list[subprocess.Popen[bytes]] = []
-
-
-def launch_editor(engine: Engine, profile: Path, document: Path) -> None:
-    """Opens the document in LibreOffice's own window. It is not embedded in this application.
-
-    The editor is deliberately not tied to this application's lifetime: closing the application must not
-    discard the user's unsaved work.
-    """
-    if engine.state != "available":
-        raise JobFailed("engine_unavailable")
-    # A running editor holds this lock file and rewrites its settings on exit.
-    if not (profile / ".lock").exists():
-        write_hardened_profile(profile)
-    flags = 0
-    if os.name == "nt":
-        flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
-    _editors[:] = [process for process in _editors if process.poll() is None]
-    try:
-        process: subprocess.Popen[bytes] = subprocess.Popen(  # noqa: S603 - detected program, validated path
-            editor_command(engine, profile, document), env=editor_environment(), cwd=str(profile),
-            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            close_fds=True, creationflags=flags,
-        )
-    except OSError as error:
-        raise JobFailed("editor_not_started") from error
-    _editors.append(process)

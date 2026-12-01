@@ -18,6 +18,14 @@ export type EngineState = Engine | { state: 'checking' } | { state: 'unknown' };
 const EngineContext = createContext<EngineState>({ state: 'checking' });
 export const useEngine = () => useContext(EngineContext);
 
+export const OPENING_OFF = 'Opening existing files is turned off in this build while its security checks are finished.';
+
+/** True only if the local service says so. The service enforces it whatever the screen shows. */
+export function useOpeningEnabled(): boolean {
+  const engine = useEngine();
+  return engine.state === 'available' && engine.opening_enabled;
+}
+
 export function EngineProvider({ connected, children }: { connected: boolean; children: ReactNode }) {
   const [engine, setEngine] = useState<EngineState>({ state: 'checking' });
   useEffect(() => {
@@ -40,8 +48,10 @@ export function engineDescription(engine: EngineState): string {
       return `LibreOffice ${engine.version ?? ''} found. Documents open in its own window.`.replace('  ', ' ');
     case 'missing':
       return 'LibreOffice was not found on this computer. Install LibreOffice, then open Innovative Office AI again.';
+    case 'untrusted':
+      return 'LibreOffice is installed in a folder that other accounts can change, so it is not used. Install it in Program Files.';
     case 'unsupported':
-      return `LibreOffice ${engine.version ?? '(unknown version)'} is not a supported version. This build was tested with LibreOffice 26.8.`;
+      return `LibreOffice ${engine.version ?? '(unknown version)'} is not a supported version. This build was tested with LibreOffice 26.8.3.`;
     case 'checking':
       return 'Checking for the office editor';
     default:
@@ -155,7 +165,7 @@ export function DocumentTiles({ types, actions }: { types: readonly DocumentType
                 New {type.name} document
               </button>
             ) : (
-              <p className="status-note mt-2">{NOT_AVAILABLE}</p>
+              <span className="sr-only">{NOT_AVAILABLE}</span>
             )}
           </div>
         </li>
@@ -189,7 +199,7 @@ export function useRecentDocuments(connected: boolean) {
 export function RecentList({ documents, failed, actions, limit }: {
   documents: RecentDocument[] | null; failed: boolean; actions: DocumentActions; limit?: number;
 }) {
-  const available = useEngine().state === 'available';
+  const canOpen = useOpeningEnabled();
   if (failed) return <p role="alert">Recent files could not be read.</p>;
   if (documents === null) return <p className="text-muted">Recent files appear when the local service is connected.</p>;
   if (documents.length === 0) {
@@ -203,7 +213,7 @@ export function RecentList({ documents, failed, actions, limit }: {
             <p className="font-semibold break-words">{item.name}</p>
             <p className="status-note">{new Date(item.opened_at).toLocaleString()}</p>
           </div>
-          {available && (
+          {canOpen && (
             <button type="button" className="button" disabled={actions.busy} onClick={() => void actions.open(item.id)}
               aria-label={`Open ${item.name}`}>
               Open

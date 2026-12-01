@@ -185,7 +185,8 @@ try {
         await waitHeading(heading);
         if (route === 'settings') await waitFor(() => evaluate("!!document.querySelector('.data-table')"), 'diagnostics');
         layout.push({ theme, route, width, ...(await evaluate(`(() => { const m = document.querySelector('main'); return {
-          pageOverflow: document.documentElement.scrollWidth - innerWidth, mainOverflow: m.scrollWidth - m.clientWidth }; })()`)) });
+          pageOverflow: document.documentElement.scrollWidth - innerWidth, mainOverflow: m.scrollWidth - m.clientWidth,
+          pageOverflowY: document.documentElement.scrollHeight - innerHeight }; })()`)) });
         if (width !== 800) contrast.push({ theme, route, width, ...(await evaluate(CONTRAST)) });
         if (['home', 'settings'].includes(route) && width !== 800) await screenshot(`${route}-${theme}-${width}.png`);
       }

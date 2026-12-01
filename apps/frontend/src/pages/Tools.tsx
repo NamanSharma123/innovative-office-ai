@@ -3,7 +3,7 @@ import { DOCUMENT_TOOLS } from '../lib/catalog';
 
 export default function Tools() {
   return (
-    <Page title="Tools" intro="Document tools that work on this computer. They are planned and cannot be used yet.">
+    <Page title="Tools" intro="Document tools that will work on this computer.">
       <ToolGrid tools={DOCUMENT_TOOLS} />
     </Page>
   );

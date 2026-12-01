@@ -29,7 +29,7 @@ Headless start/stop self-check:
 ```powershell
 .venv\Scripts\python.exe -m ioai_launcher --check --data-dir "$env:TEMP\ioai-check"
 ```
-Data is kept in `%LOCALAPPDATA%\InnovativeOfficeAI` (`db`, `logs`, `backups`, `tmp`); only one instance per data folder can run. Creating and opening documents needs LibreOffice 26.8 installed; documents open in LibreOffice's own window, which stays open when this application closes. The dashboard shows which features are not available. `--ui-dir` selects another compiled UI folder.
+Data is kept in `%LOCALAPPDATA%\InnovativeOfficeAI` (`db`, `logs`, `backups`, `tmp`); only one instance per data folder can run. Creating documents needs LibreOffice 26.8.3 installed in a folder ordinary users cannot change. A new document opens in LibreOffice's own window, which stays open when this application closes; LibreOffice preferences are not kept between launches. Opening existing files is temporarily turned off. The dashboard shows which features are not available. `--ui-dir` selects another compiled UI folder.
 ## Checks
 ```powershell
 .\scripts\check.ps1

@@ -77,14 +77,16 @@
 @layer base {
   body { background: var(--ground); color: var(--ink); line-height: 1.5; }
   :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-  h1:focus:not(:focus-visible), main:focus:not(:focus-visible) { outline: none; }
+  /* A heading is not a control: it takes focus after navigation for screen readers, without an outline. */
+  h1:focus, h1:focus-visible, main:focus:not(:focus-visible) { outline: none; }
   input[type='radio'] { accent-color: var(--accent); width: 1.1rem; height: 1.1rem; }
 }
 
 @layer components {
   .app-shell { display: grid; grid-template-columns: 15rem minmax(0, 1fr); height: 100dvh; }
   .workspace { display: flex; flex-direction: column; min-height: 0; }
-  .workspace > main { flex: 1; overflow-y: auto; }
+  /* Positioned, so that screen-reader-only text stays inside this scrolling area instead of stretching the page. */
+  .workspace > main { position: relative; flex: 1; overflow-y: auto; }
   .topbar { display: flex; justify-content: flex-end; padding: 0.5rem 1.25rem; border-bottom: 1px solid var(--line); background: var(--surface); }
 
   .skip-link { position: absolute; left: 0.5rem; top: -4rem; z-index: 10; padding: 0.5rem 1rem; border-radius: 0.375rem; background: var(--accent); color: var(--on-accent); }
@@ -100,7 +102,9 @@
   .sidebar-note { margin-top: auto; padding: 0 0.75rem; font-size: 0.8125rem; opacity: 0.85; }
 
   .page-title { width: fit-content; font-family: 'Segoe UI Variable Display', var(--font-sans); font-size: 1.75rem; font-weight: 650; line-height: 1.2; }
-  .section-title { font-size: 1.125rem; font-weight: 650; }
+  .section-title { font-size: 1.125rem; font-weight: 650; line-height: 1.35; }
+  .planned-tool { display: flex; gap: 0.75rem; padding: 1rem; border: 1px dashed var(--line); border-radius: 0.5rem; }
+  .technical summary { cursor: pointer; padding: 0.75rem 1rem; font-weight: 600; }
   .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 0.5rem; }
   .empty-state { padding: 1.25rem; border: 1px dashed var(--line); border-radius: 0.5rem; }
   .status-note { font-size: 0.8125rem; color: var(--muted); }

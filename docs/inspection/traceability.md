@@ -44,16 +44,23 @@ Refs: `docs/specs/INDEX.md`. Result: PASS, FAIL or NOT RUN. Owner "dev" = implem
 | R-063 | Job API: 202, idempotency, 429 backpressure over real HTTP | C-ARCH, V3-DB | P1-09 | TEST-JOB-02 | PASS | tests/contract/test_jobs_api.py | dev |
 | R-064 | SR-21 private folders with verified ACL (Windows) | V2-SEC | P1-09 | TEST-SEC-09 | PASS | tests/integration/test_storage.py | dev |
 | R-062 | SR-09/10 document bounds and OS restriction of native parsing | V2-SEC | P1-10 | TEST-SEC-10 | NOT RUN | | dev |
-| R-070 | Real creation and verified save of blank DOCX, XLSX, PPTX; open in the native window; recent files (saving the user's edits in the editor: NOT RUN) | C-PHASES | P1-10 | TEST-ENG-01 | PASS | tests/engine/test_engine_real.py | dev |
+| R-070 | Real creation and verified save of blank DOCX, XLSX, PPTX; new document opens in the native window; recent files listed | C-PHASES | P1-10 | TEST-ENG-01 | PASS | tests/engine/test_engine_real.py | dev |
 | R-074 | Real desktop flow: button, Windows save dialog, engine, LibreOffice window, Hindi names | C-PHASES, V3-TEST | P1-10 | TEST-ENG-08 | PASS | tests/native/test_desktop_window.py | dev |
 | R-075 | Cancel, timeout, malformed input and broken output; no headless engine orphans | C-DOD, V2-SEC | P1-10 | TEST-ENG-09 | PASS | tests/engine/test_engine_real.py | dev |
 | R-076 | SR-08 on-load/on-close macros blocked and hardened settings effective (headless) | V2-SEC | P1-10 | TEST-SEC-23 | PASS | tests/engine/test_engine_real.py | dev |
-| R-071 | SR-08/12 remote links not fetched; UNO pipe refused to another user | V2-SEC, V2-OFFLINE | P1-10 | TEST-SEC-08 | NOT RUN | | owner |
+| R-071 | SR-12 another standard Windows account cannot control the engine or reach application storage (procedure and probe ready; self-test only) | V2-SEC | P1-10 | TEST-SEC-08 | NOT RUN | | owner |
 | R-072 | Originals untouched, atomic outputs | C-DOD, C-PHASES | P1-11 | TEST-ENG-02 | NOT RUN | | dev |
 | R-073 | One real DOCX generation, opens in real editor | C-START | P1-11 | TEST-ENG-03 | NOT RUN | | dev |
 | R-080 | Health benchmark, startup, RSS, overhead (>=200 requests, >=20 starts) | V3-BENCH, C-PERF | P1-12 | TEST-PERF-01 | NOT RUN | | dev |
 | R-081 | Warm desktop startup p95 <=3 s (source build: measured 6.1 s) | C-PERF | P1-12 | TEST-PERF-02 | FAIL | docs/benchmarks/baseline.md | dev |
 | R-065 | Review H1-H6, H9, H10 fixes; private-folder module coverage 93% (target 90%) | V2-SEC, V3-TEST | P1-09 | TEST-SEC-22 | PASS | tests/security/test_review_h_findings.py | dev |
+| R-077 | SR-08 remote linked images not fetched: Writer DOCX/ODT/HTML in the visible editor and DOCX/ODT headless, with positive controls | V2-SEC, V2-OFFLINE | P1-10 | TEST-SEC-27 | PASS | tests/engine/test_editor_security.py | dev |
+| R-078 | SR-08 external content in Calc and Impress not fetched (no working positive control) | V2-SEC | P1-10 | TEST-SEC-34 | NOT RUN | | dev |
+| R-079 | On-open macros blocked in the visible editor, with positive control | V2-SEC | P1-10 | TEST-SEC-29 | PASS | tests/engine/test_editor_security.py | dev |
+| R-082 | Opening existing and recent files is disabled at the service (TEMPORARY restriction; the C-PHASES open requirement is not met while disabled) | V2-SEC, C-PHASES | P1-10 | TEST-SEC-25 | PASS | tests/engine/test_documents_api.py | dev |
+| R-083 | Create, edit via LibreOffice API in a visible window, save, reopen DOCX/XLSX(formulas)/PPTX with Hindi; independent parsing (typing by hand NOT covered) | C-PHASES, C-DOD | P1-10 | TEST-ENG-10 | PASS | tests/engine/test_document_editing.py | dev |
+| R-084 | Review J1, J2, J4-J7, J9-J11 fixes | V2-SEC | P1-10 | TEST-SEC-31 | PASS | tests/security/test_review_j_findings.py | dev |
+| R-085 | Tests cannot touch personal folders from Python; dialog harness confined to TEMP | V3-TEST | P1-10 | TEST-SEC-26 | PASS | tests/security/test_personal_folder_guard.py | dev |
 | R-090 | SAST, SCA, native CVE, secret scan, SBOM, local API scan | V2-AUDIT, V3-TEST | P1-13 | TEST-SUP-01 | NOT RUN | | dev |
 | R-100 | Offline clean-VM install and launch, zero external connections incl. children | V2-OFFLINE | P1-14 | TEST-OFF-01 | NOT RUN | | owner |
 | R-101 | Threat model reviewed | V2-SEC, V2-AUDIT | P1-02 | TEST-AUD-01 | NOT RUN | security/threat-model/threat-model.md | owner |

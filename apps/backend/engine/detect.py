@@ -3,20 +3,22 @@
 Only the machine-wide registry key and Program Files are consulted: never PATH or the working directory.
 """
 
-import os
 import sys
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
-# Tested: 26.8.3. Other releases are reported as unsupported until they pass the engine tests.
-SUPPORTED_SERIES = (26, 8)
+from core.trusted_path import is_protected_program
+
+# Only releases that passed the engine and security tests. Others are reported as unsupported.
+TESTED_RELEASES = frozenset({(26, 8, 3)})
+_PROGRAM_FILES_KEY = r"SOFTWARE\Microsoft\Windows\CurrentVersion"
 _REGISTRY_KEY = r"SOFTWARE\LibreOffice\UNO\InstallPath"
 
 
 @dataclass(frozen=True)
 class Engine:
-    state: str  # "available", "missing" or "unsupported"
+    state: str  # "available", "missing", "unsupported" or "untrusted"
     version: str | None = None
     program: Path | None = None
 
@@ -40,15 +42,19 @@ def installation_candidates() -> list[Path]:
     import winreg
 
     candidates: list[Path] = []
+    access = winreg.KEY_READ | winreg.KEY_WOW64_64KEY
     try:
-        access = winreg.KEY_READ | winreg.KEY_WOW64_64KEY
         with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, _REGISTRY_KEY, 0, access) as key:
             candidates.append(Path(str(winreg.QueryValue(key, None))))
     except OSError:
         pass
-    program_files = os.environ.get("PROGRAMFILES")
-    if program_files:
+    # The machine registry, not the PROGRAMFILES variable, which the current user controls.
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, _PROGRAM_FILES_KEY, 0, access) as key:
+            program_files = str(winreg.QueryValueEx(key, "ProgramFilesDir")[0])
         candidates.append(Path(program_files) / "LibreOffice" / "program")
+    except OSError:
+        pass
     return candidates
 
 
@@ -85,7 +91,10 @@ def detect(candidates: Iterable[Path] | None = None) -> Engine:
             unsupported = unsupported or Engine("unsupported", None, program)
             continue
         text = ".".join(str(part) for part in number)
-        if number[0] == SUPPORTED_SERIES[0] and number[1] >= SUPPORTED_SERIES[1]:
+        if number[:3] in TESTED_RELEASES:
+            # Code from this folder runs as the user: ordinary accounts must not be able to change it.
+            if not is_protected_program(program, ("soffice.exe", "soffice.bin", "python.exe")):
+                return Engine("untrusted", text, program)
             return Engine("available", text, program)
         unsupported = unsupported or Engine("unsupported", text, program)
     return unsupported or Engine("missing")

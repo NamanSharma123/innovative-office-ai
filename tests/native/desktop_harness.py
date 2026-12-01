@@ -8,6 +8,7 @@ ExecuteScriptAsync, which acts as the page would. The window opens briefly and c
 import json
 import os
 import sys
+import tempfile
 import time
 from pathlib import Path
 from typing import Any
@@ -19,9 +20,29 @@ os.environ["DJANGO_SETTINGS_MODULE"] = "config.settings.desktop"
 STARTED = time.perf_counter()
 
 
+# The only place the harness may type into a file dialog: the run's own temporary folder. Set by main().
+SANDBOX_ROOT: Path | None = None
+
+
+def require_sandboxed(path: str) -> None:
+    """Refuses any path outside the temporary folder of this run."""
+    candidate = Path(os.path.normpath(path))
+    if SANDBOX_ROOT is None or not candidate.is_absolute() or SANDBOX_ROOT not in candidate.parents:
+        raise RuntimeError("refusing a dialog path outside the test sandbox")
+
+
 def main() -> int:
     data, ui, out, report_path = (Path(value) for value in sys.argv[1:5])
     quick = os.environ.get("IOAI_HARNESS_QUICK") == "1"
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    import personal_guard
+
+    personal_guard.install()
+    global SANDBOX_ROOT
+    temporary = Path(tempfile.gettempdir()).resolve()
+    if temporary not in data.parent.resolve().parents or personal_guard.is_personal(str(data.parent.resolve())):
+        raise SystemExit("the harness only runs below the system temporary folder")
+    SANDBOX_ROOT = data.parent
     out.mkdir(parents=True, exist_ok=True)
     django.setup()
     from ioai_launcher import shell
@@ -196,7 +217,7 @@ def _create_flow(state: Any, js: Any, wait: Any, data: Path, out: Path) -> dict[
             150,
         )
         elapsed = (time.monotonic() - started) * 1000
-        editor = data / "editor-profile"
+        editor = data / "editor-profiles"
         listed = "document.querySelector('main').textContent.includes('मेरा पत्र.docx')"
         title = wait(lambda: _editor_title(editor, "मेरा पत्र"), "editor window", 90)
         _capture(state, out / "desktop-home-created.png")
@@ -212,7 +233,8 @@ def _create_flow(state: Any, js: Any, wait: Any, data: Path, out: Path) -> dict[
 
 
 def _using(profile: Path) -> list[Any]:
-    needle = profile.as_uri().lower()
+    # Every per-launch profile below this folder.
+    needle = profile.as_uri().lower() + "/"
     found = []
     for process in psutil.process_iter(["cmdline"]):
         if needle in " ".join(process.info["cmdline"] or []).lower():
@@ -292,6 +314,9 @@ def _answer_dialog(dialog: int, path: str | None, suggested: str = "") -> None:
     `suggested` is the name a save dialog proposes; it identifies the right box there. If the box cannot be
     identified or does not hold the typed path, the dialog is cancelled so that nothing is saved.
     """
+    if path is not None:
+        require_sandboxed(path)
+
     import ctypes
     from ctypes import wintypes
 
@@ -310,6 +335,7 @@ def _answer_dialog(dialog: int, path: str | None, suggested: str = "") -> None:
     if path is None:
         cancel()
         return
+    require_sandboxed(path)
     boxes = [(handle, identifier) for handle, name, identifier in _windows(dialog) if name == "Edit"]
     if suggested:
         stem = Path(suggested).stem

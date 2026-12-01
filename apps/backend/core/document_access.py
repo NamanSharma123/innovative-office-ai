@@ -86,6 +86,15 @@ def _check_attributes(attributes: int, reparse_tag: int) -> None:
         raise AccessError("special_file")
 
 
+def _check_folders(path: Path) -> None:
+    """Folders that are special reparse points (other than cloud-sync folders) are refused too."""
+    for folder in path.parents:
+        info = folder.lstat()
+        _check_attributes(
+            getattr(info, "st_file_attributes", 0) & _REPARSE_ATTRIBUTE, getattr(info, "st_reparse_tag", 0)
+        )
+
+
 def validate_document_path(raw: str) -> Path:
     """Returns the path of an existing regular document file on a local drive, reached without links."""
     _check_text(raw)
@@ -99,6 +108,7 @@ def validate_document_path(raw: str) -> Path:
         for item in (*reversed(path.parents), path):
             if item.is_symlink() or item.is_junction():
                 raise AccessError("link")
+        _check_folders(path)
         info = path.lstat()
         if not stat.S_ISREG(info.st_mode):
             raise AccessError("not_a_file")
@@ -133,12 +143,17 @@ def validate_output_path(raw: str, suffix: str) -> Path:
             raise AccessError("not_found")
         if path.is_symlink() or path.exists():
             raise AccessError("target_exists")
+        _check_folders(path)
         parent = path.parent.resolve(strict=True)
     except (OSError, ValueError) as error:
         raise AccessError("unreadable") from error
     if str(parent).startswith("\\\\"):
         raise AccessError("network_or_device_path")
-    return parent / path.name
+    # The rules must also hold for the real names, with short names expanded.
+    resolved = parent / path.name
+    _check_text(str(resolved))
+    _check_allowed(resolved)
+    return resolved
 
 
 @dataclass(frozen=True)

@@ -57,7 +57,7 @@ class Sampler(threading.Thread):
 def editor_seconds(engine, work: Path, runs: int) -> list[float]:
     import docx
 
-    from engine import adapter
+    from engine import editor
 
     profile = work / "editor-profile"
     profile.mkdir()
@@ -98,13 +98,13 @@ def editor_seconds(engine, work: Path, runs: int) -> list[float]:
     samples = []
     for index in range(runs + 1):
         started = time.perf_counter()
-        adapter.launch_editor(engine, profile, source)
+        editor.launch_editor(engine, profile, source)
         try:
             while not visible():
                 if time.perf_counter() - started > 90:
                     raise RuntimeError("editor window not seen")
                 time.sleep(0.05)
-            if index:  # The first run creates the profile and is discarded.
+            if index:  # Every launch creates a new profile; the first run only warms the file cache.
                 samples.append(time.perf_counter() - started)
         finally:
             processes = tree()
@@ -114,15 +114,20 @@ def editor_seconds(engine, work: Path, runs: int) -> list[float]:
                 except psutil.Error:
                     continue
             psutil.wait_procs(processes, timeout=15)
-            for handle in adapter._editors:
+            for handle, _ in editor._editors:
                 handle.wait(timeout=15)
-            (profile / ".lock").unlink(missing_ok=True)
+            # Force-closing the editor leaves its document lock; a new profile would then ask "Document in use".
+            (work / f".~lock.{source.name}#").unlink(missing_ok=True)
             time.sleep(0.5)
     return samples
 
 
 def main() -> int:
     runs = int(sys.argv[1]) if len(sys.argv) > 1 else 10
+    sys.path.insert(0, str(ROOT / "tests"))
+    import personal_guard
+
+    personal_guard.install()
     import django
 
     django.setup()

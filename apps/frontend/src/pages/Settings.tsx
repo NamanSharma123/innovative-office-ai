@@ -10,8 +10,11 @@ import type { Connection } from '../lib/useConnection';
 const THEME_LABELS: Record<Theme, string> = { system: 'Match Windows or system', light: 'Light', dark: 'Dark' };
 const UNKNOWN = 'Unavailable';
 
-export function megabytes(bytes: number | null): string {
-  return bytes === null ? UNKNOWN : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+/** MB below 1 GB, GB from there. A missing value is never shown as zero. */
+export function formatSize(bytes: number | null): string {
+  if (bytes === null) return UNKNOWN;
+  const megabytes = bytes / 1024 ** 2;
+  return megabytes < 1024 ? `${megabytes.toFixed(megabytes < 10 ? 1 : 0)} MB` : `${(megabytes / 1024).toFixed(1)} GB`;
 }
 
 const ms = (value: number | null | undefined) => (value == null ? '-' : value.toFixed(1));
@@ -70,6 +73,7 @@ function DiagnosticsPanel() {
   const { result, refresh } = useDiagnostics();
   return (
     <div className="space-y-4">
+      <p className="max-w-prose text-muted">Information that can help if something is slow or goes wrong. It stays on this computer.</p>
       <button type="button" className="button" onClick={refresh} disabled={result.state === 'loading'}>
         Refresh diagnostics
       </button>
@@ -86,15 +90,17 @@ function DiagnosticsPanel() {
         <>
           <Facts
             items={[
-              ['Service memory', megabytes(result.data.backend_rss_bytes)],
-              ['Helper process memory', megabytes(result.data.children_rss_bytes)],
-              ['Helper processes', result.data.child_processes?.toString() ?? UNKNOWN],
-              ['Computer processor use', result.data.cpu_utilization_ratio === null ? UNKNOWN : `${(result.data.cpu_utilization_ratio * 100).toFixed(0)}%`],
-              ['Free disk space for app data', megabytes(result.data.disk_free_bytes)],
-              ['Log records that could not be written', result.data.dropped_log_records.toString()],
+              ['Free space on the drive that holds app data', formatSize(result.data.disk_free_bytes)],
+              ['Memory used by the application', formatSize(result.data.backend_rss_bytes)],
+              ['Memory used by its helper programs', formatSize(result.data.children_rss_bytes)],
+              ['Helper programs running', result.data.child_processes?.toString() ?? UNKNOWN],
+              ['How busy this computer\u2019s processor is', result.data.cpu_utilization_ratio === null ? UNKNOWN : `${(result.data.cpu_utilization_ratio * 100).toFixed(0)}%`],
+              ['Application log', result.data.dropped_log_records === 0 ? 'No problems saving it' : `${result.data.dropped_log_records} entries could not be saved`],
             ]}
           />
-          <div className="panel overflow-x-auto" tabIndex={0} role="region" aria-label="Screen response times">
+          <details className="panel technical">
+          <summary>Technical details for support: screen response times</summary>
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Screen response times">
             <table className="data-table">
               <caption>Screen response times in this window, in milliseconds</caption>
               <thead>
@@ -115,6 +121,7 @@ function DiagnosticsPanel() {
               </tbody>
             </table>
           </div>
+          </details>
         </>
       )}
     </div>

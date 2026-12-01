@@ -31,8 +31,9 @@ def set_service(service: EngineService | None) -> None:
 
 
 class EngineSerializer(serializers.Serializer[Any]):
-    state = serializers.ChoiceField(choices=["available", "missing", "unsupported"])
+    state = serializers.ChoiceField(choices=["available", "missing", "unsupported", "untrusted"])
     version = serializers.CharField(allow_null=True)
+    opening_enabled = serializers.BooleanField()
 
 
 class CreateSerializer(serializers.Serializer[Any]):
@@ -67,7 +68,13 @@ class EngineView(GenericAPIView[Any]):
     def get(self, request: Request) -> Any:
         if _service is None:
             return error_response(request._request, 503)
-        return Response({"state": _service.engine.state, "version": _service.engine.version})
+        return Response(
+            {
+                "state": _service.engine.state,
+                "version": _service.engine.version,
+                "opening_enabled": _service.opening_enabled,
+            }
+        )
 
 
 def _validated(serializer: type[serializers.Serializer[Any]], request: Request) -> dict[str, Any] | None:
@@ -121,6 +128,10 @@ class DocumentOpenView(GenericAPIView[Any]):
         data = _validated(OpenSerializer, request)
         if data is None:
             return error_response(request._request, 400)
+        if _service is not None and not _service.opening_enabled:
+            # Refused before any dialog is shown or any stored path is read.
+            log_event(logger, "document_refused", logging.WARNING, error_code="opening_disabled")
+            return error_response(request._request, 403)
         if _service is None or _service.engine.state != "available":
             return error_response(request._request, 503)
         try:

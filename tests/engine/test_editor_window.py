@@ -9,9 +9,9 @@ import docx
 import psutil
 import pytest
 
-from engine import adapter
-from engine.adapter import editor_command, editor_environment, launch_editor
+from engine import editor
 from engine.detect import detect
+from engine.editor import editor_command, editor_environment, launch_editor
 from engine.profile import SETTINGS, write_hardened_profile
 
 ENGINE = detect()
@@ -70,7 +70,8 @@ def test_the_native_editor_opens_a_hindi_document_and_leaves_it_unchanged(tmp_pa
         assert matching, "no LibreOffice window showed the document"
         print("editor window", matching[0], f"{(time.monotonic() - started) * 1000:.0f} ms")
         assert "Writer" in matching[0]
-        assert (profile / "user/registrymodifications.xcu").is_file()
+        created = list(profile.iterdir())
+        assert len(created) == 1 and (created[0] / "user/registrymodifications.xcu").is_file()
     finally:
         # Test cleanup only: the product never kills the user's editor.
         tree = processes_with(profile)
@@ -85,9 +86,9 @@ def test_the_native_editor_opens_a_hindi_document_and_leaves_it_unchanged(tmp_pa
             except psutil.Error:
                 continue
         psutil.wait_procs(tree, timeout=15)
-        for process in adapter._editors:
+        for process, _ in editor._editors:
             process.wait(timeout=15)
-        adapter._editors.clear()
+        editor._editors.clear()
     assert source.read_bytes() == before
 
 

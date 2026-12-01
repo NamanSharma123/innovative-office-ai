@@ -13,7 +13,9 @@ const job = (state: string, extra: object = {}) => ({
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const fetchMock = vi.fn<typeof fetch>();
 
-function service(overrides: Record<string, () => Response> = {}, engine = { state: 'available', version: '26.8.3.1' }) {
+const OPEN_ENGINE = { state: 'available', version: '26.8.3.1', opening_enabled: true };
+
+function service(overrides: Record<string, () => Response> = {}, engine: object = OPEN_ENGINE) {
   fetchMock.mockImplementation(async (input) => {
     const path = String(input);
     const override = overrides[path];
@@ -37,10 +39,11 @@ afterEach(() => {
 });
 
 test.each([
-  [{ state: 'missing', version: null }, 'LibreOffice was not found'],
-  [{ state: 'unsupported', version: '7.6.4.1' }, 'LibreOffice 7.6.4.1 is not a supported version'],
+  [{ state: 'missing', version: null, opening_enabled: false }, 'LibreOffice was not found'],
+  [{ state: 'untrusted', version: '26.8.3.1', opening_enabled: false }, 'other accounts can change'],
+  [{ state: 'unsupported', version: '7.6.4.1', opening_enabled: true }, 'LibreOffice 7.6.4.1 is not a supported version'],
 ])('without a supported engine (%o) no document action is offered', async (engine, text) => {
-  service({}, engine as { state: string; version: string });
+  service({}, engine);
   show();
   expect(await screen.findByText(new RegExp(text))).toBeTruthy();
   expect(screen.queryByRole('button', { name: /New .* document|Open a file|^Open / })).toBeNull();
@@ -92,4 +95,13 @@ test('a cancelled dialog says nothing, refusals are explained, and recent files 
   expect((await screen.findByRole('alert')).textContent).toContain('never replaced');
   await user.click(screen.getByRole('button', { name: 'Open पत्र.docx' }));
   await waitFor(() => expect(posts().at(-1)?.[1]?.body).toBe('{"recent_id":7}'));
+});
+
+test('while opening is off there is no way to open a file, and the screen says why', async () => {
+  service({}, { ...OPEN_ENGINE, opening_enabled: false });
+  show();
+  expect(await screen.findByText(/Opening existing files is turned off/)).toBeTruthy();
+  expect(await screen.findByText('पत्र.docx')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /^Open/ })).toBeNull();
+  expect(screen.getByRole('button', { name: 'New Writer document' })).toBeTruthy();
 });

@@ -3,9 +3,13 @@
 from collections.abc import Iterator
 from pathlib import Path
 
+import personal_guard
 import pytest
 
 from core import runtime
+
+# No test process may touch the user's Documents, Downloads, Desktop or other personal folders.
+personal_guard.install()
 
 PORT = 50123
 

@@ -6,6 +6,7 @@ these tests record the editor launch instead of opening a window; tests/engine/t
 
 import http.client
 import json
+import re
 import time
 from collections.abc import Iterator
 from pathlib import Path
@@ -15,6 +16,7 @@ import docx
 import pytest
 
 from core import document_views, runtime
+from core.document_access import AccessError
 from engine.adapter import check_package
 from engine.detect import Engine, detect
 from engine.service import CREATE_KIND
@@ -65,6 +67,8 @@ def app(tmp_path: Path) -> Iterator[App]:
 
     assert views._service is not None
     views._service._launcher = lambda _engine, _profile, path: instance.launched.append(path)
+    # These tests open only documents they generate themselves. The product default is tested separately.
+    views._service.opening_enabled = True
     try:
         yield instance
     finally:
@@ -163,10 +167,12 @@ def test_a_missing_engine_is_reported_and_nothing_is_offered(tmp_path: Path) -> 
         assert views._service is not None and server.session is not None
         views._service.engine = detect([tmp_path / "nowhere"])
         app = App(server, server.session, tmp_path / "data", tmp_path)
-        assert app.call("GET", "/api/v1/engine/") == (200, {"state": "missing", "version": None})
+        assert app.call("GET", "/api/v1/engine/") == (
+            200, {"state": "missing", "version": None, "opening_enabled": False}
+        )
         document_views.set_save_picker(lambda _: str(tmp_path / "a.docx"))
         assert app.call("POST", "/api/v1/documents/create/", {"type": "writer"})[0] == 503
-        assert app.call("POST", "/api/v1/documents/open/")[0] == 503
+        assert app.call("POST", "/api/v1/documents/open/")[0] == 403
     finally:
         document_views.set_save_picker(None)
         assert server.stop()
@@ -187,3 +193,54 @@ def test_a_queued_creation_is_not_started_after_a_restart(app: App) -> None:
     job = Job.objects.get(pk="9" * 32)
     assert (job.state, job.error_code) == (JobState.FAILED, "interrupted")
     assert list(app.work.iterdir()) == []
+
+
+def test_the_product_cannot_open_user_files_or_recent_ones(tmp_path: Path) -> None:
+    """TEST-SEC-25: the shipped default, over real HTTP, with a synthetic document already in Recent."""
+    from engine import service as engine_service
+    from engine import views
+    from jobs import recent
+
+    assert engine_service.OPENING_USER_FILES_ENABLED is False
+    source = tmp_path / "synthetic.docx"
+    document = docx.Document()
+    document.save(str(source))
+    server = LocalServer(tmp_path / "data")
+    session = server.start()
+    try:
+        assert views._service is not None and views._service.opening_enabled is False
+        launched: list[Path] = []
+        views._service._launcher = lambda _engine, _profile, path: launched.append(path)
+        dialogs: list[int] = []
+        document_views.set_file_picker(lambda: dialogs.append(1) or str(source))  # type: ignore[func-returns-value]
+        recent.record_opened(source)
+        app = App(server, session, tmp_path / "data", tmp_path)
+        entry = app.call("GET", "/api/v1/documents/recent/")[1][0]
+        assert app.call("GET", "/api/v1/engine/")[1]["opening_enabled"] is False
+        for body in ({}, {"recent_id": entry["id"]}):
+            status, reply = app.call("POST", "/api/v1/documents/open/", body)
+            assert (status, reply["code"]) == (403, "forbidden"), body
+        for method in (views._service.open_in_editor, views._service.open_recent):
+            with pytest.raises(AccessError, match="opening_disabled"):
+                method(source if method == views._service.open_in_editor else entry["id"])  # type: ignore[arg-type]
+        assert launched == [] and dialogs == [], "no editor and no file dialog"
+    finally:
+        document_views.set_file_picker(None)
+        assert server.stop()
+
+
+def test_nothing_in_the_product_turns_opening_on() -> None:
+    """TEST-SEC-25: only the constant and its copy in the constructor assign the switch."""
+    root = Path(__file__).resolve().parents[2] / "apps"
+    assignments = [
+        (path.name, line.strip())
+        for path in [*root.glob("backend/**/*.py"), *root.glob("desktop/**/*.py")]
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if re.search(r"(?i)\bopening(_user_files)?_enabled\s*=(?!=)", line)
+        and "serializers." not in line
+    ]
+    assert sorted(assignments) == [
+        ("service.py", "OPENING_USER_FILES_ENABLED = False"),
+        ("service.py", "self.opening_enabled = OPENING_USER_FILES_ENABLED"),
+    ]
+

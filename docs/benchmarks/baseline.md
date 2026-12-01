@@ -87,5 +87,16 @@ Against C-PERF: normal document open <=4 s was met for this small warm-profile c
 ## Desktop startup repeated after P1-10 (2026-11-27)
 `desktop_startup.py 20`, same method as the P1-08 run: process to ready p50 2396 ms, p95 3204 ms, max 4314 ms (target p95 <=3 s: **still missed**). Memory at ready: RSS sum p50 453 MB, USS 175 MB (RSS target **not met**). The earlier run measured p95 6076 ms; the difference was not isolated and is attributed to no change in the product. Both runs are kept for P1-12.
 
+## Engine and editor after the per-launch profile (2026-12-01)
+`benchmarks\engine_create.py 10`, same machine and method as 2026-11-27, 10 samples per type (p95 = maximum).
+
+| Job total, ms | p50 | p95 |
+|---|---|---|
+| Writer | 3362 | 5292 |
+| Sheets | 2706 | 3109 |
+| Slides | 3085 | 3402 |
+
+Queue wait p50 4 ms. Engine peak RSS sum about 249 / 183 / 203 MB (USS 119 / 69 / 85). Native editor window visible: **p50 3.07 s, p95 3.92 s**, was 1.82 / 2.02 s with a shared profile: the cost of a new profile per launch (security fix J1/J2). Still within the 4 s open target for one small warm-cache document, with little margin; 4 GB hardware, large documents and cold cache NOT RUN. Raw output: `reports/engine-benchmark-20261201.log`. For P1-12: startup (3.2 s p95) and memory (about 453 MB RSS sum) from 2026-11-27 were not remeasured.
+
 ## NOT RUN
 cold startup, cold dashboard startup, Locust load and soak, OCR and large-document timings (P1-12 and later). Packaging probe timings are in `packaging-probe.md` and are not product startup.

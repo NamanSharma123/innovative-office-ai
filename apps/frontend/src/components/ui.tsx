@@ -32,21 +32,31 @@ export function Section({ title, children }: { title: string; children: ReactNod
   );
 }
 
-/** Not interactive on purpose: a feature that does not exist gets no button. */
+export const PLANNED_NOTE = 'These are planned. None of them can be used in this build yet.';
+
+/**
+ * Not interactive on purpose: a feature that does not exist gets no button. The limitation is stated once
+ * above the group, shown by the dashed outline, and repeated for screen readers on each item.
+ */
 export function ToolGrid({ tools }: { tools: readonly Tool[] }) {
+  // Four items sit in two even rows; other counts use up to three columns.
+  const columns = tools.length === 4 ? 'sm:grid-cols-2' : 'sm:grid-cols-2 lg:grid-cols-3';
   return (
-    <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-      {tools.map((tool) => (
-        <li key={tool.id} className="panel flex gap-3 p-4">
-          <Icon name={tool.icon} className="mt-0.5 size-6 shrink-0 text-accent" />
-          <div>
-            <h3 className="font-semibold">{tool.name}</h3>
-            <p className="text-sm text-muted">{tool.summary}</p>
-            <p className="status-note mt-2">{NOT_AVAILABLE}</p>
-          </div>
-        </li>
-      ))}
-    </ul>
+    <>
+      <p className="status-note mb-3">{PLANNED_NOTE}</p>
+      <ul className={`grid gap-3 ${columns}`}>
+        {tools.map((tool) => (
+          <li key={tool.id} className="planned-tool">
+            <Icon name={tool.icon} className="mt-0.5 size-6 shrink-0 text-muted" />
+            <div>
+              <h3 className="font-semibold">{tool.name}</h3>
+              <p className="text-sm text-muted">{tool.summary}</p>
+              <span className="sr-only">{NOT_AVAILABLE}</span>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 

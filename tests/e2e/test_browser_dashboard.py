@@ -118,6 +118,8 @@ def test_no_horizontal_overflow(report: dict[str, Any]) -> None:
     """TEST-UI-01"""
     assert len(report["layout"]) == 42
     assert [row for row in report["layout"] if row["pageOverflow"] > 0 or row["mainOverflow"] > 0] == []
+    # Only the content area scrolls: the page itself never gets a second scrollbar.
+    assert [row for row in report["layout"] if row["pageOverflowY"] > 0] == []
 
 
 def test_text_contrast(report: dict[str, Any]) -> None:

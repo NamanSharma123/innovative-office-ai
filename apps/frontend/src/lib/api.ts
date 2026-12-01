@@ -95,13 +95,14 @@ export const isJobAccepted: Guard<{ job_id: string }> = (value): value is { job_
   isObject(value) && typeof value.job_id === 'string';
 
 export interface Engine {
-  state: 'available' | 'missing' | 'unsupported';
+  state: 'available' | 'missing' | 'unsupported' | 'untrusted';
   version: string | null;
+  opening_enabled: boolean;
 }
 
 export const isEngine: Guard<Engine> = (value): value is Engine =>
-  isObject(value) && ['available', 'missing', 'unsupported'].includes(value.state as string) &&
-  (value.version === null || typeof value.version === 'string');
+  isObject(value) && ['available', 'missing', 'unsupported', 'untrusted'].includes(value.state as string) &&
+  (value.version === null || typeof value.version === 'string') && typeof value.opening_enabled === 'boolean';
 
 export interface RecentDocument {
   id: number;

@@ -1,6 +1,6 @@
 # Progress
-Phase: 1. DONE: P1-01 to P1-09 (P1-02: owner review open). P1-10: implemented, two security checks open. Threat model v0.6 awaits owner approval. Phase 1 gate: OPEN.
-Next step: BLOCKED. Close P1-10 (remote-link behaviour; other-user UNO pipe test) before P1-11.
+Phase: 1. DONE: P1-01 to P1-09 (P1-02: owner review open). P1-10: open (see the 2026-12-01 entry). Threat model v0.7 awaits owner approval. Phase 1 gate: OPEN.
+Next step: BLOCKED. Needs the owner: second-account test, approval decisions. P1-11 not started.
 
 ## 2026-11-26 — token-efficient development setup
 - SHA-256 of original `CLAUDE.md`, `docs/backup/CLAUDE.original.md`, `docs/specs/PRODUCT-CONTRACT.md` and kit copy: `4592dfacb415396b12cdd81bd53bc78cc75094c1d874072e13021e15af41f8ea`.
@@ -148,3 +148,15 @@ Next step: BLOCKED. Close P1-10 (remote-link behaviour; other-user UNO pipe test
 - Measurements: `docs/benchmarks/baseline.md`.
 - NOT RUN: remote-link blocking, other-user pipe access, macro blocking in the interactive editor, saving user edits in the editor, large or complex document fidelity, fonts/layout/formula/chart fixtures (C-DOD), network capture, Linux, macOS, packaged build, absent-LibreOffice machine (detection tested against an empty location). No security review of P1-10 or of the H-finding fixes.
 
+## 2026-12-01 — P1-10 security validation
+- Owner instruction: **opening existing and recent files disabled** at the service (`engine/service.py` constant; HTTP 403 before any dialog or lookup). Creation still opens the new blank document.
+- Personal folders: tripwire `tests/personal_guard.py` in every test process and the dialog harness (real known folders, command lines); harness types only inside TEMP. The 2026-11-27 incident has regression tests. The agent no longer counts files in Documents as a check.
+- Internal agent review (static): no Critical/High; J1–J14. **J1 and J2 reproduced at runtime**, then fixed with a new editor profile per launch. J4–J7, J9–J12 fixed. Fixes not re-reviewed. Record in `security/threat-model/reviews/2026-12-01-p1-10-internal-review.md`.
+- Pipes: measured access lists give other accounts read only. Second-account procedure `docs/testing/cross-user-verification.md`; probe self-test as owner detects access (not the result). **R-071 NOT RUN.**
+- Remote links: earlier controls failed because LibreOffice loads links only from trusted locations. With a trusted folder the control fetches (user agent LibreOffice); restoring only Writer "never update" blocks; shipped profile blocks. Visible: DOCX, ODT, HTML; headless: DOCX, ODT. Calc WEBSERVICE control never fetched: **unproven**; Impress not tested. Evidence `reports/p110-validation/`, `reports/links-20261201/`.
+- Documents: edit, save and reopen through LibreOffice's API in a visible window (Hindi, live formula), checked with independent parsers. Typing by hand NOT RUN.
+- Isolation: AppContainer stall narrowed to pipe creation (inference); low-integrity token works and blocks outside writes only. ADR 0002; adoption needs approval.
+- UI: heading outline removed, 2x2 AI cards, one "planned" note per group, plain-language diagnostics with MB/GB and collapsible technical table. Fixed a double scrollbar introduced by this change (new check failed without the fix).
+- Resolved during checks: stale lock files made two tests and the benchmark see "Document in use"; pipe security needed a handle; OpenAPI regenerated; guard missed joined Windows command lines.
+- P1-14 procedure: `docs/testing/offline-clean-vm.md` (NOT RUN).
+- `scripts/check.ps1` 7/7 PASS: pytest 407 passed, 0 skipped; coverage 91.4% (`shell.py`, `uno_worker.py` excluded: covered by native and engine tests); security modules changed here 91-94%; Vitest 28 passed. Evidence `reports/checks/20261201T140509Z`. UI tour of the real window: `reports/ui-review-20261201/` (16 screens, no overflow or unnamed controls).
