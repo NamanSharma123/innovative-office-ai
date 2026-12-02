@@ -34,7 +34,7 @@ from pathlib import Path
 from typing import Any
 
 from core.atomic import atomic_output
-from core.document_access import validate_output_path
+from core.document_access import AccessError, validate_document_path, validate_output_path
 from core.private_dirs import ensure_private_directory
 from engine.validator import DEFAULT_LIMITS, Finding, Limits, Result, validate_file, validate_isolated
 
@@ -92,6 +92,7 @@ def _macro_signature(macros: dict[str, Any]) -> tuple[Any, ...]:
     """What must stay the same for macros to count as preserved: every part's name and bytes, and the events."""
     return (
         tuple((part["name"], part["sha256"]) for part in macros.get("parts", [])), int(macros.get("events", 0)),
+        tuple(tuple(binding) for binding in macros.get("bindings", [])),
     )
 
 
@@ -225,8 +226,12 @@ class WorkCopies:
     # --- state ---------------------------------------------------------------------------------------------------
 
     def session_ids(self) -> list[str]:
+        try:
+            entries = list(self.root.iterdir())
+        except OSError:
+            return []  # no folder yet (or unreadable): there are no sessions, and listing must not fail
         return sorted(
-            entry.name for entry in self.root.iterdir()
+            entry.name for entry in entries
             if SESSION_NAME.fullmatch(entry.name) and entry.is_dir() and not entry.is_symlink()
         )
 
@@ -300,6 +305,10 @@ class WorkCopies:
             raise SessionRejected(result)
         return result
 
+    def validate_copy(self, session_id: str) -> Result:
+        """Validates the working copy as it is now (used before it is opened again)."""
+        return self._check_edited_copy(session_id, self._read(session_id))
+
     def save_back(self, session_id: str, *, replace_modified_original: bool = False) -> str:
         """Replaces the original with the edited copy. Returns "saved" or "nothing_to_save".
 
@@ -311,6 +320,14 @@ class WorkCopies:
         if not self._copy_modified(session_id, data):
             return "nothing_to_save"
         original = Path(data["original"]["path"])
+        # The recorded path is not trusted: it must still be a real file reached without links or reparse points.
+        if not original.exists():
+            raise SessionError("original_missing")
+        try:
+            if validate_document_path(str(original)) != original:
+                raise SessionError("original_changed")
+        except AccessError as error:
+            raise SessionError("original_changed") from error
         state = self._original_state(data)
         if state == "missing":
             raise SessionError("original_missing")
@@ -325,6 +342,7 @@ class WorkCopies:
         backup = backups / f"{stamp}-{'modified-' if state == 'modified' else ''}{original.name}"
         try:
             shutil.copy2(original, backup)
+            backup_sha256 = _hash_file(backup)
         except OSError as error:
             raise SessionError("save_failed") from error
         temporary: Path | None = None
@@ -342,6 +360,9 @@ class WorkCopies:
                 raise SessionError("copy_changed")
             # The identity of the original is checked again immediately before it is replaced.
             if self._original_state(data) != state:
+                raise SessionError("original_changed")
+            # What is about to be replaced must be exactly what was backed up (nobody saved in between).
+            if _hash_file(original) != backup_sha256:
                 raise SessionError("original_changed")
             try:
                 temporary.replace(original)
@@ -408,7 +429,10 @@ class WorkCopies:
             except SessionError:
                 continue
             idle = time.time() - folder.stat().st_mtime > older_than_seconds
-            if summary.state == "clean" and not summary.editor_open and idle:
+            # A session holding a backup of someone else's version is kept: that backup is user data (review 4, NEW-5).
+            holds_their_version = any(path.name.split("-", 1)[-1].startswith("modified-") or "-modified-" in path.name
+                                      for path in (folder / "backups").glob("*"))
+            if summary.state == "clean" and not summary.editor_open and idle and not holds_their_version:
                 self._discard_folder(folder)
                 removed += 1
         return removed

@@ -2,25 +2,28 @@ import {
   DocumentTiles, FeedbackMessage, OPENING_OFF, RecentList, engineDescription, useDocumentActions, useEngine,
   useOpeningEnabled, useRecentDocuments,
 } from '../components/documents';
+import { RecoveryNotice } from '../components/sessions';
 import { Page, Section, ToolGrid } from '../components/ui';
 import { AI_TOOLS, DOCUMENT_TOOLS, DOCUMENT_TYPES } from '../lib/catalog';
 
 export default function Home({ connected }: { connected: boolean }) {
   const engine = useEngine();
   const canOpen = useOpeningEnabled();
+  const protectedEditor = engine.state === 'available' && engine.network_protection === 'protected';
   const recent = useRecentDocuments(connected);
   const actions = useDocumentActions(recent.refresh);
   return (
     <Page title="Home" intro="Your documents stay on this computer. No cloud service is used.">
       <Section title="Documents">
         <p className="status-note mb-3">{engineDescription(engine)}</p>
+        <RecoveryNotice connected={connected} />
         <FeedbackMessage feedback={actions.feedback} />
         {canOpen && (
           <button type="button" className="button mb-4" disabled={actions.busy} onClick={() => void actions.open()}>
             Open a file
           </button>
         )}
-        {engine.state === 'available' && !canOpen && <p className="status-note mb-3">{OPENING_OFF}</p>}
+        {protectedEditor && !canOpen && <p className="status-note mb-3">{OPENING_OFF}</p>}
         <DocumentTiles types={DOCUMENT_TYPES} actions={actions} />
       </Section>
       <Section title="Recent files">

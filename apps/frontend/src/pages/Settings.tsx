@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { engineDescription, useEngine } from '../components/documents';
+import { engineDescription, PROTECTION_TEXT, useEngine } from '../components/documents';
+import { MacroManager, MacroSecurityCenter } from '../components/macros';
 import { Page, Section } from '../components/ui';
 import { ApiError, apiGet, apiPost, isJobAccepted, isResources, type Resources } from '../lib/api';
 import { THEMES, setTheme, useTheme, type Theme } from '../lib/theme';
@@ -183,10 +184,17 @@ export default function Settings({ connection }: { connection: Connection }) {
             ['Application version', connection.state === 'connected' ? connection.health.version : UNKNOWN],
             ['Local API version', connection.state === 'connected' ? connection.health.api_version : UNKNOWN],
             ['Office editor', engineDescription(engine)],
+            ['Network protection for the editor', engine.state === 'available' ? PROTECTION_TEXT[engine.network_protection] : 'Not applicable'],
             ['AI models and language packs', 'Not supported yet'],
             ['Licence and activation', 'Not available in this build'],
           ]}
         />
+      </Section>
+      <Section title="Macro security">
+        <MacroSecurityCenter connected={connection.state === 'connected'} />
+      </Section>
+      <Section title="Macro manager">
+        <MacroManager connected={connection.state === 'connected'} />
       </Section>
       <Section title="Application data">
         {connection.state === 'connected' ? (

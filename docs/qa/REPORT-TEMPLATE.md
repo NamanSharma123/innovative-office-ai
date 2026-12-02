@@ -21,6 +21,9 @@ Rerun by the team only for comparison. Results must be reported as received: ski
 | Network-protection check and gate | `pytest tests\engine\test_netguard.py` | | | |
 | External content with controls | `pytest tests\engine\test_external_content.py -rxXs` | | known-unblocked: 4; no-control: see register | |
 | Crash recovery preservation | `pytest tests\security\test_crash_recovery.py` | | stand-in files, not LibreOffice-written | |
+| Working copies, save-back, recovery of saved edits with the real LibreOffice | `pytest tests\engine\test_workcopy.py tests\engine\test_workcopy_real.py` | | | |
+| Macro classification, round trips, boundary and VBA-style measurements | `pytest tests\engine\test_validator_macros.py tests\engine\test_macro_roundtrip.py tests\engine\test_macro_compat.py` | | | |
+| Validator corpus and fuzzing (false refusals, injections) | `pytest tests\engine\test_validator_corpus.py` | | | |
 
 ## B. Manual (your team)
 | ID | Test | Expected | Result | Evidence | Notes |
@@ -42,6 +45,10 @@ Rerun by the team only for comparison. Results must be reported as received: ski
 | T4c | Fail-safe checks (guide section 6) | | each refuses | | | |
 | T4d | Upgrade, repair, uninstall, OEM clone (guide section 7) | | | | | |
 | T6 | Offline clean VM, whole product | | zero external connections | | | |
+| T8 | Working copies, save-back, recovery (checklist G) | | | | | not runnable until opening is enabled |
+| T9 | Macro documents, Macro Security Center (checklist H) | | | | | |
+| T10 | Isolation experiment (restricted token, brokered UNO, boundary macros) | control allowed outside access: yes / no | restricted denied: yes / no; spawn and COM recorded | | | |
+| T11 | Network protection deployment: install, upgrade, rollback, OEM clone, uninstall | | | | | |
 
 ### Recorded, not pass or fail (owner decisions)
 | Item | Observed |

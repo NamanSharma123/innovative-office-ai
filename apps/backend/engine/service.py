@@ -118,15 +118,26 @@ class EngineService:
 
     def reopen_session(self, session_id: str) -> None:
         """Opens an existing working copy again (for example after a restart)."""
+        if not self.opening_enabled:
+            raise AccessError("opening_disabled")
         if not self.network_protection().protected:
             raise AccessError("network_protection_missing")
         try:
             copy = self.workcopies.copy_path(session_id)
-            suffix = copy.suffix.lower()
+            input_filter = INPUT_FILTERS.get(copy.suffix.lower())
+            if input_filter is None:
+                raise SessionError("unsupported_session")
+            # The copy may hold the user's saved edits, so it is checked again as it is NOW, and exactly the
+            # validated bytes are opened.
+            result = self.workcopies.validate_copy(session_id)
         except SessionError as error:
             raise SessionProblem(error.code) from None
-        # The copy is opened as it is NOW: it may hold the user's unsaved-then-saved edits, so no hash is imposed.
-        self._launch(copy, input_filter=INPUT_FILTERS[suffix], recorded=self.workcopies.original_path(session_id))
+        except SessionRejected as rejected:
+            raise DocumentRejectedError(rejected.result) from None
+        self._launch(
+            copy, expected_sha256=result.sha256, input_filter=input_filter,
+            recorded=self.workcopies.original_path(session_id),
+        )
 
     def save_back(self, session_id: str, replace_modified_original: bool = False) -> str:
         try:

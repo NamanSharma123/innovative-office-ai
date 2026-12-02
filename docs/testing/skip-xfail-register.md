@@ -1,5 +1,5 @@
 # Register of skipped tests and expected failures
-Status of the full run `reports/checks/20261202T080732Z` (log `reports/check-20261202d.log`): **614 passed, 12 skipped, 16 expected failures (xfail, strict)**. Nothing here has been removed, weakened or reclassified to close a phase. A skip is NOT RUN; an expected failure is either a measured FAIL (known) or a case that cannot be verified. **None of these is a pass.**
+Status of the last full run `reports/checks/20261202T121626Z` (log `reports/check-20261202g.log`): **696 passed, 12 skipped, 15 expected failures (xfail, strict), 1 FAILED**. The 1 failure is `test_external_content_is_not_fetched_by_the_headless_engine[odp-media]` (a Group A case): its worker was stopped by the supervisor deadline (`JobStopped`) while the machine ran about three times slower than usual (run time 1:44 against 0:37 before). Run alone it reports the expected failure again (2 xfailed). The full check is therefore recorded as **FAIL (1 timing-sensitive test), not PASS**. Nothing here has been removed, weakened or converted to a pass.
 
 (An earlier run on the same date listed 5 skips and 9 expected failures. Those were the first 4 + 5 cases below, before the Writer fixtures were rebuilt as Word writes them and all six constructs were tried in both paths.)
 

@@ -212,6 +212,92 @@ def make_macro_formats(desktop, params):
     return result
 
 
+def make_corpus(desktop, params):
+    """Documents with tables, an image, formulas, a chart and Hindi, written by LibreOffice in ODF and OOXML.
+
+    Used to measure what the validator accepts and refuses. Each piece is added in its own guard so that one
+    unsupported call does not hide the others; what could not be built is reported.
+    """
+    folder = Path(params["folder"])
+    picture = Path(params["picture"]).as_uri()
+    hindi = params["text"]
+    report = {}
+    hidden = (prop("Hidden", True),)
+
+    def store(document, name, filter_name):
+        document.storeToURL((folder / name).as_uri(), (prop("FilterName", filter_name),))
+
+    # Writer: text, a table, an image
+    document = desktop.loadComponentFromURL("private:factory/swriter", "_blank", 0, hidden)
+    text = document.Text
+    text.insertString(text.getEnd(), hindi, False)
+    try:
+        table = document.createInstance("com.sun.star.text.TextTable")
+        table.initialize(2, 2)
+        text.insertTextContent(text.getEnd(), table, False)
+        table.getCellByName("A1").setString("A1 " + hindi)
+        table.getCellByName("B2").setValue(42)
+        report["writer table"] = "built"
+    except Exception as error:
+        report["writer table"] = "not built: " + type(error).__name__
+    try:
+        image = document.createInstance("com.sun.star.text.GraphicObject")
+        image.GraphicURL = picture
+        image.AnchorType = 1
+        text.insertTextContent(text.getEnd(), image, False)
+        report["writer image"] = "built"
+    except Exception as error:
+        report["writer image"] = "not built: " + type(error).__name__
+    store(document, "corpus.odt", "writer8")
+    store(document, "corpus-lo.docx", "MS Word 2007 XML")
+    document.close(True)
+
+    # Calc: values, formulas, a chart
+    document = desktop.loadComponentFromURL("private:factory/scalc", "_blank", 0, hidden)
+    sheet = document.Sheets.getByIndex(0)
+    for row in range(5):
+        sheet.getCellByPosition(0, row).setValue(row + 1)
+        sheet.getCellByPosition(1, row).setFormula(f"=A{row + 1}*2")
+    sheet.getCellByPosition(2, 0).setString(hindi)
+    sheet.getCellByPosition(3, 0).setFormula("=SUM(B1:B5)")
+    try:
+        address = uno.createUnoStruct("com.sun.star.table.CellRangeAddress")
+        address.Sheet, address.StartColumn, address.StartRow, address.EndColumn, address.EndRow = 0, 0, 0, 1, 4
+        rect = uno.createUnoStruct("com.sun.star.awt.Rectangle")
+        rect.X, rect.Y, rect.Width, rect.Height = 6000, 1000, 9000, 6000
+        sheet.getCharts().addNewByName("Chart1", rect, (address,), True, True)
+        report["calc chart"] = "built"
+    except Exception as error:
+        report["calc chart"] = "not built: " + type(error).__name__
+    store(document, "corpus.ods", "calc8")
+    store(document, "corpus-lo.xlsx", "Calc MS Excel 2007 XML")
+    document.close(True)
+
+    # Impress: a text shape and an image
+    document = desktop.loadComponentFromURL("private:factory/simpress", "_blank", 0, hidden)
+    page = document.DrawPages.getByIndex(0)
+    try:
+        from com.sun.star.awt import Point, Size
+
+        shape = document.createInstance("com.sun.star.drawing.TextShape")
+        shape.setPosition(Point(2000, 2000))
+        shape.setSize(Size(12000, 3000))
+        page.add(shape)
+        shape.setString(hindi)
+        image = document.createInstance("com.sun.star.drawing.GraphicObjectShape")
+        image.GraphicURL = picture
+        image.setPosition(Point(2000, 7000))
+        image.setSize(Size(3000, 3000))
+        page.add(image)
+        report["impress shapes"] = "built"
+    except Exception as error:
+        report["impress shapes"] = "not built: " + type(error).__name__
+    store(document, "corpus.odp", "impress8")
+    store(document, "corpus-lo.pptx", "Impress MS PowerPoint 2007 XML")
+    document.close(True)
+    return report
+
+
 def run_basic(desktop, params):
     """EXPERIMENT ONLY. Builds a Calc document with the given Basic source and runs the named procedures.
 
@@ -327,6 +413,7 @@ def main() -> int:
                 "edit_and_wait": edit_and_wait,
                 "make_macro_formats": make_macro_formats,
                 "run_basic": run_basic,
+                "make_corpus": make_corpus,
             }
             result = actions[request["action"]](desktop, request)
         print(json.dumps({"result": result}), flush=True)

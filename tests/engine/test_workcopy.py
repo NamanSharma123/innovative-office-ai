@@ -353,3 +353,48 @@ def test_adding_a_macro_to_a_macro_free_document_is_refused_on_save_back(
     assert not copies.summary(session).macros_bearing
     copies.copy_path(session).write_bytes(plain.read_bytes())
     assert code_of(lambda: copies.save_back(session)) == "macros_would_change"
+
+
+def test_a_version_saved_by_someone_else_during_the_save_is_not_replaced(
+    copies: WorkCopies, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """TEST-WC-18 (review 4, NEW-4): what is replaced must be exactly what was backed up."""
+    original = make_document(tmp_path / "user")
+    session = copies.open(original)
+    edit(copies.copy_path(session))
+    make_document(tmp_path / "user", text="their first change")
+    real = workcopy._hash_file
+    calls = {"n": 0}
+
+    def hash_then_they_save_again(path: Path) -> str:
+        value = real(path)
+        calls["n"] += 1
+        if path.parent.name == "backups" and calls["n"] >= 1:
+            make_document(tmp_path / "user", text="their second change, saved during our save")
+        return value
+
+    monkeypatch.setattr(workcopy, "_hash_file", hash_then_they_save_again)
+    code = code_of(lambda: copies.save_back(session, replace_modified_original=True))
+    assert code == "original_changed"
+    assert "their second change" in docx.Document(str(original)).paragraphs[-1].text
+    assert list(original.parent.glob(".ioai-*")) == []
+
+
+def test_a_manifest_that_points_the_write_elsewhere_is_refused(copies: WorkCopies, tmp_path: Path) -> None:
+    """TEST-WC-19 (review 4, NEW-6): the recorded original path is validated again at save time."""
+    import json
+    original = make_document(tmp_path / "user")
+    session = copies.open(original)
+    edit(copies.copy_path(session))
+    manifest = copies.root / session / "manifest.json"
+    data = json.loads(manifest.read_text(encoding="utf-8"))
+    data["original"]["path"] = str(tmp_path / "user" / ".." / "user" / "letter.docx")
+    manifest.write_text(json.dumps(data), encoding="utf-8")
+    assert code_of(lambda: copies.save_back(session)) == "original_changed"
+    assert list((tmp_path / "user").glob(".ioai-*")) == []
+
+
+def test_listing_sessions_without_a_work_copy_folder_is_empty_not_an_error(tmp_path: Path) -> None:
+    """TEST-WC-20: found by the browser test (a 500 from the sessions list when the folder did not exist yet)."""
+    missing = WorkCopies(tmp_path / "not-created", isolated=False)
+    assert missing.session_ids() == [] and missing.list() == []

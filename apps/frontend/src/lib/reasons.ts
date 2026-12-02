@@ -1,0 +1,36 @@
+/** Plain-language text for states and refusals reported by the local service. Codes in, sentences out. */
+import { ApiError, type SessionState } from './api';
+
+export const STATE_TEXT: Record<SessionState, string> = {
+  clean: 'No changes yet.',
+  edited: 'Has changes that are not saved to the original file.',
+  conflict: 'Someone else changed the original file, and this copy has changes too.',
+  original_changed: 'Someone else changed the original file after you opened it.',
+  original_missing: 'The original file is no longer there.',
+};
+
+/** Why a request was refused, in the words a person needs. Codes come from the local service. */
+export const REASON_TEXT: Record<string, string> = {
+  original_changed: 'The original file was changed by someone else. Nothing was written. Save a copy under a new name, or choose to replace their version.',
+  original_missing: 'The original file is no longer there. Save a copy under a new name.',
+  macros_would_change: 'Saving would change or remove the macros in this document. Macros are never changed silently. Save a copy under a new name instead.',
+  copy_changed: 'The working copy changed while it was being saved. Nothing was written. Try again.',
+  original_locked: 'Another program has the original file open, so it cannot be replaced. Close it there, or save a copy under a new name.',
+  target_exists: 'A file with that name already exists. Existing files are never replaced here. Choose a new name.',
+  editor_open: 'The document is still open in LibreOffice. Close it there first.',
+  confirmation_required: 'Confirm first.',
+  save_location_refused: 'That location cannot be used. Choose a folder on this computer and keep the same file type.',
+  save_failed: 'The file could not be written. Check free space and access to the folder.',
+  unknown_session: 'That working copy no longer exists.',
+  network_protection_missing: 'Network protection for the editor is not verified on this computer, so documents cannot be opened.',
+  too_many_sessions: 'Too many documents are in progress. Save back or discard some first.',
+};
+
+export function describeFailure(error: unknown): string {
+  if (!(error instanceof ApiError)) return 'The request failed.';
+  const known = error.reason ? REASON_TEXT[error.reason] : undefined;
+  if (known) return known;
+  if (error.reasons.length > 0) return `The edited document cannot be saved: ${error.reasons.join(' ')}`;
+  return error.message;
+}
+

@@ -3,8 +3,9 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 
 import {
   ApiError, apiGet, apiPost, isCreateResult, isEngine, isJob, isOpenResult, isRecentList,
-  type Engine, type RecentDocument,
+  type Engine, type NetworkProtection, type RecentDocument,
 } from '../lib/api';
+import { REASON_TEXT } from '../lib/reasons';
 import type { DocumentType } from '../lib/catalog';
 import { PageArt } from './icons';
 import { EmptyState, NOT_AVAILABLE } from './ui';
@@ -23,8 +24,26 @@ export const OPENING_OFF = 'Opening existing files is turned off in this build w
 /** True only if the local service says so. The service enforces it whatever the screen shows. */
 export function useOpeningEnabled(): boolean {
   const engine = useEngine();
-  return engine.state === 'available' && engine.opening_enabled;
+  return engine.state === 'available' && engine.opening_enabled && engine.network_protection === 'protected';
 }
+
+/** Documents are created and opened only while the editor's network protection is verified. */
+export function useEditorReady(): boolean {
+  const engine = useEngine();
+  return engine.state === 'available' && engine.network_protection === 'protected';
+}
+
+export const PROTECTION_TEXT: Record<NetworkProtection, string> = {
+  protected: 'Verified',
+  missing: 'Not installed on this computer',
+  ineffective: 'Installed, but not effective',
+  unknown: 'Could not be checked',
+  unsupported: 'Not available on this system',
+};
+
+/** Why documents cannot be created or opened, and what to do. Shown instead of buttons that would fail. */
+export const PROTECTION_NEEDED =
+  'LibreOffice may only start when network protection for it is verified on this computer, so that documents cannot contact the network. Ask your administrator to install it, then open Innovative Office AI again.';
 
 export function EngineProvider({ connected, children }: { connected: boolean; children: ReactNode }) {
   const [engine, setEngine] = useState<EngineState>({ state: 'checking' });
@@ -78,6 +97,9 @@ const JOB_FAILURES: Record<string, string> = {
 
 function describe(error: unknown, table: Record<string, string>): string {
   if (!(error instanceof ApiError)) return 'The request failed.';
+  const known = error.reason ? REASON_TEXT[error.reason] : undefined;
+  if (known) return known;
+  if (error.reasons.length > 0) return `This document was not opened: ${error.reasons.join(' ')}`;
   return table[error.code] ?? error.message;
 }
 
@@ -137,7 +159,9 @@ export function useDocumentActions(onChanged: () => void) {
       const { data } = await apiPost('/api/v1/documents/open/', isOpenResult, {
         timeoutMs: DIALOG_TIMEOUT_MS, body: recentId === undefined ? {} : { recent_id: recentId },
       });
-      return data.opened ? { kind: 'status', text: `LibreOffice is opening ${data.name} in a separate window.` } : null;
+      return data.opened
+        ? { kind: 'status', text: `LibreOffice is opening a private working copy of ${data.name}. Your file is not changed until you save back.` }
+        : null;
     }, OPEN_FAILURES);
 
   return { busy, feedback, create, open };
@@ -151,8 +175,11 @@ export function FeedbackMessage({ feedback }: { feedback: Feedback }) {
 }
 
 export function DocumentTiles({ types, actions }: { types: readonly DocumentType[]; actions: DocumentActions }) {
-  const available = useEngine().state === 'available';
+  const engine = useEngine();
+  const available = useEditorReady();
   return (
+    <>
+    {engine.state === 'available' && !available && <p role="status" className="status-note mb-3 max-w-prose">{PROTECTION_NEEDED}</p>}
     <ul className="grid gap-4 sm:grid-cols-3">
       {types.map((type) => (
         <li key={type.id} className="document-tile" data-type={type.id}>
@@ -171,6 +198,7 @@ export function DocumentTiles({ types, actions }: { types: readonly DocumentType
         </li>
       ))}
     </ul>
+    </>
   );
 }
 

@@ -97,3 +97,12 @@ A restricted-process boundary for hostile files (SR-10) that works with LibreOff
 
 ## How to respond
 Fill in the **Owner approval** table at the end of `threat-model.md` (decision, name and role, date, commit, conditions). The assistant will not fill it in. Approval does not close any item in sections 3, 4, 6 or 7.
+
+## 2026-12-02 update (v0.10)
+- Added since the last brief: private working copies with explicit save-back, the network gate on every launch (including creation), macro handling under ADDENDUM-001 (**nothing executes**), the recovery and macro screens, and review 4 (`reviews/2026-12-02c-p1-10-internal-review-4.md`).
+- **Verified:** save-back, conflict and recovery of saved edits with the real LibreOffice; macros are classified, preserved for ODF Basic, and cannot be enabled; validator measured on 21 documents.
+- **Failed:** no macro isolation boundary in the product; the restricted-token experiment covers file effects only for user-only ACLs, not the network. Last full check: pytest 1 failure (timing, see the skip register).
+- **Unverified (NOT RUN):** installed firewall rules and capture, VBA preservation, GUI under restriction, recovery of unsaved typed text, real-window UI review.
+- **Residual risks:** same-user malware; SMB and DNS; VBA import parsing (NEW-9); backup lifecycle (NEW-5); open Low items.
+- **Phase 1 blockers:** the items above plus your decisions listed in `docs/progress.md`. **Commercial blockers:** VAPT, RITES, GeM, Microsoft compatibility: none done, none claimed.
+- This brief does not approve the threat model; that decision is yours.

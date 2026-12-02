@@ -81,3 +81,27 @@ Copy these exactly. Do not substitute other text.
 
 ## Result
 Mark each section PASS, FAIL or NOT RUN. A single unexplained FAIL in A, B or C keeps P1-10 open. Send the filled copy, with screenshots of any FAIL, to the team lead. Delete the test folder afterwards.
+
+## G. Working copies and save-back (prepared; NOT RUNNABLE until opening existing documents is enabled)
+Opening existing files is disabled in the product (ADR 0003 gate). These steps are written for the build in which it is enabled and the firewall rules are installed on the test VM. Use only synthetic files in `C:\IOAI-Test`.
+| # | Step | Expected | Result | Notes |
+|---|---|---|---|---|
+| G1 | Open `letter.docx` | LibreOffice opens a **copy**; Recent lists `letter.docx`; the original's modified time does not change; "Documents in progress" shows it as "No changes yet" | | |
+| G2 | Type a Hindi line, save in LibreOffice (keep the format), leave LibreOffice open | "Documents in progress" shows "Has changes that are not saved to the original file" and "Open in LibreOffice" | | |
+| G3 | Click "Save changes to original" | "Saved to the original file. The previous version was kept as a backup." The original now has your line | | |
+| G4 | Edit and save again; in Explorer change the original with another program; click "Save changes to original" | A refusal that says the original was changed by someone else; nothing written; "Save as…" and "Replace their version…" offered | | |
+| G5 | "Save as…" to a new name | New file written; the original untouched; saving to an existing name is refused | | |
+| G6 | "Replace their version…" then confirm | Their version is replaced; a backup of it exists in the application's private folder | | |
+| G7 | Open a document, edit and save in LibreOffice, close LibreOffice and the application without saving back; start the application again | Home says the document has changes that are not saved to the original; Recent lists it; "Open again" reopens your edits; "Save changes to original" works | | |
+| G8 | "Discard…" on a document with changes | A warning that unsaved changes will be lost; Cancel keeps it; confirming removes it; the original is untouched | | |
+| G9 | End LibreOffice with Task Manager after saving once, then start the application | The saved edits are still there. **Record whether LibreOffice offers its own recovery of text typed but not saved** (NOT verified: automation could not make LibreOffice write recovery data) | | |
+
+## H. Macro documents (display only; nothing runs)
+| # | Step | Expected | Result | Notes |
+|---|---|---|---|---|
+| H1 | Open `macro.ods` (made with LibreOffice, one Basic module) | Opens; Settings > Macro manager lists `Basic/Standard/Module1.xml` as a Basic module; no macro runs | | |
+| H2 | Edit a cell, save, "Save changes to original" | Saved; the macro is still listed | | |
+| H3 | In LibreOffice try to run the macro (Tools > Macros) | **Blocked** with the shipped profile (the menu is disabled or nothing runs). Record exactly what you see | | |
+| H4 | Settings > Macro security | "Macros are turned off."; only "Disable all macros" can be chosen; the others say why they are unavailable | | |
+| H5 | Open `macro.xlsm` (LibreOffice-made, no VBA project) | Opens; the manager says it is set up for macros but contains no macro code | | |
+| H6 | If you have a genuine Office-made XLSM, DOCM or PPTM with a macro (synthetic, no real data) | Record whether it opens, is listed, and saves back; **report the result either way** (never tested) | | |

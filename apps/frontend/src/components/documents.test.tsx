@@ -13,7 +13,7 @@ const job = (state: string, extra: object = {}) => ({
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const fetchMock = vi.fn<typeof fetch>();
 
-const OPEN_ENGINE = { state: 'available', version: '26.8.3.1', opening_enabled: true };
+const OPEN_ENGINE = { state: 'available', version: '26.8.3.1', opening_enabled: true, network_protection: 'protected' };
 
 function service(overrides: Record<string, () => Response> = {}, engine: object = OPEN_ENGINE) {
   fetchMock.mockImplementation(async (input) => {
@@ -39,9 +39,9 @@ afterEach(() => {
 });
 
 test.each([
-  [{ state: 'missing', version: null, opening_enabled: false }, 'LibreOffice was not found'],
-  [{ state: 'untrusted', version: '26.8.3.1', opening_enabled: false }, 'other accounts can change'],
-  [{ state: 'unsupported', version: '7.6.4.1', opening_enabled: true }, 'LibreOffice 7.6.4.1 is not a supported version'],
+  [{ state: 'missing', version: null, opening_enabled: false, network_protection: 'unknown' }, 'LibreOffice was not found'],
+  [{ state: 'untrusted', version: '26.8.3.1', opening_enabled: false, network_protection: 'unknown' }, 'other accounts can change'],
+  [{ state: 'unsupported', version: '7.6.4.1', opening_enabled: true, network_protection: 'unknown' }, 'LibreOffice 7.6.4.1 is not a supported version'],
 ])('without a supported engine (%o) no document action is offered', async (engine, text) => {
   service({}, engine);
   show();
@@ -105,3 +105,15 @@ test('while opening is off there is no way to open a file, and the screen says w
   expect(screen.queryByRole('button', { name: /^Open/ })).toBeNull();
   expect(screen.getByRole('button', { name: 'New Writer document' })).toBeTruthy();
 });
+
+test.each(['missing', 'ineffective', 'unknown', 'unsupported'])(
+  'without verified network protection (%s) no document can be created or opened, and the screen says why',
+  async (protection) => {
+    service({}, { ...OPEN_ENGINE, network_protection: protection });
+    show();
+    expect(await screen.findByText(/network protection for it is verified/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /New .* document/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Open a file|^Open / })).toBeNull();
+    expect(posts()).toHaveLength(0);
+  },
+);

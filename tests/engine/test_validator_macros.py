@@ -186,3 +186,64 @@ def test_a_macro_document_with_an_external_link_is_still_refused_when_macros_are
     path = modified(macro_files / "macro.odt", tmp_path / "link.odt",
                     replace={"content.xml": content[:marker] + link + content[marker:]})
     assert "external_reference" in codes(validate_file(path, allow_macros=True))
+
+
+OVERRIDE = (
+    '<Override PartName="/xl/worksheets/vbaProject1.xml" '
+    'ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+)
+RELATION = (
+    '<Relationship Id="rId99" Target="worksheets/vbaProject1.xml" '
+    'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet"/>'
+)
+
+
+def test_a_part_merely_named_like_a_vba_project_is_scanned_normally(macro_files: Path, tmp_path: Path) -> None:
+    """TEST-MAC-07 (review 4, NEW-1): a name containing "vbaproject" must not skip the content checks."""
+    source = macro_files / "macro.xlsm"
+    with zipfile.ZipFile(source) as archive:
+        types = archive.read("[Content_Types].xml").decode()
+        rels = archive.read("xl/_rels/workbook.xml.rels").decode()
+    sheet = (
+        '<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+        '<sheetData><row r="1"><c r="A1"><f>WEBSERVICE("http://canary.example/x")</f></c></row></sheetData></worksheet>'
+    )
+    path = modified(
+        source, tmp_path / "named.xlsm",
+        add={"xl/worksheets/vbaProject1.xml": sheet},
+        replace={
+            "[Content_Types].xml": types.replace("</Types>", OVERRIDE + "</Types>"),
+            "xl/_rels/workbook.xml.rels": rels.replace("</Relationships>", RELATION + "</Relationships>"),
+        },
+    )
+    result = validate_file(path, allow_macros=True)
+    assert result.macros["parts"] == [] and not result.accepted, result.findings
+
+
+def test_a_linked_basic_library_in_an_odf_document_is_refused(macro_files: Path, tmp_path: Path) -> None:
+    """TEST-MAC-08 (review 4, NEW-2): library index files are checked; a link or external href is refused."""
+    source = macro_files / "macro.ods"
+    with zipfile.ZipFile(source) as archive:
+        index = archive.read("Basic/script-lc.xml").decode()
+    assert "<library:library" in index
+    bad = index.replace("<library:library ", '<library:library library:link="true" xlink:href="file://host/share/" ', 1)
+    path = modified(source, tmp_path / "linked.ods", replace={"Basic/script-lc.xml": bad})
+    assert not validate_file(path, allow_macros=True).accepted
+
+
+def test_an_odf_script_binding_to_application_scripts_is_refused_even_when_macros_are_allowed(
+    macro_files: Path, tmp_path: Path
+) -> None:
+    """TEST-MAC-09 (review 4, NEW-3): only location=document script URLs are tolerated, and only with macro parts."""
+    source = macro_files / "macro.ods"
+    with zipfile.ZipFile(source) as archive:
+        content = archive.read("content.xml").decode()
+    link = (
+        '<text:p><text:a xlink:href="vnd.sun.star.script:Foo.Bar?language=Basic&amp;location=share">x</text:a></text:p>'
+    )
+    marker = "<table:table-cell"
+    assert marker in content
+    bad = content.replace(marker, f"{link}{marker}", 1) if "xmlns:xlink" in content else content
+    path = modified(source, tmp_path / "share.ods", replace={"content.xml": bad})
+    result = validate_file(path, allow_macros=True)
+    assert not result.accepted

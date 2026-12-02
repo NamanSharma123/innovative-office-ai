@@ -14,6 +14,10 @@ export class ApiError extends Error {
     readonly status: number | null = null,
     readonly requestId: string | null = null,
     readonly network: NetworkTiming | null = null,
+    /** A fixed code that says why a request was refused, for example `original_changed`. Never a path or a name. */
+    readonly reason: string | null = null,
+    /** Plain-language reasons a document was refused (422). */
+    readonly reasons: string[] = [],
   ) {
     super(message);
     this.name = 'ApiError';
@@ -94,15 +98,20 @@ export const isJobList: Guard<Job[]> = (value): value is Job[] => Array.isArray(
 export const isJobAccepted: Guard<{ job_id: string }> = (value): value is { job_id: string } =>
   isObject(value) && typeof value.job_id === 'string';
 
+export type NetworkProtection = 'protected' | 'missing' | 'ineffective' | 'unknown' | 'unsupported';
+const NETWORK_PROTECTION: readonly string[] = ['protected', 'missing', 'ineffective', 'unknown', 'unsupported'];
+
 export interface Engine {
   state: 'available' | 'missing' | 'unsupported' | 'untrusted';
   version: string | null;
   opening_enabled: boolean;
+  network_protection: NetworkProtection;
 }
 
 export const isEngine: Guard<Engine> = (value): value is Engine =>
   isObject(value) && ['available', 'missing', 'unsupported', 'untrusted'].includes(value.state as string) &&
-  (value.version === null || typeof value.version === 'string') && typeof value.opening_enabled === 'boolean';
+  (value.version === null || typeof value.version === 'string') && typeof value.opening_enabled === 'boolean' &&
+  NETWORK_PROTECTION.includes(value.network_protection as string);
 
 export interface RecentDocument {
   id: number;
@@ -125,6 +134,89 @@ export const isOpenResult: Guard<{ opened: boolean; name: string | null }> = (
 ): value is { opened: boolean; name: string | null } =>
   isObject(value) && typeof value.opened === 'boolean' && (value.name === null || typeof value.name === 'string');
 
+export type SessionState = 'clean' | 'edited' | 'conflict' | 'original_changed' | 'original_missing';
+
+/** A working copy of a document: private to this application, and kept until you save it back or discard it. */
+export interface DocumentSession {
+  id: string;
+  name: string;
+  suffix: string;
+  state: SessionState;
+  copy_modified: boolean;
+  original: 'unchanged' | 'modified' | 'missing';
+  editor_open: boolean;
+  macros_bearing: boolean;
+  macro_parts: number;
+  macro_events: number;
+  macros_signed: boolean;
+  opened_at: string;
+  saved_back_at: string | null;
+}
+
+const SESSION_STATES: readonly string[] = ['clean', 'edited', 'conflict', 'original_changed', 'original_missing'];
+
+const isSession = (value: unknown): value is DocumentSession =>
+  isObject(value) && typeof value.id === 'string' && /^session-[0-9a-f]{32}$/.test(value.id) &&
+  typeof value.name === 'string' && typeof value.suffix === 'string' && SESSION_STATES.includes(value.state as string) &&
+  typeof value.copy_modified === 'boolean' && ['unchanged', 'modified', 'missing'].includes(value.original as string) &&
+  typeof value.editor_open === 'boolean' && typeof value.macros_bearing === 'boolean' &&
+  typeof value.macro_parts === 'number' && typeof value.macro_events === 'number' &&
+  typeof value.macros_signed === 'boolean' && typeof value.opened_at === 'string' &&
+  (value.saved_back_at === null || typeof value.saved_back_at === 'string');
+
+export const isSessionList: Guard<DocumentSession[]> = (value): value is DocumentSession[] =>
+  Array.isArray(value) && value.every(isSession);
+
+export const isSessionResult: Guard<{ done: boolean; result: string | null; name?: string | null }> = (
+  value,
+): value is { done: boolean; result: string | null; name?: string | null } =>
+  isObject(value) && typeof value.done === 'boolean' && (value.result === null || typeof value.result === 'string');
+
+export interface MacroMode {
+  id: string;
+  title: string;
+  description: string;
+  available: boolean;
+  reasons: string[];
+}
+
+export interface MacroPolicy {
+  mode: string;
+  execution_enabled: boolean;
+  modes: MacroMode[];
+  gate: Record<string, string>;
+}
+
+const isStringArray = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((item) => typeof item === 'string');
+
+export const isMacroPolicy: Guard<MacroPolicy> = (value): value is MacroPolicy =>
+  isObject(value) && typeof value.mode === 'string' && typeof value.execution_enabled === 'boolean' &&
+  Array.isArray(value.modes) && value.modes.every((mode: unknown) =>
+    isObject(mode) && typeof mode.id === 'string' && typeof mode.title === 'string' &&
+    typeof mode.description === 'string' && typeof mode.available === 'boolean' && isStringArray(mode.reasons)) &&
+  isObject(value.gate) && Object.values(value.gate).every((item) => typeof item === 'string');
+
+export interface MacroPart {
+  name: string;
+  kind: string;
+  size: number;
+  sha256: string;
+}
+
+export interface MacroInventory {
+  bearing: boolean;
+  events: number;
+  signed: boolean;
+  parts: MacroPart[];
+}
+
+export const isMacroInventory: Guard<MacroInventory> = (value): value is MacroInventory =>
+  isObject(value) && typeof value.bearing === 'boolean' && typeof value.events === 'number' &&
+  typeof value.signed === 'boolean' && Array.isArray(value.parts) && value.parts.every((part: unknown) =>
+    isObject(part) && typeof part.name === 'string' && typeof part.kind === 'string' &&
+    typeof part.size === 'number' && typeof part.sha256 === 'string');
+
 function serverTiming(header: string | null, name: string): number | null {
   const match = header?.match(new RegExp(`(?:^|,)\\s*${name};dur=([0-9]+(?:\\.[0-9]+)?)`));
   return match ? Number(match[1]) : null;
@@ -139,7 +231,7 @@ export interface RequestOptions {
   signal?: AbortSignal;
   timeoutMs?: number;
   /** Small fixed choices only. The client never sends paths. */
-  body?: { type?: string; recent_id?: number };
+  body?: { type?: string; recent_id?: number; replace_modified_original?: boolean; confirm?: boolean };
 }
 
 const SAFE_PATH = /^\/api\/v1\/(?:[a-z0-9-]+\/)+$/;
@@ -200,7 +292,9 @@ async function request<T>(
     if (!response.ok) {
       const code = isObject(body) && typeof body.code === 'string' ? body.code : 'http_error';
       const message = isObject(body) && typeof body.message === 'string' ? body.message : 'The request failed.';
-      throw new ApiError(code, message, response.status, network.requestId, network);
+      const reason = isObject(body) && typeof body.reason === 'string' ? body.reason : null;
+      const reasons = isObject(body) && isStringArray(body.reasons) ? body.reasons : [];
+      throw new ApiError(code, message, response.status, network.requestId, network, reason, reasons);
     }
     if (!guard(body)) {
       throw new ApiError('invalid_response', 'The local service sent an unexpected reply.', response.status, network.requestId, network);

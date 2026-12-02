@@ -222,3 +222,20 @@ def test_the_real_firewall_can_be_read_without_changing_it() -> None:
     status = NetworkGuard(Path(r"C:\Program Files\LibreOffice\program")).status(refresh=True)
     assert status.state in {"protected", "missing", "ineffective", "unknown"}
     print("network protection on this machine:", status)
+
+
+@pytest.mark.parametrize("corrupted", [
+    {},
+    {"rules": None, "profiles": None},
+    {"rules": "not a list", "profiles": 5},
+    {"rules": [1, 2, "x", None], "profiles": [None, 3]},
+    {"rules": [{"program": None, "enabled": None}], "profiles": [{"name": 1}]},
+    {"rules": [{"program": PROGRAMS[0] * 400, "enabled": "True"}], "profiles": PROFILES},
+    {"rules": [rule(PROGRAMS[0])] * 5000, "profiles": []},
+    {"rules": {"unexpected": "shape"}, "profiles": PROFILES},
+])
+def test_corrupted_rule_data_is_never_protection_and_never_an_exception(corrupted: dict[str, Any]) -> None:
+    """TEST-NET-19 (task 2): missing, disabled, corrupted and ineffective rules all fail safe."""
+    result = evaluate(corrupted, PROGRAMS)
+    assert not result.protected and result.state in {"missing", "ineffective", "unknown"}
+    assert result.problems

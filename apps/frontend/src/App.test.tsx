@@ -32,7 +32,7 @@ beforeEach(() => {
     const path = String(input);
     if (path.includes('resources')) return reply(RESOURCES);
     if (path.includes('jobs') || path.includes('recent')) return reply([]);
-    if (path.includes('engine')) return reply({ state: 'missing', version: null, opening_enabled: false });
+    if (path.includes('engine')) return reply({ state: 'missing', version: null, opening_enabled: false, network_protection: 'unknown' });
     return reply(HEALTH);
   });
   vi.stubGlobal('fetch', fetchMock);
@@ -134,7 +134,9 @@ test('a diagnostics failure is shown, not hidden', async () => {
   );
   window.location.hash = '#/settings';
   render(<App />);
-  expect((await screen.findByRole('alert')).textContent).toContain('Diagnostics could not be read. It failed.');
+  // Other panels on this screen also report their own failures; the diagnostics one must be among them.
+  const alerts = await screen.findAllByRole('alert');
+  expect(alerts.some((item) => item.textContent?.includes('Diagnostics could not be read. It failed.'))).toBe(true);
 });
 
 test('a screen that fails to render shows a recoverable error', () => {

@@ -32,7 +32,7 @@ personal_guard.install()
 import docx  # noqa: E402
 import openpyxl  # noqa: E402
 import psutil  # noqa: E402
-from launch import label_low, launch  # noqa: E402
+from launch import label_low, launch, logon_sid_text  # noqa: E402
 from pptx import Presentation  # noqa: E402
 
 from core.private_dirs import ensure_private_directory  # noqa: E402
@@ -46,7 +46,7 @@ PROBE = Path(__file__).with_name("probe.py")
 UNO_FIXTURE = ROOT / "tests/engine/uno_fixture.py"
 HINDI = "नमस्ते दुनिया — सरकारी पत्र २०२६"
 KINDS = {"writer": "writer", "sheets": "sheets", "slides": "slides"}
-LEVELS = ("medium", "low")
+LEVELS = ("medium", "low", "restricted")
 
 
 def pipe_server(name: str) -> None:
@@ -103,6 +103,11 @@ def workspace(base: Path, name: str, level: str) -> Path:
     (work / "tmp").mkdir()
     if level == "low":
         label_low(work)
+    if level == "restricted":
+        # Only this folder is opened to the restricted process, through the logon-session SID it carries.
+        subprocess.run(  # noqa: S603 - fixed program, our own new folder
+            ["icacls.exe", str(work), "/grant", f"*{logon_sid_text()}:(OI)(CI)M"], check=True, capture_output=True  # noqa: S607
+        )
     return work
 
 

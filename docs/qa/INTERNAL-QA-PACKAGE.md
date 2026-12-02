@@ -23,8 +23,12 @@ A skipped, expected-failure or unrun item is **never** reported as a pass. `docs
 | T5 | Manual Writer, Calc, Impress editing, Hindi/Unicode, fidelity, shutdown | B | `docs/testing/manual-document-checklist.md` | one test machine | every row PASS, or a documented FAIL | filled checklist, screenshots |
 | T6 | Offline clean-machine validation of the whole product | C | `docs/testing/offline-clean-vm.md` | clean VM, offline installer (P1-14 build) | zero external connections from the product and its children | captures |
 | T7 | Rerun the automated suite on a second machine | A | `README.md`, `scripts\check.ps1` | developer setup | same counts, or differences explained | `reports\checks\<time>\` |
+| T8 | Working copies, save-back, recovery after a restart | B | `docs/testing/manual-document-checklist.md` section G | a build with opening enabled **(not possible yet: the ADR 0003 gate)** | every row PASS, or a documented FAIL | filled checklist |
+| T9 | Macro documents shown and never run; Macro Security Center | B | same checklist, section H | one test machine | every row PASS, or a documented FAIL; H6 reported either way | filled checklist |
+| T10 | Isolation experiment: restricted-token engine, brokered UNO, boundary macros | C | `docs/adr/0005-isolation-boundary.md` (evidence); `broker_trial.py` and `evaluate.py` in `scripts/experiments/low_integrity/` | a **test VM** (they run synthetic macros and touch HKCU test keys) | restricted: outside reads and writes denied while the control allows; create, edit and save work; macro file effects blocked; **record** process-spawn and COM behaviour, dialogs, saving and printing under restriction | `broker-trial.json`, `results.json` |
+| T11 | Network protection deployment: install, upgrade, rollback, OEM clone, uninstall | C | `docs/deployment/network-protection.md` and `docs/testing/firewall-network-isolation.md` | VM, administrator, **owner approval** | per those guides | command output, exit codes, captures |
 
-Order: T7, then T1, T5 (independent), then T2 → T3 → T4 on one lab. T6 needs the P1-14 installer and cannot start before it exists.
+Order: T7, then T1, T5 and T9 (independent), then T2 → T3 → T4 → T11 on one lab, then T10. T6 needs the P1-14 installer and cannot start before it exists. T8 needs opening enabled, which needs the ADR 0003 gate: it cannot start yet.
 
 ## 3. Automated results already obtained (Group A)
 Run on the owner's development machine on 2026-12-02 (`reports/checks/20261202T080732Z`, log `reports/check-20261202d.log`):

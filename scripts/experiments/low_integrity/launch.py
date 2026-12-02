@@ -60,11 +60,96 @@ _advapi32.DuplicateTokenEx.argtypes = [
 _advapi32.ConvertStringSidToSidW.argtypes = [wintypes.LPCWSTR, ctypes.POINTER(ctypes.c_void_p)]
 _advapi32.GetLengthSid.argtypes = [ctypes.c_void_p]
 _advapi32.SetTokenInformation.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+_advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW.argtypes = [
+    wintypes.LPCWSTR, wintypes.DWORD, ctypes.POINTER(ctypes.c_void_p), ctypes.c_void_p
+]
+_advapi32.GetSecurityDescriptorDacl.argtypes = [
+    ctypes.c_void_p, ctypes.POINTER(wintypes.BOOL), ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(wintypes.BOOL)
+]
+_advapi32.ConvertSidToStringSidW.argtypes = [ctypes.c_void_p, ctypes.POINTER(wintypes.LPWSTR)]
+_advapi32.CreateRestrictedToken.argtypes = [
+    wintypes.HANDLE, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD,
+    ctypes.c_void_p, ctypes.POINTER(wintypes.HANDLE),
+]
+_advapi32.GetTokenInformation.argtypes = [
+    wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD)
+]
 _advapi32.CreateProcessAsUserW.argtypes = [
     wintypes.HANDLE, wintypes.LPCWSTR, wintypes.LPWSTR, ctypes.c_void_p, ctypes.c_void_p, wintypes.BOOL,
     wintypes.DWORD, ctypes.c_void_p, wintypes.LPCWSTR, ctypes.POINTER(_StartupInfo),
     ctypes.POINTER(_ProcessInformation),
 ]
+
+
+_DISABLE_MAX_PRIVILEGE = 0x1
+_TOKEN_LOGON_SID = 28
+_SE_GROUP_LOGON_ID = 0xC0000000
+# Restricting SIDs: an access check must succeed for the user's own groups AND for one of these. Files whose access
+# lists name only the user (the profile, Documents) are therefore unreachable; Program Files (Users) stays readable.
+_RESTRICT = ("S-1-5-32-545", "S-1-1-0", "S-1-5-12")
+
+
+def logon_sid_text() -> str:
+    """The SID of this logon session. Granting it on a folder lets a restricted process (and only those) use it."""
+    token = wintypes.HANDLE()
+    _check(_advapi32.OpenProcessToken(_kernel32.GetCurrentProcess(), _TOKEN_ACCESS, ctypes.byref(token)))
+    try:
+        size = wintypes.DWORD()
+        _advapi32.GetTokenInformation(token, _TOKEN_LOGON_SID, None, 0, ctypes.byref(size))
+        buffer = ctypes.create_string_buffer(size.value)
+        _check(_advapi32.GetTokenInformation(token, _TOKEN_LOGON_SID, buffer, size.value, ctypes.byref(size)))
+        count = ctypes.cast(buffer, ctypes.POINTER(wintypes.DWORD))[0]
+        assert count >= 1
+        entry = ctypes.cast(ctypes.addressof(buffer) + ctypes.sizeof(ctypes.c_void_p), ctypes.POINTER(_SidAndAttributes))[0]
+        text = wintypes.LPWSTR()
+        _check(_advapi32.ConvertSidToStringSidW(entry.sid, ctypes.byref(text)))
+        return text.value or ""
+    finally:
+        _kernel32.CloseHandle(token)
+
+
+def user_sid_text() -> str:
+    token = wintypes.HANDLE()
+    _check(_advapi32.OpenProcessToken(_kernel32.GetCurrentProcess(), _TOKEN_ACCESS, ctypes.byref(token)))
+    try:
+        size = wintypes.DWORD()
+        _advapi32.GetTokenInformation(token, 1, None, 0, ctypes.byref(size))
+        buffer = ctypes.create_string_buffer(size.value)
+        _check(_advapi32.GetTokenInformation(token, 1, buffer, size.value, ctypes.byref(size)))
+        entry = ctypes.cast(buffer, ctypes.POINTER(_SidAndAttributes))[0]
+        text = wintypes.LPWSTR()
+        _check(_advapi32.ConvertSidToStringSidW(entry.sid, ctypes.byref(text)))
+        return text.value or ""
+    finally:
+        _kernel32.CloseHandle(token)
+
+
+def _set_default_dacl(token: wintypes.HANDLE) -> None:
+    """The process must be able to open its own process and token objects, which are checked against this list
+    twice under a restricted token. Without it even cmd.exe fails to start (0xC0000142)."""
+    sddl = f"D:(A;;GA;;;{logon_sid_text()})(A;;GA;;;{user_sid_text()})(A;;GA;;;SY)"
+    descriptor = ctypes.c_void_p()
+    _check(_advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl, 1, ctypes.byref(descriptor), None))
+    present, defaulted, acl = wintypes.BOOL(), wintypes.BOOL(), ctypes.c_void_p()
+    _check(_advapi32.GetSecurityDescriptorDacl(descriptor, ctypes.byref(present), ctypes.byref(acl), ctypes.byref(defaulted)))
+    holder = ctypes.c_void_p(acl.value)
+    _check(_advapi32.SetTokenInformation(token, 6, ctypes.byref(holder), ctypes.sizeof(holder)))
+
+
+def _restricted(base: wintypes.HANDLE) -> wintypes.HANDLE:
+    sids, entries = [], []
+    for text in (*_RESTRICT, logon_sid_text()):
+        sid = ctypes.c_void_p()
+        _check(_advapi32.ConvertStringSidToSidW(text, ctypes.byref(sid)))
+        sids.append(sid)
+        entries.append(_SidAndAttributes(sid, 0))
+    array = (_SidAndAttributes * len(entries))(*entries)
+    new = wintypes.HANDLE()
+    _check(_advapi32.CreateRestrictedToken(
+        base, _DISABLE_MAX_PRIVILEGE, 0, None, 0, None, len(entries), array, ctypes.byref(new)
+    ))
+    _set_default_dacl(new)
+    return new
 
 
 def _check(ok: object) -> None:
@@ -75,11 +160,21 @@ def _check(ok: object) -> None:
 def _token(integrity: str) -> wintypes.HANDLE:
     current, copy = wintypes.HANDLE(), wintypes.HANDLE()
     _check(_advapi32.OpenProcessToken(_kernel32.GetCurrentProcess(), _TOKEN_ACCESS, ctypes.byref(current)))
+    if integrity == "restricted":
+        # Windows waives the assign-token privilege only for a restricted version of the caller's OWN primary token.
+        try:
+            return _restricted(current)
+        finally:
+            _kernel32.CloseHandle(current)
     try:
         # SecurityImpersonation, TokenPrimary
         _check(_advapi32.DuplicateTokenEx(current, _TOKEN_ACCESS, None, 2, 1, ctypes.byref(copy)))
     finally:
         _kernel32.CloseHandle(current)
+    if integrity == "restricted":
+        restricted = _restricted(copy)
+        _kernel32.CloseHandle(copy)
+        return restricted
     if integrity == "low":
         sid = ctypes.c_void_p()
         _check(_advapi32.ConvertStringSidToSidW(_LOW_SID, ctypes.byref(sid)))
@@ -116,7 +211,7 @@ def launch(
     group: ProcessGroup, integrity: str, command: list[str], environment: dict[str, str], workdir: Path,
     stdin: IO[bytes], stdout: IO[bytes],
 ) -> Launched:
-    if integrity not in ("low", "medium"):
+    if integrity not in ("low", "medium", "restricted"):
         raise ValueError(integrity)
     token = _token(integrity)
     startup, info = _StartupInfo(), _ProcessInformation()

@@ -1,0 +1,70 @@
+# ADR 0005: Isolation boundary for LibreOffice (and the gate for macro execution)
+Status: **Proposed. Experiment only; nothing here is in the product.** 2026-12-02. **Needs owner approval before any of it becomes product code** (significant architecture change). It does not change `OPENING_USER_FILES_ENABLED`, `ISOLATION_BOUNDARY_VERIFIED` or any macro setting.
+
+## Why
+Addendum 001 allows macros only when a filesystem and process boundary, network enforcement and a policy mode are all verified. ADR 0002 showed that AppContainer cannot run LibreOffice and that low integrity protects writes only. ADR 0004 covers the network with program firewall rules. This ADR evaluates the missing piece: **a boundary for files and processes that works with LibreOffice 26.8.3 on Windows**, using measurements.
+
+## Options measured on this machine (Windows 11, LibreOffice 26.8.3.1, one run each; synthetic files)
+Probe results, with the unrestricted engine as the control (`reports/isolation-20261202/`; code in `scripts/experiments/low_integrity/`):
+
+| What the engine process can do | Normal token (control) | Low integrity (ADR 0002) | **Restricted token** (new) |
+|---|---|---|---|
+| Read a file outside its granted folder | yes | yes | **no, for folders whose ACL grants only the user** (see the limit below) |
+| List a folder outside | yes | yes | **no** |
+| Create, change, delete a file outside | yes | no | **no** |
+| Write the registry (HKCU) | yes | no | **no** |
+| Write inside its own folder | yes | yes | yes (that folder only) |
+| Write into **another** engine's folder | yes | yes | yes **if that folder was also granted** (one grant per engine removes this) |
+| Open another same-user process for memory read | yes | no | no |
+| Terminate another same-user process | yes | **yes** | **no** |
+| Write to the parent's named pipe | yes | no | no |
+| Network (loopback, DNS, external) | yes | yes | **yes** (not a token feature) |
+| Start a process through WMI | yes | not seen | not seen (inconclusive) |
+| Memory and process-count limits (job object) | yes | yes | yes |
+
+A restricted token is created from the caller's own token with `DISABLE_MAX_PRIVILEGE`, restricting SIDs `Users`, `Everyone`, `Restricted` and the logon-session SID, and a **default DACL that includes the logon-session SID** (without it even `cmd.exe` fails at start with 0xC0000142: measured). The work folder is granted to the logon-session SID only. Program Files stays readable through `Users`. Control: without `Users` LibreOffice's Python cannot find its own DLLs (0xC0000135), which shows the restriction is real.
+
+### LibreOffice behaviour under it (`reports/isolation-20261202/broker-trial.json`)
+- **Brokered design works.** LibreOffice runs restricted; the **UNO client stays unrestricted** (a restricted client cannot write to LibreOffice's pipe, whose access list names the user SID: measured as a hang). Create, edit, save and reload of DOCX, XLSX and PPTX (Hindi text, a live formula) succeeded in 2.7 s, 0.7 s and 1.9 s; independent parsers read the files; the process tree ended on close; the work folder was removed.
+- **Control for the claim:** the same LibreOffice started with a normal token **loaded a file outside the granted folder**; the restricted one **refused** it (`IllegalArgumentException`).
+- **The visible editor window also appears** under the restricted token (about 19 s on this machine, as at normal level). File dialogs, typing, saving through the GUI, clipboard, printing and drag-and-drop were **not tested**.
+- **Macros inside the restricted engine** (synthetic, harmless, through the scripting interface): file write outside the work folder **blocked**, canary read outside **blocked**, loopback HTTP fetch **still happens** (3 requests). Running a program from a macro and COM automation of external programs were **not exercised** on this development machine.
+- Headless conversion by command line also works restricted (PDF in 7 s).
+
+### Options not viable or not adopted
+| Option | Result |
+|---|---|
+| AppContainer / LPAC | LibreOffice cannot create its global pipes (ADR 0002). Blocked |
+| Low-integrity token | Writes only; reads, network and same-user process kills remain (ADR 0002) |
+| Separate low-privilege Windows account | Strong file separation, and Windows Firewall can scope rules to an account. Needs an administrator to create it and a way to start a process as it without storing a password (a service would conflict with "no automatic startup service"). Not tested; needs approval |
+| Windows Sandbox or a VM | Not on Windows Home, heavy; not acceptable as a mandatory customer dependency |
+| Restricted token + job object + working copies + firewall rules | **Measured above. Recommended to take to design, with the limits below** |
+
+## Proposed architecture (not implemented)
+| Boundary | Mechanism | Evidence |
+|---|---|---|
+| Filesystem | Restricted token; one granted folder per engine instance (a private working copy and its profile); the broker copies in and out | Measured: outside reads and writes denied (control allowed) |
+| Process | Job object (kill-on-close, memory, process count) around the restricted engine; the broker is a separate normal process | Job limits measured. **Starting other programs from a macro: NOT RUN** (ADD-001 s2.3(b) needs it) |
+| IPC | UNO over the engine's named pipe, **client unrestricted** (the broker); nothing else is exposed; the pipe name is random per launch | Measured; same-user risks as ADR 0002 T-12 remain |
+| Network | Program firewall rules for every LibreOffice program (ADR 0004). The token does not restrict the network | Measured: not restricted by the token. Firewall evidence: NOT RUN |
+| Documents | Private working copy in the granted folder; no `File > Open` of other files is possible for the engine (it cannot read them); save-back by the broker (ADR 0003) | Measured: outside file refused |
+
+## What this does **not** give
+- It is **not a complete sandbox**: the engine still runs as the same user on the same kernel, so a kernel or token-handling exploit is outside it; its network access depends entirely on the firewall rules; SMB and DNS gaps of ADR 0004 apply; running programs from a macro is untested; the visible editor's GUI features under restriction are untested (dialogs and saving may not work as users expect: the user could not browse to files outside the grant, which is the intent, but also not to the network or other drives).
+- Same-user malware, administrators and compromised OS remain out of scope.
+- One machine, one LibreOffice version, one run. Results can change with updates.
+
+## Macro execution gate (addendum 001)
+`ISOLATION_BOUNDARY_VERIFIED` stays **False**. It can be set only by a reviewed change that includes: this architecture implemented and approved; tests that repeat the measurements above on a **clean test VM** including process spawn from macros, COM automation, `Shell`, `WScript.Shell`, and the visible editor; a packet capture with the firewall rules installed; and the owner's written approval. Until then macros are preserved and listed but never run.
+
+## Needs your approval
+1. Take the restricted-token boundary from experiment to design (a product change: a native launcher for the engine and visible editor; Windows only).
+2. Whether to test GUI behaviour (dialogs, saving, clipboard, printing) under restriction on a test VM first.
+3. Separate-account option: evaluate it, or drop it.
+4. Linux and macOS: no equivalent has been designed or tested (candidates: namespaces and seccomp on Linux; the App Sandbox on macOS). Nothing is claimed.
+
+## Evidence
+`reports/isolation-20261202/` (`results.json`, `broker-trial.json`, `stdout.txt`); code in `scripts/experiments/low_integrity/` (`launch.py`, `evaluate.py`, `probe.py`, `broker_trial.py`, `broker_client.py`), developer-only and never packaged.
+
+## Limit of the file-boundary measurement (review 4, NEW-10)
+The "no" results were measured against folders created with private ACLs. The token keeps `Users` and `Everyone` as restricting SIDs, so files whose ACL grants those groups (for example a Users-readable file, `C:\Users\Public`, or many folders on a secondary NTFS drive such as `D:\`) are likely still readable or writable. **Not yet probed:** a `D:\` subfolder, `C:\Users\Public`, a Users-readable file. Until probed, the claim is limited to user-only ACLs.

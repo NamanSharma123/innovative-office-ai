@@ -117,6 +117,8 @@ class _Macros:
     parts: list[dict[str, Any]] = field(default_factory=list)
     events: int = 0
     signed: bool = False
+    targets: set[str] = field(default_factory=set)
+    bindings: list[tuple[str, str, str]] = field(default_factory=list)
 
     def add(self, name: str, kind: str, data: bytes) -> None:
         self.parts.append({"name": name, "kind": kind, "size": len(data), "sha256": hashlib.sha256(data).hexdigest()})
@@ -124,7 +126,7 @@ class _Macros:
     def to_dict(self) -> dict[str, Any]:
         return {
             "bearing": bool(self.parts or self.events), "parts": sorted(self.parts, key=lambda part: part["name"]),
-            "events": self.events, "signed": self.signed,
+            "events": self.events, "signed": self.signed, "bindings": sorted(self.bindings),
         }
 
 
@@ -214,6 +216,12 @@ _RELATIONSHIP_DENY = (
     ("subdocument", "external_reference"), ("afchunk", "external_reference"), ("frame", "external_reference"),
     ("webextension", "external_data"),
 )
+_LO_BASIC_DOCTYPE = re.compile(
+    rb'<!DOCTYPE [\w:]+ PUBLIC "-//OpenOffice\.org//DTD OfficeDocument 1\.0//EN" "[\w.]+\.dtd">'
+)
+_VBA_TYPES = frozenset({
+    "application/vnd.ms-office.vbaproject", "application/vnd.ms-office.vbaprojectsignature",
+})
 _OOXML_NAME_DENY = re.compile(
     r"(^|/)(embeddings|activex|ole)/|oleobject\d*\.bin$|vbaproject|vbadata\.xml$|macrosheets/"
 )
@@ -494,6 +502,9 @@ def _read_relationships(archive: zipfile.ZipFile, names: set[str], limits: Limit
                     (last == "vbaproject" and owner.lower() == main)
                     or (last == "vbaprojectsignature" and owner.lower().endswith("vbaproject.bin"))
                 ):
+                    resolved = _resolve(owner, target)
+                    if resolved:
+                        macro.targets.add(resolved.lower())
                     continue
                 findings.append(Finding(code, name, kind.rsplit("/", 1)[-1][:40]))
             if external:
@@ -587,18 +598,24 @@ def _check_ooxml(archive: zipfile.ZipFile, names: set[str], extension: str, limi
             continue
         lowered = name.lower()
         kind = (content_type(name) or "").lower()
-        is_vba = "vbaproject" in lowered or lowered.endswith("vbadata.xml") or "vbaproject" in kind or "vbadata" in kind
+        # Only the part that an allowed relationship points to, with exactly the VBA content type, and which is not
+        # XML, is opaque. Everything else (whatever its name) goes through the normal checks.
+        is_vba = kind in _VBA_TYPES and lowered in (macro.targets if macro is not None else ())
         if is_vba and macro is not None and macro_format:
             blob = _read_part(archive, name, limits.inspected_part_bytes)
             if blob is None:
                 findings.append(Finding("part_too_large", name))
                 continue
-            signature = "signature" in lowered or "signature" in kind
-            label = "vba-signature" if signature else ("vba-data" if "vbadata" in lowered else "vba-project")
+            signature = kind.endswith("signature")
+            label = "vba-signature" if signature else "vba-project"
             macro.add(name, label, blob)
             macro.signed = macro.signed or signature
             continue
-        if _OOXML_NAME_DENY.search(lowered):
+        rels_owner = re.sub(r"(^|/)_rels/([^/]*)\.rels$", lambda m: m.group(1) + m.group(2), lowered)
+        own_rels = macro is not None and lowered.endswith(".rels") and rels_owner in macro.targets
+        if _OOXML_NAME_DENY.search(lowered) and not own_rels and not (
+            macro_format and kind == "application/vnd.ms-word.vbadata+xml" and lowered.endswith("vbadata.xml")
+        ):
             code = "macro" if "vba" in lowered or "macro" in lowered else "embedded_object"
             findings.append(Finding(code, name, "name"))
         if not kind:
@@ -620,6 +637,20 @@ def _check_ooxml(archive: zipfile.ZipFile, names: set[str], extension: str, limi
             findings.append(Finding("unsupported_part", name, "content type"))
 
 
+def _scan_macro_index(name: str, data: bytes, limits: Limits, findings: list[Finding]) -> None:
+    """Library index and dialog XML is read by LibreOffice at load: refuse linked libraries and external references."""
+    for event, element in _walk(data, name, limits, findings):
+        if event != "end":
+            continue
+        for attribute, value in element.attrib.items():
+            key = _local(attribute)
+            if (key == "link" and value.strip().lower() == "true") or (
+                key == "href" and not value.startswith(("#",)) and not _internal_href(value, set())
+            ):
+                findings.append(Finding("external_reference", name, "linked library or reference"))
+        element.clear()
+
+
 # --- ODF -------------------------------------------------------------------------------------------------------------
 
 def _scan_odf_xml(name: str, data: bytes, names: set[str], limits: Limits, findings: list[Finding],
@@ -636,14 +667,19 @@ def _scan_odf_xml(name: str, data: bytes, names: set[str], limits: Limits, findi
             if macro is not None and code == "macro":
                 # Event bindings are inert while macro execution is disabled; they are counted, not refused.
                 macro.events += local == "event-listener"
+                if local == "event-listener":
+                    macro.bindings.append((name, "event", hashlib.sha256(
+                        repr(sorted((_local(k), v) for k, v in element.attrib.items())).encode()).hexdigest()[:16]))
             else:
                 findings.append(Finding(code, name, local))
         stats["elements"] = stats.get("elements", 0) + 1
         for attribute, value in element.attrib.items():
             key = _local(attribute)
             if _SCRIPT_URL.match(value):
-                if macro is None:
+                if macro is None or "location=document" not in value.lower() or not macro.parts:
                     findings.append(Finding("macro", name, "script url"))
+                else:
+                    macro.bindings.append((name, local, hashlib.sha256(value.encode()).hexdigest()[:16]))
             elif key in _ODF_FORMULA_ATTRIBUTES:
                 _formula_findings(value, name, findings)
             elif key in _URL_ATTRIBUTES:
@@ -685,6 +721,11 @@ def _check_odf(archive: zipfile.ZipFile, infos: list[zipfile.ZipInfo], names: se
                     labels = {"basic/": "basic", "dialogs/": "dialog", "scripts/": "python"}
                     label = labels[lowered.split("/", 1)[0] + "/"]
                     macro.add(name, label, blob)
+                    if lowered.endswith((".xml", ".xlb", ".xba", ".xdl")):
+                        # LibreOffice writes one fixed, DTD-reference-only doctype; only that exact form is tolerated.
+                        stripped = _LO_BASIC_DOCTYPE.sub(b"", blob, count=1)
+                        if _xml_guard(stripped, name, findings):
+                            _scan_macro_index(name, stripped, limits, findings)
         elif lowered.startswith(("basic/", "scripts/", "dialogs/")):
             findings.append(Finding("macro", name))
         elif lowered == "encrypted-package":

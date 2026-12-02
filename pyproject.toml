@@ -37,8 +37,8 @@ select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "PTH"]
 "apps/backend/jobs/migrations/*" = ["E501"]
 # One-off developer probes and inventory tools; never packaged.
 "scripts/diagnostics/**" = ["S", "PTH", "SIM", "B", "E501"]
-# Runs under LibreOffice's Python (standard library only) and deliberately makes raw OS calls; experiment only.
-"scripts/experiments/low_integrity/probe.py" = ["S603", "S607", "PTH", "E501"]
+# One-off experiments (some run under LibreOffice's Python and make raw OS calls on purpose); never packaged.
+"scripts/experiments/**" = ["S", "PTH", "SIM", "B", "E501"]
 
 [tool.mypy]
 python_version = "3.14"

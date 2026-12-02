@@ -1,5 +1,5 @@
-# Threat model — Phase 1 (v0.9, 2026-12-02)
-Status: **AWAITING OWNER APPROVAL** (see the approval section at the end). Author draft plus six static reviews by an internal AI agent (`reviews/`; the latest is `reviews/2026-12-02b-p1-10-internal-review-3.md`: no Critical, six High, all fixed or documented, **fixes not re-reviewed**). **Independent review pending** (V2-AUDIT). This is not a VAPT.
+# Threat model — Phase 1 (v0.10, 2026-12-02)
+Status: **AWAITING OWNER APPROVAL** (see the approval section at the end). Author draft plus seven static reviews by an internal AI agent (`reviews/`; the latest is `reviews/2026-12-02c-p1-10-internal-review-4.md`: no Critical; two High (macro-mode validator gaps NEW-1, NEW-2) fixed with tests, **the new fixes are not re-reviewed**; NEW-5, NEW-9 and Low items open). **Independent review pending** (V2-AUDIT). This is not a VAPT.
 
 ## Scope and assets
 Customer documents and their paths; per-launch session token; local database and logs; integrity of installed code, updates, model packs and entitlement; the user's OS account.
@@ -117,3 +117,16 @@ Decisions requested:
 | Date | PENDING |
 | Reviewed version (git commit) | PENDING |
 | Conditions | PENDING |
+
+## v0.10 addendum: working copies, macros, isolation (2026-12-02)
+| Item | Status |
+|---|---|
+| Working copies (ADR 0003): editor opens a private copy; explicit atomic save-back; identity, conflict, backup, Save As, discard | **Verified** with the real LibreOffice for saved edits (TEST-WC-*); recovery of unsaved typed text **not verified** (LibreOffice wrote no recovery data under automation) |
+| Network gate on every launch including creation | **Verified** with synthetic policy data; effective enforcement by installed rules **NOT RUN** (no VM) |
+| Macro handling (ADD-001): classified and inventoried, never executed | **Verified**: execution cannot be enabled by any code path; macros are not silently removed (ODF Basic byte-identical); genuine VBA preservation **NOT RUN** |
+| Macro isolation boundary | **FAILED in the product** (a macro can read and write outside and reach the network); restricted-token experiment blocked file effects only, for user-only ACLs; network not restricted by it; **not adopted** |
+| Validator macro mode | Hardened after review 4 (relationship- and type-driven VBA detection, Basic/Dialog XML guarded, linked libraries and non-document script URLs refused); LibreOffice behaviour for linked libraries **unmeasured** |
+| Residual risks | Same-user malware; SMB/DNS outside program rules; VBA import parsing by LibreOffice (NEW-9); backups lifecycle (NEW-5); per-session locking (L-5); ADS/MOTW and hard links lost on save-back (L-7) |
+| Phase 1 blockers | Firewall install and capture on a VM; boundary decision (ADR 0005); owner approval of this model; independent review; real-window UI review |
+| Commercial blockers (not claims) | VAPT, RITES, GeM, Microsoft compatibility: none done or claimed |
+This model is **not approved**; approval is the owner's.
