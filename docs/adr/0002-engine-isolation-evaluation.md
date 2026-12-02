@@ -89,3 +89,34 @@ Method: the same probe is run twice, with an unmodified token (control) and with
 - Not provided: confidentiality (reads), network isolation (exfiltration, and the linked-video fetch), protection from other engines' workspaces, protection from same-user process termination, or CPU and disk limits.
 - Requirement SR-10 (restricted native processes for hostile files) is **not met by this mechanism alone**, so it is **not adopted** and opening of existing files stays disabled. Combined with a network control outside LibreOffice (ADR 0003, layer 6), it would be one part of a design that still needs its own review.
 - Open before any adoption: why LibreOffice leaves its lock at low integrity; the WMI result; per-job labelled folders instead of one shared label; a copy-in and copy-out design for user files; behaviour with large and malformed files; the visible editor, which is unchanged.
+
+## AppContainer re-investigation 2026-12-02 (owner decision: continue; do not weaken OS protections)
+Code: `scripts/experiments/appcontainer/` (developer-only; creates a no-capability AppContainer profile per run and deletes it; grants only folders it created). Evidence: `reports/appcontainer-20261202/diagnose.json`. One Windows 11 machine, LibreOffice 26.8.3.1, synthetic documents. **Nothing was weakened and nothing is adopted.**
+
+| Observation | Control (outside container) | Inside a no-capability AppContainer |
+|---|---|---|
+| Starting any process with a **minimal** environment | works | **fails (error 203) unless `LOCALAPPDATA` is set** (bisected over 13 variables) |
+| `soffice.exe --headless --convert-to pdf` | output written; instance pipe `OSL_PIPE_<sid>_SingleOfficeIPC_…` created | **no output in 60 s; no `OSL_PIPE_*` ever created; profile gets 2 files; processes idle after about 2.4 s of CPU** |
+| Python in the container: create pipe `\.\pipe\OSL_PIPE_<tag>_…` (LibreOffice's naming) | created | **denied, error 5** |
+| Create pipe `\.\pipe\LOCAL\<name>` | created | **created** |
+| Create a pipe in a `Sessions\1\AppContainerNamedObjects\<own SID>\` path (my guess of the namespace form) | not applicable | denied, error 5 (the path form is **unverified**) |
+| Container TEMP | the workspace | replaced by the container's own `Packages\<name>\AC\Temp` |
+| `soffice.bin` started directly | exit 81 outside the container too (my bootstrap environment was incomplete) | idles; **not a valid comparison** |
+
+Microsoft's `CreateNamedPipe` documentation states that pipes in an app-container must use the `\.\pipe\LOCAL\` form (https://learn.microsoft.com/en-us/windows/win32/api/namedpipeapi/nf-namedpipeapi-createnamedpipew).
+
+**Conclusion (strongly supported, not proven by a debugger):** LibreOffice's pipe names are fixed and global (`OSL_PIPE_<sid>_…`), the AppContainer denies creating them, and LibreOffice then waits instead of failing. Making it work would require changing LibreOffice or granting the container access that the design exists to withhold, neither of which is acceptable. No tracing or debugger tool is installed; installing one needs approval.
+
+**Minimal brokered architecture, evaluated on paper and by these measurements:**
+| Idea | Result |
+|---|---|
+| UNO over a TCP socket (`--accept=socket`) | needs network capabilities (`privateNetworkClientServer`) plus a loopback exemption, which grants the network access the container exists to remove |
+| A broker pre-creates the `OSL_PIPE` name | LibreOffice treats an existing pipe as "another instance is running" and forwards its request to it, so the broker would become the instance |
+| No UNO: command-line `--convert-to` only | still starts the same instance pipe and idles identically |
+| Broker passes files by handle inheritance and the container works only in a granted folder | does not matter while LibreOffice cannot start |
+| LPAC (less privileged AppContainer) | stricter than AppContainer, so it cannot help; not tested |
+| Visible editor in a container | not attempted (GUI, dialogs, fonts and drag-and-drop would also need capabilities) |
+
+**For the product:** AppContainer is blocked for LibreOffice 26.8.3. Revisit only if LibreOffice makes its pipe names configurable or supports app-container pipes. Network isolation is pursued with ADR 0004 (program-specific firewall rules). Document generation in P1-11 can use python-docx and does not need the engine.
+
+The lower-privilege (low-integrity) experiment stays documented above and **disabled**. It is not wired into the product and not a boundary.

@@ -67,7 +67,7 @@ def app(tmp_path: Path) -> Iterator[App]:
     from engine import views
 
     assert views._service is not None
-    views._service._launcher = lambda _engine, _profile, path: instance.launched.append(path)
+    views._service._launcher = lambda _engine, _profile, path, *_: instance.launched.append(path)
     # These tests open only documents they generate themselves. The product default is tested separately.
     views._service.opening_enabled = True
     # Network protection is a separate gate with its own tests (test_netguard.py). Here it is declared verified.
@@ -215,7 +215,7 @@ def test_the_product_cannot_open_user_files_or_recent_ones(tmp_path: Path) -> No
     try:
         assert views._service is not None and views._service.opening_enabled is False
         launched: list[Path] = []
-        views._service._launcher = lambda _engine, _profile, path: launched.append(path)
+        views._service._launcher = lambda _engine, _profile, path, *_: launched.append(path)
         dialogs: list[int] = []
         document_views.set_file_picker(lambda: dialogs.append(1) or str(source))  # type: ignore[func-returns-value]
         recent.record_opened(source)

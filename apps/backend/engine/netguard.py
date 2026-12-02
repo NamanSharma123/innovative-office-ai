@@ -32,21 +32,40 @@ _PROGRAM_SUFFIXES = (".exe", ".bin")
 _SCRIPT = r"""
 $ErrorActionPreference = 'Stop'
 $group = $env:IOAI_FIREWALL_GROUP
-$rules = @(Get-NetFirewallRule -DisplayGroup $group -ErrorAction SilentlyContinue)
+# ActiveStore is the EFFECTIVE policy (local rules merged with Group Policy), not only the local store (review H6).
+$store = 'ActiveStore'
+$rules = @(Get-NetFirewallRule -DisplayGroup $group -PolicyStore $store -ErrorAction SilentlyContinue)
 $out = @()
 foreach ($rule in $rules) {
-    $filter = $rule | Get-NetFirewallApplicationFilter
+    $app = $rule | Get-NetFirewallApplicationFilter
+    $address = $rule | Get-NetFirewallAddressFilter
+    $port = $rule | Get-NetFirewallPortFilter
+    $interface = $rule | Get-NetFirewallInterfaceTypeFilter
+    $service = $rule | Get-NetFirewallServiceFilter
+    $security = $rule | Get-NetFirewallSecurityFilter
     $out += [pscustomobject]@{
         name = [string]$rule.Name; enabled = [string]$rule.Enabled; direction = [string]$rule.Direction
-        action = [string]$rule.Action; profile = [string]$rule.Profile; program = [string]$filter.Program
-        policy_store = [string]$rule.PolicyStoreSourceType
+        action = [string]$rule.Action; profile = [string]$rule.Profile; program = [string]$app.Program
+        policy_store = [string]$rule.PolicyStoreSourceType; status = [string]$rule.Status
+        local_address = ($address.LocalAddress -join ',')
+        remote_address = ($address.RemoteAddress -join ',')
+        protocol = [string]$port.Protocol
+        local_port = ($port.LocalPort -join ',')
+        remote_port = ($port.RemotePort -join ',')
+        interface_type = [string]$interface.InterfaceType; service = [string]$service.Service
+        authentication = [string]$security.Authentication
     }
 }
-$profiles = @(Get-NetFirewallProfile | ForEach-Object {
-    [pscustomobject]@{ name = [string]$_.Name; enabled = [string]$_.Enabled }
+$profiles = @(Get-NetFirewallProfile -PolicyStore $store | ForEach-Object {
+    [pscustomobject]@{
+        name = [string]$_.Name; enabled = [string]$_.Enabled; allow_local_rules = [string]$_.AllowLocalFirewallRules
+    }
 })
 [pscustomobject]@{ rules = $out; profiles = $profiles } | ConvertTo-Json -Compress -Depth 4
 """
+
+# Every filter of a rule must be unrestricted, or the rule does not cover all traffic of the program.
+_ANY_FIELDS = ("local_address", "remote_address", "protocol", "local_port", "remote_port", "interface_type", "service")
 
 
 @dataclass(frozen=True)
@@ -75,12 +94,33 @@ def required_programs(program_directory: Path) -> list[str]:
         return []
 
 
+def _system_directory() -> str:
+    """The Windows directory from the operating system, not from an inheritable environment variable (review L2)."""
+    if sys.platform == "win32":
+        import ctypes
+
+        buffer = ctypes.create_unicode_buffer(260)
+        if ctypes.windll.kernel32.GetSystemWindowsDirectoryW(buffer, 260):
+            return buffer.value
+    return os.environ.get("SYSTEMROOT", r"C:\Windows")
+
+
+def canonical(path: str) -> str:
+    """Resolves links and 8.3 names where the file exists, so that text differences cannot hide or fake a match."""
+    try:
+        return os.path.normcase(os.path.realpath(path))
+    except (OSError, ValueError):
+        return os.path.normcase(os.path.normpath(path))
+
+
 def fetch_windows_rules() -> dict[str, object]:
     """Read-only. Fixed argument list, no shell, the group name passed through the environment."""
-    system_root = os.environ.get("SYSTEMROOT", r"C:\Windows")
+    system_root = _system_directory()
     shell = Path(system_root) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
     environment = {
         "SYSTEMROOT": system_root, "PATH": str(Path(system_root) / "System32"), "IOAI_FIREWALL_GROUP": DISPLAY_GROUP,
+        # Only the system's own modules, so that a module in the user's Documents cannot answer for the firewall.
+        "PSModulePath": str(Path(system_root) / "System32" / "WindowsPowerShell" / "v1.0" / "Modules"),
     }
     done = subprocess.run(  # noqa: S603 - fixed program and script, no user input
         [str(shell), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", _SCRIPT],
@@ -104,18 +144,25 @@ def _as_list(value: object) -> list[dict[str, str]]:
 
 def evaluate(data: dict[str, object], programs: Iterable[str]) -> NetworkProtection:
     """Pure function over the fetched data; this is what the unit tests drive."""
-    required = {os.path.normcase(os.path.normpath(program)) for program in programs}
+    required = {canonical(program) for program in programs}
     if not required:
         return NetworkProtection("unknown", ("no LibreOffice programs found",))
     problems: list[str] = []
     profiles = _as_list(data.get("profiles"))
     if not profiles or any(str(profile.get("enabled")).lower() not in ("true", "1") for profile in profiles):
         problems.append("a firewall profile is off")
+    if any(str(profile.get("allow_local_rules", "")).lower() == "false" for profile in profiles):
+        # Group Policy may ignore local rules altogether. Local rules then do nothing, whatever they say.
+        problems.append("policy ignores local firewall rules")
     covered: set[str] = set()
     for rule in _as_list(data.get("rules")):
-        program = os.path.normcase(os.path.normpath(str(rule.get("program", ""))))
+        program = canonical(str(rule.get("program", "")))
+        unrestricted = all(str(rule.get(key, "")).lower() in ("any", "*") for key in _ANY_FIELDS)
         good = (
-            str(rule.get("enabled")).lower() in ("true", "1")
+            unrestricted
+            and str(rule.get("authentication", "")).lower() in ("notrequired", "")
+            and str(rule.get("status", "OK")).upper().startswith("OK")
+            and str(rule.get("enabled")).lower() in ("true", "1")
             and str(rule.get("direction")).lower() == "outbound"
             and str(rule.get("action")).lower() == "block"
             and str(rule.get("profile")).lower() in ("any", "domain, private, public", "all", "0x7fffffff")

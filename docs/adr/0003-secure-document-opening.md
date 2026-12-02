@@ -1,5 +1,5 @@
 # ADR 0003: Secure opening of existing documents
-Status: **Proposed. Nothing here is implemented or enabled.** 2026-12-01. Needs owner approval.
+Status: **Proposed. Layers 1 to 4 are partly implemented (validator, private copy, isolated check; `engine/validator.py`) and opening is still disabled.** Layers 5 and 6 (isolation, network control) are not implemented; see ADR 0004. 2026-12-02. Needs owner approval.
 
 Opening existing documents and reopening them from Recent stays a **mandatory product requirement** (C-PHASES P1: native editor open/save, recent files). It stays disabled (`OPENING_USER_FILES_ENABLED = False`) until the gate at the end passes. A file the user selects is not thereby safe. A warning in the application is not one of the controls and cannot satisfy any gate item.
 

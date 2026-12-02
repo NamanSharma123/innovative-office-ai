@@ -43,9 +43,13 @@ def editor_environment() -> dict[str, str]:
     return {name: value for name, value in os.environ.items() if not name.upper().startswith(_BLOCKED_ENVIRONMENT)}
 
 
-def editor_command(engine: Engine, profile: Path, document: Path) -> list[str]:
+def editor_command(engine: Engine, profile: Path, document: Path, input_filter: str | None = None) -> list[str]:
     # An absolute path starts with a drive letter, so it cannot be read as an option.
-    return [str(engine.soffice), f"-env:UserInstallation={profile.as_uri()}", "--norestore", "--nologo", str(document)]
+    command = [str(engine.soffice), f"-env:UserInstallation={profile.as_uri()}", "--norestore", "--nologo"]
+    if input_filter is not None:
+        # Forces the format that was validated, so that LibreOffice does not choose another from the content.
+        command.append(f"--infilter={input_filter}")
+    return [*command, str(document)]
 
 
 def _in_use(profile: Path) -> bool:
@@ -62,6 +66,7 @@ def _in_use(profile: Path) -> bool:
 # write recovery data, so the tests use stand-in files at the documented locations.
 MAX_PRESERVED_PROFILES = 10
 MAX_PRESERVED_BYTES = 512 * 1024 * 1024
+MAX_PRESERVED_DAYS = 30
 _RECOVERY_LIST = b"Office.Recovery/RecoveryList"
 _MAX_SETTINGS_READ = 4 * 1024 * 1024
 
@@ -97,13 +102,22 @@ def _size(folder: Path) -> int:
 
 
 def _prune_preserved(recovery_root: Path) -> None:
-    """Oldest first, only beyond the bounds. Everything inside is application-made recovery material."""
+    """Oldest first, only beyond the bounds, and NEVER the newest set (review M7: a single large set must survive).
+
+    Age is measured from when a set was preserved. Sets older than MAX_PRESERVED_DAYS go, so that copies of
+    documents are not kept for ever (data minimisation).
+    """
     sets = sorted(
         (entry for entry in recovery_root.iterdir() if entry.is_dir() and not entry.is_symlink()),
         key=lambda entry: entry.stat().st_mtime,
     )
     sizes = {entry: _size(entry) for entry in sets}
-    while sets and (len(sets) > MAX_PRESERVED_PROFILES or sum(sizes[e] for e in sets) > MAX_PRESERVED_BYTES):
+    cutoff = time.time() - MAX_PRESERVED_DAYS * 86400
+    while len(sets) > 1 and (
+        len(sets) > MAX_PRESERVED_PROFILES
+        or sum(sizes[e] for e in sets) > MAX_PRESERVED_BYTES
+        or sets[0].stat().st_mtime < cutoff
+    ):
         oldest = sets.pop(0)
         logger.warning("recovery_set_pruned")
         shutil.rmtree(oldest, ignore_errors=True)
@@ -117,6 +131,8 @@ def _preserve(profile: Path, recovery_root: Path) -> bool:
         if target.exists():
             return False
         profile.rename(target)
+        # A move keeps the profile's own (launch-time) modification time; the age that matters is "preserved now".
+        os.utime(target, None)
         _prune_preserved(recovery_root)
     except (OSError, PrivateDirectoryError):
         logger.error("recovery_preserve_failed")
@@ -154,7 +170,9 @@ def _remove_unused(root: Path) -> int:
     return removed
 
 
-def launch_editor(engine: Engine, profiles_root: Path, document: Path) -> None:
+def launch_editor(
+    engine: Engine, profiles_root: Path, document: Path, input_filter: str | None = None
+) -> None:
     """Opens the document in LibreOffice's own window. It is not embedded in this application.
 
     The editor is deliberately not tied to this application's lifetime: closing the application must not
@@ -176,7 +194,7 @@ def launch_editor(engine: Engine, profiles_root: Path, document: Path) -> None:
             profile.mkdir()
             write_hardened_profile(profile)
             process: subprocess.Popen[bytes] = subprocess.Popen(  # noqa: S603 - detected program, validated path
-                editor_command(engine, profile, document), env=editor_environment(), cwd=str(profile),
+                editor_command(engine, profile, document, input_filter), env=editor_environment(), cwd=str(profile),
                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                 close_fds=True, creationflags=flags,
             )

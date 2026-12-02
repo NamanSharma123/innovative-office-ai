@@ -29,7 +29,12 @@ CREATE_TIMEOUT_SECONDS = 180
 # Only these integers are accepted from the engine worker's reply (review J10).
 _TIMING_KEYS = ("engine_start_ms", "create_ms", "reopen_ms")
 
-EditorLauncher = Callable[[Engine, Path, Path], None]
+EditorLauncher = Callable[..., None]
+# The input filter forced for each validated extension (ADR 0003, review H3).
+INPUT_FILTERS = {
+    ".docx": "MS Word 2007 XML", ".xlsx": "Calc MS Excel 2007 XML", ".pptx": "Impress MS PowerPoint 2007 XML",
+    ".odt": "writer8", ".ods": "calc8", ".odp": "impress8",
+}
 
 
 class DocumentRejectedError(AccessError):
@@ -83,11 +88,13 @@ class EngineService:
             raise DocumentRejectedError(rejected.result) from None
         try:
             # The editor opens the original only if it still has the bytes that were checked.
-            self._launch(path, expected_sha256=prepared.sha256)
+            self._launch(path, expected_sha256=prepared.sha256, input_filter=INPUT_FILTERS[path.suffix.lower()])
         finally:
             shutil.rmtree(prepared.copy.parent, ignore_errors=True)
 
-    def _launch(self, document: Path, expected_sha256: str | None = None) -> None:
+    def _launch(
+        self, document: Path, expected_sha256: str | None = None, input_filter: str | None = None
+    ) -> None:
         """The document is validated again immediately before the editor is started on it.
 
         With `expected_sha256`, the file must still be the bytes this application wrote (review J4).
@@ -96,7 +103,10 @@ class EngineService:
         path = validate_document_path(str(document))
         if expected_sha256 is not None and file_digest(path) != expected_sha256:
             raise AccessError("file_changed")
-        self._launcher(self.engine, self.editor_profiles, path)
+        if input_filter is None:
+            self._launcher(self.engine, self.editor_profiles, path)
+        else:
+            self._launcher(self.engine, self.editor_profiles, path, input_filter)
         recent.record_opened(path)
 
     def open_recent(self, recent_id: int) -> str:

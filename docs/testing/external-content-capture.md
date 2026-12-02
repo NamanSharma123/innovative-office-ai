@@ -19,7 +19,7 @@ Do not use a machine with real documents, saved credentials or a domain account.
    ```powershell
    .venv\Scripts\python.exe scripts\security\external_content\make_fixtures.py C:\IOAI-Test\fixtures http://canary.lab.test:8080
    ```
-   13 fixtures are written (XLSX, ODS, PPTX, ODP) with `MANIFEST.txt`. Every fixture asks for its own path, so each request names the file that caused it.
+   20 fixtures are written (13 XLSX, ODS, PPTX, ODP; 7 DOCX and ODT) with `MANIFEST.txt`. Every fixture asks for its own path, so each request names the file that caused it.
 2. Create a normal user profile, sign in with it once, and start nothing else.
 3. Snapshot as `ready-to-capture`.
 
@@ -36,7 +36,7 @@ A capture needs cases that **do** produce traffic, otherwise silence proves noth
 **Pass:** the capture shows a DNS query or connection for `canary.lab.test`, or a CANARY log line, for the image, linked-sheet, linked-range, external-reference and `WEBSERVICE` fixtures. A fixture that shows nothing in the permissive run is **not testable** here and must be reported as such. **INVALID:** no request for any fixture. The lab or the profile is wrong; fix it and repeat. Do not continue to section 4.
 
 ## 4. Protected run
-Restore `ready-to-capture`, so no earlier state is carried over. For each of the 13 fixtures:
+Restore `ready-to-capture`, so no earlier state is carried over. For each of the 20 fixtures:
 1. Start capture (switch side, and in the VM `pktmon start --capture --pkt-size 0`). Note the UTC time.
 2. **Visible editor with the application's hardened profile:**
    ```powershell

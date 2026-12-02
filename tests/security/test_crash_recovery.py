@@ -8,6 +8,7 @@ recovery list in the settings file). They prove the application's behaviour, not
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -82,24 +83,52 @@ def test_if_it_cannot_be_preserved_it_is_kept_where_it_is(root: Path) -> None:
 
 
 def test_preserved_sets_are_bounded_oldest_first(root: Path) -> None:
-    """TEST-REC-06: recovery material cannot fill the disk."""
+    """TEST-REC-06: recovery material cannot fill the disk. Age is the time of preservation, not of the launch."""
     for number in range(MAX_PRESERVED_PROFILES + 3):
         profile = make_profile(root, number + 10, {"d.docx": b"x"})
-        os.utime(profile, (1_000_000 + number, 1_000_000 + number))
+        # An old launch time must not make the NEWEST preserved set look old (review M7).
+        os.utime(profile, (1_000_000, 1_000_000))
         remove_unused_profiles(root)
+        time.sleep(0.02)
     kept = sorted(entry.name for entry in recovery_root_for(root).iterdir())
     assert len(kept) == MAX_PRESERVED_PROFILES
     assert NAME.format(10) not in kept and NAME.format(MAX_PRESERVED_PROFILES + 12) in kept
 
 
-def test_the_size_bound_applies(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """TEST-REC-07"""
+def test_the_size_bound_applies_but_the_newest_set_is_never_removed(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """TEST-REC-07 (review M7): one set larger than the whole bound is kept; older ones make way for it."""
     monkeypatch.setattr(editor, "MAX_PRESERVED_BYTES", 3000)
-    for number in range(4):
-        profile = make_profile(root, number + 40, {"big.docx": bytes(1500)})
-        os.utime(profile, (2_000_000 + number, 2_000_000 + number))
+    for number in range(3):
+        make_profile(root, number + 40, {"big.docx": bytes(1500)})
         remove_unused_profiles(root)
+        time.sleep(0.02)
     assert len(list(recovery_root_for(root).iterdir())) == 2
+    make_profile(root, 90, {"huge.docx": bytes(10_000)})
+    remove_unused_profiles(root)
+    kept = [entry.name for entry in recovery_root_for(root).iterdir()]
+    assert kept == [NAME.format(90)], "the newest set, larger than the bound, was kept alone"
+    assert (recovery_root_for(root) / NAME.format(90) / "user" / "backup" / "huge.docx").stat().st_size == 10_000
+
+
+def test_sets_older_than_the_age_limit_are_removed_but_the_newest_stays(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """TEST-REC-10: copies of documents are not kept for ever."""
+    make_profile(root, 91, {"a.docx": b"x"})
+    remove_unused_profiles(root)
+    old = recovery_root_for(root) / NAME.format(91)
+    long_ago = time.time() - (editor.MAX_PRESERVED_DAYS + 5) * 86400
+    os.utime(old, (long_ago, long_ago))
+    make_profile(root, 92, {"b.docx": b"y"})
+    remove_unused_profiles(root)
+    assert [e.name for e in recovery_root_for(root).iterdir()] == [NAME.format(92)]
+    os.utime(recovery_root_for(root) / NAME.format(92), (long_ago, long_ago))
+    make_profile(root, 93, {"c.docx": b"z"})
+    monkeypatch.setattr(editor, "MAX_PRESERVED_DAYS", 30)
+    remove_unused_profiles(root)
+    assert NAME.format(93) in [e.name for e in recovery_root_for(root).iterdir()]
 
 
 def test_a_linked_backup_folder_is_not_followed(root: Path, tmp_path: Path) -> None:

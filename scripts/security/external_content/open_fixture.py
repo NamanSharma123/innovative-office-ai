@@ -36,8 +36,8 @@ def main() -> int:
         print(__doc__)
         return 2
     document = Path(sys.argv[2]).resolve()
-    if not document.is_file() or document.suffix.lower() not in (".xlsx", ".ods", ".pptx", ".odp"):
-        print("expected one synthetic .xlsx, .ods, .pptx or .odp fixture")
+    if not document.is_file() or document.suffix.lower() not in (".xlsx", ".ods", ".pptx", ".odp", ".docx", ".odt"):
+        print("expected one synthetic .xlsx, .ods, .pptx, .odp, .docx or .odt fixture")
         return 2
     engine = detect()
     if engine.state != "available":

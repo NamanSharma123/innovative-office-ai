@@ -30,18 +30,22 @@ Check scope: `Get-NetFirewallRule -DisplayGroup 'Innovative Office AI - engine n
 ## 5. Protected runs (capture each)
 | # | Action | Expected |
 |---|---|---|
-| 1 | `open_fixture.py hardened` on `pptx-media`, `odp-media`, all other 15 fixtures; 60 s each | **No request at CANARY** (HTTP), no connection attempt visible in the capture from any LibreOffice process |
+| 1 | `open_fixture.py hardened` on `pptx-media`, `odp-media`, all other 18 fixtures; 60 s each | **No request at CANARY** (HTTP), no connection attempt visible in the capture from any LibreOffice process |
 | 2 | Same with the **permissive** profile (`open_fixture.py permissive`) on the image/linked-sheet fixtures | **No request**: the firewall, not the settings, is now what stops them. This is the strongest evidence |
 | 3 | Headless engine: `pytest tests\engine\test_external_content.py -k headless` (uses loopback, so the firewall does not apply; run it to confirm results are unchanged and nothing else appears in the capture) | unchanged |
 | 4 | IPv6: CANARY's IPv6 name in fixtures (`make_fixtures.py` with an `http://[fd00::10]:8080` base) | no request, no IPv6 SYN |
 | 5 | HTTPS: base `https://canary.lab.test:8443` | no TLS ClientHello, no SYN |
 | 6 | Child process: run LibreOffice's own `python.exe` from the program folder to connect to CANARY: `"C:\Program Files\LibreOffice\program\python.exe" -c "import socket;socket.create_connection(('canary.lab.test',8080),5)"` | **blocked** (error), because that program is covered |
-| 7 | UDP/DNS: observe DNS queries in the capture during rows 1, 4, 5 | **Record** whether queries for the canary name appear and **which process** sent them (the DNS Client service is expected; this is an open gap) |
+| 7 | UDP/DNS: use a **second canary name that resolves only through the lab DNS server and is NOT in the hosts file** (`dns.canary.lab.test`), because a hosts-file name sends no query and would look like a pass. Build a PPTX/ODP linked-video fixture and a linked-image fixture with that name and open them with `hardened` | **Record** whether queries for that name appear in the capture and **which process** sent them (the DNS Client service is expected; this is an open gap). Also record whether WinHTTP auto-proxy (WPAD) lookups appear |
 | 8 | UNC/SMB: a fixture with a `\\canary.lab.test\share\x.png` link, CANARY listening on 445 | **Record** whether any SMB or NTLM traffic appears (expected gap: the kernel sends SMB) |
 | 9 | WebDAV: `http://canary.lab.test:8080/webdav/` | Record |
 | 10 | Other program unaffected: `curl.exe http://canary.lab.test:8080/ctl` | still works |
 | 11 | Application works: start the app, create Writer, Sheets, Slides documents; the editor opens; `GET /health` with the token works | all work (UNO uses a pipe; localhost is not filtered) |
 | 12 | Loopback: `curl.exe` to a local listener on 127.0.0.1 from `python.exe` of LibreOffice | **Record** (loopback is not filtered by Windows Firewall; expected to succeed) |
+
+Also observe, and record: clicking an http hyperlink in a document starts the default browser (outside the program rules; the user's own action).
+
+**Product status check on a Group-Policy-managed machine (optional, domain-joined VM):** set the policy "Apply local firewall rules" to No for the Public profile, and confirm the application reports `ineffective` while `Get-NetFirewallRule` still lists the local rules.
 
 ## 6. Fail-safe checks
 | # | Action | Expected |

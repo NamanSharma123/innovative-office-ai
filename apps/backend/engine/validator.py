@@ -5,22 +5,34 @@ a parser flaw, and references built by formulas at run time cannot be found by s
 controls are separate requirements. A rejection is an explanation to the user, never a silent change: documents are
 never repaired or stripped, and the original file is only read.
 
+Design (after internal review 3, findings H1 to H5):
+- Default deny. Every package part must have a known content type; XML parts are parsed with a real parser (never
+  searched with patterns), attributes are resolved by namespace URI, not by prefix, and every part that has an XML
+  content type is parsed whatever its file name is.
+- OOXML is walked through its relationships and content types: the main part must be the one `_rels/.rels` names and
+  must have the content type that matches the extension. ODF is walked through its manifest.
+- The format is forced: a package that carries markers of the other family is refused.
+- The ZIP layout must be unambiguous (one local header per entry, contiguous, no comment, names agree), so that other
+  readers see the same entries.
+- Run it through `validate_isolated`, which uses a separate process with memory and time limits.
+
 Standard library only. Formats: DOCX, XLSX, PPTX, ODT, ODS, ODP. Everything else is refused with a reason.
 """
 
 import hashlib
 import io
+import posixpath
 import re
 import secrets
 import shutil
+import struct
 import zipfile
 from dataclasses import dataclass, field
 from html import unescape as html_unescape
 from pathlib import Path
-from typing import BinaryIO
+from typing import Any, BinaryIO
+from urllib.parse import unquote
 from xml.etree import ElementTree as ET
-
-from core.private_dirs import ensure_private_directory
 
 
 @dataclass(frozen=True)
@@ -32,8 +44,8 @@ class Limits:
     total_uncompressed_bytes: int = 500 * 1024 * 1024
     entry_bytes: int = 200 * 1024 * 1024
     compression_ratio: int = 200
-    # Parts the validator reads in full. Larger XML parts are refused as not inspectable.
-    inspected_part_bytes: int = 64 * 1024 * 1024
+    # Parts read into memory for parsing. A larger XML part is refused as not inspectable.
+    inspected_part_bytes: int = 32 * 1024 * 1024
     xml_depth: int = 256
     name_length: int = 260
 
@@ -46,6 +58,14 @@ EXTENSION_KIND = {
     ".ods": ("odf", "application/vnd.oasis.opendocument.spreadsheet"),
     ".odp": ("odf", "application/vnd.oasis.opendocument.presentation"),
 }
+_MAIN_CONTENT_TYPE = {
+    ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml",
+    ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml",
+    ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml",
+}
+VALIDATION_SECONDS = 60
+VALIDATION_MEMORY_BYTES = 1024 * 1024 * 1024
+
 _EXPLANATIONS = {
     "unsupported_extension": "This file type is not supported for opening yet.",
     "legacy_format": "Older binary Office formats cannot be checked for safety and are not supported yet.",
@@ -63,6 +83,8 @@ _EXPLANATIONS = {
     "xml_encoding": "The document uses an XML encoding that cannot be checked for safety.",
     "xml_too_deep": "The document has an unsafe XML structure.",
     "part_too_large": "A part of the document is too large to check for safety.",
+    "too_slow": "The document took too long to check for safety.",
+    "unsupported_part": "The document contains parts of a type that cannot be checked for safety.",
     "macro": "The document contains macros or scripts. Macros are not allowed.",
     "embedded_object": "The document contains embedded objects or controls that cannot be checked for safety.",
     "external_reference": "The document links to content outside the file (a web address, network share, "
@@ -99,6 +121,20 @@ class Result:
                 seen.append(text)
         return seen
 
+    def to_json(self) -> dict[str, Any]:
+        return {
+            "kind": self.kind, "sha256": self.sha256, "stats": self.stats,
+            "findings": [[f.code, f.part, f.detail] for f in self.findings],
+        }
+
+    @classmethod
+    def from_json(cls, data: dict[str, Any]) -> Result:
+        return cls(
+            kind=str(data.get("kind", "")), sha256=str(data.get("sha256", "")),
+            findings=[Finding(str(a), str(b), str(c)) for a, b, c in data.get("findings", [])],
+            stats={str(k): int(v) for k, v in dict(data.get("stats", {})).items()},
+        )
+
 
 class DocumentRejected(Exception):
     def __init__(self, result: Result) -> None:
@@ -106,31 +142,73 @@ class DocumentRejected(Exception):
         self.result = result
 
 
-# --- helpers ---------------------------------------------------------------------------------------------------------
+# --- constants for the scans ------------------------------------------------------------------------------------------
 
 _DOCTYPE = re.compile(rb"<!\s*(DOCTYPE|ENTITY)", re.IGNORECASE)
+_XML_DECLARATION = re.compile(rb"\s{0,16}<\?xml[^>]{0,300}?encoding\s*=\s*[\"']([^\"']{1,40})")
 _SAFE_HYPERLINK = re.compile(r"^(https?://|mailto:)", re.IGNORECASE)
 _HAS_SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 _FORMULA_EXTERNAL = re.compile(
     r"(WEBSERVICE|\bRTD\s*\(|\bDDE\s*\(|\bDDEAUTO|FILTERXML\s*\(|://|\\\\|'file:|\bfile:)", re.IGNORECASE
 )
 _FIELD_EXTERNAL = re.compile(r"\b(INCLUDEPICTURE|INCLUDETEXT|LINK|DDEAUTO|DDE|IMPORT|AUTOTEXT)\b", re.IGNORECASE)
-_RELS_EXTERNAL_OWNER = re.compile(r"r:(link|embed|pict)=\"([^\"]+)\"")
+_SCRIPT_URL = re.compile(r"^\s*(vnd\.sun\.star\.script:|macro:|javascript:|vbscript:)", re.IGNORECASE)
+
+_R_NAMESPACES = (
+    "http://schemas.openxmlformats.org/officeDocument/2006/relationships",
+    "http://purl.oclc.org/ooxml/officeDocument/relationships",
+)
+_URL_ATTRIBUTES = frozenset({"href", "src", "action", "url", "image-data", "data"})
+_ALLOWED_ACTION_SCHEMES = ("ppaction://",)
+_HYPERLINK_ELEMENTS = frozenset({"hyperlink", "hlinkClick", "hlinkHover", "hlinkMouseOver"})
+_OOXML_ELEMENTS = {
+    "altChunk": "external_reference", "attachedTemplate": "external_reference", "subDoc": "external_reference",
+    "externalReference": "external_data", "externalData": "external_data", "ddeLink": "external_data",
+    "oleLink": "external_data", "webPr": "external_data", "dbPr": "external_data", "queryTable": "external_data",
+    "oleObj": "embedded_object", "OLEObject": "embedded_object", "control": "embedded_object",
+}
+_FORMULA_ELEMENTS = frozenset({
+    "f", "formula", "formula1", "formula2", "definedName", "calculatedColumnFormula", "totalsRowFormula",
+})
+_CONTENT_TYPE_DENY = (
+    ("vbaproject", "macro"), ("macroenabled", "macro"), ("macrosheet", "macro"), ("oleobject", "embedded_object"),
+    ("activex", "embedded_object"), ("openxmlformats-officedocument.package", "embedded_object"),
+    ("externallink", "external_data"), ("connections", "external_data"), ("querytable", "external_data"),
+    ("webextension", "external_data"),
+)
+# Matched on the LAST path segment of the relationship type (".../relationships/package" is an embedded package,
+# while ".../package/2006/relationships/metadata/core-properties" is ordinary metadata).
+_RELATIONSHIP_DENY = (
+    ("vbaproject", "macro"), ("oleobject", "embedded_object"), ("package", "embedded_object"),
+    ("control", "embedded_object"), ("activex", "embedded_object"), ("externallink", "external_data"),
+    ("connections", "external_data"), ("querytable", "external_data"), ("attachedtemplate", "external_reference"),
+    ("subdocument", "external_reference"), ("afchunk", "external_reference"), ("frame", "external_reference"),
+    ("webextension", "external_data"),
+)
+_OOXML_NAME_DENY = re.compile(
+    r"(^|/)(embeddings|activex|ole)/|oleobject\d*\.bin$|vbaproject|vbadata\.xml$|macrosheets/"
+)
+_NON_XML_ALLOWED_SUFFIXES = ("printersettings", "obfuscatedfont", "fontdata")
 _ODF_FORBIDDEN_ELEMENTS = {
     "scripts": "macro", "script": "macro", "event-listener": "macro", "event-listeners": "macro",
     "dde-source": "external_data", "dde-links": "external_data", "table-source": "external_data",
-    "cell-range-source": "external_data", "section-source": "external_data",
-    "plugin": "external_reference", "connection-data": "external_data", "data-source": "external_data",
+    "cell-range-source": "external_data", "section-source": "external_data", "plugin": "external_reference",
+    "connection-data": "external_data", "data-source": "external_data", "object": "embedded_object",
+    "object-ole": "embedded_object", "encryption-data": "encrypted", "applet": "external_reference",
+    "floating-frame": "external_reference",
 }
-_OOXML_FORBIDDEN_PARTS = (
-    (re.compile(r"(^|/)vbaproject(signature)?\.bin$|(^|/)vbadata\.xml$|(^|/)macrosheets/"), "macro"),
-    (re.compile(r"(^|/)(embeddings|activex|ole)/|oleobject\d*\.bin$|\.ocx$"), "embedded_object"),
-    (re.compile(r"(^|/)externallinks/|(^|/)connections\.xml$|(^|/)querytables/|(^|/)webextensions/"), "external_data"),
-)
+_ODF_FORMULA_ATTRIBUTES = frozenset({"formula", "condition", "expression"})
+_ODF_ALLOWED_PREFIXES = ("pictures/", "thumbnails/", "fonts/", "media/")
 
+
+# --- helpers ---------------------------------------------------------------------------------------------------------
 
 def _local(tag: str) -> str:
     return tag.rsplit("}", 1)[-1]
+
+
+def _namespace(tag: str) -> str:
+    return tag[1:].split("}", 1)[0] if tag.startswith("{") else ""
 
 
 def _safe_name(name: str, limits: Limits) -> bool:
@@ -141,17 +219,33 @@ def _safe_name(name: str, limits: Limits) -> bool:
     return not any(part in ("..", ".") for part in name.split("/"))
 
 
+def _decoded_escapes_package(href: str) -> bool:
+    """A percent-encoded name must not turn into a path outside the package when decoded (review L3)."""
+    decoded = unquote(href)
+    return decoded != href and (
+        ".." in decoded.split("/") or "\\" in decoded or bool(_HAS_SCHEME.match(decoded)) or decoded.startswith("/")
+    )
+
+
 def _internal_href(href: str, names: set[str]) -> bool:
     """True only for a reference that stays inside the package and exists there."""
     if not href or href.startswith("#"):
         return True
-    if _HAS_SCHEME.match(href) or href.startswith(("/", "\\", "//")) or "\\" in href:
+    if _HAS_SCHEME.match(href) or href.startswith(("/", "\\", "//")) or "\\" in href or _decoded_escapes_package(href):
         return False
     target = href[2:] if href.startswith("./") else href
     if ".." in target.split("/"):
         return False
     folder = target.rstrip("/") + "/"
     return target in names or any(name.startswith(folder) for name in names)
+
+
+def _external_url(value: str) -> bool:
+    """A value that names something outside the package: a scheme, a UNC or absolute path, a drive."""
+    text = value.strip()
+    if text.startswith("#") or text.lower().startswith(_ALLOWED_ACTION_SCHEMES):
+        return False
+    return bool(_HAS_SCHEME.match(text)) or text.startswith(("\\\\", "//", "/", "\\"))
 
 
 def _read_part(archive: zipfile.ZipFile, name: str, limit: int) -> bytes | None:
@@ -165,6 +259,10 @@ def _xml_guard(data: bytes, part: str, findings: list[Finding]) -> bool:
     """False (with a finding) if the part must not be parsed."""
     if data.startswith((b"\xff\xfe", b"\xfe\xff")) or b"\x00" in data[:64]:
         findings.append(Finding("xml_encoding", part))
+        return False
+    declared = _XML_DECLARATION.match(data[:400])
+    if declared and declared.group(1).lower() not in (b"utf-8", b"utf8", b"us-ascii", b"ascii"):
+        findings.append(Finding("xml_encoding", part, "declared"))
         return False
     if _DOCTYPE.search(data):
         findings.append(Finding("xml_entities", part))
@@ -189,6 +287,29 @@ def _walk(data: bytes, part: str, limits: Limits, findings: list[Finding]):  # t
         findings.append(Finding("malformed", part))
 
 
+def _formula_findings(formula: str, part: str, findings: list[Finding]) -> None:
+    """HYPERLINK() only makes a link the user can click; everything else external is refused."""
+    for match in re.finditer(r'HYPERLINK\(\s*"([^"]*)"', formula, re.IGNORECASE):
+        if not _SAFE_HYPERLINK.match(match.group(1)) and not match.group(1).startswith("#"):
+            findings.append(Finding("unsafe_hyperlink", part, "formula"))
+    remainder = re.sub(r'HYPERLINK\(\s*"[^"]*"', "HYPERLINK(", formula, flags=re.IGNORECASE)
+    if _FORMULA_EXTERNAL.search(remainder):
+        findings.append(Finding("external_data", part, "formula"))
+
+
+def _attribute_findings(attributes: dict[str, str], part: str, findings: list[Finding],
+                        allow_hyperlink: bool) -> None:
+    """Checks every attribute by its namespace-resolved local name (never by prefix)."""
+    for attribute, value in attributes.items():
+        key = _local(attribute)
+        if _SCRIPT_URL.match(value):
+            findings.append(Finding("macro", part, "script url"))
+        elif key in _URL_ATTRIBUTES and _external_url(value):
+            if allow_hyperlink and key == "href" and _SAFE_HYPERLINK.match(value.strip()):
+                continue
+            findings.append(Finding("unsafe_hyperlink" if allow_hyperlink else "external_reference", part, key))
+
+
 # --- archive level ---------------------------------------------------------------------------------------------------
 
 def _check_archive(archive: zipfile.ZipFile, limits: Limits, findings: list[Finding]) -> list[zipfile.ZipInfo]:
@@ -204,6 +325,8 @@ def _check_archive(archive: zipfile.ZipFile, limits: Limits, findings: list[Find
         if not _safe_name(info.orig_filename, limits):
             findings.append(Finding("unsafe_name", detail="path"))
             continue
+        if not info.flag_bits & 0x800 and not info.orig_filename.isascii():
+            findings.append(Finding("unsafe_name", detail="encoding"))
         folded = name.casefold()
         if folded in seen:
             findings.append(Finding("duplicate_name"))
@@ -219,6 +342,42 @@ def _check_archive(archive: zipfile.ZipFile, limits: Limits, findings: list[Find
     if total > limits.total_uncompressed_bytes:
         findings.append(Finding("expansion_limit", detail="total"))
     return infos
+
+
+def _check_layout(handle: BinaryIO, archive: zipfile.ZipFile, infos: list[zipfile.ZipInfo],
+                  findings: list[Finding]) -> None:
+    """One local header per central entry, contiguous, same names and methods, no comment (review M3).
+
+    Gaps, extra local headers, leading data or a comment are where two readers can disagree about the entries.
+    """
+    if archive.comment:
+        findings.append(Finding("malformed", detail="archive comment"))
+        return
+    ordered = sorted(infos, key=lambda info: info.header_offset)
+    expected = 0
+    for info in ordered:
+        if info.header_offset != expected:
+            findings.append(Finding("malformed", detail="gap or overlap"))
+            return
+        handle.seek(info.header_offset)
+        header = handle.read(30)
+        if len(header) < 30 or header[:4] != b"PK\x03\x04":
+            findings.append(Finding("malformed", detail="local header"))
+            return
+        flags, method = struct.unpack("<HH", header[6:10])
+        name_length, extra_length = struct.unpack("<HH", header[26:30])
+        raw_name = handle.read(name_length)
+        coding = "utf-8" if flags & 0x800 else "cp437"
+        if raw_name.decode(coding, "replace") != info.orig_filename or method != info.compress_type:
+            findings.append(Finding("malformed", detail="local header differs"))
+            return
+        end = info.header_offset + 30 + name_length + extra_length + info.compress_size
+        if flags & 0x8:
+            handle.seek(end)
+            end += 16 if handle.read(4) == b"PK\x07\x08" else 12
+        expected = end
+    if expected != archive.start_dir:
+        findings.append(Finding("malformed", detail="data outside entries"))
 
 
 def _verify_streamed_sizes(archive: zipfile.ZipFile, infos: list[zipfile.ZipInfo], limits: Limits,
@@ -238,104 +397,212 @@ def _verify_streamed_sizes(archive: zipfile.ZipFile, infos: list[zipfile.ZipInfo
                     return
 
 
-# --- format checks ---------------------------------------------------------------------------------------------------
+# --- OOXML -----------------------------------------------------------------------------------------------------------
 
-def _check_ooxml(archive: zipfile.ZipFile, names: set[str], extension: str, limits: Limits,
-                 findings: list[Finding], stats: dict[str, int]) -> None:
-    main = EXTENSION_KIND[extension][1]
-    if "[Content_Types].xml" not in names or main not in names:
-        findings.append(Finding("type_mismatch"))
-        return
-    for name in sorted(names):
-        lowered = name.casefold()
-        for pattern, code in _OOXML_FORBIDDEN_PARTS:
-            if pattern.search(lowered):
-                findings.append(Finding(code, name))
-        if lowered.endswith((".zip", ".docx", ".xlsx", ".pptx", ".odt", ".ods", ".odp")):
-            findings.append(Finding("embedded_object", name, "nested package"))
-    types = _read_part(archive, "[Content_Types].xml", limits.inspected_part_bytes) or b""
-    if _xml_guard(types, "[Content_Types].xml", findings) and b"macroEnabled" in types:
-        findings.append(Finding("macro", "[Content_Types].xml", "macro-enabled type"))
-    external_ids: dict[str, set[str]] = {}
-    rels = [n for n in sorted(names) if n.casefold().endswith(".rels")]
-    for name in rels:
+@dataclass(frozen=True)
+class _Relationship:
+    kind: str
+    target: str
+    external: bool
+
+
+def _content_types(
+    archive: zipfile.ZipFile, limits: Limits, findings: list[Finding]
+) -> tuple[dict[str, str], dict[str, str]]:
+    data = _read_part(archive, "[Content_Types].xml", limits.inspected_part_bytes)
+    defaults: dict[str, str] = {}
+    overrides: dict[str, str] = {}
+    if data is None or not _xml_guard(data, "[Content_Types].xml", findings):
+        findings.append(Finding("part_too_large" if data is None else "malformed", "[Content_Types].xml"))
+        return defaults, overrides
+    for event, element in _walk(data, "[Content_Types].xml", limits, findings):
+        if event != "end":
+            continue
+        if _local(element.tag) == "Default":
+            defaults[element.get("Extension", "").lower()] = element.get("ContentType", "")
+        elif _local(element.tag) == "Override":
+            overrides[element.get("PartName", "").lstrip("/").lower()] = element.get("ContentType", "")
+    return defaults, overrides
+
+
+def _resolve(owner: str, target: str) -> str | None:
+    """Package-relative path of an internal target, or None if it leaves the package."""
+    if _HAS_SCHEME.match(target) or target.startswith(("\\\\", "//")) or "\\" in target:
+        return None
+    if _decoded_escapes_package(target):
+        return None
+    joined = target.lstrip("/") if target.startswith("/") else posixpath.join(posixpath.dirname(owner), target)
+    normal = posixpath.normpath(joined)
+    return None if normal.startswith("..") else normal
+
+
+def _read_relationships(archive: zipfile.ZipFile, names: set[str], limits: Limits, findings: list[Finding],
+                        stats: dict[str, int]) -> dict[str, dict[str, _Relationship]]:
+    result: dict[str, dict[str, _Relationship]] = {}
+    for name in sorted(n for n in names if n.lower().endswith(".rels")):
         data = _read_part(archive, name, limits.inspected_part_bytes)
         if data is None:
             findings.append(Finding("part_too_large", name))
             continue
         if not _xml_guard(data, name, findings):
             continue
-        owner = re.sub(r"(^|/)_rels/([^/]+)\.rels$", lambda m: m.group(1) + m.group(2), name)
+        owner = re.sub(r"(^|/)_rels/([^/]*)\.rels$", lambda m: m.group(1) + m.group(2), name)
+        table: dict[str, _Relationship] = {}
         for event, element in _walk(data, name, limits, findings):
             if event != "end" or _local(element.tag) != "Relationship":
                 continue
             stats["relationships"] = stats.get("relationships", 0) + 1
-            if element.get("TargetMode", "").casefold() != "external":
-                continue
-            target, kind = element.get("Target", ""), element.get("Type", "")
-            if kind.endswith("/hyperlink"):
-                if not _SAFE_HYPERLINK.match(target):
-                    findings.append(Finding("unsafe_hyperlink", name))
-                external_ids.setdefault(owner, set()).add(element.get("Id", ""))
+            kind, target = element.get("Type", ""), element.get("Target", "")
+            external = element.get("TargetMode", "").casefold() == "external"
+            lowered = kind.lower()
+            last = lowered.rsplit("/", 1)[-1]
+            for needle, code in _RELATIONSHIP_DENY:
+                if last.startswith(needle):
+                    findings.append(Finding(code, name, kind.rsplit("/", 1)[-1][:40]))
+            if external:
+                if lowered.endswith("/hyperlink"):
+                    if not _SAFE_HYPERLINK.match(target) and not target.startswith("#"):
+                        findings.append(Finding("unsafe_hyperlink", name))
+                else:
+                    findings.append(Finding("external_reference", name, kind.rsplit("/", 1)[-1][:40]))
+            elif _resolve(owner, target) is None:
+                findings.append(Finding("external_reference", name, "target leaves the package"))
+            table[element.get("Id", "")] = _Relationship(kind, target, external)
+        result[owner.lower()] = table
+    return result
+
+
+def _scan_ooxml_xml(name: str, data: bytes, relationships: dict[str, _Relationship], limits: Limits,
+                    findings: list[Finding]) -> None:
+    fields: list[list[str]] = []
+    loose: list[str] = []  # instruction text outside any field markers, joined at the end
+    for event, element in _walk(data, name, limits, findings):
+        if event != "end":
+            continue
+        local = _local(element.tag)
+        code = _OOXML_ELEMENTS.get(local)
+        if code:
+            findings.append(Finding(code, name, local))
+        attributes: dict[str, str] = {}
+        for attribute, value in element.attrib.items():
+            if _namespace(attribute) in _R_NAMESPACES:
+                rel = relationships.get(value)
+                if rel is not None and rel.external and not (
+                    local in _HYPERLINK_ELEMENTS and rel.kind.lower().endswith("/hyperlink")
+                ):
+                    findings.append(Finding("external_reference", name, "relationship used as " + local[:30]))
             else:
-                findings.append(Finding("external_reference", name, kind.rsplit("/", 1)[-1][:40]))
+                attributes[attribute] = value
+            if _local(attribute) == "instr" and _FIELD_EXTERNAL.search(value):
+                findings.append(Finding("external_reference", name, "field"))
+        _attribute_findings(attributes, name, findings, allow_hyperlink=local in _HYPERLINK_ELEMENTS)
+        if local == "fldChar":
+            kind = next((v for a, v in element.attrib.items() if _local(a) == "fldCharType"), "")
+            if kind == "begin":
+                fields.append([])
+            elif kind == "end" and fields and _FIELD_EXTERNAL.search("".join(fields.pop())):
+                findings.append(Finding("external_reference", name, "field"))
+        elif local in ("instrText", "delInstrText"):
+            text = element.text or ""
+            (fields[-1] if fields else loose).append(text)
+        elif local in _FORMULA_ELEMENTS and element.text:
+            _formula_findings(html_unescape(element.text), name, findings)
+        element.clear()
+    for unfinished in [*fields, loose]:
+        if _FIELD_EXTERNAL.search("".join(unfinished)):
+            findings.append(Finding("external_reference", name, "field"))
+
+
+def _check_ooxml(archive: zipfile.ZipFile, names: set[str], extension: str, limits: Limits,
+                 findings: list[Finding], stats: dict[str, int]) -> None:
+    lowered_names = {name.lower(): name for name in names}
+    if names & {"mimetype", "content.xml"} or any(n.lower().startswith("meta-inf/") for n in names):
+        findings.append(Finding("type_mismatch", detail="mixed package"))
+        return
+    if "[Content_Types].xml" not in names or "_rels/.rels" not in names:
+        findings.append(Finding("type_mismatch"))
+        return
+    defaults, overrides = _content_types(archive, limits, findings)
+
+    def content_type(part: str) -> str | None:
+        extension_type = defaults.get(part.rsplit(".", 1)[-1].lower() if "." in part else "")
+        return overrides.get(part.lower()) or extension_type
+
+    relationships = _read_relationships(archive, names, limits, findings, stats)
+    main = EXTENSION_KIND[extension][1]
+    root = relationships.get("", {})
+    named = [rel for rel in root.values() if rel.kind.lower().endswith("/officedocument") and not rel.external]
+    if len(named) != 1 or (_resolve("", named[0].target) or "").lower() != main:
+        findings.append(Finding("type_mismatch", detail="main part"))
+        return
+    main_type = (content_type(main) or "").lower()
+    if "macroenabled" in main_type:
+        findings.append(Finding("macro", main, "macro-enabled document type"))
+        return
+    if main_type != _MAIN_CONTENT_TYPE[extension] or main not in lowered_names:
+        findings.append(Finding("type_mismatch", detail="main content type"))
+        return
     for name in sorted(names):
-        lowered = name.casefold()
-        if lowered.endswith((".xml", ".vml")) and lowered != "[content_types].xml":
+        if name == "[Content_Types].xml" or name.endswith("/"):
+            continue
+        lowered = name.lower()
+        if _OOXML_NAME_DENY.search(lowered):
+            code = "macro" if "vba" in lowered or "macro" in lowered else "embedded_object"
+            findings.append(Finding(code, name, "name"))
+        kind = (content_type(name) or "").lower()
+        if not kind:
+            findings.append(Finding("unsupported_part", name, "no content type"))
+            continue
+        for needle, code in _CONTENT_TYPE_DENY:
+            if needle in kind:
+                findings.append(Finding(code, name, "content type"))
+        is_xml = kind.endswith(("+xml", "/xml")) or lowered.endswith((".rels", ".svg"))
+        if is_xml:
             data = _read_part(archive, name, limits.inspected_part_bytes)
             if data is None:
                 findings.append(Finding("part_too_large", name))
-                continue
-            if _xml_guard(data, name, findings):
-                _scan_ooxml_part(name, data, external_ids.get(name, set()), findings)
+            elif _xml_guard(data, name, findings):
+                _scan_ooxml_xml(name, data, relationships.get(lowered, {}), limits, findings)
+        elif not (kind.startswith(("image/", "font/")) or kind.endswith(_NON_XML_ALLOWED_SUFFIXES)):
+            findings.append(Finding("unsupported_part", name, "content type"))
 
 
-def _formula_findings(formula: str, part: str, findings: list[Finding]) -> None:
-    """HYPERLINK() only makes a link the user can click; everything else external is refused."""
-    for match in re.finditer(r'HYPERLINK\(\s*"([^"]*)"', formula, re.IGNORECASE):
-        if not _SAFE_HYPERLINK.match(match.group(1)) and not match.group(1).startswith("#"):
-            findings.append(Finding("unsafe_hyperlink", part, "formula"))
-    remainder = re.sub(r'HYPERLINK\(\s*"[^"]*"', "HYPERLINK(", formula, flags=re.IGNORECASE)
-    if _FORMULA_EXTERNAL.search(remainder):
-        findings.append(Finding("external_data", part, "formula"))
+# --- ODF -------------------------------------------------------------------------------------------------------------
 
-
-_OOXML_ELEMENTS = {
-    "altChunk": "external_reference", "attachedTemplate": "external_reference", "subDoc": "external_reference",
-    "externalReference": "external_data", "oleObj": "embedded_object", "control": "embedded_object",
-    "OLEObject": "embedded_object",
-}
-
-
-def _scan_ooxml_part(name: str, data: bytes, hyperlink_ids: set[str], findings: list[Finding]) -> None:
-    text = data.decode("utf-8", "replace")
-    lowered = name.casefold()
-    elements = "|".join(_OOXML_ELEMENTS)
-    for match in re.finditer(rf"<(?:\w+:)?({elements})\b", text):
-        findings.append(Finding(_OOXML_ELEMENTS[match.group(1)], name, match.group(1)))
-    # Word often splits a field instruction over several runs, so the runs are joined before looking.
-    instructions = [m.group(1) for m in re.finditer(r'(?:w:)?instr="([^"]*)"', text)]
-    joined = "".join(m.group(1) for m in re.finditer(r"<(?:\w+:)?instrText[^>]*>([^<]*)<", text))
-    for instruction in [*instructions, joined]:
-        if _FIELD_EXTERNAL.search(instruction):
-            findings.append(Finding("external_reference", name, "field"))
-    # VML links are attributes, not relationships.
-    if lowered.endswith(".vml") or "urn:schemas-microsoft-com:vml" in text:
-        for match in re.finditer(r"\b(?:o:href|href|src)=\"([^\"]*)\"", text):
-            if _HAS_SCHEME.match(match.group(1)) or match.group(1).startswith(("\\\\", "//")):
-                findings.append(Finding("external_reference", name, "vml"))
-    # A relationship that is a hyperlink must not be used as an image or object link.
-    for match in _RELS_EXTERNAL_OWNER.finditer(text):
-        if match.group(2) in hyperlink_ids:
-            findings.append(Finding("external_reference", name, "hyperlink used as content"))
-    if lowered.startswith("xl/worksheets/") or lowered == "xl/workbook.xml":
-        for match in re.finditer(r"<(?:\w+:)?f\b[^>]*>([^<]*)<", text):
-            _formula_findings(html_unescape(match.group(1)), name, findings)
+def _scan_odf_xml(name: str, data: bytes, names: set[str], limits: Limits, findings: list[Finding],
+                  stats: dict[str, int]) -> None:
+    for event, element in _walk(data, name, limits, findings):
+        if event != "end":
+            continue
+        local = _local(element.tag)
+        code = _ODF_FORBIDDEN_ELEMENTS.get(local)
+        # LibreOffice writes an empty scripts element into every document; only one with content is a script.
+        if local == "scripts" and len(element) == 0:
+            code = ""
+        if code:
+            findings.append(Finding(code, name, local))
+        stats["elements"] = stats.get("elements", 0) + 1
+        for attribute, value in element.attrib.items():
+            key = _local(attribute)
+            if _SCRIPT_URL.match(value):
+                findings.append(Finding("macro", name, "script url"))
+            elif key in _ODF_FORMULA_ATTRIBUTES:
+                _formula_findings(value, name, findings)
+            elif key in _URL_ATTRIBUTES:
+                if local == "a" and _SAFE_HYPERLINK.match(value.strip()):
+                    continue
+                if _internal_href(value, names):
+                    continue
+                findings.append(Finding("unsafe_hyperlink" if local == "a" else "external_reference", name, local))
+        element.clear()
 
 
 def _check_odf(archive: zipfile.ZipFile, infos: list[zipfile.ZipInfo], names: set[str], extension: str,
                limits: Limits, findings: list[Finding], stats: dict[str, int]) -> None:
     expected = EXTENSION_KIND[extension][1]
+    if "[Content_Types].xml" in names or "_rels/.rels" in names:
+        findings.append(Finding("type_mismatch", detail="mixed package"))
+        return
     first = infos[0] if infos else None
     if first is None or first.filename != "mimetype" or first.compress_type != zipfile.ZIP_STORED:
         findings.append(Finding("malformed", "mimetype", "not first or not stored"))
@@ -344,57 +611,34 @@ def _check_odf(archive: zipfile.ZipFile, infos: list[zipfile.ZipInfo], names: se
     if declared != expected:
         findings.append(Finding("type_mismatch", "mimetype"))
         return
+    if "content.xml" not in names or "META-INF/manifest.xml" not in names:
+        findings.append(Finding("malformed", detail="missing content or manifest"))
+        return
     for name in sorted(names):
-        lowered = name.casefold()
+        lowered = name.lower()
         if lowered.startswith(("basic/", "scripts/", "dialogs/")):
             findings.append(Finding("macro", name))
-        if lowered.endswith((".zip", ".docx", ".xlsx", ".pptx")):
+        elif lowered == "encrypted-package":
+            findings.append(Finding("encrypted", name))
+        elif re.fullmatch(r"(?:.+/)?[^/]+/(content|styles)\.xml", name) or re.match(r"object \d+(/|$)", lowered):
+            findings.append(Finding("embedded_object", name, "sub-document or object"))
+        elif lowered.endswith((".zip", ".docx", ".xlsx", ".pptx")):
             findings.append(Finding("embedded_object", name, "nested package"))
-    for name in ("content.xml", "styles.xml", "settings.xml", "meta.xml", "META-INF/manifest.xml"):
-        if name not in names:
-            continue
-        data = _read_part(archive, name, limits.inspected_part_bytes)
-        if data is None:
-            findings.append(Finding("part_too_large", name))
-            continue
-        if not _xml_guard(data, name, findings):
-            continue
-        for event, element in _walk(data, name, limits, findings):
-            if event != "end":
-                continue
-            _scan_odf_element(name, element, names, findings, stats)
-            element.clear()
-    # Sub-documents (embedded objects) have their own content parts.
     for name in sorted(names):
-        if re.fullmatch(r"[^/]+/(content|styles)\.xml", name):
-            findings.append(Finding("embedded_object", name, "sub-document"))
+        lowered = name.lower()
+        if name == "mimetype" or name.endswith("/"):
+            continue
+        if lowered.endswith((".xml", ".rdf", ".svg")):
+            data = _read_part(archive, name, limits.inspected_part_bytes)
+            if data is None:
+                findings.append(Finding("part_too_large", name))
+            elif _xml_guard(data, name, findings):
+                _scan_odf_xml(name, data, names, limits, findings, stats)
+        elif not lowered.startswith(_ODF_ALLOWED_PREFIXES):
+            findings.append(Finding("unsupported_part", name))
 
 
-def _scan_odf_element(part: str, element: ET.Element, names: set[str], findings: list[Finding],
-                      stats: dict[str, int]) -> None:
-    local = _local(element.tag)
-    code = _ODF_FORBIDDEN_ELEMENTS.get(local)
-    # LibreOffice writes an empty scripts element into every document; only one with content is a script.
-    if local == "scripts" and len(element) == 0:
-        code = ""
-    if code:
-        findings.append(Finding(code, part, local))
-    stats["elements"] = stats.get("elements", 0) + 1
-    for attribute, value in element.attrib.items():
-        key = _local(attribute)
-        if key == "href" and attribute.endswith("}href"):
-            if local == "a":
-                if not _SAFE_HYPERLINK.match(value) and not _internal_href(value, names):
-                    findings.append(Finding("unsafe_hyperlink", part))
-            elif not _internal_href(value, names):
-                findings.append(Finding("external_reference", part, local))
-        elif key == "formula":
-            _formula_findings(value, part, findings)
-        elif key in ("script", "language") and local == "event-listener":
-            findings.append(Finding("macro", part))
-
-
-# --- entry point -----------------------------------------------------------------------------------------------------
+# --- entry points ----------------------------------------------------------------------------------------------------
 
 def validate_stream(handle: BinaryIO, extension: str, limits: Limits = DEFAULT_LIMITS) -> Result:
     result = Result()
@@ -418,7 +662,10 @@ def validate_stream(handle: BinaryIO, extension: str, limits: Limits = DEFAULT_L
     try:
         with zipfile.ZipFile(handle) as archive:
             infos = _check_archive(archive, limits, findings)
-            if findings and any(f.code in ("too_many_entries", "unsafe_name", "duplicate_name") for f in findings):
+            if any(f.code in ("too_many_entries", "unsafe_name", "duplicate_name") for f in findings):
+                return result
+            _check_layout(handle, archive, infos, findings)
+            if findings:
                 return result
             if not any(f.code in ("expansion_limit", "compression_ratio") for f in findings):
                 _verify_streamed_sizes(archive, infos, limits, findings)
@@ -430,7 +677,9 @@ def validate_stream(handle: BinaryIO, extension: str, limits: Limits = DEFAULT_L
                 _check_ooxml(archive, names, extension, limits, findings, result.stats)
             else:
                 _check_odf(archive, infos, names, extension, limits, findings, result.stats)
-    except (zipfile.BadZipFile, zipfile.LargeZipFile, OSError, EOFError, NotImplementedError, RuntimeError):
+    except MemoryError:
+        findings.append(Finding("part_too_large", detail="memory"))
+    except Exception:  # noqa: BLE001 - zlib.error, struct.error, UnicodeDecodeError, ValueError: all mean "damaged"
         findings.append(Finding("malformed"))
     return result
 
@@ -440,7 +689,7 @@ def _unique(findings: list[Finding]) -> list[Finding]:
 
 
 def validate_file(path: Path, limits: Limits = DEFAULT_LIMITS) -> Result:
-    """Reads `path` once. The file is never written."""
+    """Reads `path` once, in this process. The file is never written."""
     try:
         size = path.stat().st_size
     except OSError:
@@ -458,6 +707,36 @@ def validate_file(path: Path, limits: Limits = DEFAULT_LIMITS) -> Result:
     return result
 
 
+def validate_isolated(path: Path, workdir: Path, limits: Limits = DEFAULT_LIMITS,
+                      seconds: float = VALIDATION_SECONDS) -> Result:
+    """Validates in a separate, limited process (job object: memory and process count, a hard time limit).
+
+    A document that exhausts time or memory is refused ("too_slow"), and the application process is not affected
+    (review H5). Anything that goes wrong in the worker is a refusal, never an acceptance.
+    """
+    import sys
+    import threading
+    import time
+
+    from jobs.process_runner import run_worker, worker_environment
+    from jobs.registry import JobFailed, JobStopped
+
+    request = {"path": str(path), "limits": {key: getattr(limits, key) for key in limits.__dataclass_fields__}}
+    try:
+        reply = run_worker(
+            [sys.executable, "-s", "-P", "-B", "-m", "engine.validator_worker"],
+            worker_environment(workdir, ()), workdir, request, VALIDATION_MEMORY_BYTES, 2, threading.Event(),
+            time.monotonic() + seconds, lambda _: None,
+        )
+        result = Result.from_json(reply)
+    except JobStopped:
+        return Result(findings=[Finding("too_slow")])
+    except (JobFailed, ValueError, TypeError, KeyError):
+        return Result(findings=[Finding("malformed", detail="checker failed")])
+    result.findings[:] = _unique(result.findings)
+    return result
+
+
 @dataclass(frozen=True)
 class PreparedDocument:
     copy: Path
@@ -465,32 +744,39 @@ class PreparedDocument:
     kind: str
 
 
-def prepare_for_opening(source: Path, temp_root: Path, limits: Limits = DEFAULT_LIMITS) -> PreparedDocument:
+def prepare_for_opening(source: Path, temp_root: Path, limits: Limits = DEFAULT_LIMITS,
+                        isolated: bool = True) -> PreparedDocument:
     """Copies the file once into a new private folder with a size cap, validates that COPY, returns it.
 
     Raises DocumentRejected with plain-language reasons. The original is only read. The caller removes
     `copy.parent` when finished. The hash lets the caller confirm the original still equals what was checked.
+    Whatever fails, the private copy is removed.
     """
+    from core.private_dirs import ensure_private_directory
+
     folder = ensure_private_directory(temp_root / f"validate-{secrets.token_hex(8)}")
-    copy = folder / ("document" + source.suffix.lower())
-    digest = hashlib.sha256()
-    copied = 0
+    keep = False
     try:
-        with source.open("rb") as origin, copy.open("xb") as target:
-            while chunk := origin.read(1024 * 1024):
-                copied += len(chunk)
-                if copied > limits.file_bytes:
-                    raise DocumentRejected(Result(findings=[Finding("too_large")]))
-                digest.update(chunk)
-                target.write(chunk)
-        result = validate_file(copy, limits)
-        if result.sha256 != digest.hexdigest():
-            raise DocumentRejected(Result(findings=[Finding("malformed", detail="changed while copying")]))
+        copy = folder / ("document" + source.suffix.lower())
+        digest = hashlib.sha256()
+        copied = 0
+        try:
+            with source.open("rb") as origin, copy.open("xb") as target:
+                while chunk := origin.read(1024 * 1024):
+                    copied += len(chunk)
+                    if copied > limits.file_bytes:
+                        raise DocumentRejected(Result(findings=[Finding("too_large")]))
+                    digest.update(chunk)
+                    target.write(chunk)
+        except OSError as error:
+            raise DocumentRejected(Result(findings=[Finding("malformed", detail="unreadable")])) from error
+        result = validate_isolated(copy, folder, limits) if isolated else validate_file(copy, limits)
+        if result.accepted and result.sha256 != digest.hexdigest():
+            result = Result(findings=[Finding("malformed", detail="changed while copying")])
         if not result.accepted:
             raise DocumentRejected(result)
-    except (DocumentRejected, OSError) as error:
-        shutil.rmtree(folder, ignore_errors=True)
-        if isinstance(error, DocumentRejected):
-            raise
-        raise DocumentRejected(Result(findings=[Finding("malformed", detail="unreadable")])) from error
-    return PreparedDocument(copy, result.sha256, result.kind)
+        keep = True
+        return PreparedDocument(copy, result.sha256, result.kind)
+    finally:
+        if not keep:
+            shutil.rmtree(folder, ignore_errors=True)

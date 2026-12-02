@@ -17,7 +17,8 @@
     Install  needs administrator and -Apply; replaces this group's rules, then verifies them
     Remove   needs administrator and -Apply; deletes this group's rules (uninstall)
 
-  Exit codes: 0 success; 10 not elevated; 11 invalid program folder; 12 verification failed; 13 -Apply missing.
+  Exit codes: 0 success; 10 not elevated; 11 invalid program folder; 12 verification failed; 13 -Apply missing;
+  14 a firewall command failed (Install undoes what it created in that run).
 
   Known limits (see docs/adr/0004-network-isolation.md): Windows Firewall does not filter loopback, so these rules do
   not touch localhost (the application's own traffic is unaffected); a program rule does not stop SMB (the kernel
@@ -56,20 +57,27 @@ function Get-GroupRules {
 }
 
 function Show-Status([string[]]$Programs) {
-    $rules = Get-GroupRules
+    # The EFFECTIVE policy (local rules merged with Group Policy), as the product's own check reads it.
+    $rules = @(Get-NetFirewallRule -DisplayGroup $DisplayGroup -PolicyStore ActiveStore -ErrorAction SilentlyContinue)
     $covered = 0
     foreach ($program in $Programs) {
         $match = @($rules | Where-Object {
             $filter = $_ | Get-NetFirewallApplicationFilter
-            $filter.Program -ieq $program -and $_.Enabled -eq 'True' -and $_.Direction -eq 'Outbound' -and $_.Action -eq 'Block'
+            $address = $_ | Get-NetFirewallAddressFilter
+            $port = $_ | Get-NetFirewallPortFilter
+            $filter.Program -ieq $program -and $_.Enabled -eq 'True' -and $_.Direction -eq 'Outbound' -and $_.Action -eq 'Block' `
+                -and "$($address.RemoteAddress)" -eq 'Any' -and "$($port.Protocol)" -eq 'Any' -and "$($port.RemotePort)" -eq 'Any'
         })
         if ($match.Count -gt 0) { $covered++ } else { Write-Host "NOT COVERED: $program" }
     }
-    $profiles = Get-NetFirewallProfile | ForEach-Object { "$($_.Name)=$($_.Enabled)" }
+    $effective = @(Get-NetFirewallProfile -PolicyStore ActiveStore)
+    $profiles = $effective | ForEach-Object { "$($_.Name)=$($_.Enabled)" }
     Write-Host "rules in group: $($rules.Count); programs covered: $covered of $($Programs.Count); profiles: $($profiles -join ', ')"
-    $profilesOn = @(Get-NetFirewallProfile | Where-Object { $_.Enabled -ne 'True' }).Count -eq 0
+    $profilesOn = @($effective | Where-Object { $_.Enabled -ne 'True' }).Count -eq 0
     if (-not $profilesOn) { Write-Host 'A firewall profile is switched off.' }
-    return [bool]($covered -eq $Programs.Count -and $rules.Count -gt 0 -and $profilesOn)
+    $localOk = @($effective | Where-Object { "$($_.AllowLocalFirewallRules)" -eq 'False' }).Count -eq 0
+    if (-not $localOk) { Write-Host 'Policy ignores local firewall rules.' }
+    return [bool]($covered -eq $Programs.Count -and $rules.Count -gt 0 -and $profilesOn -and $localOk)
 }
 
 $programs = Get-EngineProgram $ProgramDir
@@ -95,22 +103,35 @@ if ($Action -eq 'Plan') {
 if (-not $Apply) { [Console]::Error.WriteLine("$Action changes the firewall. Add -Apply after the owner has approved it."); exit 13 }
 if (-not (Test-Elevated)) { [Console]::Error.WriteLine('Run this from an elevated (administrator) PowerShell.'); exit 10 }
 
-# Only rules of this group are ever removed.
-Get-GroupRules | Remove-NetFirewallRule
+# Only rules of this group are ever removed. New rules are created BEFORE the old ones are removed, so a failure
+# part-way leaves the earlier protection in place instead of none.
+$previous = @(Get-GroupRules | ForEach-Object { $_.Name })
 if ($Action -eq 'Remove') {
-    Write-Output "Removed all rules of group '$DisplayGroup'."
+    try { Get-GroupRules | Remove-NetFirewallRule } catch { [Console]::Error.WriteLine("Removal failed: $($_.Exception.Message)"); exit 14 }
+    Write-Host "Removed all rules of group '$DisplayGroup'."
     exit 0
 }
 
-foreach ($program in $programs) {
-    $leaf = Split-Path -Leaf $program
-    foreach ($direction in 'Outbound', 'Inbound') {
-        New-NetFirewallRule -Name ("IOAI-LO-$leaf-$direction-" + [guid]::NewGuid().ToString('N').Substring(0, 8)) `
-            -DisplayName "Innovative Office AI: block $leaf ($($direction.ToLower()))" `
-            -DisplayGroup $DisplayGroup -Description 'Keeps LibreOffice offline (product requirement). Removed on uninstall.' `
-            -Direction $direction -Action Block -Program $program -Profile Any -Enabled True | Out-Null
+$created = @()
+try {
+    foreach ($program in $programs) {
+        $leaf = Split-Path -Leaf $program
+        foreach ($direction in 'Outbound', 'Inbound') {
+            $name = "IOAI-LO-$leaf-$direction-" + [guid]::NewGuid().ToString('N').Substring(0, 8)
+            New-NetFirewallRule -Name $name `
+                -DisplayName "Innovative Office AI: block $leaf ($($direction.ToLower()))" `
+                -DisplayGroup $DisplayGroup -Description 'Keeps LibreOffice offline (product requirement). Removed on uninstall.' `
+                -Direction $direction -Action Block -Program $program -Profile Any -Enabled True | Out-Null
+            $created += $name
+        }
     }
+} catch {
+    # Undo only what this run created; rules that were there before stay.
+    foreach ($name in $created) { Remove-NetFirewallRule -Name $name -ErrorAction SilentlyContinue }
+    [Console]::Error.WriteLine("Installation failed and was undone: $($_.Exception.Message)")
+    exit 14
 }
+foreach ($name in $previous) { Remove-NetFirewallRule -Name $name -ErrorAction SilentlyContinue }
 if ((Show-Status $programs) -eq $true) { Write-Host 'Installed and verified (rule properties).'; exit 0 }
 [Console]::Error.WriteLine('Rules were created but verification failed.')
 exit 12

@@ -18,12 +18,16 @@ from engine.netguard import NetworkGuard, NetworkProtection, evaluate, required_
 from engine.service import EngineService
 
 PROGRAMS = [r"C:\Program Files\LibreOffice\program\soffice.exe", r"C:\Program Files\LibreOffice\program\soffice.bin"]
-PROFILES = [{"name": n, "enabled": "True"} for n in ("Domain", "Private", "Public")]
+PROFILES = [
+    {"name": n, "enabled": "True", "allow_local_rules": "True"} for n in ("Domain", "Private", "Public")
+]
 
 
 def rule(path: str, **changes: str) -> dict[str, str]:
     base = {"name": "r", "enabled": "True", "direction": "Outbound", "action": "Block", "profile": "Any",
-            "program": path, "policy_store": "PersistentStore"}
+            "program": path, "policy_store": "Local", "status": "OK (The rule was parsed successfully)",
+            "local_address": "Any", "remote_address": "Any", "protocol": "Any", "local_port": "Any",
+            "remote_port": "Any", "interface_type": "Any", "service": "Any", "authentication": "NotRequired"}
     return base | changes
 
 
@@ -56,6 +60,13 @@ def test_no_rules_means_missing() -> None:
     ("only the Public profile", {"profile": "Public"}),
     ("a different program", {"program": r"C:\Elsewhere\soffice.exe"}),
     ("a rule from group policy that is not local", {"policy_store": "GroupPolicy"}),
+    ("limited to one remote address", {"remote_address": "10.0.0.5"}),
+    ("limited to one port", {"remote_port": "80"}),
+    ("limited to TCP only", {"protocol": "TCP"}),
+    ("limited to one interface type", {"interface_type": "Wireless"}),
+    ("limited to a service", {"service": "dnscache"}),
+    ("requires authentication", {"authentication": "Required"}),
+    ("a rule that failed to load", {"status": "The rule could not be parsed"}),
 ])
 def test_a_rule_that_does_not_really_block_is_ineffective(label: str, change: dict[str, str]) -> None:
     """TEST-NET-04: a present but wrong rule is not protection."""
@@ -70,6 +81,26 @@ def test_an_uncovered_program_or_a_disabled_firewall_profile_is_ineffective() ->
     off = [*PROFILES[:2], {"name": "Public", "enabled": "False"}]
     assert evaluate(data([rule(p) for p in PROGRAMS], off), PROGRAMS).state == "ineffective"
     assert evaluate(data([rule(p) for p in PROGRAMS], []), PROGRAMS).state == "ineffective"
+
+
+def test_policy_that_ignores_local_rules_is_ineffective() -> None:
+    """TEST-NET-15 (review H6): Group Policy can switch local rules off; they then do nothing whatever they say."""
+    ignoring = [{"name": n, "enabled": "True", "allow_local_rules": "False"} for n in ("Domain", "Private", "Public")]
+    result = evaluate(data([rule(p) for p in PROGRAMS], ignoring), PROGRAMS)
+    assert result.state == "ineffective" and any("ignores local" in problem for problem in result.problems)
+
+
+def test_paths_are_compared_after_resolution(tmp_path: Path) -> None:
+    """TEST-NET-16 (review M5): a different spelling of the same file counts, a different file does not."""
+    real = tmp_path / "program"
+    real.mkdir()
+    (real / "soffice.exe").write_bytes(b"MZ")
+    spelled = str(real / "." / "soffice.exe").upper()
+    assert evaluate(data([rule(spelled)]), [str(real / "soffice.exe")]).protected
+    other = tmp_path / "other"
+    other.mkdir()
+    (other / "soffice.exe").write_bytes(b"MZ")
+    assert not evaluate(data([rule(str(other / "soffice.exe"))]), [str(real / "soffice.exe")]).protected
 
 
 def test_a_single_object_from_powershell_json_is_understood() -> None:
