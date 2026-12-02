@@ -1,0 +1,192 @@
+"""The network-protection check and its gate on opening user files (read-only; no firewall is changed).
+
+The pure evaluation is driven with data shaped like the real PowerShell output. One test reads the real rules of this
+machine without changing them. Whether traffic is really blocked is NOT shown here: it needs the capture procedure.
+"""
+
+import sys
+from pathlib import Path
+from typing import Any
+
+import docx
+import pytest
+
+from core.document_access import AccessError
+from engine import netguard
+from engine.detect import Engine
+from engine.netguard import NetworkGuard, NetworkProtection, evaluate, required_programs
+from engine.service import EngineService
+
+PROGRAMS = [r"C:\Program Files\LibreOffice\program\soffice.exe", r"C:\Program Files\LibreOffice\program\soffice.bin"]
+PROFILES = [{"name": n, "enabled": "True"} for n in ("Domain", "Private", "Public")]
+
+
+def rule(path: str, **changes: str) -> dict[str, str]:
+    base = {"name": "r", "enabled": "True", "direction": "Outbound", "action": "Block", "profile": "Any",
+            "program": path, "policy_store": "PersistentStore"}
+    return base | changes
+
+
+def data(rules: list[dict[str, str]], profiles: list[dict[str, str]] | None = None) -> dict[str, Any]:
+    return {"rules": rules, "profiles": PROFILES if profiles is None else profiles}
+
+
+def test_every_program_blocked_is_protected() -> None:
+    """TEST-NET-01"""
+    result = evaluate(data([rule(p) for p in PROGRAMS]), PROGRAMS)
+    assert result == NetworkProtection("protected") and result.protected
+
+
+def test_case_and_slash_differences_in_paths_do_not_hide_a_rule() -> None:
+    """TEST-NET-02"""
+    rules = [rule(PROGRAMS[0].lower().replace("\\", "/")), rule(PROGRAMS[1].upper())]
+    assert evaluate(data(rules), PROGRAMS).protected
+
+
+def test_no_rules_means_missing() -> None:
+    """TEST-NET-03"""
+    result = evaluate(data([]), PROGRAMS)
+    assert result.state == "missing" and not result.protected and result.problems
+
+
+@pytest.mark.parametrize(("label", "change"), [
+    ("disabled rule", {"enabled": "False"}),
+    ("allow rule", {"action": "Allow"}),
+    ("inbound only", {"direction": "Inbound"}),
+    ("only the Public profile", {"profile": "Public"}),
+    ("a different program", {"program": r"C:\Elsewhere\soffice.exe"}),
+    ("a rule from group policy that is not local", {"policy_store": "GroupPolicy"}),
+])
+def test_a_rule_that_does_not_really_block_is_ineffective(label: str, change: dict[str, str]) -> None:
+    """TEST-NET-04: a present but wrong rule is not protection."""
+    rules = [rule(PROGRAMS[0], **change), rule(PROGRAMS[1])]
+    result = evaluate(data(rules), PROGRAMS)
+    assert result.state == "ineffective" and not result.protected, label
+
+
+def test_an_uncovered_program_or_a_disabled_firewall_profile_is_ineffective() -> None:
+    """TEST-NET-05: every LibreOffice program must be covered, and the firewall must be on."""
+    assert evaluate(data([rule(PROGRAMS[0])]), PROGRAMS).state == "ineffective"
+    off = [*PROFILES[:2], {"name": "Public", "enabled": "False"}]
+    assert evaluate(data([rule(p) for p in PROGRAMS], off), PROGRAMS).state == "ineffective"
+    assert evaluate(data([rule(p) for p in PROGRAMS], []), PROGRAMS).state == "ineffective"
+
+
+def test_a_single_object_from_powershell_json_is_understood() -> None:
+    """TEST-NET-06: ConvertTo-Json writes one-element arrays as plain objects."""
+    one = {"rules": rule(PROGRAMS[0]), "profiles": PROFILES}
+    assert evaluate(one, PROGRAMS[:1]).protected
+
+
+def test_nothing_to_protect_is_unknown_not_protected() -> None:
+    """TEST-NET-07"""
+    assert evaluate(data([rule(PROGRAMS[0])]), []).state == "unknown"
+
+
+def test_every_failure_to_find_out_is_unknown_and_never_protected(tmp_path: Path) -> None:
+    """TEST-NET-08: fail closed."""
+    (tmp_path / "soffice.exe").write_bytes(b"MZ")
+
+    def broken() -> dict[str, Any]:
+        raise OSError("no")
+
+    def garbage() -> dict[str, Any]:
+        raise ValueError("bad json")
+
+    for fetch in (broken, garbage):
+        guard = NetworkGuard(tmp_path, fetch=fetch)
+        status = guard.status()
+        assert status.state == "unknown" and not status.protected
+    assert NetworkGuard(None, fetch=lambda: data([])).status().state == "unknown"
+    assert NetworkGuard(tmp_path / "absent", fetch=lambda: data([rule(PROGRAMS[0])])).status().state == "unknown"
+
+
+def test_the_answer_is_cached_briefly_and_refreshable(tmp_path: Path) -> None:
+    """TEST-NET-09"""
+    program = tmp_path / "soffice.exe"
+    program.write_bytes(b"MZ")
+    calls: list[int] = []
+
+    def fetch() -> dict[str, Any]:
+        calls.append(1)
+        return data([rule(str(program))])
+
+    guard = NetworkGuard(tmp_path, fetch=fetch)
+    assert guard.status().protected and guard.status().protected and len(calls) == 1
+    guard.status(refresh=True)
+    assert len(calls) == 2
+
+
+def test_the_required_programs_are_every_executable_in_the_folder(tmp_path: Path) -> None:
+    """TEST-NET-10: child processes and helpers are covered, not only soffice.exe."""
+    for name in ("soffice.exe", "soffice.bin", "python.exe", "unopkg.exe", "readme.txt", "x.dll"):
+        (tmp_path / name).write_bytes(b"x")
+    (tmp_path / "sub").mkdir()
+    names = {Path(p).name for p in required_programs(tmp_path)}
+    assert names == {"soffice.exe", "soffice.bin", "python.exe", "unopkg.exe"}
+    assert required_programs(tmp_path / "absent") == []
+
+
+# --- the gate on opening user files ---------------------------------------------------------------------------------
+
+def make_service(tmp_path: Path, state: NetworkProtection, launched: list[Path]) -> tuple[EngineService, Path]:
+    program = tmp_path / "program"
+    program.mkdir()
+    service = EngineService(Engine("available", program=program), tmp_path, tmp_path,
+                            lambda *args: launched.append(args[2]))
+    service.opening_enabled = True  # a test-only switch on an instance, as in the other tests
+    service.network_protection = lambda: state  # type: ignore[method-assign]
+    source = tmp_path / "clean.docx"
+    document = docx.Document()
+    document.add_paragraph("synthetic")
+    document.save(str(source))
+    return service, source
+
+
+@pytest.mark.parametrize("state", ["missing", "ineffective", "unknown", "unsupported"])
+def test_opening_is_refused_unless_protection_is_verified(tmp_path: Path, state: str) -> None:
+    """TEST-NET-11: fail safe. A clean, valid document is still not opened without the network control."""
+    launched: list[Path] = []
+    service, source = make_service(tmp_path, NetworkProtection(state), launched)
+    with pytest.raises(AccessError, match="network_protection_missing"):
+        service.open_in_editor(source)
+    assert launched == []
+
+
+def test_opening_with_verified_protection_still_requires_the_validator(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """TEST-NET-12: the layers add up; neither replaces the other."""
+    from jobs import recent
+
+    monkeypatch.setattr(recent, "record_opened", lambda _path: None)  # the recent-file store needs a database
+    launched: list[Path] = []
+    service, source = make_service(tmp_path, NetworkProtection("protected"), launched)
+    service.open_in_editor(source)
+    assert launched == [source.resolve()] or launched == [source]
+    from engine.service import DocumentRejectedError
+
+    hostile = tmp_path / "bad.docx"
+    hostile.write_bytes(b"not a package")
+    with pytest.raises(DocumentRejectedError):
+        service.open_in_editor(hostile)
+    assert len(launched) == 1
+
+
+def test_the_shipped_default_still_has_opening_disabled(tmp_path: Path) -> None:
+    """TEST-NET-13: the new gate does not turn anything on."""
+    from engine import service as engine_service
+
+    assert engine_service.OPENING_USER_FILES_ENABLED is False
+    service = EngineService(Engine("available", program=tmp_path), tmp_path, tmp_path, lambda *_: None)
+    assert service.opening_enabled is False
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="NOT RUN: Windows only")
+def test_the_real_firewall_can_be_read_without_changing_it() -> None:
+    """TEST-NET-14: read-only query of this machine. The result depends on what the team has installed."""
+    fetched = netguard.fetch_windows_rules()
+    assert len(netguard._as_list(fetched["profiles"])) == 3
+    status = NetworkGuard(Path(r"C:\Program Files\LibreOffice\program")).status(refresh=True)
+    assert status.state in {"protected", "missing", "ineffective", "unknown"}
+    print("network protection on this machine:", status)

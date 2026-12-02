@@ -36,12 +36,19 @@ CONTROL = QUIET + NO_PROXY + (
 PDF_FILTER = {"writer": "writer_pdf_Export", "sheets": "calc_pdf_Export", "slides": "impress_pdf_Export"}
 # Linked video is fetched by Windows Media Foundation inside soffice.bin, outside LibreOffice's settings.
 UNBLOCKED = {"pptx-media", "odp-media"}
-# No permissive control fetched these in the path named, so "no request" would prove nothing there.
+# Writer constructs that LibreOffice 26.8.3 does NOT act on even with every protection switched off (measured:
+# no request in the visible editor, in the headless engine, or with an explicit link update). No positive control can
+# be built, so "no request" would prove nothing about the profile. They stay as strict expected failures (control) and
+# skips (protection): NOT VERIFIED, never PASS. The validator and the network control are the protections.
+_INERT = {"visible", "headless"}
 NO_CONTROL = {
-    "docx-includepicture": {"visible", "headless"},
-    "docx-attached-template": {"visible", "headless"},
-    "odt-section-source": {"headless"},
+    name: set(_INERT) for name in (
+        "docx-includepicture-field", "docx-includetext-field", "docx-vml-image-link", "docx-altchunk", "docx-frame",
+        "docx-attached-template",
+    )
 }
+# The engine does not refresh these on load; the control and the protected run both ask explicitly.
+EXPLICIT_UPDATE = {"odt-section-source"}
 HEADLESS_ATTEMPTS = 4
 WATCH_SECONDS = 10
 EVIDENCE: list[dict[str, Any]] = []
@@ -116,7 +123,7 @@ def load_headless(
     return fixture(
         work, "open_document", settings, path=str(document), pdf=str(work / "o.pdf"), settle=5, hidden=False,
         trusted=str(work) if trusted else None, macro_mode=0, update_mode=update_mode,
-        pdf_filter=PDF_FILTER[FIXTURES[name][0]],
+        pdf_filter=PDF_FILTER[FIXTURES[name][0]], update_links=name in EXPLICIT_UPDATE,
     )
 
 

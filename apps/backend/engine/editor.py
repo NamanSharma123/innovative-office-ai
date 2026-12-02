@@ -7,6 +7,7 @@ existing instance, its pipe name cannot be known in advance, and nothing planted
 session is carried over (J6, J7). The cost: LibreOffice preferences are not kept between launches.
 """
 
+import logging
 import os
 import re
 import secrets
@@ -18,9 +19,12 @@ from pathlib import Path
 
 import psutil
 
+from core.private_dirs import PrivateDirectoryError, ensure_private_directory
 from engine.detect import Engine
 from engine.profile import write_hardened_profile
 from jobs.registry import JobFailed
+
+logger = logging.getLogger("ioai.editor")
 
 _PROFILE_NAME = re.compile(r"editor-[0-9a-f]{32}")
 # The launcher process stays while the editor runs; an immediate exit means nothing was opened.
@@ -52,8 +56,80 @@ def _in_use(profile: Path) -> bool:
     return False
 
 
+# Crash recovery (review L2). LibreOffice keeps its recovery copies in the profile (`user/backup`, and a recovery
+# list in its settings). A profile that holds any is moved to a private sibling folder instead of being deleted, so
+# the next launch no longer destroys unsaved work. Not verified end to end: automation could not make LibreOffice
+# write recovery data, so the tests use stand-in files at the documented locations.
+MAX_PRESERVED_PROFILES = 10
+MAX_PRESERVED_BYTES = 512 * 1024 * 1024
+_RECOVERY_LIST = b"Office.Recovery/RecoveryList"
+_MAX_SETTINGS_READ = 4 * 1024 * 1024
+
+
+def recovery_root_for(profiles_root: Path) -> Path:
+    return profiles_root.with_name(profiles_root.name + "-recoverable")
+
+
+def _has_recovery_data(profile: Path) -> bool:
+    backup = profile / "user" / "backup"
+    try:
+        if backup.is_dir() and not backup.is_symlink() and not backup.is_junction() and any(backup.iterdir()):
+            return True
+        settings = profile / "user" / "registrymodifications.xcu"
+        if settings.is_file() and not settings.is_symlink():
+            with settings.open("rb") as handle:
+                return _RECOVERY_LIST in handle.read(_MAX_SETTINGS_READ)
+    except OSError:
+        # If it cannot be examined, treat it as holding data: never delete what could not be looked at.
+        return True
+    return False
+
+
+def _size(folder: Path) -> int:
+    total = 0
+    for entry in folder.rglob("*"):
+        try:
+            if entry.is_file() and not entry.is_symlink():
+                total += entry.stat().st_size
+        except OSError:
+            continue
+    return total
+
+
+def _prune_preserved(recovery_root: Path) -> None:
+    """Oldest first, only beyond the bounds. Everything inside is application-made recovery material."""
+    sets = sorted(
+        (entry for entry in recovery_root.iterdir() if entry.is_dir() and not entry.is_symlink()),
+        key=lambda entry: entry.stat().st_mtime,
+    )
+    sizes = {entry: _size(entry) for entry in sets}
+    while sets and (len(sets) > MAX_PRESERVED_PROFILES or sum(sizes[e] for e in sets) > MAX_PRESERVED_BYTES):
+        oldest = sets.pop(0)
+        logger.warning("recovery_set_pruned")
+        shutil.rmtree(oldest, ignore_errors=True)
+
+
+def _preserve(profile: Path, recovery_root: Path) -> bool:
+    """Moves the profile (never copies through links). False if it could not be preserved: then it is kept."""
+    try:
+        ensure_private_directory(recovery_root)
+        target = recovery_root / profile.name
+        if target.exists():
+            return False
+        profile.rename(target)
+        _prune_preserved(recovery_root)
+    except (OSError, PrivateDirectoryError):
+        logger.error("recovery_preserve_failed")
+        return False
+    logger.info("recovery_set_preserved")
+    return True
+
+
 def remove_unused_profiles(root: Path) -> int:
-    """Deletes profiles no running LibreOffice refers to. Only folders this module named; never links."""
+    """Deletes profiles no running LibreOffice refers to, except those holding recovery data (those are preserved).
+
+    Only folders this module named; never links. Returns how many were deleted.
+    """
     if not root.is_dir():
         return 0
     with _launch_lock:
@@ -69,6 +145,10 @@ def _remove_unused(root: Path) -> int:
         if entry.name in started:
             continue
         if entry.is_dir() and not _in_use(entry):
+            if _has_recovery_data(entry):
+                # Preserved, or, if that fails, left where it is: never deleted while it may hold unsaved work.
+                _preserve(entry, recovery_root_for(root))
+                continue
             shutil.rmtree(entry, ignore_errors=True)
             removed += not entry.exists()
     return removed

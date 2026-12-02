@@ -14,10 +14,18 @@ MESSAGES: dict[int, tuple[str, str]] = {
     409: ("conflict", "The request conflicts with an earlier request."),
     413: ("payload_too_large", "The request body is too large."),
     415: ("unsupported_media_type", "The content type is not supported."),
+    422: ("document_rejected", "The document cannot be opened safely."),
     429: ("too_many_requests", "Too many requests. Try again shortly."),
     500: ("internal_error", "An internal error occurred."),
     503: ("unavailable", "The service is temporarily unavailable."),
 }
+
+
+def rejection_response(request: HttpRequest | None, reasons: list[str]) -> JsonResponse:
+    """422 with fixed, plain-language reasons. Never document text, names or paths."""
+    body: dict[str, object] = dict(error_body(422, request_id_of(request)))
+    body["reasons"] = reasons
+    return JsonResponse(body, status=422)
 
 
 def error_body(status: int, request_id: str) -> dict[str, str]:

@@ -243,7 +243,10 @@ components:
           nullable: true
         opening_enabled:
           type: boolean
+        network_protection:
+          $ref: '#/components/schemas/NetworkProtectionEnum'
       required:
+      - network_protection
       - opening_enabled
       - state
       - version
@@ -375,6 +378,20 @@ components:
       - p95_ms
       - p99_ms
       - route
+    NetworkProtectionEnum:
+      enum:
+      - protected
+      - missing
+      - ineffective
+      - unknown
+      - unsupported
+      type: string
+      description: |-
+        * `protected` - protected
+        * `missing` - missing
+        * `ineffective` - ineffective
+        * `unknown` - unknown
+        * `unsupported` - unsupported
     OpenResult:
       type: object
       properties:

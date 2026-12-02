@@ -11,10 +11,10 @@ from rest_framework.response import Response
 
 from core import document_views
 from core.document_access import AccessError, validate_output_path
-from core.errors import error_response
+from core.errors import error_response, rejection_response
 from core.logging_config import log_event
 from engine.adapter import EXTENSIONS
-from engine.service import CREATE_KIND, EngineService
+from engine.service import CREATE_KIND, DocumentRejectedError, EngineService
 from jobs import views as job_views
 from jobs.manager import QueueFull
 from jobs.recent import recent_files
@@ -34,6 +34,9 @@ class EngineSerializer(serializers.Serializer[Any]):
     state = serializers.ChoiceField(choices=["available", "missing", "unsupported", "untrusted"])
     version = serializers.CharField(allow_null=True)
     opening_enabled = serializers.BooleanField()
+    network_protection = serializers.ChoiceField(
+        choices=["protected", "missing", "ineffective", "unknown", "unsupported"]
+    )
 
 
 class CreateSerializer(serializers.Serializer[Any]):
@@ -73,6 +76,7 @@ class EngineView(GenericAPIView[Any]):
                 "state": _service.engine.state,
                 "version": _service.engine.version,
                 "opening_enabled": _service.opening_enabled,
+                "network_protection": _service.network_protection().state,
             }
         )
 
@@ -149,8 +153,14 @@ class DocumentOpenView(GenericAPIView[Any]):
             if chosen is None:
                 return Response({"opened": False, "name": None})
             _service.open_in_editor(Path(chosen))
+        except DocumentRejectedError as error:
+            log_event(logger, "document_rejected", logging.WARNING, error_code=error.code,
+                      count=len(error.finding_codes))
+            return rejection_response(request._request, error.reasons)
         except AccessError as error:
             log_event(logger, "document_refused", logging.WARNING, error_code=error.code)
+            if error.code == "network_protection_missing":
+                return error_response(request._request, 503)
             return error_response(request._request, 404 if error.code in ("not_found", "unknown_document") else 400)
         except JobFailed as error:
             log_event(logger, "editor_not_started", logging.ERROR, error_code=error.code)

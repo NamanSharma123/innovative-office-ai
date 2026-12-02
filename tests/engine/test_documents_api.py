@@ -19,6 +19,7 @@ from core import document_views, runtime
 from core.document_access import AccessError
 from engine.adapter import check_package
 from engine.detect import Engine, detect
+from engine.netguard import NetworkProtection
 from engine.service import CREATE_KIND
 from ioai_launcher.server import LocalServer
 from jobs.models import Job, JobState, RecentFile
@@ -69,6 +70,8 @@ def app(tmp_path: Path) -> Iterator[App]:
     views._service._launcher = lambda _engine, _profile, path: instance.launched.append(path)
     # These tests open only documents they generate themselves. The product default is tested separately.
     views._service.opening_enabled = True
+    # Network protection is a separate gate with its own tests (test_netguard.py). Here it is declared verified.
+    views._service.network_protection = lambda: NetworkProtection("protected")  # type: ignore[method-assign]
     try:
         yield instance
     finally:
@@ -167,9 +170,11 @@ def test_a_missing_engine_is_reported_and_nothing_is_offered(tmp_path: Path) -> 
         assert views._service is not None and server.session is not None
         views._service.engine = detect([tmp_path / "nowhere"])
         app = App(server, server.session, tmp_path / "data", tmp_path)
-        assert app.call("GET", "/api/v1/engine/") == (
-            200, {"state": "missing", "version": None, "opening_enabled": False}
-        )
+        status, engine = app.call("GET", "/api/v1/engine/")
+        # The protection state depends on the firewall of the machine running the test, so only its vocabulary is fixed.
+        protection = engine.pop("network_protection")
+        assert protection in {"protected", "missing", "ineffective", "unknown", "unsupported"}
+        assert (status, engine) == (200, {"state": "missing", "version": None, "opening_enabled": False})
         document_views.set_save_picker(lambda _: str(tmp_path / "a.docx"))
         assert app.call("POST", "/api/v1/documents/create/", {"type": "writer"})[0] == 503
         assert app.call("POST", "/api/v1/documents/open/")[0] == 403
@@ -244,3 +249,54 @@ def test_nothing_in_the_product_turns_opening_on() -> None:
         ("service.py", "self.opening_enabled = OPENING_USER_FILES_ENABLED"),
     ]
 
+
+
+def test_a_hostile_document_is_refused_with_reasons_and_never_reaches_the_editor(app: App) -> None:
+    """TEST-VAL-28: HTTP 422 with plain reasons; the original is untouched; nothing is launched or remembered."""
+    from link_fixtures import FIXTURES
+
+    hostile = FIXTURES["pptx-media"][1](app.work, "http://192.0.2.1:9/clip")
+    before = hostile.read_bytes()
+    document_views.set_file_picker(lambda: str(hostile))
+    status, reply = app.call("POST", "/api/v1/documents/open/", {})
+    assert status == 422 and reply["code"] == "document_rejected"
+    assert reply["reasons"] and all(isinstance(reason, str) for reason in reply["reasons"])
+    assert set(reply) == {"code", "message", "request_id", "reasons"}
+    assert str(app.work) not in json.dumps(reply) and hostile.name not in json.dumps(reply)
+    assert app.launched == [] and not RecentFile.objects.exists()
+    assert hostile.read_bytes() == before
+    assert not list((app.data / "tmp").glob("validate-*")), "private copy was left behind"
+
+
+def test_a_clean_document_passes_the_validator_and_opens_the_original(app: App) -> None:
+    """TEST-VAL-29: not over-rejecting; the editor receives the original path, not the private copy."""
+    clean = app.work / "clean.docx"
+    document = docx.Document()
+    document.add_paragraph("synthetic")
+    document.save(str(clean))
+    document_views.set_file_picker(lambda: str(clean))
+    status, reply = app.call("POST", "/api/v1/documents/open/", {})
+    assert status == 200 and reply["opened"] is True
+    assert app.launched == [clean.resolve()] or app.launched == [clean]
+    assert not list((app.data / "tmp").glob("validate-*"))
+
+
+def test_a_file_changed_after_it_was_checked_is_not_opened(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
+    """TEST-VAL-30: the editor opens the original only if it still has the validated bytes."""
+    from engine import service as engine_service
+
+    clean = app.work / "swap.docx"
+    document = docx.Document()
+    document.add_paragraph("synthetic")
+    document.save(str(clean))
+    real = engine_service.prepare_for_opening
+
+    def swapping(path: Path, root: Path) -> Any:
+        prepared = real(path, root)
+        clean.write_bytes(clean.read_bytes() + b"swapped after the check")
+        return prepared
+
+    monkeypatch.setattr(engine_service, "prepare_for_opening", swapping)
+    document_views.set_file_picker(lambda: str(clean))
+    status, _ = app.call("POST", "/api/v1/documents/open/", {})
+    assert status == 400 and app.launched == []

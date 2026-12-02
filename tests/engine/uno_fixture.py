@@ -13,6 +13,8 @@ from pathlib import Path
 import uno
 from com.sun.star.beans import PropertyValue
 
+CONTEXT = None
+
 
 def prop(name, value):
     item = PropertyValue()
@@ -63,6 +65,10 @@ def open_document(desktop, params):
         result["text"] = document.Text.getString()
     if hasattr(document, "calculateAll"):
         document.calculateAll()
+    if params.get("update_links") and hasattr(document, "updateLinks"):
+        # An explicit request to refresh links, which the product never makes. A control needs it where the
+        # engine does not refresh links on load by itself.
+        document.updateLinks()
     # Rendering forces linked graphics to be needed. Each application has its own export filter.
     export = params.get("pdf_filter", "writer_pdf_Export")
     try:
@@ -136,6 +142,41 @@ def edit_save_reopen(desktop, params):
     return result
 
 
+def make_odf_documents(desktop, params):
+    """Real LibreOffice-written ODT, ODS and ODP (Hindi text, a formula, a hyperlink) for validator tests."""
+    folder = Path(params["folder"])
+    hindi = params["text"]
+    document = desktop.loadComponentFromURL("private:factory/swriter", "_blank", 0, (prop("Hidden", True),))
+    document.Text.insertString(document.Text.getEnd(), hindi, False)
+    document.storeToURL((folder / "real.odt").as_uri(), (prop("FilterName", "writer8"),))
+    document.close(True)
+    document = desktop.loadComponentFromURL("private:factory/scalc", "_blank", 0, (prop("Hidden", True),))
+    sheet = document.Sheets.getByIndex(0)
+    sheet.getCellByPosition(0, 0).setValue(2)
+    sheet.getCellByPosition(0, 1).setFormula("=SUM(A1:A1)*7")
+    sheet.getCellByPosition(1, 0).setString(hindi)
+    document.storeToURL((folder / "real.ods").as_uri(), (prop("FilterName", "calc8"),))
+    document.close(True)
+    document = desktop.loadComponentFromURL("private:factory/simpress", "_blank", 0, (prop("Hidden", True),))
+    document.storeToURL((folder / "real.odp").as_uri(), (prop("FilterName", "impress8"),))
+    document.close(True)
+    return {}
+
+
+def edit_and_wait(desktop, params):
+    """Visible window: edit the document WITHOUT saving, then wait so that AutoRecovery can write its copy."""
+    document = _load(desktop, params["path"])
+    _edit(document, params["kind"], params["text"])
+    if params.get("force_autosave"):
+        # AutoRecovery's own command; the timer does not fire without real user activity.
+        recovery = CONTEXT.ServiceManager.createInstanceWithContext("com.sun.star.frame.AutoRecovery", CONTEXT)
+        url = uno.createUnoStruct("com.sun.star.util.URL")
+        url.Complete = "vnd.sun.star.autorecovery:/doAutoSave"
+        recovery.dispatch(url, (prop("DispatchAsynchron", False), prop("EntryID", -1)))
+    time.sleep(params["wait"])
+    return {"modified": bool(document.isModified())}
+
+
 def read_settings(context, params):
     """The values the running engine actually uses, read through its configuration service."""
     provider = context.ServiceManager.createInstanceWithContext(
@@ -187,6 +228,8 @@ def main() -> int:
                 if time.monotonic() > deadline:
                     raise
                 time.sleep(0.2)
+        global CONTEXT
+        CONTEXT = context
         desktop = context.ServiceManager.createInstanceWithContext("com.sun.star.frame.Desktop", context)
         if request["action"] == "read_settings":
             result = read_settings(context, request)
@@ -195,6 +238,8 @@ def main() -> int:
                 "make_macro_document": make_macro_document,
                 "open_document": open_document,
                 "edit_save_reopen": edit_save_reopen,
+                "make_odf_documents": make_odf_documents,
+                "edit_and_wait": edit_and_wait,
             }
             result = actions[request["action"]](desktop, request)
         print(json.dumps({"result": result}), flush=True)
@@ -205,6 +250,10 @@ def main() -> int:
         print(json.dumps({"error": "fixture_" + name[-40:]}), flush=True)
         return 1
     finally:
+        if request.get("crash"):
+            # A crash, not a shutdown: the whole process tree is ended without any chance to save or clean up.
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(process.pid)], capture_output=True, check=False)  # noqa: S603, S607
+            desktop = None
         if desktop is not None:
             with contextlib.suppress(Exception):
                 desktop.terminate()

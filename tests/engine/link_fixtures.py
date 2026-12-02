@@ -271,21 +271,6 @@ def _docx_with(
     return _rewrite(stream.getvalue(), work / name, change, extra)
 
 
-def docx_includepicture(work: Path, url: str) -> Path:
-    """An INCLUDEPICTURE field, which Word and LibreOffice treat as a link to the picture."""
-    field = (
-        f'<w:fldSimple xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
-        f'w:instr=" INCLUDEPICTURE &quot;{url}.png&quot; \\d "><w:r><w:t>picture</w:t></w:r></w:fldSimple>'
-    )
-
-    def change(name: str, data: bytes) -> bytes:
-        if name == "word/document.xml":
-            return data.decode().replace("</w:body>", f"<w:p>{field}</w:p></w:body>", 1).encode()
-        return data
-
-    return _docx_with(work, "includepicture.docx", change)
-
-
 def docx_attached_template(work: Path, url: str) -> Path:
     """The document asks to load its template from a remote address."""
     rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
@@ -314,8 +299,110 @@ def odt_section_source(work: Path, url: str) -> Path:
     ))
 
 
+
+
+def _complex_field(instruction: str, result: str = "<w:r><w:t>picture</w:t></w:r>") -> str:
+    """A Word-style field: begin, instruction, separate, result, end (Word does not write simple INCLUDEPICTURE)."""
+    return (
+        '<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r>'
+        f'<w:r><w:instrText xml:space="preserve"> {instruction} </w:instrText></w:r>'
+        f'<w:r><w:fldChar w:fldCharType="separate"/></w:r>{result}<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>'
+    )
+
+
+def docx_includepicture_field(work: Path, url: str) -> Path:
+    """INCLUDEPICTURE as Word writes it, with a text result."""
+    field = _complex_field(rf'INCLUDEPICTURE "{url}.png" \d')
+
+    def change(name: str, data: bytes) -> bytes:
+        if name == "word/document.xml":
+            return data.decode().replace("</w:body>", field + "</w:body>", 1).encode()
+        return data
+
+    return _docx_with(work, "includepicture-field.docx", change)
+
+
+def docx_includetext_field(work: Path, url: str) -> Path:
+    """INCLUDETEXT of a remote document."""
+    field = _complex_field(f'INCLUDETEXT "{url}.docx"')
+
+    def change(name: str, data: bytes) -> bytes:
+        if name == "word/document.xml":
+            return data.decode().replace("</w:body>", field + "</w:body>", 1).encode()
+        return data
+
+    return _docx_with(work, "includetext-field.docx", change)
+
+
+def docx_vml_image_link(work: Path, url: str) -> Path:
+    """A VML picture (legacy Word) whose image is an external relationship."""
+    rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    picture = (
+        '<w:p><w:r><w:pict xmlns:v="urn:schemas-microsoft-com:vml" xmlns:r="' + rel + '">'
+        '<v:shape style="width:60pt;height:60pt" type="#_x0000_t75"><v:imagedata r:id="rId901"/></v:shape>'
+        "</w:pict></w:r></w:p>"
+    )
+
+    def change(name: str, data: bytes) -> bytes:
+        if name == "word/document.xml":
+            return data.decode().replace("</w:body>", picture + "</w:body>", 1).encode()
+        if name == "word/_rels/document.xml.rels":
+            relationship = f'<Relationship Id="rId901" Type="{rel}/image" Target="{url}.png" TargetMode="External"/>'
+            return data.decode().replace("</Relationships>", relationship + "</Relationships>").encode()
+        return data
+
+    return _docx_with(work, "vml-image-link.docx", change)
+
+
+def docx_altchunk(work: Path, url: str) -> Path:
+    """An altChunk whose content part is an external relationship."""
+    rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    chunk = f'<w:altChunk xmlns:r="{rel}" r:id="rId902"/>'
+
+    def change(name: str, data: bytes) -> bytes:
+        if name == "word/document.xml":
+            return data.decode().replace("</w:body>", chunk + "</w:body>", 1).encode()
+        if name == "word/_rels/document.xml.rels":
+            relationship = f'<Relationship Id="rId902" Type="{rel}/aFChunk" Target="{url}.html" TargetMode="External"/>'
+            return data.decode().replace("</Relationships>", relationship + "</Relationships>").encode()
+        return data
+
+    return _docx_with(work, "altchunk.docx", change)
+
+
+def docx_frame(work: Path, url: str) -> Path:
+    """A frameset (web layout frame) pointing at a remote page, via the frame relationship."""
+    rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    frameset = (
+        f'<w:frameset xmlns:r="{rel}"><w:frame><w:sourceFileName r:id="rId903"/></w:frame></w:frameset>'
+    )
+
+    def change(name: str, data: bytes) -> bytes:
+        if name == "word/webSettings.xml":
+            return data
+        if name == "word/document.xml":
+            return data.decode().replace("</w:body>", "</w:body>", 1).encode()
+        return data
+
+    # A frameset lives in its own part linked from the document.
+    return _docx_with(work, "frame.docx", change, {
+        "word/frame1.xml": (
+            '<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+            f"{frameset}</w:document>"
+        ),
+        "word/_rels/frame1.xml.rels": (
+            '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            f'<Relationship Id="rId903" Type="{rel}/frame" Target="{url}.htm" TargetMode="External"/></Relationships>'
+        ),
+    })
+
+
 FIXTURES: dict[str, tuple[str, Callable[[Path, str], Path]]] = {
-    "docx-includepicture": ("writer", docx_includepicture),
+    "docx-includepicture-field": ("writer", docx_includepicture_field),
+    "docx-includetext-field": ("writer", docx_includetext_field),
+    "docx-vml-image-link": ("writer", docx_vml_image_link),
+    "docx-altchunk": ("writer", docx_altchunk),
+    "docx-frame": ("writer", docx_frame),
     "docx-attached-template": ("writer", docx_attached_template),
     "odt-section-source": ("writer", odt_section_source),
     "xlsx-image": ("sheets", xlsx_image),

@@ -15,6 +15,8 @@ from core.private_dirs import ensure_private_directory
 from engine.adapter import EXTENSIONS, create_blank_document
 from engine.detect import Engine
 from engine.editor import launch_editor
+from engine.netguard import NetworkGuard, NetworkProtection
+from engine.validator import DocumentRejected, Result, prepare_for_opening
 from jobs import recent
 from jobs.models import RecentFile
 from jobs.process_runner import remove_workdir
@@ -29,6 +31,15 @@ _TIMING_KEYS = ("engine_start_ms", "create_ms", "reopen_ms")
 
 EditorLauncher = Callable[[Engine, Path, Path], None]
 
+
+class DocumentRejectedError(AccessError):
+    """The structural validator refused the document. `reasons` are fixed plain-language sentences."""
+
+    def __init__(self, result: Result) -> None:
+        super().__init__("document_rejected")
+        self.reasons = result.reasons()
+        self.finding_codes = sorted({finding.code for finding in result.findings})
+
 # Opening files the application did not just create stays off until the P1-10 security gate passes
 # (threat model SR-08, SR-10). A code constant: no setting, option, variable or request can enable it.
 # A file the user selects is not thereby safe.
@@ -42,20 +53,39 @@ def file_digest(path: Path) -> str:
 
 class EngineService:
     def __init__(
-        self, engine: Engine, editor_profiles: Path, temp_root: Path, launcher: EditorLauncher = launch_editor
+        self, engine: Engine, editor_profiles: Path, temp_root: Path, launcher: EditorLauncher = launch_editor,
+        network_guard: NetworkGuard | None = None,
     ) -> None:
         self.engine = engine
+        self.network_guard = network_guard or NetworkGuard(engine.program)
         self.editor_profiles = editor_profiles
         self.temp_root = temp_root
         self._launcher = launcher
         # Only tests, with documents they generate themselves, set this on an instance.
         self.opening_enabled = OPENING_USER_FILES_ENABLED
 
+    def network_protection(self) -> NetworkProtection:
+        return self.network_guard.status()
+
     def open_in_editor(self, document: Path) -> None:
-        """Opens a file chosen by the user. Refused unless opening is enabled."""
+        """Opens a file chosen by the user. Refused unless opening is enabled AND network protection is verified."""
         if not self.opening_enabled:
             raise AccessError("opening_disabled")
-        self._launch(document)
+        # Fail safe: LibreOffice's own settings do not stop every request (linked video). Without the verified
+        # program-specific firewall rules, a user's document is not opened at all.
+        if not self.network_protection().protected:
+            raise AccessError("network_protection_missing")
+        path = validate_document_path(str(document))
+        # One layer of several (ADR 0003): a structural check of a private copy. Not a sandbox or network control.
+        try:
+            prepared = prepare_for_opening(path, self.temp_root)
+        except DocumentRejected as rejected:
+            raise DocumentRejectedError(rejected.result) from None
+        try:
+            # The editor opens the original only if it still has the bytes that were checked.
+            self._launch(path, expected_sha256=prepared.sha256)
+        finally:
+            shutil.rmtree(prepared.copy.parent, ignore_errors=True)
 
     def _launch(self, document: Path, expected_sha256: str | None = None) -> None:
         """The document is validated again immediately before the editor is started on it.
