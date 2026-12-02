@@ -206,7 +206,7 @@ def test_hindi_docx_keeps_its_text_in_the_engine(tmp_path: Path) -> None:
     document.add_paragraph(HINDI)
     document.save(str(source))
     result = fixture(workdir, "open_document", SETTINGS, path=str(source), pdf=str(workdir / "पत्र.pdf"), settle=0)
-    assert result == {"opened": True, "text": HINDI}
+    assert result == {"opened": True, "text": HINDI, "rendered": True}
     assert (workdir / "पत्र.pdf").stat().st_size > 500
 
 

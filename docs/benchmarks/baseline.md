@@ -100,3 +100,22 @@ Queue wait p50 4 ms. Engine peak RSS sum about 249 / 183 / 203 MB (USS 119 / 69 
 
 ## NOT RUN
 cold startup, cold dashboard startup, Locust load and soak, OCR and large-document timings (P1-12 and later). Packaging probe timings are in `packaging-probe.md` and are not product startup.
+
+## Editor-open and engine-start breakdown (2026-12-02, input to P1-12)
+Question: why did opening grow from about 2.0 s to 3.9 s (p95)? `benchmarks\editor_open_breakdown.py 15`, evidence `reports/editor-open-breakdown.json` and `.log`. Conditions interleaved in one session, 15 samples each (so **p95 is the maximum of 15**), one small synthetic DOCX, warm file cache, LibreOffice 26.8.3.1. Two conditions are **measurement only** and not in the product: a reused profile (rejected by review J1/J2) and a copy of an initialised profile.
+
+| Editor window visible, ms | p50 | p95 (max) |
+|---|---|---|
+| New empty hardened profile per launch (the product) | 4542 | 6337 |
+| Reused profile (measurement only) | 2625 | 3785 |
+| New randomly named copy of an initialised profile (measurement only) | 3260 | 4503 |
+
+Where the product's time goes (p50, ms): old-profile cleanup before launch 172 (a scan of all running processes costs about 97 plus deleting the previous profile); writing the hardened settings 3; creating the process 15; **first-run initialisation of an empty profile about 1,900** (new minus reused); everything else, LibreOffice's own start and window, about 2,600. The product's own work is therefore about 4% of the time and the new-profile cost about 42%.
+
+Headless engine start (p50, ms): new profile 2441, reused 1033 (about 1,400 for first-run initialisation); whole job 4294 against 2626. The reused case had one 7 s outlier.
+
+Reading:
+- The increase is caused by the security fix that creates a new profile per launch, as already suspected; **profile creation is the largest contributor**, not engine start or the application's code. All protections were kept.
+- Absolute numbers drift between sessions on this machine: the earlier 2.0 s and 3.9 s values come from different runs, and 3.07 s p50 on 2026-12-01 against 4.5 s today for the same code. Do not compare absolute values across sessions.
+- Candidates for P1-12, **not implemented** (each needs security review): (1) run the old-profile cleanup after the window is up, not before, about 0.17 s; (2) start the launch from a copy of an application-created, initialised profile template, which here saved about 1.3 s while keeping a new, randomly named profile per launch; the template would need a private folder, integrity check and no user changes carried over; copying cost 286 ms for 42 files and 0.31 MB; (3) the same for the headless engine, not measured. Neither option was adopted. The 4 s open target is met for this small warm case only at the 3.07 s session and missed at 4.5 s today.
+- Not measured: cold cache, 4 GB hardware, large documents, antivirus effects.

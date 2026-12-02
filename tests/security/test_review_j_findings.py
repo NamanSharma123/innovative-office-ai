@@ -111,6 +111,8 @@ def test_only_a_tested_release_in_a_protected_folder_is_used(
 def test_an_editor_that_exits_at_once_is_reported(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """TEST-SEC-30: no false "editor started". A harmless program that exits stands in for the editor."""
     monkeypatch.setattr(editor, "editor_command", lambda *_: [sys.executable, "-c", "raise SystemExit(1)"])
+    # The check returns as soon as the process has ended; a longer window keeps a busy machine from failing the test.
+    monkeypatch.setattr(editor, "START_CHECK_SECONDS", 30.0)
     with pytest.raises(JobFailed, match="editor_not_started"):
         editor.launch_editor(Engine("available", program=tmp_path), tmp_path, tmp_path / "a.docx")
     editor._editors.clear()
@@ -223,3 +225,31 @@ def test_command_lines_that_name_a_personal_folder_are_blocked() -> None:
     folder = str(Path.home() / "Documents")
     assert mentions_personal(f'tool.exe "{folder}\\a b.docx"') and mentions_personal(f"tool.exe {folder}")
     assert not mentions_personal(f"tool.exe {folder}Backup\\a.docx") and not mentions_personal(None)
+
+
+def test_a_profile_of_a_launch_in_progress_is_not_deleted(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """TEST-SEC-36: review L1. A concurrent launch must not delete a profile LibreOffice has not yet named."""
+    import threading
+
+    mine = tmp_path / f"editor-{'b' * 32}"
+    mine.mkdir()
+    sleeper = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])  # noqa: S603
+    monkeypatch.setattr(editor, "_editors", [(sleeper, mine)])
+    try:
+        # Its command line does not mention the profile, as in the moment before LibreOffice starts.
+        assert editor._in_use(mine) is False
+        assert editor.remove_unused_profiles(tmp_path) == 0 and mine.is_dir()
+        # And cleanup waits while a launch holds the lock instead of interleaving with it.
+        finished = threading.Event()
+        other = tmp_path / f"editor-{'c' * 32}"
+        other.mkdir()
+        with editor._launch_lock:
+            worker = threading.Thread(target=lambda: (editor.remove_unused_profiles(tmp_path), finished.set()))
+            worker.start()
+            assert not finished.wait(0.5), "cleanup ran during a launch"
+            assert other.is_dir()
+        worker.join(timeout=10)
+        assert finished.is_set() and not other.exists() and mine.is_dir()
+    finally:
+        sleeper.kill()
+        sleeper.wait()

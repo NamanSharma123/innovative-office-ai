@@ -61,8 +61,15 @@ def open_document(desktop, params):
     result = {"opened": True}
     if hasattr(document, "Text"):
         result["text"] = document.Text.getString()
-    # Rendering forces linked graphics to be needed.
-    document.storeToURL(Path(params["pdf"]).as_uri(), (prop("FilterName", "writer_pdf_Export"),))
+    if hasattr(document, "calculateAll"):
+        document.calculateAll()
+    # Rendering forces linked graphics to be needed. Each application has its own export filter.
+    export = params.get("pdf_filter", "writer_pdf_Export")
+    try:
+        document.storeToURL(Path(params["pdf"]).as_uri(), (prop("FilterName", export),))
+        result["rendered"] = True
+    except Exception:
+        result["rendered"] = False
     time.sleep(params.get("settle", 3))
     document.close(True)
     return result
@@ -193,7 +200,9 @@ def main() -> int:
         print(json.dumps({"result": result}), flush=True)
         return 0
     except Exception as error:
-        print(json.dumps({"error": "fixture_" + type(error).__name__.lower()[:40]}), flush=True)
+        # The runner accepts only [a-z0-9_] codes. The end of a UNO exception name is the telling part.
+        name = "".join(c if c.isalnum() else "_" for c in type(error).__name__.lower())
+        print(json.dumps({"error": "fixture_" + name[-40:]}), flush=True)
         return 1
     finally:
         if desktop is not None:

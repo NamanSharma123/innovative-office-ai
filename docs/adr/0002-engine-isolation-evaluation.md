@@ -57,3 +57,35 @@ This is a real OS integrity restriction on **writing** only. It is not a sandbox
 ### Proposal (needs owner approval; not implemented)
 Run the **headless** engine with a low-integrity token plus the existing job object, with its work folder labelled low and outputs copied out by the application. Benefit: a parser flaw could not modify the user's files, settings or startup items through ordinary writes. Limits: it could still read and, if the network allows, send data; the visible editor would stay at normal integrity unless saving elsewhere is redesigned; labels, WMI/COM escapes and compatibility with conversions need testing. No new dependency (Windows API through `ctypes`). Until approved and tested, and for any automatic parsing of user files regardless, option D (no automatic parsing) stays in force.
 
+
+## Trial 2026-12-02: low-integrity headless engine (experimental; owner-approved for controlled development testing)
+Status: **evaluated only. Not wired into the product, not a production security boundary, not a sandbox.** Code: `scripts/experiments/low_integrity/` (developer-only; the product does not import it). Evidence: `reports/low-integrity-20261202/` (`results.json`, `stability.json`, `stdout.txt`). One Windows 11 machine, LibreOffice 26.8.3.1, synthetic documents, new temporary folders, canary files only. No personal folder was accessed. The run made one DNS lookup and one empty TCP connection to example.com, created and removed one HKCU test key and one LocalLow test folder.
+
+Method: the same probe is run twice, with an unmodified token (control) and with a low-integrity copy of the token, both inside a job object (600 MB, 8 processes). A "denied" counts only where the control was "allowed". A first version of this trial had invalid rows (my probe used LibreOffice's `sys.executable`, which is a directory; a pipe was busy), found by the controls and corrected before the table below.
+
+| Property | Control (normal integrity) | Low integrity | Reading |
+|---|---|---|---|
+| Read a file outside the workspace; list a folder outside | allowed | **allowed** | no read protection |
+| Create, change, delete files outside the workspace | allowed | **denied** | write protection works for ordinary file writes |
+| Write inside own workspace, and inside **another** engine's workspace (also labelled low) | allowed | **allowed** | engines can modify each other's workspace; also LocalLow is writable |
+| Registry write under HKCU\Software | allowed | **denied** | |
+| TCP to a loopback listener; DNS; TCP to an external host | allowed | **allowed** | **no network restriction** (loopback, local network and Internet are not separated by this mechanism; the local network was not tested separately) |
+| Open a parent's named pipe for reading | allowed | **allowed** | |
+| Open a parent's named pipe for writing | allowed | **denied** | no write-up to a medium-integrity pipe |
+| Open another same-user process for memory read | allowed | **denied** | |
+| Open another same-user process to terminate it | allowed | **allowed** | |
+| Child process created by the engine, writing outside | allowed | **denied** | children inherit the token |
+| Process started through the WMI service | allowed (the started process wrote outside the workspace) | process **not seen to start** | **inconclusive**: not shown to be blocked |
+| 1024 MB allocation under a 600 MB job limit; 12 children under a limit of 8 | refused | refused | job limits work the same at both levels (they are not a low-integrity feature) |
+| Create blank DOCX, XLSX, PPTX through the product's `uno_worker.py` | works | **works** (3 full runs, 3 of 3 each) | |
+| Edit with Hindi text and a formula, save, close, reopen, reread; independent parser (python-docx, openpyxl, python-pptx) | works | **works**: 17 of 18 runs (15 repeat runs and 2 of 3 in the full run); 1 crash (`DisposedException`) | LibreOffice also crashed at normal integrity in the link tests, so the crash is not shown to be specific to low integrity |
+| Close the job while the engine runs | all processes ended | all processes ended; token level read from the running processes was `low` | termination works |
+| Clean-up of the workspace | worked | **worked only after clearing a read-only attribute** | at low integrity LibreOffice left `.~lock.*#` (hidden, read-only) that blocked an ordinary delete and made the next headless load of the same file fail ("document in use"); cause not found |
+| Temporary file isolation | not separately tested | TEMP/TMP point into the workspace; LibreOffice's temporary files were seen there; ordinary writes elsewhere are denied | **reads of other temporary folders remain possible** |
+| CPU time, disk space, I/O rate | not limited | not limited | not tested |
+
+### What this means
+- Real, measured benefit: a flaw in the engine could not write ordinary files, startup entries or registry keys outside its labelled folders, and could not read another process's memory.
+- Not provided: confidentiality (reads), network isolation (exfiltration, and the linked-video fetch), protection from other engines' workspaces, protection from same-user process termination, or CPU and disk limits.
+- Requirement SR-10 (restricted native processes for hostile files) is **not met by this mechanism alone**, so it is **not adopted** and opening of existing files stays disabled. Combined with a network control outside LibreOffice (ADR 0003, layer 6), it would be one part of a design that still needs its own review.
+- Open before any adoption: why LibreOffice leaves its lock at low integrity; the WMI result; per-job labelled folders instead of one shared label; a copy-in and copy-out design for user files; behaviour with large and malformed files; the visible editor, which is unchanged.

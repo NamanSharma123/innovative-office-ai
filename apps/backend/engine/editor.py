@@ -12,6 +12,7 @@ import re
 import secrets
 import shutil
 import subprocess
+import threading
 import time
 from pathlib import Path
 
@@ -28,6 +29,9 @@ _BLOCKED_ENVIRONMENT = ("PYTHON", "URE_", "UNO_", "SAL_", "WEBVIEW2_")
 
 # Editors started by this process, kept until they have exited so that they are reaped and cleaned up.
 _editors: list[tuple[subprocess.Popen[bytes], Path]] = []
+# Creating a profile, starting LibreOffice on it and cleaning up old profiles must not interleave: a profile that
+# no process names yet looks unused, and deleting it would make LibreOffice build a default, unhardened one (L1).
+_launch_lock = threading.Lock()
 
 
 def editor_environment() -> dict[str, str]:
@@ -50,11 +54,19 @@ def _in_use(profile: Path) -> bool:
 
 def remove_unused_profiles(root: Path) -> int:
     """Deletes profiles no running LibreOffice refers to. Only folders this module named; never links."""
-    removed = 0
     if not root.is_dir():
         return 0
+    with _launch_lock:
+        return _remove_unused(root)
+
+
+def _remove_unused(root: Path) -> int:
+    removed = 0
+    started = {profile.name for process, profile in _editors if process.poll() is None}
     for entry in root.iterdir():
         if not _PROFILE_NAME.fullmatch(entry.name) or entry.is_symlink() or entry.is_junction():
+            continue
+        if entry.name in started:
             continue
         if entry.is_dir() and not _in_use(entry):
             shutil.rmtree(entry, ignore_errors=True)
@@ -71,24 +83,26 @@ def launch_editor(engine: Engine, profiles_root: Path, document: Path) -> None:
     """
     if engine.state != "available":
         raise JobFailed("engine_unavailable")
-    _editors[:] = [(process, profile) for process, profile in _editors if process.poll() is None]
-    remove_unused_profiles(profiles_root)
-    profile = profiles_root / f"editor-{secrets.token_hex(16)}"
     flags = 0
     if os.name == "nt":
         flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
-    try:
-        # A folder that already exists would not be ours.
-        profile.mkdir()
-        write_hardened_profile(profile)
-        process: subprocess.Popen[bytes] = subprocess.Popen(  # noqa: S603 - detected program, validated path
-            editor_command(engine, profile, document), env=editor_environment(), cwd=str(profile),
-            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            close_fds=True, creationflags=flags,
-        )
-    except OSError as error:
-        raise JobFailed("editor_not_started") from error
-    _editors.append((process, profile))
+    with _launch_lock:
+        _editors[:] = [(process, profile) for process, profile in _editors if process.poll() is None]
+        if profiles_root.is_dir():
+            _remove_unused(profiles_root)
+        profile = profiles_root / f"editor-{secrets.token_hex(16)}"
+        try:
+            # A folder that already exists would not be ours.
+            profile.mkdir()
+            write_hardened_profile(profile)
+            process: subprocess.Popen[bytes] = subprocess.Popen(  # noqa: S603 - detected program, validated path
+                editor_command(engine, profile, document), env=editor_environment(), cwd=str(profile),
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                close_fds=True, creationflags=flags,
+            )
+        except OSError as error:
+            raise JobFailed("editor_not_started") from error
+        _editors.append((process, profile))
     deadline = time.monotonic() + START_CHECK_SECONDS
     while time.monotonic() < deadline:
         if process.poll() is not None:
