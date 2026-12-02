@@ -60,6 +60,13 @@ def main() -> int:
     report: dict[str, Any] = {}
 
     def inspect(state: Any, session: Any) -> None:
+        # The real firewall of the development machine is deliberately untouched, so protection is declared here for
+        # the test only. The gate itself is tested in tests/engine/test_netguard.py.
+        from engine import views as engine_views
+        from engine.netguard import NetworkProtection
+
+        if engine_views._service is not None:
+            engine_views._service.network_protection = lambda: NetworkProtection("protected")  # type: ignore[method-assign]
         try:
             _inspect(state, session, report, data, out, quick)
         except Exception as error:  # reported to the test, which fails on it

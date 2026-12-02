@@ -12,6 +12,7 @@ import pytest
 from editor_probe import stop_all, wait_for_window
 from pptx import Presentation
 from test_engine_real import ENGINE, HINDI, fixture
+from test_validator_macros import macro_files  # noqa: F401 - a fixture
 
 from core.private_dirs import ensure_private_directory
 from engine import editor
@@ -35,7 +36,7 @@ def make_documents(folder: Path) -> dict[str, Path]:
     Presentation().save(str(folder / "a.pptx"))
     fixture(folder, "make_odf_documents", SETTINGS, folder=str(folder), text=HINDI)
     return {suffix: folder / f"a{suffix}" if suffix in (".docx", ".xlsx", ".pptx") else folder / f"real{suffix}"
-            for suffix in INPUT_FILTERS}
+            for suffix in INPUT_FILTERS if suffix not in (".docm", ".xlsm", ".pptm")}
 
 
 def show(root: Path, document: Path, input_filter: str, seconds: float) -> bool:
@@ -51,10 +52,16 @@ def show(root: Path, document: Path, input_filter: str, seconds: float) -> bool:
             lock.unlink(missing_ok=True)
 
 
-def test_every_named_filter_opens_its_format_and_a_wrong_one_does_not(tmp_path: Path) -> None:
-    """TEST-VAL-59: the filter names in INPUT_FILTERS are real, and the option is honoured."""
+def test_every_named_filter_opens_its_format_and_a_wrong_one_does_not(
+    tmp_path: Path, macro_files: Path  # noqa: F811
+) -> None:
+    """TEST-VAL-59: the filter names in INPUT_FILTERS are real (macro formats included), and the option is honoured."""
     work = ensure_private_directory(tmp_path / "docs")
     documents = make_documents(work)
+    for suffix in (".docm", ".xlsm", ".pptm"):
+        copy = work / f"macro{suffix}"
+        copy.write_bytes((macro_files / f"macro{suffix}").read_bytes())
+        documents[suffix] = copy
     for suffix, name in INPUT_FILTERS.items():
         root = ensure_private_directory(tmp_path / f"profiles{suffix}")
         assert show(root, documents[suffix], name, 60), f"{suffix}: the named filter did not open the document"

@@ -1,5 +1,6 @@
 """Application operations on documents: create, open and the document job kind."""
 
+import contextlib
 import hashlib
 import logging
 import shutil
@@ -16,7 +17,8 @@ from engine.adapter import EXTENSIONS, create_blank_document
 from engine.detect import Engine
 from engine.editor import launch_editor
 from engine.netguard import NetworkGuard, NetworkProtection
-from engine.validator import DocumentRejected, Result, prepare_for_opening
+from engine.validator import Result
+from engine.workcopy import SessionError, SessionRejected, Summary, WorkCopies
 from jobs import recent
 from jobs.models import RecentFile
 from jobs.process_runner import remove_workdir
@@ -34,6 +36,8 @@ EditorLauncher = Callable[..., None]
 INPUT_FILTERS = {
     ".docx": "MS Word 2007 XML", ".xlsx": "Calc MS Excel 2007 XML", ".pptx": "Impress MS PowerPoint 2007 XML",
     ".odt": "writer8", ".ods": "calc8", ".odp": "impress8",
+    ".docm": "MS Word 2007 XML VBA", ".xlsm": "Calc MS Excel 2007 VBA XML",
+    ".pptm": "Impress MS PowerPoint 2007 XML VBA",
 }
 
 
@@ -44,6 +48,10 @@ class DocumentRejectedError(AccessError):
         super().__init__("document_rejected")
         self.reasons = result.reasons()
         self.finding_codes = sorted({finding.code for finding in result.findings})
+
+
+class SessionProblem(AccessError):
+    """A working-copy operation failed for a fixed, explainable reason (conflict, macros, locked, ...)."""
 
 # Opening files the application did not just create stays off until the P1-10 security gate passes
 # (threat model SR-08, SR-10). A code constant: no setting, option, variable or request can enable it.
@@ -59,9 +67,11 @@ def file_digest(path: Path) -> str:
 class EngineService:
     def __init__(
         self, engine: Engine, editor_profiles: Path, temp_root: Path, launcher: EditorLauncher = launch_editor,
-        network_guard: NetworkGuard | None = None,
+        network_guard: NetworkGuard | None = None, workcopy_root: Path | None = None,
     ) -> None:
         self.engine = engine
+        # Recovery data lives here, never in the temporary folder that is emptied at start.
+        self.workcopies = WorkCopies(workcopy_root or editor_profiles.with_name(editor_profiles.name + "-workcopies"))
         self.network_guard = network_guard or NetworkGuard(engine.program)
         self.editor_profiles = editor_profiles
         self.temp_root = temp_root
@@ -72,34 +82,87 @@ class EngineService:
     def network_protection(self) -> NetworkProtection:
         return self.network_guard.status()
 
-    def open_in_editor(self, document: Path) -> None:
-        """Opens a file chosen by the user. Refused unless opening is enabled AND network protection is verified."""
+    def open_in_editor(self, document: Path) -> str:
+        """Opens a PRIVATE WORKING COPY of a file chosen by the user. Returns the session id.
+
+        Refused unless opening is enabled AND network protection is verified. The original is only read.
+        """
         if not self.opening_enabled:
             raise AccessError("opening_disabled")
-        # Fail safe: LibreOffice's own settings do not stop every request (linked video). Without the verified
-        # program-specific firewall rules, a user's document is not opened at all.
+        # Fail safe, checked first so that nothing is copied or validated without protection.
         if not self.network_protection().protected:
             raise AccessError("network_protection_missing")
         path = validate_document_path(str(document))
-        # One layer of several (ADR 0003): a structural check of a private copy. Not a sandbox or network control.
         try:
-            prepared = prepare_for_opening(path, self.temp_root)
-        except DocumentRejected as rejected:
+            session = self.workcopies.open(path)
+        except SessionRejected as rejected:
             raise DocumentRejectedError(rejected.result) from None
+        except SessionError as error:
+            raise SessionProblem(error.code) from None
         try:
-            # The editor opens the original only if it still has the bytes that were checked.
-            self._launch(path, expected_sha256=prepared.sha256, input_filter=INPUT_FILTERS[path.suffix.lower()])
-        finally:
-            shutil.rmtree(prepared.copy.parent, ignore_errors=True)
+            self._launch(
+                self.workcopies.copy_path(session), expected_sha256=self.workcopies.copy_sha256(session),
+                input_filter=INPUT_FILTERS[path.suffix.lower()], recorded=path,
+            )
+        except (AccessError, JobFailed):
+            # An editor that never started leaves nothing to recover: drop an unchanged session.
+            with contextlib.suppress(SessionError):
+                self.workcopies.discard(session, confirm=True)
+            raise
+        return session
+
+    # --- working-copy operations (explicit user actions) -----------------------------------------------------------
+
+    def sessions(self) -> list[Summary]:
+        return self.workcopies.list()
+
+    def reopen_session(self, session_id: str) -> None:
+        """Opens an existing working copy again (for example after a restart)."""
+        if not self.network_protection().protected:
+            raise AccessError("network_protection_missing")
+        try:
+            copy = self.workcopies.copy_path(session_id)
+            suffix = copy.suffix.lower()
+        except SessionError as error:
+            raise SessionProblem(error.code) from None
+        # The copy is opened as it is NOW: it may hold the user's unsaved-then-saved edits, so no hash is imposed.
+        self._launch(copy, input_filter=INPUT_FILTERS[suffix], recorded=self.workcopies.original_path(session_id))
+
+    def save_back(self, session_id: str, replace_modified_original: bool = False) -> str:
+        try:
+            return self.workcopies.save_back(session_id, replace_modified_original=replace_modified_original)
+        except SessionRejected as rejected:
+            raise DocumentRejectedError(rejected.result) from None
+        except SessionError as error:
+            raise SessionProblem(error.code) from None
+
+    def save_as(self, session_id: str, target: Path) -> Path:
+        try:
+            return self.workcopies.save_as(session_id, target)
+        except SessionRejected as rejected:
+            raise DocumentRejectedError(rejected.result) from None
+        except SessionError as error:
+            raise SessionProblem(error.code) from None
+
+    def discard_session(self, session_id: str, confirm: bool) -> None:
+        try:
+            self.workcopies.discard(session_id, confirm=confirm)
+        except SessionError as error:
+            raise SessionProblem(error.code) from None
 
     def _launch(
-        self, document: Path, expected_sha256: str | None = None, input_filter: str | None = None
+        self, document: Path, expected_sha256: str | None = None, input_filter: str | None = None,
+        recorded: Path | None = None,
     ) -> None:
         """The document is validated again immediately before the editor is started on it.
 
         With `expected_sha256`, the file must still be the bytes this application wrote (review J4).
-        A race remains between these checks and LibreOffice opening the file.
+        For a working copy the race is harmless: the copy is private and its hash was recorded when it was made.
         """
+        # Every editor launch, a blank document included, needs verified network protection (owner decision 2026-12-02):
+        # LibreOffice's own settings do not stop every request, and a user can open anything inside its window.
+        if not self.network_protection().protected:
+            raise AccessError("network_protection_missing")
         path = validate_document_path(str(document))
         if expected_sha256 is not None and file_digest(path) != expected_sha256:
             raise AccessError("file_changed")
@@ -107,16 +170,16 @@ class EngineService:
             self._launcher(self.engine, self.editor_profiles, path)
         else:
             self._launcher(self.engine, self.editor_profiles, path, input_filter)
-        recent.record_opened(path)
+        # Recent lists the user's own file, never the private working copy.
+        recent.record_opened(recorded or path)
 
-    def open_recent(self, recent_id: int) -> str:
+    def open_recent(self, recent_id: int) -> tuple[str, str]:
         if not self.opening_enabled:
             raise AccessError("opening_disabled")
         entry = RecentFile.objects.filter(pk=recent_id).first()
         if entry is None:
             raise AccessError("unknown_document")
-        self.open_in_editor(Path(entry.path))
-        return str(entry.name)
+        return str(entry.name), self.open_in_editor(Path(entry.path))
 
     def create_kind(self) -> JobKind:
         # A queued request must not create files or open windows after a restart the user did not expect.

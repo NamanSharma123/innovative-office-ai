@@ -28,6 +28,13 @@ def rejection_response(request: HttpRequest | None, reasons: list[str]) -> JsonR
     return JsonResponse(body, status=422)
 
 
+def reason_response(request: HttpRequest | None, status: int, reason: str) -> JsonResponse:
+    """The standard error body plus a fixed reason code (never a path, name or document text)."""
+    body: dict[str, object] = dict(error_body(status, request_id_of(request)))
+    body["reason"] = reason
+    return JsonResponse(body, status=status)
+
+
 def error_body(status: int, request_id: str) -> dict[str, str]:
     code, message = MESSAGES.get(status, ("error", "The request failed."))
     return {"code": code, "message": message, "request_id": request_id}

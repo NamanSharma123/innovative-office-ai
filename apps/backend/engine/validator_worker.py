@@ -14,7 +14,7 @@ from engine.validator import Limits, validate_file
 def main() -> int:
     request = json.loads(sys.stdin.readline())
     limits = Limits(**{key: int(value) for key, value in dict(request.get("limits", {})).items()})
-    result = validate_file(Path(request["path"]), limits)
+    result = validate_file(Path(request["path"]), limits, bool(request.get("allow_macros", False)))
     sys.stdout.write(json.dumps({"result": result.to_json()}) + "\n")
     sys.stdout.flush()
     return 0

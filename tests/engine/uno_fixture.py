@@ -163,6 +163,91 @@ def make_odf_documents(desktop, params):
     return {}
 
 
+VBA_MODULE = """Option VBASupport 1
+Sub AutoSum()
+  Dim total As Double
+  total = 0
+  Dim i As Integer
+  For i = 1 To 5
+    total = total + i * 2
+  Next i
+  ThisComponent.Sheets(0).getCellByPosition(0, 0).Value = total
+End Sub
+"""
+BASIC_MODULE = """Sub Hello
+  Dim marker As String
+  marker = "synthetic macro"
+End Sub
+"""
+
+
+def make_macro_formats(desktop, params):
+    """Real LibreOffice-written macro-bearing documents, each carrying one Basic or VBA-style module.
+
+    Synthetic, harmless modules (arithmetic and a string). Which filters keep the module is what is being measured.
+    """
+    folder = Path(params["folder"])
+    result = {}
+    cases = (
+        ("xlsm", "private:factory/scalc", "Calc MS Excel 2007 VBA XML", VBA_MODULE),
+        ("docm", "private:factory/swriter", "MS Word 2007 XML VBA", BASIC_MODULE),
+        ("pptm", "private:factory/simpress", "Impress MS PowerPoint 2007 XML VBA", BASIC_MODULE),
+        ("ods", "private:factory/scalc", "calc8", BASIC_MODULE),
+        ("odt", "private:factory/swriter", "writer8", BASIC_MODULE),
+        ("odp", "private:factory/simpress", "impress8", BASIC_MODULE),
+    )
+    for suffix, factory, filter_name, source in cases:
+        try:
+            document = desktop.loadComponentFromURL(factory, "_blank", 0, (prop("Hidden", True),))
+            libraries = document.BasicLibraries
+            if not libraries.hasByName("Standard"):
+                libraries.createLibrary("Standard")
+            libraries.getByName("Standard").insertByName("Module1", source)
+            target = folder / f"macro.{suffix}"
+            document.storeToURL(target.as_uri(), (prop("FilterName", filter_name),))
+            document.close(True)
+            result[suffix] = "stored"
+        except Exception as error:
+            result[suffix] = "failed: " + type(error).__name__ + str(error)[:80]
+    return result
+
+
+def run_basic(desktop, params):
+    """EXPERIMENT ONLY. Builds a Calc document with the given Basic source and runs the named procedures.
+
+    Uses the scripting interface, which ignores macro security: the product never does this to user documents.
+    Returns, per procedure, "ok" or the error type, and the values of cells A1:A5 afterwards.
+    """
+    document = desktop.loadComponentFromURL("private:factory/scalc", "_blank", 0, (prop("Hidden", True),))
+    libraries = document.BasicLibraries
+    if not libraries.hasByName("Standard"):
+        libraries.createLibrary("Standard")
+    libraries.getByName("Standard").insertByName("Module1", params["source"])
+    provider = document.getScriptProvider()
+    outcomes = {}
+    for name in params["procs"]:
+        try:
+            script = provider.getScript(f"vnd.sun.star.script:Standard.Module1.{name}?language=Basic&location=document")
+            script.invoke((), (), ())
+            outcomes[name] = "ok"
+        except Exception as error:
+            outcomes[name] = "error: " + type(error).__name__ + " " + str(error).replace(chr(10), " ")[:100]
+    sheet = document.Sheets.getByIndex(0)
+    cells = [sheet.getCellByPosition(0, row) for row in range(5)]
+    values = [cell.getString() for cell in cells]
+    extra = {}
+    try:
+        extra["A1_color"] = cells[0].CellBackColor
+        extra["A1_bold"] = cells[0].CharWeight
+    except Exception:  # noqa: S110 - optional extra detail; the measurement does not depend on it
+        pass
+    # A module that does not compile "runs" without effect and reports no error, so "ok" alone proves nothing: each
+    # measurement writes a sentinel into B1 as its last step, and only a sentinel proves that the code ran.
+    sentinel = sheet.getCellByPosition(1, 0).getString()
+    document.close(True)
+    return {"outcomes": outcomes, "cells": values, "extra": extra, "sentinel": sentinel}
+
+
 def edit_and_wait(desktop, params):
     """Visible window: edit the document WITHOUT saving, then wait so that AutoRecovery can write its copy."""
     document = _load(desktop, params["path"])
@@ -240,6 +325,8 @@ def main() -> int:
                 "edit_save_reopen": edit_save_reopen,
                 "make_odf_documents": make_odf_documents,
                 "edit_and_wait": edit_and_wait,
+                "make_macro_formats": make_macro_formats,
+                "run_basic": run_basic,
             }
             result = actions[request["action"]](desktop, request)
         print(json.dumps({"result": result}), flush=True)

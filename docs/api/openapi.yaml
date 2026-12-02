@@ -85,6 +85,77 @@ paths:
               schema:
                 $ref: '#/components/schemas/Recent'
           description: ''
+  /api/v1/documents/sessions/:
+    get:
+      operationId: documents_sessions_retrieve
+      description: Working copies of documents, including any with unsaved changes
+        after a restart (recovery).
+      tags:
+      - documents
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+          description: ''
+  /api/v1/documents/sessions/{session_id}/{action}/:
+    post:
+      operationId: documents_sessions_create
+      description: An explicit action on one working copy. Nothing here happens on
+        its own.
+      parameters:
+      - in: path
+        name: action
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: session_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - documents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessionResult'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionResult'
+          description: ''
+  /api/v1/documents/sessions/{session_id}/macros/:
+    get:
+      operationId: documents_sessions_macros_retrieve
+      description: 'Macro Manager data for one working copy: what it carries. Never
+        the macro text, never executed.'
+      parameters:
+      - in: path
+        name: session_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - documents
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MacroInventory'
+          description: ''
   /api/v1/engine/:
     get:
       operationId: engine_retrieve
@@ -181,6 +252,22 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Job'
+          description: ''
+  /api/v1/macros/policy/:
+    get:
+      operationId: macros_policy_retrieve
+      description: 'The macro security policy and the real reasons macro execution
+        is off. Read-only: nothing here can enable it.'
+      tags:
+      - macros
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MacroPolicy'
           description: ''
   /api/v1/system/backup/:
     post:
@@ -378,6 +465,81 @@ components:
       - p95_ms
       - p99_ms
       - route
+    MacroInventory:
+      type: object
+      properties:
+        bearing:
+          type: boolean
+        events:
+          type: integer
+        signed:
+          type: boolean
+        parts:
+          type: array
+          items:
+            $ref: '#/components/schemas/MacroPart'
+      required:
+      - bearing
+      - events
+      - parts
+      - signed
+    MacroMode:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        available:
+          type: boolean
+        reasons:
+          type: array
+          items:
+            type: string
+      required:
+      - available
+      - description
+      - id
+      - reasons
+      - title
+    MacroPart:
+      type: object
+      properties:
+        name:
+          type: string
+        kind:
+          type: string
+        size:
+          type: integer
+        sha256:
+          type: string
+      required:
+      - kind
+      - name
+      - sha256
+      - size
+    MacroPolicy:
+      type: object
+      properties:
+        mode:
+          type: string
+        execution_enabled:
+          type: boolean
+        modes:
+          type: array
+          items:
+            $ref: '#/components/schemas/MacroMode'
+        gate:
+          type: object
+          additionalProperties:
+            type: string
+      required:
+      - execution_enabled
+      - gate
+      - mode
+      - modes
     NetworkProtectionEnum:
       enum:
       - protected
@@ -400,9 +562,22 @@ components:
         name:
           type: string
           nullable: true
+        session_id:
+          type: string
+          nullable: true
       required:
       - name
       - opened
+    OriginalEnum:
+      enum:
+      - unchanged
+      - modified
+      - missing
+      type: string
+      description: |-
+        * `unchanged` - unchanged
+        * `modified` - modified
+        * `missing` - missing
     PickResult:
       type: object
       properties:
@@ -439,6 +614,78 @@ components:
       - id
       - name
       - opened_at
+    Session:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        suffix:
+          type: string
+        state:
+          $ref: '#/components/schemas/SessionStateEnum'
+        copy_modified:
+          type: boolean
+        original:
+          $ref: '#/components/schemas/OriginalEnum'
+        editor_open:
+          type: boolean
+        macros_bearing:
+          type: boolean
+        macro_parts:
+          type: integer
+        macro_events:
+          type: integer
+        macros_signed:
+          type: boolean
+        opened_at:
+          type: string
+        saved_back_at:
+          type: string
+          nullable: true
+      required:
+      - copy_modified
+      - editor_open
+      - id
+      - macro_events
+      - macro_parts
+      - macros_bearing
+      - macros_signed
+      - name
+      - opened_at
+      - original
+      - saved_back_at
+      - state
+      - suffix
+    SessionResult:
+      type: object
+      properties:
+        done:
+          type: boolean
+        result:
+          type: string
+          nullable: true
+        name:
+          type: string
+          nullable: true
+      required:
+      - done
+      - result
+    SessionStateEnum:
+      enum:
+      - clean
+      - edited
+      - conflict
+      - original_changed
+      - original_missing
+      type: string
+      description: |-
+        * `clean` - clean
+        * `edited` - edited
+        * `conflict` - conflict
+        * `original_changed` - original_changed
+        * `original_missing` - original_missing
     StatusEnum:
       enum:
       - ok

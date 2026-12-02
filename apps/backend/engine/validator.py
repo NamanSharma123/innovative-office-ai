@@ -54,6 +54,9 @@ DEFAULT_LIMITS = Limits()
 EXTENSION_KIND = {
     ".docx": ("ooxml", "word/document.xml"), ".xlsx": ("ooxml", "xl/workbook.xml"),
     ".pptx": ("ooxml", "ppt/presentation.xml"),
+    # Macro-enabled formats (addendum 001): recognised, and only accepted when the caller allows macro-bearing files.
+    ".docm": ("ooxml", "word/document.xml"), ".xlsm": ("ooxml", "xl/workbook.xml"),
+    ".pptm": ("ooxml", "ppt/presentation.xml"),
     ".odt": ("odf", "application/vnd.oasis.opendocument.text"),
     ".ods": ("odf", "application/vnd.oasis.opendocument.spreadsheet"),
     ".odp": ("odf", "application/vnd.oasis.opendocument.presentation"),
@@ -62,6 +65,12 @@ _MAIN_CONTENT_TYPE = {
     ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml",
     ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml",
     ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml",
+}
+_MACRO_EXTENSIONS = frozenset({".docm", ".xlsm", ".pptm"})
+_MACRO_MAIN_TYPE = {
+    ".docm": "application/vnd.ms-word.document.macroenabled.main+xml",
+    ".xlsm": "application/vnd.ms-excel.sheet.macroenabled.main+xml",
+    ".pptm": "application/vnd.ms-powerpoint.presentation.macroenabled.main+xml",
 }
 VALIDATION_SECONDS = 60
 VALIDATION_MEMORY_BYTES = 1024 * 1024 * 1024
@@ -102,11 +111,30 @@ class Finding:
 
 
 @dataclass
+class _Macros:
+    """What a macro-bearing document carries. Only containers are described; macro code is never parsed or run."""
+
+    parts: list[dict[str, Any]] = field(default_factory=list)
+    events: int = 0
+    signed: bool = False
+
+    def add(self, name: str, kind: str, data: bytes) -> None:
+        self.parts.append({"name": name, "kind": kind, "size": len(data), "sha256": hashlib.sha256(data).hexdigest()})
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "bearing": bool(self.parts or self.events), "parts": sorted(self.parts, key=lambda part: part["name"]),
+            "events": self.events, "signed": self.signed,
+        }
+
+
+@dataclass
 class Result:
     kind: str = ""
     sha256: str = ""
     findings: list[Finding] = field(default_factory=list)
     stats: dict[str, int] = field(default_factory=dict)
+    macros: dict[str, Any] = field(default_factory=dict)  # filled only when macro-bearing files are allowed
 
     @property
     def accepted(self) -> bool:
@@ -123,7 +151,7 @@ class Result:
 
     def to_json(self) -> dict[str, Any]:
         return {
-            "kind": self.kind, "sha256": self.sha256, "stats": self.stats,
+            "kind": self.kind, "sha256": self.sha256, "stats": self.stats, "macros": self.macros,
             "findings": [[f.code, f.part, f.detail] for f in self.findings],
         }
 
@@ -133,6 +161,7 @@ class Result:
             kind=str(data.get("kind", "")), sha256=str(data.get("sha256", "")),
             findings=[Finding(str(a), str(b), str(c)) for a, b, c in data.get("findings", [])],
             stats={str(k): int(v) for k, v in dict(data.get("stats", {})).items()},
+            macros=dict(data.get("macros", {})),
         )
 
 
@@ -437,7 +466,8 @@ def _resolve(owner: str, target: str) -> str | None:
 
 
 def _read_relationships(archive: zipfile.ZipFile, names: set[str], limits: Limits, findings: list[Finding],
-                        stats: dict[str, int]) -> dict[str, dict[str, _Relationship]]:
+                        stats: dict[str, int], macro: _Macros | None = None,
+                        main: str = "") -> dict[str, dict[str, _Relationship]]:
     result: dict[str, dict[str, _Relationship]] = {}
     for name in sorted(n for n in names if n.lower().endswith(".rels")):
         data = _read_part(archive, name, limits.inspected_part_bytes)
@@ -457,8 +487,15 @@ def _read_relationships(archive: zipfile.ZipFile, names: set[str], limits: Limit
             lowered = kind.lower()
             last = lowered.rsplit("/", 1)[-1]
             for needle, code in _RELATIONSHIP_DENY:
-                if last.startswith(needle):
-                    findings.append(Finding(code, name, kind.rsplit("/", 1)[-1][:40]))
+                if not last.startswith(needle):
+                    continue
+                # A VBA project is allowed only from the main part, and its signature only from the project.
+                if needle == "vbaproject" and macro is not None and not external and (
+                    (last == "vbaproject" and owner.lower() == main)
+                    or (last == "vbaprojectsignature" and owner.lower().endswith("vbaproject.bin"))
+                ):
+                    continue
+                findings.append(Finding(code, name, kind.rsplit("/", 1)[-1][:40]))
             if external:
                 if lowered.endswith("/hyperlink"):
                     if not _SAFE_HYPERLINK.match(target) and not target.startswith("#"):
@@ -514,7 +551,7 @@ def _scan_ooxml_xml(name: str, data: bytes, relationships: dict[str, _Relationsh
 
 
 def _check_ooxml(archive: zipfile.ZipFile, names: set[str], extension: str, limits: Limits,
-                 findings: list[Finding], stats: dict[str, int]) -> None:
+                 findings: list[Finding], stats: dict[str, int], macro: _Macros | None = None) -> None:
     lowered_names = {name.lower(): name for name in names}
     if names & {"mimetype", "content.xml"} or any(n.lower().startswith("meta-inf/") for n in names):
         findings.append(Finding("type_mismatch", detail="mixed package"))
@@ -528,32 +565,48 @@ def _check_ooxml(archive: zipfile.ZipFile, names: set[str], extension: str, limi
         extension_type = defaults.get(part.rsplit(".", 1)[-1].lower() if "." in part else "")
         return overrides.get(part.lower()) or extension_type
 
-    relationships = _read_relationships(archive, names, limits, findings, stats)
     main = EXTENSION_KIND[extension][1]
+    macro_format = extension in _MACRO_EXTENSIONS
+    relationships = _read_relationships(archive, names, limits, findings, stats, macro if macro_format else None, main)
     root = relationships.get("", {})
     named = [rel for rel in root.values() if rel.kind.lower().endswith("/officedocument") and not rel.external]
     if len(named) != 1 or (_resolve("", named[0].target) or "").lower() != main:
         findings.append(Finding("type_mismatch", detail="main part"))
         return
     main_type = (content_type(main) or "").lower()
-    if "macroenabled" in main_type:
+    if "macroenabled" in main_type and not macro_format:
+        # A macro-enabled package under a macro-free extension is deceptive: refused.
         findings.append(Finding("macro", main, "macro-enabled document type"))
         return
-    if main_type != _MAIN_CONTENT_TYPE[extension] or main not in lowered_names:
+    expected_type = _MACRO_MAIN_TYPE[extension] if macro_format else _MAIN_CONTENT_TYPE[extension]
+    if main_type != expected_type or main not in lowered_names:
         findings.append(Finding("type_mismatch", detail="main content type"))
         return
     for name in sorted(names):
         if name == "[Content_Types].xml" or name.endswith("/"):
             continue
         lowered = name.lower()
+        kind = (content_type(name) or "").lower()
+        is_vba = "vbaproject" in lowered or lowered.endswith("vbadata.xml") or "vbaproject" in kind or "vbadata" in kind
+        if is_vba and macro is not None and macro_format:
+            blob = _read_part(archive, name, limits.inspected_part_bytes)
+            if blob is None:
+                findings.append(Finding("part_too_large", name))
+                continue
+            signature = "signature" in lowered or "signature" in kind
+            label = "vba-signature" if signature else ("vba-data" if "vbadata" in lowered else "vba-project")
+            macro.add(name, label, blob)
+            macro.signed = macro.signed or signature
+            continue
         if _OOXML_NAME_DENY.search(lowered):
             code = "macro" if "vba" in lowered or "macro" in lowered else "embedded_object"
             findings.append(Finding(code, name, "name"))
-        kind = (content_type(name) or "").lower()
         if not kind:
             findings.append(Finding("unsupported_part", name, "no content type"))
             continue
         for needle, code in _CONTENT_TYPE_DENY:
+            if needle == "macroenabled" and macro_format and lowered == main:
+                continue  # the main part of a macro-enabled format has this type by definition
             if needle in kind:
                 findings.append(Finding(code, name, "content type"))
         is_xml = kind.endswith(("+xml", "/xml")) or lowered.endswith((".rels", ".svg"))
@@ -570,7 +623,7 @@ def _check_ooxml(archive: zipfile.ZipFile, names: set[str], extension: str, limi
 # --- ODF -------------------------------------------------------------------------------------------------------------
 
 def _scan_odf_xml(name: str, data: bytes, names: set[str], limits: Limits, findings: list[Finding],
-                  stats: dict[str, int]) -> None:
+                  stats: dict[str, int], macro: _Macros | None = None) -> None:
     for event, element in _walk(data, name, limits, findings):
         if event != "end":
             continue
@@ -580,12 +633,17 @@ def _scan_odf_xml(name: str, data: bytes, names: set[str], limits: Limits, findi
         if local == "scripts" and len(element) == 0:
             code = ""
         if code:
-            findings.append(Finding(code, name, local))
+            if macro is not None and code == "macro":
+                # Event bindings are inert while macro execution is disabled; they are counted, not refused.
+                macro.events += local == "event-listener"
+            else:
+                findings.append(Finding(code, name, local))
         stats["elements"] = stats.get("elements", 0) + 1
         for attribute, value in element.attrib.items():
             key = _local(attribute)
             if _SCRIPT_URL.match(value):
-                findings.append(Finding("macro", name, "script url"))
+                if macro is None:
+                    findings.append(Finding("macro", name, "script url"))
             elif key in _ODF_FORMULA_ATTRIBUTES:
                 _formula_findings(value, name, findings)
             elif key in _URL_ATTRIBUTES:
@@ -598,7 +656,7 @@ def _scan_odf_xml(name: str, data: bytes, names: set[str], limits: Limits, findi
 
 
 def _check_odf(archive: zipfile.ZipFile, infos: list[zipfile.ZipInfo], names: set[str], extension: str,
-               limits: Limits, findings: list[Finding], stats: dict[str, int]) -> None:
+               limits: Limits, findings: list[Finding], stats: dict[str, int], macro: _Macros | None = None) -> None:
     expected = EXTENSION_KIND[extension][1]
     if "[Content_Types].xml" in names or "_rels/.rels" in names:
         findings.append(Finding("type_mismatch", detail="mixed package"))
@@ -616,7 +674,18 @@ def _check_odf(archive: zipfile.ZipFile, infos: list[zipfile.ZipInfo], names: se
         return
     for name in sorted(names):
         lowered = name.lower()
-        if lowered.startswith(("basic/", "scripts/", "dialogs/")):
+        if macro is not None and lowered in ("scripts/", "scripts/python/"):
+            continue
+        if macro is not None and lowered.startswith(("basic/", "dialogs/", "scripts/python/")):
+            if not name.endswith("/"):
+                blob = _read_part(archive, name, limits.inspected_part_bytes)
+                if blob is None:
+                    findings.append(Finding("part_too_large", name))
+                else:
+                    labels = {"basic/": "basic", "dialogs/": "dialog", "scripts/": "python"}
+                    label = labels[lowered.split("/", 1)[0] + "/"]
+                    macro.add(name, label, blob)
+        elif lowered.startswith(("basic/", "scripts/", "dialogs/")):
             findings.append(Finding("macro", name))
         elif lowered == "encrypted-package":
             findings.append(Finding("encrypted", name))
@@ -628,22 +697,31 @@ def _check_odf(archive: zipfile.ZipFile, infos: list[zipfile.ZipInfo], names: se
         lowered = name.lower()
         if name == "mimetype" or name.endswith("/"):
             continue
+        if macro is not None and lowered in ("meta-inf/documentsignatures.xml", "meta-inf/macrosignatures.xml"):
+            macro.signed = True
+        if macro is not None and lowered.startswith(("basic/", "dialogs/", "scripts/python/")):
+            continue  # macro parts were inventoried above as opaque bytes; they are never parsed
         if lowered.endswith((".xml", ".rdf", ".svg")):
             data = _read_part(archive, name, limits.inspected_part_bytes)
             if data is None:
                 findings.append(Finding("part_too_large", name))
             elif _xml_guard(data, name, findings):
-                _scan_odf_xml(name, data, names, limits, findings, stats)
-        elif not lowered.startswith(_ODF_ALLOWED_PREFIXES):
+                _scan_odf_xml(name, data, names, limits, findings, stats, macro)
+        elif not lowered.startswith(_ODF_ALLOWED_PREFIXES) and not (
+            macro is not None and lowered.startswith(("basic/", "dialogs/", "scripts/python/"))
+        ):
             findings.append(Finding("unsupported_part", name))
 
 
 # --- entry points ----------------------------------------------------------------------------------------------------
 
-def validate_stream(handle: BinaryIO, extension: str, limits: Limits = DEFAULT_LIMITS) -> Result:
+def validate_stream(
+    handle: BinaryIO, extension: str, limits: Limits = DEFAULT_LIMITS, allow_macros: bool = False
+) -> Result:
     result = Result()
     findings = result.findings
     extension = extension.lower()
+    macro = _Macros() if allow_macros else None
     if extension in (".doc", ".xls", ".ppt", ".rtf", ".dot", ".xlt", ".pot"):
         findings.append(Finding("legacy_format"))
         return result
@@ -651,6 +729,9 @@ def validate_stream(handle: BinaryIO, extension: str, limits: Limits = DEFAULT_L
         findings.append(Finding("unsupported_extension"))
         return result
     result.kind = EXTENSION_KIND[extension][0]
+    if extension in _MACRO_EXTENSIONS and macro is None:
+        findings.append(Finding("macro", detail="macro-enabled format"))
+        return result
     head = handle.read(8)
     handle.seek(0)
     if head.startswith(b"\xd0\xcf\x11\xe0"):
@@ -674,9 +755,11 @@ def validate_stream(handle: BinaryIO, extension: str, limits: Limits = DEFAULT_L
             names = {info.filename for info in infos}
             result.stats["entries"] = len(names)
             if result.kind == "ooxml":
-                _check_ooxml(archive, names, extension, limits, findings, result.stats)
+                _check_ooxml(archive, names, extension, limits, findings, result.stats, macro)
             else:
-                _check_odf(archive, infos, names, extension, limits, findings, result.stats)
+                _check_odf(archive, infos, names, extension, limits, findings, result.stats, macro)
+            if macro is not None:
+                result.macros = macro.to_dict()
     except MemoryError:
         findings.append(Finding("part_too_large", detail="memory"))
     except Exception:  # noqa: BLE001 - zlib.error, struct.error, UnicodeDecodeError, ValueError: all mean "damaged"
@@ -688,7 +771,7 @@ def _unique(findings: list[Finding]) -> list[Finding]:
     return list(dict.fromkeys(findings))
 
 
-def validate_file(path: Path, limits: Limits = DEFAULT_LIMITS) -> Result:
+def validate_file(path: Path, limits: Limits = DEFAULT_LIMITS, allow_macros: bool = False) -> Result:
     """Reads `path` once, in this process. The file is never written."""
     try:
         size = path.stat().st_size
@@ -698,7 +781,7 @@ def validate_file(path: Path, limits: Limits = DEFAULT_LIMITS) -> Result:
         return Result(findings=[Finding("too_large")])
     try:
         with path.open("rb") as handle:
-            result = validate_stream(handle, path.suffix, limits)
+            result = validate_stream(handle, path.suffix, limits, allow_macros)
             handle.seek(0)
             result.sha256 = hashlib.file_digest(handle, "sha256").hexdigest()
     except OSError:
@@ -708,7 +791,7 @@ def validate_file(path: Path, limits: Limits = DEFAULT_LIMITS) -> Result:
 
 
 def validate_isolated(path: Path, workdir: Path, limits: Limits = DEFAULT_LIMITS,
-                      seconds: float = VALIDATION_SECONDS) -> Result:
+                      seconds: float = VALIDATION_SECONDS, allow_macros: bool = False) -> Result:
     """Validates in a separate, limited process (job object: memory and process count, a hard time limit).
 
     A document that exhausts time or memory is refused ("too_slow"), and the application process is not affected
@@ -721,7 +804,10 @@ def validate_isolated(path: Path, workdir: Path, limits: Limits = DEFAULT_LIMITS
     from jobs.process_runner import run_worker, worker_environment
     from jobs.registry import JobFailed, JobStopped
 
-    request = {"path": str(path), "limits": {key: getattr(limits, key) for key in limits.__dataclass_fields__}}
+    request = {
+        "path": str(path), "allow_macros": allow_macros,
+        "limits": {key: getattr(limits, key) for key in limits.__dataclass_fields__},
+    }
     try:
         reply = run_worker(
             [sys.executable, "-s", "-P", "-B", "-m", "engine.validator_worker"],
@@ -745,7 +831,7 @@ class PreparedDocument:
 
 
 def prepare_for_opening(source: Path, temp_root: Path, limits: Limits = DEFAULT_LIMITS,
-                        isolated: bool = True) -> PreparedDocument:
+                        isolated: bool = True, allow_macros: bool = False) -> PreparedDocument:
     """Copies the file once into a new private folder with a size cap, validates that COPY, returns it.
 
     Raises DocumentRejected with plain-language reasons. The original is only read. The caller removes
@@ -770,7 +856,10 @@ def prepare_for_opening(source: Path, temp_root: Path, limits: Limits = DEFAULT_
                     target.write(chunk)
         except OSError as error:
             raise DocumentRejected(Result(findings=[Finding("malformed", detail="unreadable")])) from error
-        result = validate_isolated(copy, folder, limits) if isolated else validate_file(copy, limits)
+        result = (
+            validate_isolated(copy, folder, limits, allow_macros=allow_macros)
+            if isolated else validate_file(copy, limits, allow_macros)
+        )
         if result.accepted and result.sha256 != digest.hexdigest():
             result = Result(findings=[Finding("malformed", detail="changed while copying")])
         if not result.accepted:

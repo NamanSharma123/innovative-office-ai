@@ -6,7 +6,16 @@ from django.urls import URLPattern, URLResolver, path
 from core import ui_assets
 from core.document_views import DocumentPickView
 from core.views import HealthView, SystemResourcesView, metrics_exposition
-from engine.views import DocumentCreateView, DocumentOpenView, EngineView, RecentDocumentsView
+from engine.views import (
+    DocumentCreateView,
+    DocumentOpenView,
+    EngineView,
+    MacroPolicyView,
+    RecentDocumentsView,
+    SessionActionView,
+    SessionListView,
+    SessionMacrosView,
+)
 from jobs.views import DatabaseBackupView, JobCancelView, JobDetailView, JobListView
 
 urlpatterns: list[URLPattern | URLResolver] = [
@@ -18,6 +27,17 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("api/v1/documents/create/", DocumentCreateView.as_view(), name="documents-create"),
     path("api/v1/documents/open/", DocumentOpenView.as_view(), name="documents-open"),
     path("api/v1/documents/recent/", RecentDocumentsView.as_view(), name="documents-recent"),
+    path("api/v1/documents/sessions/", SessionListView.as_view(), name="documents-sessions"),
+    # The specific route first: the generic action route would otherwise take /macros/.
+    path(
+        "api/v1/documents/sessions/<str:session_id>/macros/", SessionMacrosView.as_view(),
+        name="documents-session-macros",
+    ),
+    path(
+        "api/v1/documents/sessions/<str:session_id>/<str:action>/", SessionActionView.as_view(),
+        name="documents-session-action",
+    ),
+    path("api/v1/macros/policy/", MacroPolicyView.as_view(), name="macros-policy"),
     path("api/v1/engine/", EngineView.as_view(), name="engine"),
     path("api/v1/system/backup/", DatabaseBackupView.as_view(), name="system-backup"),
     path("api/v1/jobs/", JobListView.as_view(), name="jobs"),

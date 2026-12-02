@@ -11,10 +11,12 @@ from rest_framework.response import Response
 
 from core import document_views
 from core.document_access import AccessError, validate_output_path
-from core.errors import error_response, rejection_response
+from core.errors import error_response, reason_response, rejection_response
 from core.logging_config import log_event
 from engine.adapter import EXTENSIONS
-from engine.service import CREATE_KIND, DocumentRejectedError, EngineService
+from engine.macro_policy import current_policy
+from engine.service import CREATE_KIND, DocumentRejectedError, EngineService, SessionProblem
+from engine.workcopy import SessionError
 from jobs import views as job_views
 from jobs.manager import QueueFull
 from jobs.recent import recent_files
@@ -55,6 +57,34 @@ class OpenSerializer(serializers.Serializer[Any]):
 class OpenResultSerializer(serializers.Serializer[Any]):
     opened = serializers.BooleanField()
     name = serializers.CharField(allow_null=True)
+    session_id = serializers.CharField(allow_null=True, required=False)
+
+
+class SessionSerializer(serializers.Serializer[Any]):
+    id = serializers.CharField()
+    name = serializers.CharField()
+    suffix = serializers.CharField()
+    state = serializers.ChoiceField(choices=["clean", "edited", "conflict", "original_changed", "original_missing"])
+    copy_modified = serializers.BooleanField()
+    original = serializers.ChoiceField(choices=["unchanged", "modified", "missing"])
+    editor_open = serializers.BooleanField()
+    macros_bearing = serializers.BooleanField()
+    macro_parts = serializers.IntegerField()
+    macro_events = serializers.IntegerField()
+    macros_signed = serializers.BooleanField()
+    opened_at = serializers.CharField()
+    saved_back_at = serializers.CharField(allow_null=True)
+
+
+class SessionActionSerializer(serializers.Serializer[Any]):
+    replace_modified_original = serializers.BooleanField(required=False)
+    confirm = serializers.BooleanField(required=False)
+
+
+class SessionResultSerializer(serializers.Serializer[Any]):
+    done = serializers.BooleanField()
+    result = serializers.CharField(allow_null=True)
+    name = serializers.CharField(allow_null=True, required=False)
 
 
 class RecentSerializer(serializers.Serializer[Any]):
@@ -101,6 +131,11 @@ class DocumentCreateView(GenericAPIView[Any]):
             return error_response(request._request, 400)
         manager = job_views.current_manager()
         saver = document_views.save_picker()
+        service = _service
+        if service is not None and service.engine.state == "available" and not service.network_protection().protected:
+            # Before any dialog or file: the editor could not be started safely.
+            log_event(logger, "document_refused", logging.WARNING, error_code="network_protection_missing")
+            return error_response(request._request, 503)
         if _service is None or _service.engine.state != "available" or manager is None or saver is None:
             return error_response(request._request, 503)
         suffix = EXTENSIONS[data["type"]]
@@ -123,6 +158,15 @@ class DocumentCreateView(GenericAPIView[Any]):
         return Response({"selected": True, "job_id": job.pk}, status=202)
 
 
+# How a working-copy problem is reported. 409: the situation conflicts with the request and the user must choose.
+_SESSION_STATUS = {
+    "unknown_session": 404, "original_changed": 409, "original_missing": 409, "macros_would_change": 409,
+    "copy_changed": 409, "original_locked": 409, "target_exists": 409, "editor_open": 409,
+    "original_changed_while_copying": 409, "save_location_refused": 400, "confirmation_required": 400,
+    "invalid_name": 400, "too_many_sessions": 429, "save_failed": 503, "network_protection_missing": 503,
+}
+
+
 class DocumentOpenView(GenericAPIView[Any]):
     """Opens a recent document, or one chosen in the operating system dialog, in the LibreOffice window."""
 
@@ -140,7 +184,8 @@ class DocumentOpenView(GenericAPIView[Any]):
             return error_response(request._request, 503)
         try:
             if "recent_id" in data:
-                return Response({"opened": True, "name": _service.open_recent(data["recent_id"])})
+                name, session_id = _service.open_recent(data["recent_id"])
+                return Response({"opened": True, "name": name, "session_id": session_id})
             picker = document_views.file_picker()
             if picker is None:
                 return error_response(request._request, 503)
@@ -152,7 +197,10 @@ class DocumentOpenView(GenericAPIView[Any]):
                 document_views.dialog_lock.release()
             if chosen is None:
                 return Response({"opened": False, "name": None})
-            _service.open_in_editor(Path(chosen))
+            session_id = _service.open_in_editor(Path(chosen))
+        except SessionProblem as error:
+            log_event(logger, "document_refused", logging.WARNING, error_code=error.code)
+            return reason_response(request._request, _SESSION_STATUS.get(error.code, 400), error.code)
         except DocumentRejectedError as error:
             log_event(logger, "document_rejected", logging.WARNING, error_code=error.code,
                       count=len(error.finding_codes))
@@ -165,7 +213,7 @@ class DocumentOpenView(GenericAPIView[Any]):
         except JobFailed as error:
             log_event(logger, "editor_not_started", logging.ERROR, error_code=error.code)
             return error_response(request._request, 503)
-        return Response({"opened": True, "name": Path(chosen).name})
+        return Response({"opened": True, "name": Path(chosen).name, "session_id": session_id})
 
 
 class RecentDocumentsView(GenericAPIView[Any]):
@@ -179,3 +227,144 @@ class RecentDocumentsView(GenericAPIView[Any]):
         return Response(
             [{"id": item.pk, "name": item.name, "opened_at": item.opened_at.isoformat()} for item in recent_files()]
         )
+
+
+class SessionListView(GenericAPIView[Any]):
+    """Working copies of documents, including any with unsaved changes after a restart (recovery)."""
+
+    serializer_class = SessionSerializer
+
+    def get(self, request: Request) -> Any:
+        if _service is None:
+            return error_response(request._request, 503)
+        return Response([{
+            "id": item.id, "name": item.name, "suffix": item.suffix, "state": item.state,
+            "copy_modified": item.copy_modified, "original": item.original, "editor_open": item.editor_open,
+            "macros_bearing": item.macros_bearing, "macro_parts": item.macro_parts,
+            "macro_events": item.macro_events, "macros_signed": item.macros_signed, "opened_at": item.opened_at,
+            "saved_back_at": item.saved_back_at,
+        } for item in _service.sessions()])
+
+
+_ACTIONS = frozenset({"save-back", "save-as", "reopen", "discard"})
+
+
+class SessionActionView(GenericAPIView[Any]):
+    """An explicit action on one working copy. Nothing here happens on its own."""
+
+    serializer_class = SessionResultSerializer
+
+    def post(self, request: Request, session_id: str, action: str) -> Any:
+        if action not in _ACTIONS:
+            return error_response(request._request, 404)
+        data = _validated(SessionActionSerializer, request)
+        if data is None:
+            return error_response(request._request, 400)
+        service = _service
+        if service is None or service.engine.state != "available":
+            return error_response(request._request, 503)
+        try:
+            return self._run(request, service, session_id, action, data)
+        except SessionProblem as error:
+            log_event(logger, "session_refused", logging.WARNING, error_code=error.code)
+            return reason_response(request._request, _SESSION_STATUS.get(error.code, 400), error.code)
+        except DocumentRejectedError as error:
+            count = len(error.finding_codes)
+            log_event(logger, "document_rejected", logging.WARNING, error_code=error.code, count=count)
+            return rejection_response(request._request, error.reasons)
+        except AccessError as error:
+            log_event(logger, "session_refused", logging.WARNING, error_code=error.code)
+            return reason_response(request._request, _SESSION_STATUS.get(error.code, 400), error.code)
+        except JobFailed as error:
+            log_event(logger, "editor_not_started", logging.ERROR, error_code=error.code)
+            return error_response(request._request, 503)
+
+    def _run(self, request: Request, service: EngineService, session_id: str, action: str, data: dict[str, Any]) -> Any:
+        if action == "save-back":
+            result = service.save_back(session_id, data.get("replace_modified_original", False))
+            return Response({"done": result == "saved", "result": result})
+        if action == "reopen":
+            service.reopen_session(session_id)
+            return Response({"done": True, "result": "reopened"})
+        if action == "discard":
+            service.discard_session(session_id, data.get("confirm", False))
+            return Response({"done": True, "result": "discarded"})
+        # save-as: ask where, with the operating-system dialog, then write a new file
+        suffix = next((item.suffix for item in service.sessions() if item.id == session_id), None)
+        if suffix is None:
+            return reason_response(request._request, 404, "unknown_session")
+        saver = document_views.save_picker()
+        if saver is None:
+            return error_response(request._request, 503)
+        if not document_views.dialog_lock.acquire(blocking=False):
+            return error_response(request._request, 429)
+        try:
+            chosen = saver(suffix)
+        finally:
+            document_views.dialog_lock.release()
+        if chosen is None:
+            return Response({"done": False, "result": "cancelled"})
+        written = service.save_as(session_id, Path(chosen))
+        return Response({"done": True, "result": "saved", "name": written.name})
+
+
+class MacroPartSerializer(serializers.Serializer[Any]):
+    name = serializers.CharField()
+    kind = serializers.CharField()
+    size = serializers.IntegerField()
+    sha256 = serializers.CharField()
+
+
+class MacroInventorySerializer(serializers.Serializer[Any]):
+    bearing = serializers.BooleanField()
+    events = serializers.IntegerField()
+    signed = serializers.BooleanField()
+    parts = MacroPartSerializer(many=True)
+
+
+class MacroModeSerializer(serializers.Serializer[Any]):
+    id = serializers.CharField()
+    title = serializers.CharField()
+    description = serializers.CharField()
+    available = serializers.BooleanField()
+    reasons = serializers.ListField(child=serializers.CharField())
+
+
+class MacroPolicySerializer(serializers.Serializer[Any]):
+    mode = serializers.CharField()
+    execution_enabled = serializers.BooleanField()
+    modes = MacroModeSerializer(many=True)
+    gate = serializers.DictField(child=serializers.CharField())
+
+
+class MacroPolicyView(GenericAPIView[Any]):
+    """The macro security policy and the real reasons macro execution is off. Read-only: nothing here can enable it."""
+
+    serializer_class = MacroPolicySerializer
+
+    def get(self, request: Request) -> Any:
+        if _service is None:
+            return error_response(request._request, 503)
+        policy = current_policy(_service.network_protection().state)
+        return Response({
+            "mode": policy.mode, "execution_enabled": policy.execution_enabled, "gate": policy.gate,
+            "modes": [
+                {"id": m.id, "title": m.label, "description": m.description, "available": m.available,
+                 "reasons": list(m.reasons)}
+                for m in policy.modes
+            ],
+        })
+
+
+class SessionMacrosView(GenericAPIView[Any]):
+    """Macro Manager data for one working copy: what it carries. Never the macro text, never executed."""
+
+    serializer_class = MacroInventorySerializer
+
+    def get(self, request: Request, session_id: str) -> Any:
+        if _service is None:
+            return error_response(request._request, 503)
+        try:
+            return Response(_service.workcopies.macro_inventory(session_id))
+        except SessionError:
+            return error_response(request._request, 404)

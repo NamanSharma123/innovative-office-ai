@@ -194,7 +194,8 @@ def test_opening_with_verified_protection_still_requires_the_validator(
     launched: list[Path] = []
     service, source = make_service(tmp_path, NetworkProtection("protected"), launched)
     service.open_in_editor(source)
-    assert launched == [source.resolve()] or launched == [source]
+    # The editor gets the private working copy, never the user's file.
+    assert len(launched) == 1 and launched[0] != source.resolve() and launched[0].read_bytes() == source.read_bytes()
     from engine.service import DocumentRejectedError
 
     hostile = tmp_path / "bad.docx"

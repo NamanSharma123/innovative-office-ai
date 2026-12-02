@@ -14,6 +14,7 @@ from typing import Any
 
 import docx
 import pytest
+from test_validator_macros import macro_files  # noqa: F401 - a fixture
 
 from core import document_views, runtime
 from core.document_access import AccessError
@@ -100,8 +101,11 @@ def test_create_saves_a_real_file_opens_it_and_lists_it(app: App, kind: str, suf
     assert list((app.data / "tmp").iterdir()) == [], "the private work folder is removed"
     assert list(app.work.iterdir()) == [target], "no partial files are left beside the output"
     status, reopened = app.call("POST", "/api/v1/documents/open/", {"recent_id": listed[0]["id"]})
-    assert (status, reopened) == (200, {"opened": True, "name": target.name})
-    assert len(app.launched) == 2
+    assert status == 200 and reopened["opened"] is True and reopened["name"] == target.name
+    assert reopened["session_id"].startswith("session-")
+    # The editor gets the PRIVATE WORKING COPY, not the user's file.
+    assert len(app.launched) == 2 and app.launched[1] != target.resolve() and app.launched[1].name == target.name
+    assert app.launched[1].parent.parent.parent == app.data / "workcopies"
     print(kind, {k: v for k, v in Job.objects.get(pk=body["job_id"]).result.items() if k.endswith("_ms")})
 
 
@@ -151,8 +155,10 @@ def test_open_uses_only_the_picked_file_and_rechecks_recent_ones(app: App) -> No
     document_views.set_file_picker(lambda: None)
     assert app.call("POST", "/api/v1/documents/open/") == (200, {"opened": False, "name": None})
     document_views.set_file_picker(lambda: str(source))
-    assert app.call("POST", "/api/v1/documents/open/") == (200, {"opened": True, "name": "पत्र.docx"})
-    assert app.launched == [source.resolve()] and source.read_bytes() == before
+    status, reply = app.call("POST", "/api/v1/documents/open/")
+    assert (status, reply["opened"], reply["name"]) == (200, True, "पत्र.docx")
+    assert len(app.launched) == 1 and app.launched[0] != source.resolve() and app.launched[0].read_bytes() == before
+    assert source.read_bytes() == before
     entry = RecentFile.objects.get()
     source.unlink()
     status, body = app.call("POST", "/api/v1/documents/open/", {"recent_id": entry.pk})
@@ -268,35 +274,115 @@ def test_a_hostile_document_is_refused_with_reasons_and_never_reaches_the_editor
     assert not list((app.data / "tmp").glob("validate-*")), "private copy was left behind"
 
 
-def test_a_clean_document_passes_the_validator_and_opens_the_original(app: App) -> None:
-    """TEST-VAL-29: not over-rejecting; the editor receives the original path, not the private copy."""
+def test_a_clean_document_opens_a_private_working_copy_and_the_original_is_untouched(app: App) -> None:
+    """TEST-VAL-29 / TEST-WC-40: the editor receives the working copy; the original is only read."""
     clean = app.work / "clean.docx"
     document = docx.Document()
     document.add_paragraph("synthetic")
     document.save(str(clean))
+    before = (clean.read_bytes(), clean.stat().st_mtime_ns)
     document_views.set_file_picker(lambda: str(clean))
     status, reply = app.call("POST", "/api/v1/documents/open/", {})
     assert status == 200 and reply["opened"] is True
-    assert app.launched == [clean.resolve()] or app.launched == [clean]
+    assert len(app.launched) == 1 and app.launched[0].read_bytes() == before[0] and app.launched[0] != clean.resolve()
+    assert (clean.read_bytes(), clean.stat().st_mtime_ns) == before
     assert not list((app.data / "tmp").glob("validate-*"))
+    status, sessions = app.call("GET", "/api/v1/documents/sessions/")
+    assert status == 200 and [(x["id"], x["state"], x["name"]) for x in sessions] == [
+        (reply["session_id"], "clean", "clean.docx")
+    ]
+    assert str(app.work) not in json.dumps(sessions)
 
 
-def test_a_file_changed_after_it_was_checked_is_not_opened(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
-    """TEST-VAL-30: the editor opens the original only if it still has the validated bytes."""
-    from engine import service as engine_service
-
-    clean = app.work / "swap.docx"
+def test_the_whole_edit_and_save_back_flow_over_http(app: App) -> None:
+    """TEST-WC-41: open, edit the copy, conflict, explicit replace, save as, discard: every step over real HTTP."""
+    original = app.work / "report.docx"
     document = docx.Document()
-    document.add_paragraph("synthetic")
-    document.save(str(clean))
-    real = engine_service.prepare_for_opening
+    document.add_paragraph("first")
+    document.save(str(original))
+    document_views.set_file_picker(lambda: str(original))
+    session_id = app.call("POST", "/api/v1/documents/open/", {})[1]["session_id"]
+    base = f"/api/v1/documents/sessions/{session_id}"
+    copy = app.launched[0]
+    assert app.call("POST", f"{base}/save-back/", {}) == (200, {"done": False, "result": "nothing_to_save"})
+    edited = docx.Document(str(copy))
+    edited.add_paragraph("second")
+    edited.save(str(copy))
+    assert app.call("GET", "/api/v1/documents/sessions/")[1][0]["state"] == "edited"
+    # someone else changes the original: a conflict, nothing is written
+    other = docx.Document()
+    other.add_paragraph("theirs")
+    other.save(str(original))
+    theirs = original.read_bytes()
+    status, reply = app.call("POST", f"{base}/save-back/", {})
+    assert status == 409 and reply["reason"] == "original_changed" and original.read_bytes() == theirs
+    assert app.call("GET", "/api/v1/documents/sessions/")[1][0]["state"] == "conflict"
+    # Save As to a new name, through the dialog
+    target = app.work / "copy-of-report.docx"
+    document_views.set_save_picker(lambda wanted: str(target) if wanted == ".docx" else None)
+    status, reply = app.call("POST", f"{base}/save-as/", {})
+    assert (status, reply) == (200, {"done": True, "result": "saved", "name": target.name})
+    assert target.read_bytes() == copy.read_bytes() and original.read_bytes() == theirs
+    document_views.set_save_picker(lambda _: str(target))
+    assert app.call("POST", f"{base}/save-as/", {})[1]["reason"] == "target_exists"
+    # the user chooses to replace their changed original
+    status, reply = app.call("POST", f"{base}/save-back/", {"replace_modified_original": True})
+    assert (status, reply) == (200, {"done": True, "result": "saved"}) and original.read_bytes() == copy.read_bytes()
+    # discard needs confirmation
+    assert app.call("POST", f"{base}/discard/", {})[1]["reason"] == "confirmation_required"
+    assert app.call("POST", f"{base}/discard/", {"confirm": True})[1] == {"done": True, "result": "discarded"}
+    assert app.call("GET", "/api/v1/documents/sessions/")[1] == []
+    assert app.call("POST", f"{base}/save-back/", {})[0] == 404
+    assert app.call("POST", "/api/v1/documents/sessions/session-zz/bogus/", {})[0] == 404
 
-    def swapping(path: Path, root: Path) -> Any:
-        prepared = real(path, root)
-        clean.write_bytes(clean.read_bytes() + b"swapped after the check")
-        return prepared
 
-    monkeypatch.setattr(engine_service, "prepare_for_opening", swapping)
-    document_views.set_file_picker(lambda: str(clean))
-    status, _ = app.call("POST", "/api/v1/documents/open/", {})
-    assert status == 400 and app.launched == []
+def test_a_macro_document_opens_and_its_macros_are_reported_not_run(
+    app: App, macro_files: Path  # noqa: F811
+) -> None:
+    """TEST-MAC-30: over HTTP; the Macro Manager data; the editor is told to open the working copy."""
+    original = app.work / "book.ods"
+    original.write_bytes((macro_files / "macro.ods").read_bytes())
+    document_views.set_file_picker(lambda: str(original))
+    status, reply = app.call("POST", "/api/v1/documents/open/", {})
+    assert status == 200
+    summary = app.call("GET", "/api/v1/documents/sessions/")[1][0]
+    assert summary["macros_bearing"] is True and summary["macro_parts"] >= 1 and summary["macros_signed"] is False
+    assert reply["session_id"] == summary["id"]
+    status, inventory = app.call("GET", f"/api/v1/documents/sessions/{summary['id']}/macros/")
+    assert status == 200 and inventory["bearing"] is True and inventory["signed"] is False
+    assert {"Basic/Standard/Module1.xml"} <= {part["name"] for part in inventory["parts"]}
+    assert all(set(part) == {"name", "kind", "size", "sha256"} for part in inventory["parts"])
+    assert app.call("GET", "/api/v1/documents/sessions/session-" + "0" * 32 + "/macros/")[0] == 404
+    status, policy = app.call("GET", "/api/v1/macros/policy/")
+    assert status == 200 and policy["execution_enabled"] is False and policy["mode"] == "disabled"
+    assert [m["id"] for m in policy["modes"] if m["available"]] == ["disabled"]
+
+
+
+@pytest.mark.parametrize("state", ["missing", "ineffective", "unknown"])
+def test_creating_a_document_is_refused_without_verified_network_protection(app: App, state: str) -> None:
+    """TEST-NET-17 (owner decision 2026-12-02): a blank document needs protection too; no dialog, no job, no file."""
+    from engine import views
+
+    assert views._service is not None
+    views._service.network_protection = lambda: NetworkProtection(state)  # type: ignore[method-assign]
+    shown: list[int] = []
+    document_views.set_save_picker(lambda wanted: shown.append(1) or str(app.work / "x.docx"))  # type: ignore[func-returns-value]
+    status, reply = app.call("POST", "/api/v1/documents/create/", {"type": "writer"})
+    assert status == 503 and reply["code"] == "unavailable"
+    assert shown == [] and app.launched == [] and not Job.objects.exists() and list(app.work.iterdir()) == []
+    status, engine = app.call("GET", "/api/v1/engine/")
+    assert engine["network_protection"] == state
+
+
+def test_a_file_created_just_before_protection_was_lost_is_not_opened(app: App) -> None:
+    """TEST-NET-18: the check is repeated at the moment of launch, so a lapse between request and launch refuses."""
+    from engine import views
+
+    assert views._service is not None
+    views._service.network_protection = lambda: NetworkProtection("ineffective")  # type: ignore[method-assign]
+    target = app.work / "late.docx"
+    docx.Document().save(str(target))
+    with pytest.raises(AccessError, match="network_protection_missing"):
+        views._service._launch(target)
+    assert app.launched == []

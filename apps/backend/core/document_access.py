@@ -13,7 +13,7 @@ from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
 
-ALLOWED_SUFFIXES = (".docx", ".xlsx", ".pptx", ".odt", ".ods", ".odp", ".pdf")
+ALLOWED_SUFFIXES = (".docx", ".xlsx", ".pptx", ".docm", ".xlsm", ".pptm", ".odt", ".ods", ".odp", ".pdf")
 MAX_GRANTS = 256
 MAX_PATH_CHARS = 32_000
 _DRIVE_PATH = re.compile(r"[A-Za-z]:[\\/]")

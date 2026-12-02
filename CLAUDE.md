@@ -2,7 +2,7 @@
 Owner: Innovative AI Solutions. Product is planned, not implemented.
 
 ## Authority
-The complete, unchanged product specification is `docs/specs/PRODUCT-CONTRACT.md`. Before the first implementation session, read it completely, including v2 and v3. At each later task read the relevant sections and applicable acceptance gates (line map: `docs/specs/INDEX.md`); reread the complete contract at phase boundaries or after changes. v2 offline/security requirements control all phases. If uncertain, read the contract. Never weaken it to save tokens. This file is a summary; omission here does not waive a requirement.
+The complete, unchanged product specification is `docs/specs/PRODUCT-CONTRACT.md`. Before the first implementation session, read it completely, including v2 and v3. At each later task read the relevant sections and applicable acceptance gates (line map: `docs/specs/INDEX.md`); reread the complete contract at phase boundaries or after changes. v2 offline/security requirements control all phases. Owner-authorised addendum `docs/specs/ADDENDUM-001-MACROS.md` (macro support) adds requirements without changing the contract; its execution gate keeps macros disabled until the isolation boundary is verified. If uncertain, read the contract. Never weaken it to save tokens. This file is a summary; omission here does not waive a requirement.
 
 ## Non-negotiables
 - Python, Django/DRF, Waitress, React/TypeScript/Vite/Tailwind, pywebview, SQLite, LibreOffice/UNO. No Rust/Tauri/Electron; no editor from scratch. A launcher is not an embedded editor.

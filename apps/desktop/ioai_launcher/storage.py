@@ -58,7 +58,10 @@ class Storage:
         # Holds one new profile per editor launch; the application creates each one itself.
         profiles = ensure_private_directory(self.data_directory / "editor-profiles")
         remove_unused_profiles(profiles)
-        service = EngineService(self.engine, profiles, folders["tmp"])
+        # Working copies hold recovery data, so they live beside (not inside) the folder that is emptied at start.
+        workcopies = ensure_private_directory(self.data_directory / "workcopies")
+        service = EngineService(self.engine, profiles, folders["tmp"], workcopy_root=workcopies)
+        service.workcopies.prune_clean()
         manager = JobManager(
             [database_backup_kind(path, folders["backups"]), service.create_kind()],
             folders["tmp"],

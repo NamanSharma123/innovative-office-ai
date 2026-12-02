@@ -14,6 +14,7 @@ from core.trusted_path import CHANGE_CONTENT, REPLACE_CHILD, TRUSTED_SIDS, entri
 from engine import detect as detection
 from engine import editor
 from engine.detect import Engine, detect
+from engine.netguard import NetworkProtection
 from engine.service import EngineService, file_digest
 from jobs.registry import JobFailed
 
@@ -30,6 +31,8 @@ def test_a_swapped_new_document_is_not_opened(tmp_path: Path) -> None:
     assert expected == hashlib.sha256(b"what the application wrote").hexdigest()
     launched: list[Path] = []
     service = EngineService(Engine("available"), tmp_path, tmp_path, lambda *args: launched.append(args[2]))
+    # The network gate runs first on every launch; it has its own tests (test_netguard.py).
+    service.network_protection = lambda: NetworkProtection("protected")  # type: ignore[method-assign]
     document.write_bytes(b"someone else's content")
     with pytest.raises(AccessError, match="file_changed"):
         service._launch(document, expected_sha256=expected)
