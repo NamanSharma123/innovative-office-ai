@@ -194,7 +194,13 @@ class LocalServer:
         if server is not None:
             if thread is not None and thread.is_alive():
                 # Sockets are closed by the loop thread itself; asyncore is not thread-safe.
-                server.trigger.pull_trigger(lambda: wasyncore.close_all(server._map))
+                try:
+                    server.trigger.pull_trigger(lambda: wasyncore.close_all(server._map))
+                except OSError:
+                    # The wake-up socket is unusable (seen once as WinError 10038). Close from here instead, and
+                    # finish the shutdown: an exception here would keep the instance lock and storage open.
+                    log_event(logger, "server_wake_failed", logging.WARNING)
+                    wasyncore.close_all(server._map, ignore_all=True)
                 thread.join(timeout)
                 clean = not thread.is_alive()
             else:

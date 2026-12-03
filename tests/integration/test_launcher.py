@@ -358,3 +358,16 @@ def test_check_command_exit_codes(tmp_path: Path, fake_ui: Path, capsys: pytest.
     assert main(["--check", "--data-dir", str(blocker / "inside"), *ui]) == 3
     assert json.loads(capsys.readouterr().out) == {"ready": False, "error": "data_directory_unavailable"}
     assert runtime.current() is None
+
+
+def test_stop_completes_when_the_wake_up_socket_fails(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """TEST-LAUNCH-08: an unusable wake-up socket once left the instance lock held and every later start refused."""
+    server = LocalServer(tmp_path)
+    server.start()
+
+    def broken(*_: object) -> None:
+        raise OSError("not a socket")
+
+    monkeypatch.setattr(server._server.trigger, "pull_trigger", broken)
+    assert server.stop()
+    assert_released(tmp_path)

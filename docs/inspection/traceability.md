@@ -104,3 +104,4 @@ Refs: `docs/specs/INDEX.md`. Result: PASS, FAIL or NOT RUN. Owner "dev" = implem
 | R-137 | A full check does not start without enough free disk space | C-DOD | P1-13 | TEST-STO-12 | PASS | tests/security/test_storage_paths.py | dev |
 | R-138 | A headless load of a Hindi spreadsheet completes without crashing the engine (test harness) | V3-TEST | P1-10 | TEST-ENG-12 | PASS | tests/engine/test_workcopy_real.py | dev |
 | R-139 | The alpha installer refuses a changed or unlisted file | V2-OEM | P1-14 | TEST-PKG-01 | PASS | scripts/packaging/verify_alpha.py | dev |
+| R-140 | Server shutdown completes and releases the instance even if its wake-up socket fails | V3-DEBUG | P1-07 | TEST-LAUNCH-08 | PASS | tests/integration/test_launcher.py | dev |
