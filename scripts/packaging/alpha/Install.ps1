@@ -13,6 +13,17 @@ foreach ($line in Get-Content -LiteralPath (Join-Path $source 'SHA256SUMS.txt') 
     $actual = (Get-FileHash -LiteralPath (Join-Path $source $relative) -Algorithm SHA256).Hash
     if ($actual -ne $hash) { throw "Checksum mismatch, nothing was installed: $relative" }
 }
+# A file the list does not name (for example a planted library) also stops the install.
+$listed = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+foreach ($line in [IO.File]::ReadAllLines((Join-Path $source 'SHA256SUMS.txt'))) {
+    $null = $listed.Add((($line -split '  ', 2)[1]).Replace('/', '\'))
+}
+$null = $listed.Add('SHA256SUMS.txt')
+$folder = (Get-Item -LiteralPath $source).FullName.TrimEnd('\')
+foreach ($file in [IO.Directory]::EnumerateFiles($folder, '*', [IO.SearchOption]::AllDirectories)) {
+    $relative = $file.Substring($folder.Length + 1)
+    if (-not $listed.Contains($relative)) { throw "Unlisted file in the package, nothing was installed: $relative" }
+}
 New-Item -ItemType Directory -Path $Target | Out-Null
 Copy-Item -Path (Join-Path $source '*') -Destination $Target -Recurse
 Set-Content -LiteralPath (Join-Path $Target '.ioai-installed') -Value 'Innovative Office AI internal alpha' -Encoding UTF8

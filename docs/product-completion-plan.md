@@ -19,7 +19,7 @@ States: **READY** (can start now), **IN PROGRESS**, **BLOCKED** (cannot proceed)
 | P1-11 | One real DOCX generation, atomic output | IMPLEMENTED, RELEASE BLOCKED (needs network protection like every creation) | P1-10 network | TEST-GEN-01..07 PASS; opened and reloaded by real LibreOffice; **visible editor check by a person NOT RUN** | VM | 1 | Verify on the VM with rules installed |
 | P1-12 | Benchmarks, startup, RSS, overhead | IN PROGRESS | - | `benchmarks/baseline.md`; budgets partly missed | Reference and 4 GB machines | 2 | Speed up the firewall query (needs installed rules to prove equivalence); editor profile cost; Locust (needs approval) |
 | P1-12 lab monitoring | Prometheus/Grafana | IN PROGRESS | Review of a lab scrape credential | Live scrape | Prometheus, Grafana (approval) | 4 | Lab runner (`observability/README.md`) |
-| P1-13 | SAST, SCA, secrets, SBOM, local API scan | IN PROGRESS | - | R-090 | **Approval to install** `requirements/security.lock`; working DNS for SCA; ZAP and Gitleaks not pinned | 1 | Approve security tools |
+| P1-13 | SAST, SCA, secrets, SBOM, local API scan | IN PROGRESS | - | R-090 | ZAP and Gitleaks not pinned | 1 | Approve the `cross-spawn` update |
 | P1-14 package | Installable internal alpha | IMPLEMENTED (unsigned) | - | Build, `--check`, install and uninstall on this machine | - | 2 | See progress for the measured result |
 | P1-14 offline proof | Clean-VM install and capture | BLOCKED | Firewall rules | R-100 | **Clean VM** | 1 | `testing/offline-clean-vm.md` with the alpha package |
 | P1-15 | Gate audit, release notes | BLOCKED | P1-10..14 | Every gate PASS, FAIL or NOT RUN | All of the above | - | - |
@@ -48,8 +48,8 @@ Inventory, preservation, classification and the Security Center and Manager view
 | Development cleanup with preview and age limit | IMPLEMENTED |
 | Low-disk warning | IMPLEMENTED in Settings > Diagnostics only |
 | Configurable quotas and retention in the product; in-app cleanup preview; refusing work when disk is full | READY |
-| Residual: ownership of the configured folder's parent is not checked (review M2) | Open |
-| `--data-dir` option skips the configured-folder checks (review L3) | Open |
+| Folders above the configured folder checked for ownership and rights; disk preflight for full checks | IMPLEMENTED, TEST-STO-10..12 PASS |
+| `--data-dir` gets the same checks as `IOAI_DATA_DIR` | IMPLEMENTED |
 
 ## Later phases: ready modules and proposed order (each needs approval)
 The contract allows the next phase only when the previous gates pass. Nothing below is started.

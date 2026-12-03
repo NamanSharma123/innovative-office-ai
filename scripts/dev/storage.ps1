@@ -22,6 +22,6 @@ $env:PIP_CACHE_DIR = Join-Path $devRoot 'cache\pip'
 $env:UV_CACHE_DIR = Join-Path $devRoot 'cache\uv'
 $env:npm_config_cache = Join-Path $devRoot 'cache\npm'
 $env:PYINSTALLER_CONFIG_DIR = Join-Path $devRoot 'cache\pyinstaller'
-$env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $devRoot 'cache\ms-playwright'
+$env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $devRoot 'cache\playwright'
 $env:IOAI_DATA_DIR = Join-Path $devRoot 'runtime'
 Write-Output "development storage: $devRoot"

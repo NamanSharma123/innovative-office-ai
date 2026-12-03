@@ -8,6 +8,7 @@ import json
 import subprocess
 import sys
 import time
+import traceback
 from pathlib import Path
 
 import uno
@@ -81,8 +82,11 @@ def open_document(desktop, params):
     return result
 
 
-def _load(desktop, path):
-    options = (prop("MacroExecutionMode", 0), prop("UpdateDocMode", 0))
+def _load(desktop, path, visible):
+    # A headless engine must load hidden: without this soffice.bin builds a window it cannot have and crashes,
+    # often for documents with Devanagari text. The caller sees only "Binary URP bridge disposed".
+    hidden = () if visible else (prop("Hidden", True),)
+    options = (prop("MacroExecutionMode", 0), prop("UpdateDocMode", 0), *hidden)
     document = desktop.loadComponentFromURL(Path(path).as_uri(), "_blank", 0, options)
     if document is None:
         raise RuntimeError("not opened")
@@ -125,14 +129,14 @@ def _read(document, kind):
 def edit_save_reopen(desktop, params):
     """In a visible LibreOffice: open, edit, save in place, close, reopen, read, then change a value again."""
     kind = params["kind"]
-    document = _load(desktop, params["path"])
+    document = _load(desktop, params["path"], params.get("visible", False))
     visible = bool(document.getCurrentController().getFrame().getContainerWindow().isVisible())
     _edit(document, kind, params["text"])
     modified = bool(document.isModified())
     document.store()
     saved = not document.isModified()
     document.close(True)
-    reopened = _load(desktop, params["path"])
+    reopened = _load(desktop, params["path"], params.get("visible", False))
     result = {"visible": visible, "was_modified": modified, "saved": saved, **_read(reopened, kind)}
     if kind == "sheets":
         # The saved formula is live, not a stored number.
@@ -336,7 +340,7 @@ def run_basic(desktop, params):
 
 def edit_and_wait(desktop, params):
     """Visible window: edit the document WITHOUT saving, then wait so that AutoRecovery can write its copy."""
-    document = _load(desktop, params["path"])
+    document = _load(desktop, params["path"], params.get("visible", False))
     _edit(document, params["kind"], params["text"])
     if params.get("force_autosave"):
         # AutoRecovery's own command; the timer does not fire without real user activity.
@@ -419,6 +423,10 @@ def main() -> int:
         print(json.dumps({"result": result}), flush=True)
         return 0
     except Exception as error:
+        # The runner reports a code only, so keep where it failed and whether LibreOffice was still running.
+        time.sleep(1)
+        detail = "engine exit code: " + str(process.poll()) + chr(10) + traceback.format_exc()
+        Path("fixture-error.txt").write_text(detail, encoding="utf-8")
         # The runner accepts only [a-z0-9_] codes. The end of a UNO exception name is the telling part.
         name = "".join(c if c.isalnum() else "_" for c in type(error).__name__.lower())
         print(json.dumps({"error": "fixture_" + name[-40:]}), flush=True)

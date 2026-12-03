@@ -9,7 +9,7 @@ import os
 import sys
 from pathlib import Path
 
-from core.private_dirs import ensure_private_directory, verify_private_directory
+from core.private_dirs import ensure_private_directory, verify_ancestors, verify_private_directory
 
 WINDOWS_MACOS_NAME = "InnovativeOfficeAI"
 LINUX_NAME = "innovative-office-ai"
@@ -73,6 +73,7 @@ def _checked_directory(path: Path, environment: dict[str, str]) -> Path:
     # Intermediate folders are never created: another account could plant a link there while they are made.
     if not path.parent.is_dir():
         raise RuntimeError("the parent of the configured data directory must already exist")
+    verify_ancestors(path)
     if path.exists() and any(path.iterdir()):
         verify_private_directory(path)
     else:

@@ -8,6 +8,11 @@ $out = Join-Path $root ("reports\checks\" + (Get-Date).ToUniversalTime().ToStrin
 New-Item -ItemType Directory -Force $out | Out-Null
 $py = Join-Path $root '.venv\Scripts\python.exe'
 $frontend = Join-Path $root 'apps\frontend'
+# A run that fills a drive leaves half-written results, so it does not start without room on both.
+foreach ($folder in $env:TEMP, $root) {
+    & $py (Join-Path $PSScriptRoot 'dev\dev_storage.py') preflight $folder
+    if ($LASTEXITCODE -ne 0) { Write-Output 'NOT RUN: free disk space first (see dev_storage.py clean)'; exit 1 }
+}
 $script:failed = 0
 
 function Invoke-Step([string]$Name, [string]$Dir, [string]$Exe, [string[]]$Arguments) {

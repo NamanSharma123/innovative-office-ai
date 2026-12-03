@@ -13,6 +13,14 @@ from pathlib import Path
 _SYSTEM_SID = "S-1-5-18"
 _ADMINISTRATORS_SID = "S-1-5-32-544"
 MAX_CHECKED_ENTRIES = 5000
+_INSTALLER_SID = "S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464"  # TrustedInstaller owns C:\
+_RIGHTS = {
+    "GA": 0x10000000, "GR": 0x80000000, "GW": 0x40000000, "GX": 0x20000000, "RC": 0x20000, "SD": 0x10000,
+    "WD": 0x40000, "WO": 0x80000, "CC": 0x1, "DC": 0x2, "LC": 0x4, "SW": 0x8, "RP": 0x10, "WP": 0x20, "DT": 0x40,
+    "LO": 0x80, "CR": 0x100, "FA": 0x1F01FF, "FR": 0x120089, "FW": 0x120116, "FX": 0x1200A0,
+}
+# Delete (rename), delete a child, change the access list, take ownership, everything.
+_RISKY_RIGHTS = 0x10000 | 0x40 | 0x40000 | 0x80000 | 0x10000000
 
 
 class PrivateDirectoryError(OSError):
@@ -56,6 +64,51 @@ def verify_contents(root: Path) -> None:
 
 def verify_private_directory(path: Path) -> None:
     _verify_access(path, require_protected=True)
+
+
+def verify_ancestors(path: Path) -> None:
+    """No other account may rename, delete or re-permission any folder above `path` (review M2).
+
+    A private folder is not enough: whoever controls a folder above it can swap the whole subtree. Creating
+    siblings is allowed, which is why a drive root that lets users add folders still passes.
+    """
+    for folder in path.absolute().parents:
+        if sys.platform == "win32":
+            user = _current_user_sid()
+            trusted = {user, _canonical_sid(user), _SYSTEM_SID, "SY", _ADMINISTRATORS_SID, "BA", _INSTALLER_SID}
+            owner, _, entries = _parse_security(_read_security(folder))
+            if owner not in trusted:
+                raise PrivateDirectoryError("ancestor_owner_untrusted")
+            # Owner Rights only applies to the owner, who was just checked.
+            trusted |= {"OW", "S-1-3-4"}
+            # A drive root cannot itself be renamed or deleted.
+            risky = _RISKY_RIGHTS & ~_RIGHTS["SD"] if folder == folder.parent else _RISKY_RIGHTS
+            for entry in entries:
+                if len(entry) != 6 or entry[0] not in ("A", "D"):
+                    raise PrivateDirectoryError("ancestor_access_unreadable")
+                kind, flags, rights, _, _, account = entry
+                # Inherit-only entries do not apply to this folder itself.
+                if kind == "A" and "IO" not in flags and account not in trusted and _access_mask(rights) & risky:
+                    raise PrivateDirectoryError("ancestor_access_too_broad")
+        else:
+            info = folder.stat()
+            if info.st_uid not in (0, os.getuid()):
+                raise PrivateDirectoryError("ancestor_owner_untrusted")
+            if info.st_mode & 0o022 and not info.st_mode & stat.S_ISVTX:
+                raise PrivateDirectoryError("ancestor_access_too_broad")
+
+
+def _access_mask(rights: str) -> int:
+    """The rights field of an SDDL entry: hexadecimal, or two-letter codes. Unknown codes fail closed."""
+    if rights.startswith("0x"):
+        return int(rights, 16)
+    codes = [rights[i : i + 2] for i in range(0, len(rights), 2)]
+    if any(code not in _RIGHTS for code in codes):
+        raise PrivateDirectoryError("ancestor_access_unreadable")
+    mask = 0
+    for code in codes:
+        mask |= _RIGHTS[code]
+    return mask
 
 
 def _verify_access(path: Path, require_protected: bool) -> None:

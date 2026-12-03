@@ -4,6 +4,7 @@
     python scripts/dev/dev_storage.py check <root>
     python scripts/dev/dev_storage.py usage <root>
     python scripts/dev/dev_storage.py clean <root> [--older-than-days N] [--apply]
+    python scripts/dev/dev_storage.py preflight <folder> [--min-free-gb N]
 
 `clean` only previews unless --apply is given. It looks at nothing but test and engine leftovers directly inside
 <root>/temp, in a root this script created. It never touches caches, application data, backups or reports.
@@ -102,13 +103,25 @@ def clean(root: Path, older_than_days: float, apply: bool) -> int:
     return freed
 
 
+def preflight(folder: Path, min_free_gb: float) -> int:
+    """1 if the drive holding `folder` has too little free space to start a large test or build run."""
+    free = shutil.disk_usage(folder).free / 1e9
+    if free < min_free_gb:
+        print(f"not enough disk space on {folder.anchor}: {free:.1f} GB free, {min_free_gb:.1f} GB needed")
+        return 1
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="dev_storage")
-    parser.add_argument("command", choices=("init", "check", "usage", "clean"))
+    parser.add_argument("command", choices=("init", "check", "usage", "clean", "preflight"))
     parser.add_argument("root", type=Path)
     parser.add_argument("--older-than-days", type=float, default=3)
     parser.add_argument("--apply", action="store_true")
+    parser.add_argument("--min-free-gb", type=float, default=3)
     options = parser.parse_args(argv)
+    if options.command == "preflight":
+        return preflight(options.root, options.min_free_gb)
     if options.command == "init":
         init(options.root)
         print("ready")

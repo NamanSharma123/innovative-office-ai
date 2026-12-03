@@ -1,6 +1,17 @@
 # ADR 0005: Isolation boundary for LibreOffice (and the gate for macro execution)
 Status: **Proposed. Experiment only; nothing here is in the product.** 2026-12-02. **Needs owner approval before any of it becomes product code** (significant architecture change). It does not change `OPENING_USER_FILES_ENABLED`, `ISOLATION_BOUNDARY_VERIFIED` or any macro setting.
 
+## Comparison for the owner (2026-12-03; no new measurements)
+| Approach | Protects files | Protects other processes | Protects network | Works with LibreOffice | Cost to customer | Verdict |
+|---|---|---|---|---|---|---|
+| Restricted token + job object + firewall rules | Only folders private to the user (limit below) | Yes, as measured | Only through the firewall rules | Create and save measured; GUI features NOT RUN | No account or VM; Windows only | **Recommended to design, not yet a verified boundary** |
+| Separate low-privilege account | Expected strong; NOT TESTED | Expected strong; NOT TESTED | Rules can be scoped to the account; NOT TESTED | NOT TESTED | Administrator setup; a way to start it without storing a password | Evaluate only if the first fails VM tests |
+| AppContainer / LPAC | Would be strong | Would be strong | Yes | **No** (pipes cannot be created) | None | Rejected |
+| Low integrity | Writes only | Partly | No | Yes | None | Insufficient |
+| Windows Sandbox or VM | Strong | Strong | Yes | NOT TESTED | Not on Windows Home; heavy | Not acceptable as a requirement |
+
+Opening existing documents and macro execution stay gated whichever is chosen. Test procedure: `../testing/isolation-verification.md`.
+
 ## Why
 Addendum 001 allows macros only when a filesystem and process boundary, network enforcement and a policy mode are all verified. ADR 0002 showed that AppContainer cannot run LibreOffice and that low integrity protects writes only. ADR 0004 covers the network with program firewall rules. This ADR evaluates the missing piece: **a boundary for files and processes that works with LibreOffice 26.8.3 on Windows**, using measurements.
 

@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from core import private_dirs
 from ioai_launcher.app_dirs import data_directory
 
 _SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "dev" / "dev_storage.py"
@@ -90,6 +91,36 @@ def test_a_marker_file_alone_does_not_make_a_development_root(tmp_path: Path) ->
         dev_storage.main(["check", str(tmp_path)])
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="NOT RUN: Windows access lists")
+@pytest.mark.parametrize(("grant", "refused"), [("M", True), ("(DC)", True), ("(WDAC)", True), ("R", False),
+                                                ("(AD)", False)])
+def test_a_parent_that_lets_others_swap_the_folder_is_refused(tmp_path: Path, grant: str, refused: bool) -> None:
+    """TEST-STO-10"""
+    outer = tmp_path / "outer"
+    (outer / "inner").mkdir(parents=True)
+    icacls = str(Path(os.environ["SYSTEMROOT"]) / "System32" / "icacls.exe")
+    subprocess.run([icacls, str(outer), "/grant", f"*S-1-5-11:{grant}"], check=True,  # noqa: S603
+                   capture_output=True)
+    # The right is on a grandparent: every ancestor counts, not only the parent.
+    target = outer / "inner" / "data"
+    environment = {"IOAI_DATA_DIR": str(target)}
+    if refused:
+        with pytest.raises(RuntimeError, match="not private"):
+            data_directory(environment=environment)
+        assert not target.exists()
+    else:
+        assert data_directory(environment=environment) == target
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="NOT RUN: Windows access lists")
+def test_unknown_access_right_codes_fail_closed() -> None:
+    """TEST-STO-11"""
+    assert private_dirs._access_mask("0x1301bf") == 0x1301BF
+    assert private_dirs._access_mask("SDGR") == 0x80010000
+    with pytest.raises(private_dirs.PrivateDirectoryError):
+        private_dirs._access_mask("ZZ")
+
+
 def test_cleanup_previews_by_default_and_removes_only_old_leftovers(tmp_path: Path) -> None:
     """TEST-STO-06"""
     root = tmp_path / "dev"
@@ -110,6 +141,12 @@ def test_cleanup_previews_by_default_and_removes_only_old_leftovers(tmp_path: Pa
     assert dev_storage.clean(root, 3, apply=True) == 8
     assert sorted(p.name for p in temp.iterdir()) == ["ioai-busy", "keep-me"]
     assert (root / "runtime" / "db").is_dir()
+
+
+def test_preflight_refuses_a_run_without_enough_free_space(tmp_path: Path) -> None:
+    """TEST-STO-12"""
+    assert dev_storage.main(["preflight", str(tmp_path), "--min-free-gb", "0"]) == 0
+    assert dev_storage.main(["preflight", str(tmp_path), "--min-free-gb", "1000000"]) == 1
 
 
 def test_cleanup_refuses_a_folder_it_did_not_create(tmp_path: Path) -> None:

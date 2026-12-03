@@ -12,7 +12,7 @@ import docx
 import openpyxl
 import pytest
 from pptx import Presentation
-from test_engine_real import ENGINE, HINDI, fixture
+from test_engine_real import ENGINE, HINDI, fixture, new_workdir
 from test_validator_macros import macro_files  # noqa: F401 - a fixture
 
 from core.private_dirs import ensure_private_directory
@@ -104,3 +104,15 @@ def test_a_conflict_is_detected_when_the_original_changes_while_libreoffice_has_
     assert copies.summary(session).state == "conflict"
     saved = copies.save_as(session, tmp_path / "user" / "mine.docx")
     assert HINDI in read_back(saved) and original.read_bytes() == theirs
+
+
+def test_a_headless_load_of_hindi_text_does_not_crash_the_engine(tmp_path: Path) -> None:
+    """TEST-ENG-12: a non-hidden load in a headless engine crashed soffice.bin in most runs, so repeat it."""
+    made = new_workdir(tmp_path, "made")
+    fixture(made, "make_odf_documents", SETTINGS, folder=str(made), text=HINDI)
+    for attempt in range(6):
+        work = new_workdir(tmp_path, f"run{attempt}")
+        document = work / "doc.ods"
+        document.write_bytes((made / "real.ods").read_bytes())
+        outcome = fixture(work, "edit_save_reopen", SETTINGS, path=str(document), kind="sheets", text="added")
+        assert outcome["saved"] is True and outcome["text"] == "added"

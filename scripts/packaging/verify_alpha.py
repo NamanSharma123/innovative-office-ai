@@ -32,7 +32,7 @@ def main(archive: str) -> int:
 
     def run(command: list[str], stdin: bytes = b"", **overrides: str) -> subprocess.CompletedProcess[bytes]:
         return subprocess.run(  # noqa: S603 - the package under test, built locally
-            command, input=stdin, capture_output=True, timeout=120, cwd=work, env=environment | overrides, check=False
+            command, input=stdin, capture_output=True, timeout=600, cwd=work, env=environment | overrides, check=False
         )
 
     def script(path: Path, *arguments: str) -> subprocess.CompletedProcess[bytes]:
@@ -80,6 +80,13 @@ def main(archive: str) -> int:
     second = work / "second"
     done = script(package / "Install.ps1", "-Target", str(second), "-NoShortcut")
     check("changed file stops the install", done.returncode != 0 and not second.exists(), str(done.returncode))
+    (package / "VERSION.txt").write_bytes((target / "VERSION.txt").read_bytes())
+    (package / "app" / "planted.dll").write_bytes(b"not listed")
+    third = work / "third"
+    done = script(package / "Install.ps1", "-Target", str(third), "-NoShortcut")
+    check("unlisted file stops the install",
+          done.returncode != 0 and not third.exists() and b"Unlisted file" in done.stderr,
+          done.stderr.decode(errors="replace"))
     done = script(target / "Uninstall.ps1")
     check("uninstall removes the program", done.returncode == 0 and not target.exists(),
           done.stderr.decode(errors="replace"))

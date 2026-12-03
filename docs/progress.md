@@ -1,6 +1,6 @@
 # Progress
 Phase: 1. DONE: P1-01 to P1-09 (P1-02: owner review open). P1-10: **open**. P1-11 implemented, release blocked; P1-12 to P1-14 in progress (2026-12-03). Threat model not approved. Phase 1 gate: OPEN.
-Next step: see `product-completion-plan.md`. Blocked on the owner: firewall test VM, second account, clean VM, ADR 0005, approval to install `requirements/security.lock`. Open failure: macro ODS round trip.
+Next step: see `product-completion-plan.md`. Blocked on the owner: firewall test VM, second account, clean VM, ADR 0005, approval to update `cross-spawn`. Macro ODS round trip failure resolved 2026-12-03.
 
 ## 2026-11-26 — token-efficient development setup
 - SHA-256 of original `CLAUDE.md`, `docs/backup/CLAUDE.original.md`, `docs/specs/PRODUCT-CONTRACT.md` and kit copy: `4592dfacb415396b12cdd81bd53bc78cc75094c1d874072e13021e15af41f8ea`.
@@ -209,3 +209,11 @@ Owner instruction: independent P1-11 to P1-14 work while P1-10 external checks a
 - **P1-14:** unsigned alpha, 57.6 MB folder, 28.0 MB zip. First build did not start (DRF modules missing) and was fixed. `verify_alpha.py`: 11/11 PASS on the build machine. One window launch: 7.8 s to window, 169 MB working set of the main process and direct children (not the whole tree), closed with exit 0. Clean-VM test NOT RUN.
 - **Macros:** no change.
 - **Checks:** full `check.ps1` `20261203T074345Z`: **FAIL** (ruff, mypy, eslint, Vitest, build, secret scan PASS; pytest 712 passed, 4 failed, 12 skipped, 16 xfailed; coverage 90.27%). Failures: (1) lazy-loading test, caused by today's change (bundler split `ui`/`api` from the entry); assertion now lists the allowed files; browser file 9/9 PASS afterwards. (2) Native window timing case; native file 17/17 PASS in a later isolated run (an earlier rerun failed a different case while free memory was 148 MB). (3, 4) Macro round trip `ods` and `docm`: LibreOffice `disposedexception`. **Still FAILING:** `ods` failed in 3 of 3 later runs, with TEMP on D: and on C:, `xlsm` once on C:. Cause not established; machine was short of memory. The full suite was not run again after the test edit.
+
+## 2026-12-03 (2): cleanup, security scans, crash root cause, storage checks (Phase 1 stays open)
+- **C: cleanup:** free 1.01 GB to 7.12 GB. 37 test folders copied to `D:\InnovativeOfficeAI_Data\backups\c-temp-20261203` (SHA-256 verified), then removed; npm, pip and uv caches cleared. Old app data and Playwright browsers (used by other projects) left in place. Pagefile inspected only.
+- **Security tools (approved):** installed with hashes in an isolated D: environment. pip-audit PASS on six locks; npm audit production PASS, all dependencies FAIL (1 critical, dev-only `cross-spawn`); Bandit 0 High. Results and packaging review: `reviews/2026-12-03-security-scans-and-packaging-review.md`.
+- **Macro round-trip failure, root cause:** not macros and not ODS. `soffice.bin` crashed (Windows APPCRASH) because the test fixture loaded documents without `Hidden=True` into a `--headless` engine. Crash rate by arm: Hindi ODS 17/18, ASCII ODS 9/18, hidden first load 1/17 (the one at the still-visible second load); the macro file 2/55. After the fix 48/48 over four runs, and TEST-ENG-12 fails without it. The product worker already loaded hidden; the visible editor is not headless. Test assertions on macro preservation are unchanged. Logs: `reports/macro-ods-20261203/`.
+- **Storage:** ancestor check (review M2 closed), `--data-dir` checked too (L3 closed), disk preflight in `check.ps1`. Note: on this machine C: `Temp` gives another account Modify, so tests need `scripts/dev/storage.ps1`.
+- **Packaging:** installer refuses unlisted files; rebuilt; `verify_alpha.py` 12/12 PASS on the build machine (114 s). Install alone hashes 4391 files (about 60 s here).
+- NOT RUN: full `check.ps1` since these changes; VM, second account, clean VM; ZAP, Gitleaks.

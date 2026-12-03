@@ -329,10 +329,10 @@ def test_window_failures_are_shown_to_the_user_with_a_fixed_code(
     monkeypatch.setattr("ioai_launcher.__main__.show_error", shown.append)
     monkeypatch.setattr("ioai_launcher.__main__.sys.platform", "win32")
     monkeypatch.setattr("ioai_launcher.shell.run_desktop", lambda *_: (5, "webview_timeout"))
-    assert main(["--data-dir", str(tmp_path), "--ui-dir", str(fake_ui)]) == 5
+    assert main(["--data-dir", str(tmp_path / "data"), "--ui-dir", str(fake_ui)]) == 5
     assert shown == ["webview_timeout"]
     monkeypatch.setattr("ioai_launcher.shell.run_desktop", lambda *_: (0, None))
-    assert main(["--data-dir", str(tmp_path), "--ui-dir", str(fake_ui)]) == 0
+    assert main(["--data-dir", str(tmp_path / "data"), "--ui-dir", str(fake_ui)]) == 0
     assert shown == ["webview_timeout"]
 
 
@@ -348,10 +348,10 @@ def test_other_platforms_do_not_pretend_to_open_a_window(
 def test_check_command_exit_codes(tmp_path: Path, fake_ui: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """TEST-LAUNCH-07"""
     ui = ["--ui-dir", str(fake_ui)]
-    assert main(["--check", "--data-dir", str(tmp_path), *ui]) == 0
+    assert main(["--check", "--data-dir", str(tmp_path / "data"), *ui]) == 0
     report = json.loads(capsys.readouterr().out)
     assert report["clean_shutdown"] is True and report["ui_files"] == 2
-    assert main(["--check", "--data-dir", str(tmp_path), "--ui-dir", str(tmp_path / "none")]) == 3
+    assert main(["--check", "--data-dir", str(tmp_path / "data"), "--ui-dir", str(tmp_path / "none")]) == 3
     assert json.loads(capsys.readouterr().out) == {"ready": False, "error": "ui_unavailable"}
     blocker = tmp_path / "file"
     blocker.write_text("x", encoding="utf-8")

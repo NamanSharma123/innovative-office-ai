@@ -59,7 +59,7 @@ def main(argv: list[str] | None = None) -> int:
     from django.conf import settings
 
     from core.logging_config import silence_unconfigured_logging
-    from ioai_launcher.app_dirs import data_directory
+    from ioai_launcher.app_dirs import configured_directory, data_directory
 
     silence_unconfigured_logging()
     django.setup()
@@ -67,7 +67,11 @@ def main(argv: list[str] | None = None) -> int:
     from ioai_launcher.server import LocalServer, StartupError
 
     try:
-        data = options.data_dir or data_directory()
+        # The command-line option gets the same checks as the environment variable (review L3).
+        data = (
+            configured_directory(str(options.data_dir.absolute()), dict(os.environ))
+            if options.data_dir else data_directory()
+        )
     except RuntimeError:
         # A refused configured folder never falls back to another one.
         if options.check:
