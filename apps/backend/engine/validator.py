@@ -838,11 +838,10 @@ def validate_isolated(path: Path, workdir: Path, limits: Limits = DEFAULT_LIMITS
     A document that exhausts time or memory is refused ("too_slow"), and the application process is not affected
     (review H5). Anything that goes wrong in the worker is a refusal, never an acceptance.
     """
-    import sys
     import threading
     import time
 
-    from jobs.process_runner import run_worker, worker_environment
+    from jobs.process_runner import python_command, run_worker, worker_environment
     from jobs.registry import JobFailed, JobStopped
 
     request = {
@@ -851,7 +850,7 @@ def validate_isolated(path: Path, workdir: Path, limits: Limits = DEFAULT_LIMITS
     }
     try:
         reply = run_worker(
-            [sys.executable, "-s", "-P", "-B", "-m", "engine.validator_worker"],
+            python_command("engine.validator_worker"),
             worker_environment(workdir, ()), workdir, request, VALIDATION_MEMORY_BYTES, 2, threading.Event(),
             time.monotonic() + seconds, lambda _: None,
         )

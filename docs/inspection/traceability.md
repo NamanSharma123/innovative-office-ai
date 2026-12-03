@@ -94,3 +94,9 @@ Refs: `docs/specs/INDEX.md`. Result: PASS, FAIL or NOT RUN. Owner "dev" = implem
 | R-103 | Redistribution licenses and notices (incl. LibreOffice, WebView2 files, PyInstaller) | C-MISSION, V2-AUDIT | P1-14 | TEST-AUD-03 | NOT RUN | | owner |
 | R-104 | Linux and both macOS architectures native results | C-MISSION, V3-TEST | P1-15 | TEST-NAT-09 | NOT RUN | | owner |
 | R-105 | CI pipeline run on native runners | V3-TEST | P1-15 | TEST-CI-01 | NOT RUN | | owner |
+| R-130 | DOCX generation from bounded user text: real engine, independent parse, atomic, never replaces, creation gate (editor view by a person NOT RUN) | C-START, C-DOD | P1-11 | TEST-GEN-01 | PASS | tests/engine/test_generate.py | dev |
+| R-131 | Configured data folder is refused if relative, network, linked, synchronised, shared or without parent (parent ownership unchecked) | V2-SEC | P1-13 | TEST-STO-01 | PASS | tests/security/test_storage_paths.py | dev |
+| R-132 | Development cleanup previews first and removes only old leftovers inside its own private root | C-DOD | P1-13 | TEST-STO-06 | PASS | tests/security/test_storage_paths.py | dev |
+| R-133 | Every API route refuses unauthenticated and foreign-host callers (in-process; not a DAST scan) | V2-AUDIT | P1-13 | TEST-SEC-60 | PASS | tests/security/test_route_sweep.py | dev |
+| R-134 | Lab dashboard and alerts query only existing metrics (live scrape NOT RUN) | V3-METRICS | P1-12 | TEST-OBS-10 | PASS | tests/unit/test_observability_assets.py | dev |
+| R-135 | Unsigned internal alpha: install, self-check, workers, tamper refusal, uninstall keeping data, on the build machine only | V2-OEM, C-PERF | P1-14 | TEST-PKG-01 | PASS | scripts/packaging/verify_alpha.py | dev |

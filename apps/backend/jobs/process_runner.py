@@ -28,6 +28,18 @@ _CODE = re.compile(r"[a-z0-9_]{1,64}")
 _KEEP_ENVIRONMENT = ("SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "NUMBER_OF_PROCESSORS", "PROCESSOR_ARCHITECTURE")
 # One thread per native math library, so that workers do not oversubscribe the processor.
 _THREAD_LIMITS = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")
+# The only modules a packaged build will run as a worker (ioai_launcher.__main__).
+WORKER_MODULES = ("jobs.worker_main", "engine.validator_worker")
+WORKER_FLAG = "--worker"
+
+
+def python_command(module: str) -> list[str]:
+    """Runs a worker module. A packaged build has no interpreter: the application runs itself in worker mode."""
+    if module not in WORKER_MODULES:
+        raise ValueError("unknown worker module")
+    if getattr(sys, "frozen", False):
+        return [sys.executable, WORKER_FLAG, module]
+    return [sys.executable, "-s", "-P", "-B", "-m", module]
 
 
 def clean_environment(workdir: Path) -> dict[str, str]:
@@ -86,7 +98,7 @@ def run_process_job(
     try:
         request = {"target": kind.target, "params": params, "workdir": str(workdir)}
         return run_worker(
-            [sys.executable, "-s", "-P", "-B", "-m", "jobs.worker_main"],
+            python_command("jobs.worker_main"),
             worker_environment(workdir, kind.python_paths), workdir, request,
             kind.memory_limit_bytes, kind.process_limit, stop, deadline, report,
         )

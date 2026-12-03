@@ -148,6 +148,27 @@ def observe_headless(
     pytest.fail(f"NOT VERIFIED: {name} never completed in {HEADLESS_ATTEMPTS} headless attempts")
 
 
+def observe_unblocked_headless(
+    tmp_path: Path, name: str, endpoint: Endpoint, settings: tuple[tuple[str, str, str], ...], trusted: bool,
+    update_mode: int,
+) -> tuple[list[dict[str, Any]], int]:
+    """A request is evidence even if the engine then crashes. Silence counts only from a run that completed.
+
+    A run stopped at its deadline before any request was once counted as "nothing fetched".
+    """
+    before = len(endpoint.requests)
+    for crashes in range(HEADLESS_ATTEMPTS):
+        work, document = build(tmp_path, name, endpoint)
+        try:
+            load_headless(work, name, document, settings, trusted, update_mode)
+        except JobFailed as failure:
+            print(f"{name}: headless engine did not complete: {failure}")
+            if len(endpoint.requests) == before:
+                continue
+        return endpoint.requests[before:], crashes
+    pytest.fail(f"NOT VERIFIED: {name} never completed or made a request in {HEADLESS_ATTEMPTS} headless attempts")
+
+
 def record(name: str, case: str, seen: list[dict[str, Any]], crashes: int = 0) -> None:
     EVIDENCE.append({
         "fixture": name, "case": case, "request_count": len(seen), "incomplete_attempts": crashes,
@@ -220,13 +241,7 @@ def test_external_content_is_not_fetched_by_the_headless_engine(
     ):
         # For known-unblocked content a crash after the request is still evidence of the request.
         if name in UNBLOCKED:
-            work, document = build(tmp_path, name, endpoint)
-            before = len(endpoint.requests)
-            try:
-                load_headless(work, name, document, settings, trusted, update_mode)
-            except JobFailed as failure:
-                print(f"{name}: headless engine did not complete: {failure}")
-            seen, crashes = endpoint.requests[before:], 0
+            seen, crashes = observe_unblocked_headless(tmp_path, name, endpoint, settings, trusted, update_mode)
         else:
             seen, crashes = observe_headless(tmp_path, name, endpoint, settings, trusted, update_mode)
         record(name, case, seen, crashes)

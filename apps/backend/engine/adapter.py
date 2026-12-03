@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from engine.detect import Engine
+from engine.generate import check_generated
 from engine.profile import write_hardened_profile
 from jobs.process_runner import clean_environment, run_worker
 from jobs.registry import JobFailed
@@ -47,8 +48,9 @@ def create_blank_document(
     stop: threading.Event,
     deadline: float,
     report: Callable[[int], None],
+    content: dict[str, object] | None = None,
 ) -> tuple[Path, dict[str, Any]]:
-    """Creates and verifies a new blank document inside the private `workdir`.
+    """Creates and verifies a new document inside the private `workdir`: blank, or holding `content` (Writer only).
 
     Each operation gets its own new profile, so no profile is ever shared between engine instances.
     The whole engine process tree has ended when this returns or raises.
@@ -61,7 +63,7 @@ def create_blank_document(
     try:
         profile = write_hardened_profile(workdir / "profile")
         output = workdir / ("new" + EXTENSIONS[document_type])
-        params = {
+        params: dict[str, object] = {
             "type": document_type,
             "soffice": str(engine.soffice),
             "profile_url": profile.as_uri(),
@@ -69,6 +71,11 @@ def create_blank_document(
             "pipe": "ioai-" + secrets.token_hex(24),
             "output": str(output),
         }
+        if content is not None:
+            if document_type != "writer":
+                raise JobFailed("output_invalid")
+            # Sent on the worker's standard input, never on a command line.
+            params["content"] = content
         # Not -I: LibreOffice's interpreter locates `uno` through variables its launcher sets itself.
         command = [str(engine.python), "-s", "-P", "-B", str(WORKER)]
         timings = run_worker(
@@ -76,6 +83,8 @@ def create_blank_document(
             ENGINE_PROCESS_LIMIT, stop, deadline, report,
         )
         check_package(output, document_type)
+        if content is not None:
+            check_generated(output, content)
         return output, timings
     finally:
         _engine_slot.release()

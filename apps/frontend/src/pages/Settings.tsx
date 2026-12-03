@@ -70,6 +70,14 @@ function Facts({ items }: { items: [string, string][] }) {
   );
 }
 
+/** Below this, saving documents and recovery copies can start to fail. */
+export const LOW_DISK_BYTES = 2 * 1024 ** 3;
+
+function describeFreeSpace(bytes: number | null): string {
+  const size = formatSize(bytes);
+  return bytes !== null && bytes < LOW_DISK_BYTES ? ` — running low. Free some space on this drive.` : size;
+}
+
 function DiagnosticsPanel() {
   const { result, refresh } = useDiagnostics();
   return (
@@ -91,7 +99,7 @@ function DiagnosticsPanel() {
         <>
           <Facts
             items={[
-              ['Free space on the drive that holds app data', formatSize(result.data.disk_free_bytes)],
+              ['Free space on the drive that holds app data', describeFreeSpace(result.data.disk_free_bytes)],
               ['Memory used by the application', formatSize(result.data.backend_rss_bytes)],
               ['Memory used by its helper programs', formatSize(result.data.children_rss_bytes)],
               ['Helper programs running', result.data.child_processes?.toString() ?? UNKNOWN],

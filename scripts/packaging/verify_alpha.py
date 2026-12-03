@@ -1,0 +1,92 @@
+"""Installs the built alpha into a temporary folder, exercises it and uninstalls it. No window is opened.
+
+    .venv\\Scripts\\python.exe scripts\\packaging\\verify_alpha.py build\\alpha\\<name>.zip
+
+Exit 0 only if every check passes. The programs run with a PATH of Windows folders only. This is NOT a clean-machine
+test: the build host's runtimes can hide a missing prerequisite.
+"""
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import zipfile
+from pathlib import Path
+
+failures = 0
+
+
+def check(name: str, passed: bool, detail: str = "") -> None:
+    global failures
+    failures += not passed
+    print(f"{'PASS' if passed else 'FAIL'} {name}" + ("" if passed else f": {detail[-600:]}"))
+
+
+def main(archive: str) -> int:
+    system = Path(os.environ["SYSTEMROOT"])
+    powershell = str(system / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe")
+    work = Path(tempfile.mkdtemp(prefix="ioai-alphatest-"))
+    environment = {k: v for k, v in os.environ.items() if not k.upper().startswith(("PYTHON", "IOAI_", "PSMODULE"))}
+    environment |= {"PATH": f"{system / 'System32'};{system}", "IOAI_DATA_DIR": str(work / "data")}
+
+    def run(command: list[str], stdin: bytes = b"", **overrides: str) -> subprocess.CompletedProcess[bytes]:
+        return subprocess.run(  # noqa: S603 - the package under test, built locally
+            command, input=stdin, capture_output=True, timeout=120, cwd=work, env=environment | overrides, check=False
+        )
+
+    def script(path: Path, *arguments: str) -> subprocess.CompletedProcess[bytes]:
+        return run([powershell, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(path),
+                    *arguments])
+
+    with zipfile.ZipFile(archive) as package_zip:
+        package_zip.extractall(work)  # noqa: S202 - our own build output
+    package = next(p for p in work.iterdir() if p.is_dir())
+    target = work / "installed copy"
+    done = script(package / "Install.ps1", "-Target", str(target), "-NoShortcut")
+    check("install", done.returncode == 0 and target.is_dir(), done.stderr.decode(errors="replace"))
+    exe = str(target / "app" / "InnovativeOfficeAI.exe")
+    check("LibreOffice worker script shipped", (target / "app/_internal/engine/uno_worker.py").is_file())
+    unwanted = [p.name for p in (target / "app/_internal").iterdir()
+                if p.name.split("-")[0] in ("drf_spectacular", "pytest", "mypy", "ruff")]
+    check("no development packages", not unwanted, str(unwanted))
+
+    done = run([exe, "--check"])
+    output = done.stdout.decode(errors="replace").strip()
+    report = json.loads(output) if output.startswith("{") else {}
+    check("self-check starts, serves the UI and stops",
+          done.returncode == 0 and report.get("ready") is True and report.get("debug") is False
+          and report.get("ui_files", 0) > 0 and report.get("clean_shutdown") is True,
+          output + done.stderr.decode(errors="replace"))
+    done = run([exe, "--check"], IOAI_DATA_DIR="relative")
+    check("unsafe data folder refused", done.returncode == 3 and b"data_directory_unavailable" in done.stdout,
+          done.stdout.decode(errors="replace") + done.stderr.decode(errors="replace"))
+
+    document = work / "bad.docx"
+    document.write_bytes(b"not a package")
+    done = run([exe, "--worker", "engine.validator_worker"], json.dumps({"path": str(document)}).encode() + b"\n")
+    check("validator worker mode refuses a bad file", done.returncode == 0 and b'"result"' in done.stdout,
+          done.stderr.decode(errors="replace"))
+    job = work / "job"
+    job.mkdir()
+    # No shipped job uses this worker yet, so a missing target shows only that the mode starts and answers.
+    request = {"target": "jobs.absent:run", "params": {}, "workdir": str(job)}
+    done = run([exe, "--worker", "jobs.worker_main"], json.dumps(request).encode() + b"\n")
+    check("job worker mode answers", b'{"error": "job_error"}' in done.stdout, done.stderr.decode(errors="replace"))
+    done = run([exe, "--worker", "os"])
+    check("any other worker name refused", done.returncode == 2, str(done.returncode))
+
+    (package / "VERSION.txt").write_text("changed", encoding="utf-8")
+    second = work / "second"
+    done = script(package / "Install.ps1", "-Target", str(second), "-NoShortcut")
+    check("changed file stops the install", done.returncode != 0 and not second.exists(), str(done.returncode))
+    done = script(target / "Uninstall.ps1")
+    check("uninstall removes the program", done.returncode == 0 and not target.exists(),
+          done.stderr.decode(errors="replace"))
+    check("uninstall keeps application data", (work / "data" / "db").is_dir())
+    print(f"work folder (left for inspection): {work}")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(str(Path(sys.argv[1]).resolve())))

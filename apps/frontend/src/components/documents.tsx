@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 
 import {
   ApiError, apiGet, apiPost, isCreateResult, isEngine, isJob, isOpenResult, isRecentList,
-  type Engine, type NetworkProtection, type RecentDocument,
+  type ApiPath, type Engine, type NetworkProtection, type RecentDocument, type RequestOptions,
 } from '../lib/api';
 import { REASON_TEXT } from '../lib/reasons';
 import type { DocumentType } from '../lib/catalog';
@@ -13,6 +13,9 @@ import { EmptyState, NOT_AVAILABLE } from './ui';
 // The request waits while the user is in the Windows file dialog.
 export const DIALOG_TIMEOUT_MS = 15 * 60 * 1000;
 export const JOB_POLL_MS = 500;
+// The service reads the Windows firewall before answering, which takes several seconds (measured p95 about 7 s;
+// the service gives up after 20 s). A shorter wait showed "could not be checked" for a working installation.
+export const ENGINE_TIMEOUT_MS = 30_000;
 
 export type EngineState = Engine | { state: 'checking' } | { state: 'unknown' };
 
@@ -50,7 +53,7 @@ export function EngineProvider({ connected, children }: { connected: boolean; ch
   useEffect(() => {
     if (!connected) return;
     const controller = new AbortController();
-    apiGet('/api/v1/engine/', isEngine, { signal: controller.signal }).then(
+    apiGet('/api/v1/engine/', isEngine, { signal: controller.signal, timeoutMs: ENGINE_TIMEOUT_MS }).then(
       ({ data }) => setEngine(data),
       () => {
         if (!controller.signal.aborted) setEngine({ state: 'unknown' });
@@ -87,11 +90,12 @@ const OPEN_FAILURES: Record<string, string> = {
 };
 const CREATE_FAILURES: Record<string, string> = {
   conflict: 'A file with that name already exists. Choose a new name; existing files are never replaced.',
-  bad_request: 'That location cannot be used. Choose a folder stored on this computer.',
+  bad_request: 'That location or text cannot be used. Choose a folder on this computer and check the text.',
 };
 const JOB_FAILURES: Record<string, string> = {
   target_exists: 'A file with that name appeared before saving. Nothing was replaced.',
   save_failed: 'The file could not be saved. Check free space and access to the folder.',
+  content_unavailable: 'The text was no longer waiting to be written. Please try again.',
   save_location_refused: 'The chosen folder can no longer be used.',
 };
 
@@ -132,27 +136,35 @@ export function useDocumentActions(onChanged: () => void) {
     [onChanged],
   );
 
-  const create = (type: DocumentType) =>
-    run(async () => {
-      const { data } = await apiPost('/api/v1/documents/create/', isCreateResult, {
-        timeoutMs: DIALOG_TIMEOUT_MS, body: { type: type.id },
-      });
-      if (!data.selected || !data.job_id) return null;
-      if (alive.current) setFeedback({ kind: 'status', text: `Creating the ${type.name} document` });
-      for (;;) {
-        await new Promise((resolve) => setTimeout(resolve, JOB_POLL_MS));
-        if (!alive.current) return null;
-        const { data: job } = await apiGet(`/api/v1/jobs/${data.job_id}/`, isJob);
-        if (job.state === 'queued' || job.state === 'running') continue;
-        if (job.state === 'cancelled') return { kind: 'status', text: 'Creating the document was cancelled.' };
-        if (job.state === 'failed') {
-          return { kind: 'alert', text: JOB_FAILURES[job.error_code] ?? `The document was not created (${job.error_code}).` };
-        }
-        return job.notice === 'editor_not_started'
-          ? { kind: 'alert', text: 'The document was saved, but LibreOffice could not be started.' }
-          : { kind: 'status', text: 'Document saved. LibreOffice is opening it in a separate window.' };
+  /** Waits for a create or generate job and reports what actually happened. */
+  const follow = async (jobId: string, working: string): Promise<Feedback> => {
+    if (alive.current) setFeedback({ kind: 'status', text: working });
+    for (;;) {
+      await new Promise((resolve) => setTimeout(resolve, JOB_POLL_MS));
+      if (!alive.current) return null;
+      const { data: job } = await apiGet(`/api/v1/jobs/${jobId}/`, isJob);
+      if (job.state === 'queued' || job.state === 'running') continue;
+      if (job.state === 'cancelled') return { kind: 'status', text: 'Creating the document was cancelled.' };
+      if (job.state === 'failed') {
+        return { kind: 'alert', text: JOB_FAILURES[job.error_code] ?? `The document was not created (${job.error_code}).` };
       }
+      return job.notice === 'editor_not_started'
+        ? { kind: 'alert', text: 'The document was saved, but LibreOffice could not be started.' }
+        : { kind: 'status', text: 'Document saved. LibreOffice is opening it in a separate window.' };
+    }
+  };
+
+  const make = (path: ApiPath, body: RequestOptions['body'], working: string) =>
+    run(async () => {
+      const { data } = await apiPost(path, isCreateResult, { timeoutMs: DIALOG_TIMEOUT_MS, body });
+      return data.selected && data.job_id ? follow(data.job_id, working) : null;
     }, CREATE_FAILURES);
+
+  const create = (type: DocumentType) =>
+    make('/api/v1/documents/create/', { type: type.id }, `Creating the ${type.name} document`);
+
+  const generate = (title: string, body: string) =>
+    make('/api/v1/generate/document/', { title, body }, 'Creating the document from your text');
 
   const open = (recentId?: number) =>
     run(async () => {
@@ -164,7 +176,7 @@ export function useDocumentActions(onChanged: () => void) {
         : null;
     }, OPEN_FAILURES);
 
-  return { busy, feedback, create, open };
+  return { busy, feedback, create, generate, open };
 }
 
 export type DocumentActions = ReturnType<typeof useDocumentActions>;

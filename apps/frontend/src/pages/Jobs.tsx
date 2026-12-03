@@ -10,6 +10,7 @@ export const IDLE_POLL_MS = 5_000;
 const KIND_LABELS: Record<string, string> = {
   database_backup: 'Back up application data',
   document_create: 'Create a document',
+  document_generate: 'Create a document from text',
 };
 const STATE_LABELS: Record<Job['state'], string> = {
   queued: 'Waiting', running: 'Running', succeeded: 'Completed', failed: 'Failed', cancelled: 'Cancelled',

@@ -1,0 +1,41 @@
+INNOVATIVE OFFICE AI - INTERNAL ALPHA (UNSIGNED)
+
+For internal testing on test computers only. This is NOT a commercial release. Do not distribute it.
+It is not code-signed, so Windows may warn or block it. Do not turn off Windows security to run it.
+
+REQUIREMENTS (not included)
+  Windows 10/11 x64
+  Microsoft Edge WebView2 Runtime
+  .NET Framework 4.7.2 or later
+  LibreOffice 26.8.3 x64 installed in Program Files
+
+INSTALL (PowerShell, no administrator rights)
+  1. Compare the SHA-256 of the .zip with the value given to you separately.
+  2. Extract the .zip.
+  3. powershell -ExecutionPolicy Bypass -File .\Install.ps1
+     Another folder:  ... -File .\Install.ps1 -Target D:\Apps\IOAI-alpha
+
+UNINSTALL
+  powershell -ExecutionPolicy Bypass -File "<installation folder>\Uninstall.ps1"
+  Documents and application data are kept.
+
+DATA LOCATION
+  %LOCALAPPDATA%\InnovativeOfficeAI
+  To use another local drive, set the user environment variable IOAI_DATA_DIR to a new, empty folder.
+  A folder that is relative, on a network or removable drive, inside OneDrive, reached through a link, or
+  readable by other accounts is refused with "data_directory_unavailable".
+
+DIAGNOSTICS
+  Self-check without a window:   app\InnovativeOfficeAI.exe --check
+  In the application:            Settings > Diagnostics
+  Logs:                          <data location>\logs  (no document text; review before sharing)
+
+KNOWN LIMITATIONS
+  - Creating documents needs verified network protection (firewall rules installed by an administrator).
+    Without it the application starts and explains why documents cannot be created. Rule installation has
+    only been prepared for a test virtual machine and has never been applied or verified.
+  - Opening existing or recent files is turned off.
+  - Macros cannot be run.
+  - A linked video in PPTX/ODP is fetched by LibreOffice despite its hardened settings.
+  - No process sandbox. No cross-account test, packet capture or clean-computer test has been run.
+  - No silent installer, MSI, repair, upgrade or rollback. English only. Windows only.

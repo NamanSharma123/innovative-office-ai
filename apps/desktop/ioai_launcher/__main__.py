@@ -1,14 +1,18 @@
 """Entry point: the desktop window (Windows in Phase 1), or `--check` for a headless startup self-check."""
 
 import argparse
+import importlib
 import json
 import multiprocessing
 import os
 import sys
 from pathlib import Path
 
-# Source layout; the packaged location is decided with packaging (P1-14). Never taken from the environment.
-DEFAULT_UI_DIRECTORY = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+# Source layout, or inside the application folder when packaged. Never taken from the environment.
+DEFAULT_UI_DIRECTORY = (
+    Path(getattr(sys, "_MEIPASS", "")) / "ui" if getattr(sys, "frozen", False)
+    else Path(__file__).resolve().parents[2] / "frontend" / "dist"
+)
 
 EXIT_OK, EXIT_USAGE, EXIT_STARTUP_FAILED, EXIT_SHUTDOWN_FAILED = 0, 2, 3, 4
 
@@ -26,7 +30,20 @@ def show_error(code: str) -> None:
         print(message, file=sys.stderr)
 
 
+def run_packaged_worker(arguments: list[str]) -> int:
+    """Packaged builds only. Runs one allow-listed worker module; anything else is a usage error."""
+    from jobs.process_runner import WORKER_MODULES
+
+    if len(arguments) != 1 or arguments[0] not in WORKER_MODULES:
+        return EXIT_USAGE
+    return int(importlib.import_module(arguments[0]).main())
+
+
 def main(argv: list[str] | None = None) -> int:
+    arguments = sys.argv[1:] if argv is None else argv
+    # Before argument parsing and Django setup: a worker never opens the database.
+    if getattr(sys, "frozen", False) and arguments[:1] == ["--worker"]:
+        return run_packaged_worker(arguments[1:])
     parser = argparse.ArgumentParser(prog="ioai_launcher")
     parser.add_argument("--check", action="store_true", help="start the local server, verify readiness and stop")
     parser.add_argument("--data-dir", type=Path, help="application data directory")
@@ -49,14 +66,23 @@ def main(argv: list[str] | None = None) -> int:
     # The server imports database models, which need Django to be set up first.
     from ioai_launcher.server import LocalServer, StartupError
 
+    try:
+        data = options.data_dir or data_directory()
+    except RuntimeError:
+        # A refused configured folder never falls back to another one.
+        if options.check:
+            print(json.dumps({"ready": False, "error": "data_directory_unavailable"}))
+        else:
+            show_error("data_directory_unavailable")
+        return EXIT_STARTUP_FAILED
     if not options.check:
         from ioai_launcher.shell import run_desktop
 
-        code, failure = run_desktop(options.data_dir or data_directory(), options.ui_dir)
+        code, failure = run_desktop(data, options.ui_dir)
         if failure:
             show_error(failure)
         return code
-    server = LocalServer(options.data_dir or data_directory(), ui_directory=options.ui_dir)
+    server = LocalServer(data, ui_directory=options.ui_dir)
     try:
         session = server.start()
     except StartupError as error:

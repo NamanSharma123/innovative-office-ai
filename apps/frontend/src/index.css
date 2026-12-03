@@ -108,6 +108,7 @@
   .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 0.5rem; }
   .empty-state { padding: 1.25rem; border: 1px dashed var(--line); border-radius: 0.5rem; }
   .status-note { font-size: 0.8125rem; color: var(--muted); }
+  .field { width: 100%; padding: 0.5rem 0.75rem; border: 1px solid var(--line); border-radius: 0.375rem; background: var(--ground); color: var(--ink); }
 
   .document-tile { display: flex; flex-direction: column; gap: 0.875rem; padding: 1.25rem; background: var(--surface); border: 1px solid var(--line); border-radius: 0.5rem; --type: var(--writer); }
   .document-tile[data-type='sheets'] { --type: var(--sheets); }

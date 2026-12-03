@@ -31,3 +31,6 @@ Fixtures: `docx-includepicture-field`, `docx-includetext-field`, `docx-vml-image
 
 ## Other tests that report NOT RUN by design
 None skipped in the last run besides group B. Tests that need an unavailable resource skip with a "NOT RUN:" reason (for example no LibreOffice, no Developer Mode symbolic links). They did not skip on the development machine.
+
+## 2026-12-03: the odp-media failure of 2026-12-02
+Cause found in the test, not shown to be a product change: for known-unblocked cases, a headless run stopped at its deadline **before any request** was counted as "nothing fetched", so the strict expected failure passed unexpectedly and failed the suite. It was neither evidence of blocking nor of fetching. The test now retries (3 attempts) and, if no run completes or makes a request, fails as `NOT VERIFIED`. The expected-failure marks are unchanged.

@@ -119,3 +119,25 @@ Reading:
 - Absolute numbers drift between sessions on this machine: the earlier 2.0 s and 3.9 s values come from different runs, and 3.07 s p50 on 2026-12-01 against 4.5 s today for the same code. Do not compare absolute values across sessions.
 - Candidates for P1-12, **not implemented** (each needs security review): (1) run the old-profile cleanup after the window is up, not before, about 0.17 s; (2) start the launch from a copy of an application-created, initialised profile template, which here saved about 1.3 s while keeping a new, randomly named profile per launch; the template would need a private folder, integrity check and no user changes carried over; copying cost 286 ms for 42 files and 0.31 MB; (3) the same for the headless engine, not measured. Neither option was adopted. The 4 s open target is met for this small warm case only at the 3.07 s session and missed at 4.5 s today.
 - Not measured: cold cache, 4 GB hardware, large documents, antivirus effects.
+
+## 2026-12-03: API latency, generation, firewall check (development machine, uncontrolled load)
+i5-1235U, 7.7 GB, Windows 11, Python 3.14.10, LibreOffice 26.8.3.1; temporary data on D:. One sequential client, one run. Not a reference machine; no comparison with the 2026-11 baselines is claimed. Raw output: `reports/perf-20261203/`.
+
+| Measurement | n | p50 ms | p95 ms | p99 ms | Target (p95) |
+|---|---|---|---|---|---|
+| Health | 200 | 5.5 | 22.7 | 30.1 | 30 |
+| Recent documents (empty list) | 200 | 9.5 | 31.4 | 35.2 | 200 |
+| Job list | 200 | 10.7 | 32.0 | 35.5 | 100 |
+| System resources | 200 | 36.4 | 64.6 | 81.4 | 100 |
+| Engine state, cached firewall answer | 200 | 5.7 | 26.5 | 30.8 | 100 |
+| **Firewall query, uncached (no rules installed)** | 10 | **6334.6** | **7151.5** | 7151.5 | 100: **MISSED** |
+| Generate: submit (202) | 10 | 26.4 | 62.6 | 62.6 | 200 |
+| Generate: finished DOCX, 101 paragraphs | 10 | 10778.3 | 26612.6 | 26612.6 | 2000 (template generation): **MISSED** |
+| Job submit (database backup) | 200 | 39.7 | 68.7 | 77.7 | 200 |
+| Backend start to ready | 20 | 65 | 116 | - | - |
+
+Instrumentation overhead: +0.107 ms p50 per request (5000 requests per variant).
+
+- The firewall query is spent loading Windows' NetSecurity module (about 0.8 to 2.2 s) and `Get-NetFirewallRule` (about 1.7 to 2.3 s) in a standalone timing; inside the service it was slower. It runs at the first screen load and before each creation (30 s cache). It made the screen's 5 s wait expire ("could not be checked"); the screen now waits 30 s. **The query was not changed**: a faster one must first be shown equivalent against installed rules on a test VM.
+- Generation cost is dominated by starting a fresh headless engine with a new profile.
+- NOT RUN today: desktop startup, process-tree RSS, cold start, 4 GB and 16 GB machines, Locust, soak.

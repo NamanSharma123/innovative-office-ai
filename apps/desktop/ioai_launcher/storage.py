@@ -63,7 +63,7 @@ class Storage:
         service = EngineService(self.engine, profiles, folders["tmp"], workcopy_root=workcopies)
         service.workcopies.prune_clean()
         manager = JobManager(
-            [database_backup_kind(path, folders["backups"]), service.create_kind()],
+            [database_backup_kind(path, folders["backups"]), service.create_kind(), service.generate_kind()],
             folders["tmp"],
             process_workers=default_process_workers(psutil.virtual_memory().total),
         )

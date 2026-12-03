@@ -230,8 +230,12 @@ export interface Exchange<T> {
 export interface RequestOptions {
   signal?: AbortSignal;
   timeoutMs?: number;
-  /** Small fixed choices only. The client never sends paths. */
-  body?: { type?: string; recent_id?: number; replace_modified_original?: boolean; confirm?: boolean };
+  /** Small choices and document text only. The client never sends paths. */
+  body?: {
+    type?: string; recent_id?: number; replace_modified_original?: boolean; confirm?: boolean;
+    /** Text for a new document. */
+    title?: string; body?: string;
+  };
 }
 
 const SAFE_PATH = /^\/api\/v1\/(?:[a-z0-9-]+\/)+$/;

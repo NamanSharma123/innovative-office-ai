@@ -2,6 +2,8 @@
 $ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location -LiteralPath $root
+# Temporary files, test workspaces and caches go to the development storage root when one is initialised.
+. (Join-Path $PSScriptRoot 'dev\storage.ps1')
 $out = Join-Path $root ("reports\checks\" + (Get-Date).ToUniversalTime().ToString('yyyyMMddTHHmmssZ'))
 New-Item -ItemType Directory -Force $out | Out-Null
 $py = Join-Path $root '.venv\Scripts\python.exe'

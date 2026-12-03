@@ -100,7 +100,10 @@ def test_the_token_stays_in_memory(report: dict[str, Any]) -> None:
 def test_other_screens_load_lazily(report: dict[str, Any]) -> None:
     """TEST-UI-01"""
     scripts = [name for name in report["initialResources"] if name.endswith(".js")]
-    assert len(scripts) == 1 and "Settings" not in scripts[0]
+    # The entry bundle and the two shared modules the bundler splits from it. A screen's own file (Templates, Jobs,
+    # Settings, Recent, Tools, Ai) appearing here means it is no longer loaded on demand.
+    names = sorted(name.rsplit("/", 1)[-1].split("-")[0] for name in scripts)
+    assert "index" in names and set(names) <= {"index", "ui", "api"} and len(names) == len(set(names)), scripts
 
 
 def test_keyboard_navigation_and_visible_focus(report: dict[str, Any]) -> None:

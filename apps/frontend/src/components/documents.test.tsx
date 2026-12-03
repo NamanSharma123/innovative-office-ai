@@ -117,3 +117,21 @@ test.each(['missing', 'ineffective', 'unknown', 'unsupported'])(
     expect(posts()).toHaveLength(0);
   },
 );
+
+test('a slow engine check is waited for, not reported as failed', async () => {
+  vi.useFakeTimers();
+  try {
+    fetchMock.mockImplementation((input, init) => {
+      if (String(input) !== '/api/v1/engine/') return Promise.resolve(reply([]));
+      return new Promise((resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+        setTimeout(() => resolve(reply(OPEN_ENGINE)), 8000);
+      });
+    });
+    show();
+    await vi.advanceTimersByTimeAsync(8500);
+    expect(screen.getByText(/LibreOffice 26\.8\.3\.1 found/)).toBeTruthy();
+  } finally {
+    vi.useRealTimers();
+  }
+});

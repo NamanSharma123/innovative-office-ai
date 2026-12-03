@@ -90,6 +90,8 @@ def run(params, send):
         target = Path(params["output"])
         document = desktop.loadComponentFromURL(factory, "_blank", 0, safe)
         try:
+            if params.get("content"):
+                insert_content(document, params["content"])
             document.storeToURL(target.as_uri(), (prop("FilterName", filter_name),))
         finally:
             document.close(True)
@@ -117,6 +119,19 @@ def run(params, send):
             process.wait(timeout=30)
         except subprocess.TimeoutExpired:
             process.kill()
+
+
+def insert_content(document, content):
+    """Writes the title and paragraphs into the new blank text document, as literal text."""
+    text = document.Text
+    cursor = text.createTextCursor()
+    cursor.ParaStyleName = "Title"
+    text.insertString(cursor, content["title"], False)
+    for index, paragraph in enumerate(content["paragraphs"]):
+        text.insertControlCharacter(cursor, 0, False)  # 0 = paragraph break
+        if index == 0:
+            cursor.ParaStyleName = "Standard"
+        text.insertString(cursor, paragraph, False)
 
 
 if __name__ == "__main__":

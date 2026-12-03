@@ -1,15 +1,28 @@
-"""Per-user application data location for each supported OS."""
+"""Per-user application data location for each supported OS, with an optional configured override.
+
+An administrator (or a developer) may set IOAI_DATA_DIR to keep the data on another local drive. The value is
+untrusted: anything that is not a plain, local, unsynchronised folder private to this user is refused, and the
+application does not fall back to the default, because that would silently split the user's data.
+"""
 
 import os
 import sys
 from pathlib import Path
 
+from core.private_dirs import ensure_private_directory, verify_private_directory
+
 WINDOWS_MACOS_NAME = "InnovativeOfficeAI"
 LINUX_NAME = "innovative-office-ai"
+OVERRIDE_VARIABLE = "IOAI_DATA_DIR"
+_SYNC_VARIABLES = ("OneDrive", "OneDriveCommercial", "OneDriveConsumer")
+_DRIVE_FIXED = 3
 
 
 def data_directory(platform: str = sys.platform, environment: dict[str, str] | None = None) -> Path:
     env = dict(os.environ) if environment is None else environment
+    override = env.get(OVERRIDE_VARIABLE)
+    if override:
+        return configured_directory(override, env)
     if platform == "win32":
         base = env.get("LOCALAPPDATA")
         if not base or not Path(base).is_absolute():
@@ -21,3 +34,50 @@ def data_directory(platform: str = sys.platform, environment: dict[str, str] | N
     # The XDG specification requires ignoring relative values.
     root = Path(xdg) if xdg.startswith("/") else Path.home() / ".local" / "share"
     return root / LINUX_NAME
+
+
+def _on_fixed_drive(path: Path) -> bool:
+    """SQLite and the private access lists need a local disk, not a share, a mapped drive or removable media."""
+    if sys.platform != "win32":
+        return True
+    import ctypes
+
+    return bool(ctypes.windll.kernel32.GetDriveTypeW(path.anchor) == _DRIVE_FIXED)
+
+
+def configured_directory(value: str, environment: dict[str, str]) -> Path:
+    """Creates or verifies the configured folder. Raises RuntimeError with a fixed message.
+
+    A folder that already has contents is only verified, never re-permissioned: pointing the application at
+    an existing folder must not change who can read it.
+    """
+    path = Path(value)
+    if "\0" in value or value.startswith(("\\\\", "//")) or not path.is_absolute() or ".." in path.parts:
+        raise RuntimeError("configured data directory must be an absolute local path")
+    try:
+        return _checked_directory(path, environment)
+    except (OSError, ValueError) as error:
+        raise RuntimeError("configured data directory is not private to this user") from error
+
+
+def _checked_directory(path: Path, environment: dict[str, str]) -> Path:
+    if not _on_fixed_drive(path):
+        raise RuntimeError("configured data directory must be on a fixed local drive")
+    if any(part.is_symlink() or part.is_junction() for part in (path, *path.parents)):
+        raise RuntimeError("configured data directory must not be reached through a link")
+    wanted = Path(os.path.normcase(path))
+    for name in _SYNC_VARIABLES:
+        synced = environment.get(name)
+        if synced and wanted.is_relative_to(os.path.normcase(synced)):
+            raise RuntimeError("configured data directory must not be in a synchronised folder")
+    # Intermediate folders are never created: another account could plant a link there while they are made.
+    if not path.parent.is_dir():
+        raise RuntimeError("the parent of the configured data directory must already exist")
+    if path.exists() and any(path.iterdir()):
+        verify_private_directory(path)
+    else:
+        ensure_private_directory(path)
+    # Checked again after creation, in case a parent became a link in between.
+    if os.path.normcase(path.resolve(strict=True)) != os.path.normcase(path.absolute()):
+        raise RuntimeError("configured data directory must not be reached through a link")
+    return path

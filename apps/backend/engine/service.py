@@ -3,7 +3,9 @@
 import contextlib
 import hashlib
 import logging
+import secrets
 import shutil
+import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -20,7 +22,8 @@ from engine.netguard import NetworkGuard, NetworkProtection
 from engine.validator import Result
 from engine.workcopy import SessionError, SessionRejected, Summary, WorkCopies
 from jobs import recent
-from jobs.models import RecentFile
+from jobs.manager import JobManager
+from jobs.models import ACTIVE_STATES, Job, RecentFile
 from jobs.process_runner import remove_workdir
 from jobs.registry import JobContext, JobFailed, JobKind
 
@@ -28,6 +31,7 @@ logger = logging.getLogger("ioai.documents")
 
 CREATE_KIND = "document_create"
 CREATE_TIMEOUT_SECONDS = 180
+GENERATE_KIND = "document_generate"
 # Only these integers are accepted from the engine worker's reply (review J10).
 _TIMING_KEYS = ("engine_start_ms", "create_ms", "reopen_ms")
 
@@ -76,6 +80,9 @@ class EngineService:
         self.editor_profiles = editor_profiles
         self.temp_root = temp_root
         self._launcher = launcher
+        # Text waiting to be written into a document. Held in memory only, so it never reaches the job database.
+        self._contents: dict[str, dict[str, object]] = {}
+        self._contents_lock = threading.Lock()
         # Only tests, with documents they generate themselves, set this on an instance.
         self.opening_enabled = OPENING_USER_FILES_ENABLED
 
@@ -196,14 +203,51 @@ class EngineService:
         # A queued request must not create files or open windows after a restart the user did not expect.
         return JobKind(CREATE_KIND, timeout_seconds=CREATE_TIMEOUT_SECONDS, handler=self._create, resumable=False)
 
-    def _create(self, context: JobContext) -> dict[str, Any]:
+    def generate_kind(self) -> JobKind:
+        return JobKind(GENERATE_KIND, timeout_seconds=CREATE_TIMEOUT_SECONDS, handler=self._generate, resumable=False)
+
+    def submit_generation(self, manager: JobManager, content: dict[str, object], target: Path) -> Job:
+        """Raises QueueFull. The job record holds only a random reference to the text."""
+        reference = secrets.token_hex(16)
+        # Held across the submit, so that clearing never mistakes another request's text for an abandoned one.
+        # The job handler takes this lock only to remove its own entry.
+        with self._contents_lock:
+            self._drop_abandoned_contents()
+            self._contents[reference] = content
+            try:
+                return manager.submit(GENERATE_KIND, {"type": "writer", "target": str(target), "content": reference})
+            except Exception:
+                del self._contents[reference]
+                raise
+
+    def _drop_abandoned_contents(self) -> None:
+        """A job cancelled while queued never takes its text. Text that a live job still needs is never dropped."""
+        if not self._contents:
+            return
+        live = {
+            params.get("content")
+            for params in Job.objects.filter(kind=GENERATE_KIND, state__in=ACTIVE_STATES).values_list(
+                "params", flat=True
+            )
+        }
+        for reference in [key for key in self._contents if key not in live]:
+            del self._contents[reference]
+
+    def _generate(self, context: JobContext) -> dict[str, Any]:
+        with self._contents_lock:
+            content = self._contents.pop(context.params["content"], None)
+        if content is None:
+            raise JobFailed("content_unavailable")
+        return self._create(context, content)
+
+    def _create(self, context: JobContext, content: dict[str, object] | None = None) -> dict[str, Any]:
         document_type = context.params["type"]
         workdir = ensure_private_directory(self.temp_root / f"job-{context.job_id}")
         started = time.monotonic()
         try:
             output, timings = create_blank_document(
                 self.engine, document_type, workdir, context.job_id, context.stop,
-                started + CREATE_TIMEOUT_SECONDS, context.progress,
+                started + CREATE_TIMEOUT_SECONDS, context.progress, content,
             )
             context.check()
             try:
@@ -225,7 +269,7 @@ class EngineService:
         result: dict[str, Any] = {"name": target.name, **accepted, "total_ms": total_ms}
         # The file now exists. A problem opening the editor must not report the creation as failed.
         try:
-            # The one file that may be opened while opening is disabled: the blank document made just now.
+            # The one file that may be opened while opening is disabled: the document this application made just now.
             self._launch(target, expected_sha256=written)
             result["editor_started"] = True
         except (JobFailed, AccessError):

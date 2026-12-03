@@ -172,6 +172,28 @@ paths:
               schema:
                 $ref: '#/components/schemas/Engine'
           description: ''
+  /api/v1/generate/document/:
+    post:
+      operationId: generate_document_create
+      description: Writes the given text into a new DOCX chosen with the operating
+        system dialog.
+      tags:
+      - generate
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateResult'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateResult'
+          description: ''
   /api/v1/health/:
     get:
       operationId: health_retrieve

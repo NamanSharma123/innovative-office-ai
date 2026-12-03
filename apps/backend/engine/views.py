@@ -4,6 +4,7 @@ import logging
 from pathlib import Path
 from typing import Any
 
+from django.http.response import HttpResponseBase
 from rest_framework import serializers
 from rest_framework.generics import GenericAPIView
 from rest_framework.request import Request
@@ -14,6 +15,7 @@ from core.document_access import AccessError, validate_output_path
 from core.errors import error_response, reason_response, rejection_response
 from core.logging_config import log_event
 from engine.adapter import EXTENSIONS
+from engine.generate import MAX_BODY, MAX_TITLE, ContentRefused, normalize_content
 from engine.macro_policy import current_policy
 from engine.service import CREATE_KIND, DocumentRejectedError, EngineService, SessionProblem
 from engine.workcopy import SessionError
@@ -120,6 +122,33 @@ def _validated(serializer: type[serializers.Serializer[Any]], request: Request) 
     return dict(instance.validated_data)
 
 
+def _ask_target(request: Request, suffix: str) -> Path | HttpResponseBase:
+    """The checks shared by operations that make a new file, then the operating system's save dialog.
+
+    Returns the chosen destination, or the response to send instead.
+    """
+    saver = document_views.save_picker()
+    service = _service
+    if service is not None and service.engine.state == "available" and not service.network_protection().protected:
+        # Before any dialog or file: the editor could not be started safely.
+        log_event(logger, "document_refused", logging.WARNING, error_code="network_protection_missing")
+        return error_response(request._request, 503)
+    if service is None or service.engine.state != "available" or job_views.current_manager() is None or saver is None:
+        return error_response(request._request, 503)
+    if not document_views.dialog_lock.acquire(blocking=False):
+        return error_response(request._request, 429)
+    try:
+        chosen = saver(suffix)
+        if chosen is None:
+            return Response({"selected": False, "job_id": None})
+        return validate_output_path(chosen, suffix)
+    except AccessError as error:
+        log_event(logger, "document_refused", logging.WARNING, error_code=error.code)
+        return error_response(request._request, 409 if error.code == "target_exists" else 400)
+    finally:
+        document_views.dialog_lock.release()
+
+
 class DocumentCreateView(GenericAPIView[Any]):
     """Asks where to save with the operating system dialog, then creates a blank document as a job."""
 
@@ -129,30 +158,47 @@ class DocumentCreateView(GenericAPIView[Any]):
         data = _validated(CreateSerializer, request)
         if data is None:
             return error_response(request._request, 400)
+        target = _ask_target(request, EXTENSIONS[data["type"]])
+        if not isinstance(target, Path):
+            return target
         manager = job_views.current_manager()
-        saver = document_views.save_picker()
-        service = _service
-        if service is not None and service.engine.state == "available" and not service.network_protection().protected:
-            # Before any dialog or file: the editor could not be started safely.
-            log_event(logger, "document_refused", logging.WARNING, error_code="network_protection_missing")
+        if manager is None:
             return error_response(request._request, 503)
-        if _service is None or _service.engine.state != "available" or manager is None or saver is None:
-            return error_response(request._request, 503)
-        suffix = EXTENSIONS[data["type"]]
-        if not document_views.dialog_lock.acquire(blocking=False):
-            return error_response(request._request, 429)
-        try:
-            chosen = saver(suffix)
-            if chosen is None:
-                return Response({"selected": False, "job_id": None})
-            target = validate_output_path(chosen, suffix)
-        except AccessError as error:
-            log_event(logger, "document_refused", logging.WARNING, error_code=error.code)
-            return error_response(request._request, 409 if error.code == "target_exists" else 400)
-        finally:
-            document_views.dialog_lock.release()
         try:
             job = manager.submit(CREATE_KIND, {"type": data["type"], "target": str(target)})
+        except QueueFull:
+            return error_response(request._request, 429)
+        return Response({"selected": True, "job_id": job.pk}, status=202)
+
+
+class GenerateSerializer(serializers.Serializer[Any]):
+    title = serializers.CharField(max_length=MAX_TITLE, trim_whitespace=False)
+    body = serializers.CharField(max_length=MAX_BODY, trim_whitespace=False, allow_blank=True)
+
+
+class GenerateDocumentView(GenericAPIView[Any]):
+    """Writes the given text into a new DOCX chosen with the operating system dialog."""
+
+    serializer_class = CreateResultSerializer
+
+    def post(self, request: Request) -> Any:
+        data = _validated(GenerateSerializer, request)
+        # DRF would turn a number into text; only real strings are accepted.
+        raw: Any = request.data
+        if data is None or not all(isinstance(raw.get(key), str) for key in ("title", "body")):
+            return error_response(request._request, 400)
+        try:
+            content = normalize_content(raw["title"], raw["body"])
+        except ContentRefused:
+            return error_response(request._request, 400)
+        target = _ask_target(request, ".docx")
+        if not isinstance(target, Path):
+            return target
+        service, manager = _service, job_views.current_manager()
+        if service is None or manager is None:
+            return error_response(request._request, 503)
+        try:
+            job = service.submit_generation(manager, content, target)
         except QueueFull:
             return error_response(request._request, 429)
         return Response({"selected": True, "job_id": job.pk}, status=202)

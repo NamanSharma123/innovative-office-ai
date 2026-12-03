@@ -1,6 +1,6 @@
 # Progress
-Phase: 1. DONE: P1-01 to P1-09 (P1-02: owner review open). P1-10: **open** (see the 2026-12-02 (2) entry). Threat model v0.9 awaits owner approval. Phase 1 gate: OPEN.
-Next step: BLOCKED on the owner: approval to install firewall rules on a test VM; the team's second-account, capture, manual and clean-VM tests; decisions in approval-brief section 9. P1-11 not started.
+Phase: 1. DONE: P1-01 to P1-09 (P1-02: owner review open). P1-10: **open**. P1-11 implemented, release blocked; P1-12 to P1-14 in progress (2026-12-03). Threat model not approved. Phase 1 gate: OPEN.
+Next step: see `product-completion-plan.md`. Blocked on the owner: firewall test VM, second account, clean VM, ADR 0005, approval to install `requirements/security.lock`. Open failure: macro ODS round trip.
 
 ## 2026-11-26 — token-efficient development setup
 - SHA-256 of original `CLAUDE.md`, `docs/backup/CLAUDE.original.md`, `docs/specs/PRODUCT-CONTRACT.md` and kit copy: `4592dfacb415396b12cdd81bd53bc78cc75094c1d874072e13021e15af41f8ea`.
@@ -198,3 +198,14 @@ Owner approvals applied (the threat model is NOT approved by me): test-VM-only f
 - NOT RUN: firewall install and capture; second account; manual checklist G/H; genuine Office/VBA files; GUI under the restricted token; real-window review of the new screens; offline clean VM; Linux/macOS; packaged build.
 - **Owner decisions needed:** firewall install on a VM; ADR 0005 direction (and a VM test of GUI behaviour); separate-account option; default-deny refusals (charts, embedded workbooks); Linux/macOS; conditions for enabling opening; approval of the threat model.
 
+## 2026-12-03: storage, text-to-DOCX, alpha package (Phase 1 stays open)
+Owner instruction: independent P1-11 to P1-14 work while P1-10 external checks are open; move project development storage to D:. No gate waived.
+- **Storage:** `IOAI_DATA_DIR` (validated), `scripts/dev/` (root, process-only environment, previewed cleanup). `D:\InnovativeOfficeAI_Data` created, readable by the user and SYSTEM only (D:\ itself gives Authenticated Users Modify). check.ps1 uses it. **Nothing migrated or deleted.** On C: pytest-of-sharm about 170 MB, 36 `ioai-*` folders 36 MB, app data 0.5 MB. Shared caches on C: (npm 4.4 GB, ms-playwright 1.2 GB, pip 1.0 GB, uv 0.9 GB) were not attributed to this project and not touched. Documents and Desktop are redirected to OneDrive; no project output was found being configured there (those folders were not scanned). C: free fell from 4.7 GB to about 1 GB during the session; pagefile 19.8 GB (cause inferred, not measured at start).
+- **Windows Recent files:** not cleared. No reliable supported way to stop LibreOffice's entries was established (not investigated at runtime).
+- **P1-11:** `POST /api/v1/generate/document/` and a form on Templates. Refused without verified network protection.
+- **P1-10:** no network, isolation or opening work changed any gate. ODP media failure: test counted an unfinished run as "nothing fetched"; now NOT VERIFIED failure after 3 attempts. ADR 0005 unchanged (no new hypothesis tested).
+- **P1-12:** `benchmarks/baseline.md`. Firewall query p95 7.2 s (the screen's 5 s wait was too short: fixed to 30 s); generation p50 10.8 s (target 2 s: MISSED). Lab dashboard and alerts added, never loaded into a server.
+- **P1-13:** SBOM (29 components, own script), Ruff S rules clean, secret pattern scan, route sweep. OSV and npm audit NOT RUN (DNS failed). bandit, pip-audit, cyclonedx NOT RUN (not approved). Security-reviewer: 0 Critical, 0 High, 2 Medium, 7 Low; M2 partly, L3-L5 open (review file 2026-12-03).
+- **P1-14:** unsigned alpha, 57.6 MB folder, 28.0 MB zip. First build did not start (DRF modules missing) and was fixed. `verify_alpha.py`: 11/11 PASS on the build machine. One window launch: 7.8 s to window, 169 MB working set of the main process and direct children (not the whole tree), closed with exit 0. Clean-VM test NOT RUN.
+- **Macros:** no change.
+- **Checks:** full `check.ps1` `20261203T074345Z`: **FAIL** (ruff, mypy, eslint, Vitest, build, secret scan PASS; pytest 712 passed, 4 failed, 12 skipped, 16 xfailed; coverage 90.27%). Failures: (1) lazy-loading test, caused by today's change (bundler split `ui`/`api` from the entry); assertion now lists the allowed files; browser file 9/9 PASS afterwards. (2) Native window timing case; native file 17/17 PASS in a later isolated run (an earlier rerun failed a different case while free memory was 148 MB). (3, 4) Macro round trip `ods` and `docm`: LibreOffice `disposedexception`. **Still FAILING:** `ods` failed in 3 of 3 later runs, with TEMP on D: and on C:, `xlsm` once on C:. Cause not established; machine was short of memory. The full suite was not run again after the test edit.

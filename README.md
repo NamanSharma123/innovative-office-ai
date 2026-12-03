@@ -44,3 +44,14 @@ Runtime probes: `.venv\Scripts\python.exe scripts\diagnostics\runtime_check.py` 
 ## Layout
 See `docs/implementation-plan.md`. Folders are created only with real content.
 Developer tooling (`.claude`, `.ccusage`, `tools`, `scripts\diagnostics`) must never be packaged.
+
+## Development storage (optional)
+Keeps temporary files, test workspaces, caches and development app data off the system drive. Create a root once:
+`.\.venv\Scripts\python.exe -I scripts\dev\dev_storage.py init D:\InnovativeOfficeAI_Data`
+Then dot-source `. .\scripts\dev\storage.ps1` (check.ps1 does it itself). Another location: set `IOAI_DEV_ROOT`.
+`dev_storage.py usage <root>` measures; `dev_storage.py clean <root>` previews old test leftovers, `--apply` removes them.
+The product itself reads only `IOAI_DATA_DIR`; without it, the usual per-user folder of each OS is used.
+
+## Internal alpha package (unsigned)
+`npm run build` in `apps/frontend`, then `.\.venv-packaging\Scripts\python.exe scripts\packaging\build_alpha.py`.
+Install notes and limits: `scripts/packaging/alpha/README-ALPHA.txt`.

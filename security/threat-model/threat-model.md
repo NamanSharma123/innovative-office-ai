@@ -130,3 +130,9 @@ Decisions requested:
 | Phase 1 blockers | Firewall install and capture on a VM; boundary decision (ADR 0005); owner approval of this model; independent review; real-window UI review |
 | Commercial blockers (not claims) | VAPT, RITES, GeM, Microsoft compatibility: none done or claimed |
 This model is **not approved**; approval is the owner's.
+
+## Addendum 2026-12-03 (not approved): configured storage, text-to-DOCX, packaged workers
+- **Configured data folder (`IOAI_DATA_DIR`)**: untrusted input. Refused: relative, UNC, non-fixed drive, link or junction, under the OneDrive variables, missing parent, existing non-private contents. No fallback. Residual: the parent folder's owner and permissions are not checked (another account that owns a parent could rename the folder or race a junction); other sync clients and 8.3 names are not detected; `--data-dir` skips these checks.
+- **Development storage root**: used only after an ownership and access-list check; a marker file alone is not trusted. D:\ grants Authenticated Users Modify, so the root has its own protected list (user and SYSTEM).
+- **Generation**: user text is bounded, free of control characters, passed on the worker's standard input, inserted literally and compared with the saved XML (DOCTYPE refused). Job records hold a random reference, not the text. The text reaches disk only in the private job folder and the chosen output; a work folder that cannot be removed keeps it until the next start. Creation gate unchanged: verified network protection is required.
+- **Packaged build**: workers are the application itself in `--worker` mode, accepted only when frozen and only for two named modules. The package is unsigned; the install script checks hashes shipped beside the files, which detects corruption, **not** tampering.
