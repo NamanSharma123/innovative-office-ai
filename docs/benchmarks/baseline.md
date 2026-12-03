@@ -141,3 +141,13 @@ Instrumentation overhead: +0.107 ms p50 per request (5000 requests per variant).
 - The firewall query is spent loading Windows' NetSecurity module (about 0.8 to 2.2 s) and `Get-NetFirewallRule` (about 1.7 to 2.3 s) in a standalone timing; inside the service it was slower. It runs at the first screen load and before each creation (30 s cache). It made the screen's 5 s wait expire ("could not be checked"); the screen now waits 30 s. **The query was not changed**: a faster one must first be shown equivalent against installed rules on a test VM.
 - Generation cost is dominated by starting a fresh headless engine with a new profile.
 - NOT RUN today: desktop startup, process-tree RSS, cold start, 4 GB and 16 GB machines, Locust, soak.
+
+## 2026-12-03: simultaneous network-protection checks (before and after)
+`benchmarks\netguard_concurrency.py 6 4`: six rounds, four callers asking at once on a new guard, real read-only query, no rules installed, developer machine with uncontrolled load. Raw output: `reports/perf-20261203b/`.
+
+| | median s | max s | PowerShell queries per round |
+|---|---|---|---|
+| Before | 5.98 | 7.28 | 4 |
+| After: callers share one running query | 3.74 | 5.73 | 1 |
+
+The query, its checks and the 30 s cache are unchanged. A single uncached query is **still far over target**; replacing it needs proof of equivalence against installed rules on a test VM. Not changed today: LibreOffice start and new-profile cost (a profile template needs security review), application startup, memory, database queries.

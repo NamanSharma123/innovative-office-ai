@@ -17,6 +17,7 @@ import json
 import os
 import subprocess
 import sys
+import threading
 import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
@@ -187,16 +188,28 @@ class NetworkGuard:
         self._directory = program_directory
         self._fetch = fetch or fetch_windows_rules
         self._cached: tuple[float, NetworkProtection] | None = None
+        self._querying = threading.Lock()
 
     def status(self, *, refresh: bool = False) -> NetworkProtection:
         if sys.platform != "win32" and self._fetch is fetch_windows_rules:
             return NetworkProtection("unsupported", ("only implemented for Windows",))
-        now = time.monotonic()
-        if not refresh and self._cached and now - self._cached[0] < CACHE_SECONDS:
-            return self._cached[1]
-        result = self._compute()
-        self._cached = (now, result)
-        return result
+        # One query at a time: callers arriving together wait for it and share its answer instead of each starting
+        # PowerShell. The age of an answer still counts from when its query began, and `refresh` never reuses one.
+        if not refresh and (fresh := self._fresh()):
+            return fresh
+        with self._querying:
+            if not refresh and (fresh := self._fresh()):
+                return fresh
+            started = time.monotonic()
+            result = self._compute()
+            self._cached = (started, result)
+            return result
+
+    def _fresh(self) -> NetworkProtection | None:
+        cached = self._cached
+        if cached and time.monotonic() - cached[0] < CACHE_SECONDS:
+            return cached[1]
+        return None
 
     def _compute(self) -> NetworkProtection:
         if self._directory is None:

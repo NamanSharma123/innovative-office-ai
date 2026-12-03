@@ -5,6 +5,8 @@ machine without changing them. Whether traffic is really blocked is NOT shown he
 """
 
 import sys
+import threading
+import time
 from pathlib import Path
 from typing import Any
 
@@ -146,6 +148,38 @@ def test_the_answer_is_cached_briefly_and_refreshable(tmp_path: Path) -> None:
     assert guard.status().protected and guard.status().protected and len(calls) == 1
     guard.status(refresh=True)
     assert len(calls) == 2
+
+
+def test_simultaneous_callers_share_one_query_and_lost_protection_is_not_remembered(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """TEST-NET-20"""
+    program = tmp_path / "soffice.exe"
+    program.write_bytes(b"MZ")
+    rules = [rule(str(program))]
+    calls: list[int] = []
+    release = threading.Event()
+
+    def fetch() -> dict[str, Any]:
+        calls.append(1)
+        release.wait(5)
+        return data(list(rules))
+
+    guard = NetworkGuard(tmp_path, fetch=fetch)
+    states: list[str] = []
+    threads = [threading.Thread(target=lambda: states.append(guard.status().state)) for _ in range(4)]
+    for thread in threads:
+        thread.start()
+    time.sleep(0.2)
+    release.set()
+    for thread in threads:
+        thread.join(5)
+    assert states == ["protected"] * 4 and len(calls) == 1
+    # Once the answer is older than the cache time, removed rules are seen by the next caller.
+    rules.clear()
+    later = time.monotonic() + 31
+    monkeypatch.setattr("engine.netguard.time.monotonic", lambda: later)
+    assert guard.status().state == "missing" and len(calls) == 2
 
 
 def test_the_required_programs_are_every_executable_in_the_folder(tmp_path: Path) -> None:
