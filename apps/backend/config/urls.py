@@ -14,6 +14,7 @@ from engine.views import (
     GenerateDocumentView,
     MacroPolicyView,
     RecentDocumentsView,
+    RecentForgetView,
     SessionActionView,
     SessionListView,
     SessionMacrosView,
@@ -30,6 +31,7 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("api/v1/generate/document/", GenerateDocumentView.as_view(), name="generate-document"),
     path("api/v1/documents/open/", DocumentOpenView.as_view(), name="documents-open"),
     path("api/v1/documents/recent/", RecentDocumentsView.as_view(), name="documents-recent"),
+    path("api/v1/documents/recent/forget/", RecentForgetView.as_view(), name="documents-recent-forget"),
     path("api/v1/documents/sessions/", SessionListView.as_view(), name="documents-sessions"),
     # The specific route first: the generic action route would otherwise take /macros/.
     path(

@@ -3,7 +3,8 @@ import { useState } from 'react';
 import {
   FeedbackMessage, PROTECTION_NEEDED, engineDescription, useDocumentActions, useEditorReady, useEngine,
 } from '../components/documents';
-import { EmptyState, Page, Section } from '../components/ui';
+import { Page, Section } from '../components/ui';
+import { TEMPLATES, fill } from '../lib/templates';
 
 // The service enforces the same limits.
 export const MAX_TITLE = 200;
@@ -39,24 +40,69 @@ function NewFromText() {
   );
 }
 
+function FromTemplate({ ready, restriction }: { ready: boolean; restriction: string }) {
+  const actions = useDocumentActions(nothingToRefresh);
+  const [id, setId] = useState(TEMPLATES[0].id);
+  const [values, setValues] = useState<Record<string, string>>({});
+  const template = TEMPLATES.find((item) => item.id === id) ?? TEMPLATES[0];
+  const filled = fill(template, values);
+  const complete = template.fields.every((field) => !field.required || (values[field.key] ?? '').trim() !== '');
+  const tooLong = filled.title.length > MAX_TITLE || filled.body.length > MAX_BODY;
+  return (
+    <form className="grid gap-4 lg:grid-cols-2" onSubmit={(event) => {
+      event.preventDefault();
+      void actions.generate(filled.title, filled.body);
+    }}>
+      <div className="panel space-y-3 p-4">
+        <label className="block">
+          <span className="font-semibold">Template</span>
+          <select className="field mt-1" value={id} onChange={(event) => { setId(event.target.value); setValues({}); }}>
+            {TEMPLATES.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </select>
+        </label>
+        {template.fields.map((field) => {
+          const props = {
+            className: 'field mt-1', value: values[field.key] ?? '', required: field.required,
+            onChange: (event: { target: { value: string } }) => setValues({ ...values, [field.key]: event.target.value }),
+          };
+          return (
+            <label className="block" key={`${template.id}-${field.key}`}>
+              <span className="font-semibold">{field.label}</span>
+              {field.multiline ? <textarea rows={3} {...props} /> : <input maxLength={MAX_TITLE - 20} {...props} />}
+            </label>
+          );
+        })}
+      </div>
+      <div className="space-y-3">
+        <div className="panel p-4" aria-label="Preview" role="region">
+          <p className="status-note">Preview of the text. The document uses plain paragraphs, without tables.</p>
+          <p className="mt-2 font-semibold break-words">{complete ? filled.title : 'Fill the first field to name the document'}</p>
+          <p className="mt-2 break-words whitespace-pre-wrap">{filled.body}</p>
+        </div>
+        {tooLong && <p role="alert">The text is too long for one document. Shorten it.</p>}
+        {!ready && <p role="status" className="status-note">{restriction}</p>}
+        <FeedbackMessage feedback={actions.feedback} />
+        {ready && (
+          <button type="submit" className="button" disabled={actions.busy || !complete || tooLong}>
+            Save template as Word document
+          </button>
+        )}
+      </div>
+    </form>
+  );
+}
+
 export default function Templates() {
   const engine = useEngine();
   const ready = useEditorReady();
+  const restriction = engine.state === 'available' ? PROTECTION_NEEDED : engineDescription(engine);
   return (
     <Page title="Templates">
-      <Section title="New document from text">
-        {ready ? (
-          <NewFromText />
-        ) : (
-          <p role="status" className="status-note max-w-prose">
-            {engine.state === 'available' ? PROTECTION_NEEDED : engineDescription(engine)}
-          </p>
-        )}
-      </Section>
       <Section title="Ready-made templates">
-        <EmptyState title="Templates are not available in this build">
-          No templates are installed. Letter, report, invoice and quotation templates are planned.
-        </EmptyState>
+        <FromTemplate ready={ready} restriction={restriction} />
+      </Section>
+      <Section title="New document from text">
+        {ready ? <NewFromText /> : <p className="status-note max-w-prose">Saving free text has the same restriction as above.</p>}
       </Section>
     </Page>
   );

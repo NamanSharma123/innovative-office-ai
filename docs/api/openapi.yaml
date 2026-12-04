@@ -85,6 +85,27 @@ paths:
               schema:
                 $ref: '#/components/schemas/Recent'
           description: ''
+  /api/v1/documents/recent/forget/:
+    post:
+      operationId: documents_recent_forget_create
+      description: Removes entries from the recent list. Clearing all of it needs
+        confirmation. Files are not touched.
+      tags:
+      - documents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Forget'
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Forget'
+          description: ''
   /api/v1/documents/sessions/:
     get:
       operationId: documents_sessions_retrieve
@@ -475,6 +496,14 @@ components:
       - code
       - message
       - request_id
+    Forget:
+      type: object
+      properties:
+        recent_id:
+          type: integer
+          minimum: 1
+        confirm:
+          type: boolean
     Health:
       type: object
       properties:

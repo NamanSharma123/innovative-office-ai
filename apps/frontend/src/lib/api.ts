@@ -158,6 +158,9 @@ export const isRecentList: Guard<RecentDocument[]> = (value): value is RecentDoc
   Array.isArray(value) && value.every((item) =>
     isObject(item) && typeof item.id === 'number' && typeof item.name === 'string' && typeof item.opened_at === 'string');
 
+export const isForgotten: Guard<{ removed: number }> = (value): value is { removed: number } =>
+  isObject(value) && typeof value.removed === 'number';
+
 export const isCreateResult: Guard<{ selected: boolean; job_id: string | null }> = (
   value,
 ): value is { selected: boolean; job_id: string | null } =>

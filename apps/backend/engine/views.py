@@ -21,7 +21,7 @@ from engine.service import CREATE_KIND, DocumentRejectedError, EngineService, Se
 from engine.workcopy import SessionError
 from jobs import views as job_views
 from jobs.manager import QueueFull
-from jobs.recent import recent_files
+from jobs.recent import forget, recent_files
 from jobs.registry import JobFailed
 
 logger = logging.getLogger("ioai.documents")
@@ -277,6 +277,32 @@ class RecentDocumentsView(GenericAPIView[Any]):
         return Response(
             [{"id": item.pk, "name": item.name, "opened_at": item.opened_at.isoformat()} for item in recent_files()]
         )
+
+
+class ForgetSerializer(serializers.Serializer[Any]):
+    recent_id = serializers.IntegerField(required=False, min_value=1)
+    confirm = serializers.BooleanField(required=False)
+
+
+class ForgetResultSerializer(serializers.Serializer[Any]):
+    removed = serializers.IntegerField()
+
+
+class RecentForgetView(GenericAPIView[Any]):
+    """Removes entries from the recent list. Clearing all of it needs confirmation. Files are not touched."""
+
+    serializer_class = ForgetSerializer
+
+    def post(self, request: Request) -> Any:
+        if _service is None:
+            return error_response(request._request, 503)
+        payload = self.get_serializer(data=request.data)
+        if not payload.is_valid():
+            return error_response(request._request, 400)
+        recent_id = payload.validated_data.get("recent_id")
+        if recent_id is None and payload.validated_data.get("confirm") is not True:
+            return error_response(request._request, 400)
+        return Response({"removed": forget(recent_id)})
 
 
 class SessionListView(GenericAPIView[Any]):

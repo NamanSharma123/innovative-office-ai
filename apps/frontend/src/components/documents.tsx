@@ -236,8 +236,10 @@ export function useRecentDocuments(connected: boolean) {
   return { documents, failed, refresh };
 }
 
-export function RecentList({ documents, failed, actions, limit }: {
+export function RecentList({ documents, failed, actions, limit, onForget }: {
   documents: RecentDocument[] | null; failed: boolean; actions: DocumentActions; limit?: number;
+  /** Removes one entry from the list. The file itself is not touched. */
+  onForget?: (id: number) => void;
 }) {
   const canOpen = useOpeningEnabled();
   if (failed) return <p role="alert">Recent files could not be read.</p>;
@@ -257,6 +259,12 @@ export function RecentList({ documents, failed, actions, limit }: {
             <button type="button" className="button" disabled={actions.busy} onClick={() => void actions.open(item.id)}
               aria-label={`Open ${item.name}`}>
               Open
+            </button>
+          )}
+          {onForget && (
+            <button type="button" className="button-quiet" onClick={() => onForget(item.id)}
+              aria-label={`Remove ${item.name} from the list`}>
+              Remove from list
             </button>
           )}
         </li>

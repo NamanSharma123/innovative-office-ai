@@ -10,6 +10,7 @@ import pytest
 
 from core import runtime
 from ioai_launcher.server import LocalServer
+from jobs.recent import record_opened
 
 
 def call(session: runtime.Session, method: str, path: str, body: Any = None) -> tuple[int, Any]:
@@ -51,3 +52,23 @@ def test_settings_and_storage_requests(running: tuple[runtime.Session, Path]) ->
     assert call(session, "POST", "/api/v1/system/storage/clean/", {"confirm": False})[0] == 400
     status, result = call(session, "POST", "/api/v1/system/storage/clean/", {"confirm": True})
     assert status == 200 and result["freed_bytes"] >= 0
+
+
+def test_recent_entries_are_removed_without_touching_files(
+    running: tuple[runtime.Session, Path], tmp_path: Path
+) -> None:
+    """TEST-REC-10"""
+    session, _ = running
+    first, second = tmp_path / "one.docx", tmp_path / "two.docx"
+    for path in (first, second):
+        path.write_bytes(b"kept")
+        record_opened(path)
+    entries = call(session, "GET", "/api/v1/documents/recent/")[1]
+    assert [item["name"] for item in entries] == ["two.docx", "one.docx"]
+    forget = "/api/v1/documents/recent/forget/"
+    assert call(session, "POST", forget, {})[0] == 400
+    assert call(session, "POST", forget, {"recent_id": entries[0]["id"]}) == (200, {"removed": 1})
+    assert [item["name"] for item in call(session, "GET", "/api/v1/documents/recent/")[1]] == ["one.docx"]
+    assert call(session, "POST", forget, {"confirm": True}) == (200, {"removed": 1})
+    assert call(session, "GET", "/api/v1/documents/recent/")[1] == []
+    assert first.read_bytes() == b"kept" and second.read_bytes() == b"kept"
