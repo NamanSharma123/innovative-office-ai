@@ -7,6 +7,7 @@ from typing import IO
 
 import psutil
 
+from core import app_settings
 from core.logging_config import log_event
 from core.private_dirs import ensure_private_directory
 from engine import views as engine_views
@@ -61,7 +62,7 @@ class Storage:
         # Working copies hold recovery data, so they live beside (not inside) the folder that is emptied at start.
         workcopies = ensure_private_directory(self.data_directory / "workcopies")
         service = EngineService(self.engine, profiles, folders["tmp"], workcopy_root=workcopies)
-        service.workcopies.prune_clean()
+        service.workcopies.prune_clean(app_settings.load(self.data_directory).retention_hours * 3600)
         manager = JobManager(
             [database_backup_kind(path, folders["backups"]), service.create_kind(), service.generate_kind()],
             folders["tmp"],

@@ -17,6 +17,7 @@ instant is replaced; the previous version of the original is always backed up fi
 list of the original are those of a new file in its folder after a replace.
 """
 
+import builtins
 import contextlib
 import hashlib
 import json
@@ -421,7 +422,14 @@ class WorkCopies:
 
     def prune_clean(self, older_than_seconds: float = 24 * 3600) -> int:
         """Removes sessions with no changes and no open editor. Sessions holding edits are never removed here."""
-        removed = 0
+        folders = self.prunable(older_than_seconds)
+        for folder in folders:
+            self._discard_folder(folder)
+        return len(folders)
+
+    def prunable(self, older_than_seconds: float = 24 * 3600) -> builtins.list[Path]:
+        """The session folders `prune_clean` would remove."""
+        found: builtins.list[Path] = []
         for session_id in self.session_ids():
             try:
                 summary = self.summary(session_id)
@@ -433,6 +441,5 @@ class WorkCopies:
             holds_their_version = any(path.name.split("-", 1)[-1].startswith("modified-") or "-modified-" in path.name
                                       for path in (folder / "backups").glob("*"))
             if summary.state == "clean" and not summary.editor_open and idle and not holds_their_version:
-                self._discard_folder(folder)
-                removed += 1
-        return removed
+                found.append(folder)
+        return found

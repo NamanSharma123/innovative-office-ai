@@ -1,6 +1,6 @@
 /**
- * Appearance for the current session. It is not saved: the local origin changes with every launch,
- * so browser storage would be lost. Saved settings need the local database (P1-09).
+ * Applies the appearance. Saving it is the job of lib/preferences (the local origin changes with every launch,
+ * so browser storage would be lost).
  */
 import { useSyncExternalStore } from 'react';
 

@@ -51,6 +51,27 @@ export interface Resources {
 
 type Guard<T> = (value: unknown) => value is T;
 
+export interface Preferences {
+  theme: 'system' | 'light' | 'dark';
+  retention_hours: number;
+  low_disk_gb: number;
+}
+
+export interface StorageCategory {
+  id: string;
+  bytes: number;
+  removable_bytes: number;
+  removable_items: number;
+}
+
+export interface StorageReport {
+  custom_location: boolean;
+  free_bytes: number | null;
+  low_space: boolean;
+  jobs_active: boolean;
+  categories: StorageCategory[];
+}
+
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
@@ -59,6 +80,20 @@ export const isHealth: Guard<Health> = (value): value is Health =>
   isObject(value) && value.status === 'ok' && typeof value.version === 'string' && typeof value.api_version === 'string';
 
 const isCount = (value: unknown) => value === null || typeof value === 'number';
+
+export const isPreferences: Guard<Preferences> = (value): value is Preferences =>
+  isObject(value) && ['system', 'light', 'dark'].includes(value.theme as string) &&
+  typeof value.retention_hours === 'number' && typeof value.low_disk_gb === 'number';
+
+export const isStorageReport: Guard<StorageReport> = (value): value is StorageReport =>
+  isObject(value) && typeof value.custom_location === 'boolean' && isCount(value.free_bytes) &&
+  typeof value.low_space === 'boolean' && typeof value.jobs_active === 'boolean' &&
+  Array.isArray(value.categories) && value.categories.every((item: unknown) =>
+    isObject(item) && typeof item.id === 'string' && typeof item.bytes === 'number' &&
+    typeof item.removable_bytes === 'number' && typeof item.removable_items === 'number');
+
+export const isCleanResult: Guard<{ freed_bytes: number }> = (value): value is { freed_bytes: number } =>
+  isObject(value) && typeof value.freed_bytes === 'number';
 
 export const isResources: Guard<Resources> = (value): value is Resources =>
   isObject(value) &&
@@ -235,6 +270,7 @@ export interface RequestOptions {
     type?: string; recent_id?: number; replace_modified_original?: boolean; confirm?: boolean;
     /** Text for a new document. */
     title?: string; body?: string;
+    theme?: string; retention_hours?: number; low_disk_gb?: number;
   };
 }
 

@@ -34,6 +34,10 @@ def set_service(service: EngineService | None) -> None:
     _service = service
 
 
+def current_service() -> EngineService | None:
+    return _service
+
+
 class EngineSerializer(serializers.Serializer[Any]):
     state = serializers.ChoiceField(choices=["available", "missing", "unsupported", "untrusted"])
     version = serializers.CharField(allow_null=True)

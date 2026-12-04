@@ -6,7 +6,7 @@ import { App } from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { setTheme } from './lib/theme';
 import { clearTimings, recorded } from './lib/timing';
-import { formatSize } from './pages/Settings';
+import { formatSize } from './lib/format';
 
 const HEALTH = { status: 'ok', version: '0.1.0', api_version: 'v1' };
 const RESOURCES = {

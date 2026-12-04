@@ -1,9 +1,10 @@
-import { Suspense, lazy } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 
 import { ConnectionAlert, StatusBadge } from './components/ConnectionStatus';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { EngineProvider } from './components/documents';
 import { BrandMark, Icon } from './components/icons';
+import { loadPreferences } from './lib/preferences';
 import { ROUTES, useRoute, type RouteId } from './lib/router';
 import { useConnection, type Connection } from './lib/useConnection';
 import Home from './pages/Home';
@@ -30,8 +31,16 @@ function CurrentPage({ route, connection }: { route: RouteId; connection: Connec
 export function App() {
   const route = useRoute();
   const { connection, retry } = useConnection();
+  const connected = connection.state === 'connected';
+  useEffect(() => {
+    if (!connected) return;
+    const controller = new AbortController();
+    // A failure leaves the system appearance; the Settings screen says that nothing was read.
+    loadPreferences(controller.signal).catch(() => {});
+    return () => controller.abort();
+  }, [connected]);
   return (
-    <EngineProvider connected={connection.state === 'connected'}>
+    <EngineProvider connected={connected}>
     <div className="app-shell">
       {/* A button: a hash link would collide with the hash routes. */}
       <button type="button" className="skip-link" onClick={() => document.getElementById('content')?.focus()}>

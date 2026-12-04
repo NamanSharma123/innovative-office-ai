@@ -1,0 +1,48 @@
+"""The user's own settings, kept in the application data folder. Unknown or damaged values become the defaults."""
+
+import json
+from dataclasses import asdict, dataclass
+from pathlib import Path
+
+from core.atomic import atomic_output
+
+FILE_NAME = "settings.json"
+_MAX_BYTES = 4096
+THEMES = ("system", "light", "dark")
+RETENTION_HOURS = (1, 720)
+LOW_DISK_GB = (1, 100)
+
+
+@dataclass(frozen=True)
+class AppSettings:
+    theme: str = "system"
+    # Age at which temporary files and unchanged working copies may be removed.
+    retention_hours: int = 24
+    low_disk_gb: int = 2
+
+
+def _number(value: object, bounds: tuple[int, int], default: int) -> int:
+    valid = isinstance(value, int) and not isinstance(value, bool) and bounds[0] <= value <= bounds[1]
+    return value if valid else default  # type: ignore[return-value]
+
+
+def load(data_directory: Path) -> AppSettings:
+    try:
+        with (data_directory / FILE_NAME).open("rb") as handle:
+            data = json.loads(handle.read(_MAX_BYTES))
+    except (OSError, ValueError, RecursionError):
+        return AppSettings()
+    if not isinstance(data, dict):
+        return AppSettings()
+    default = AppSettings()
+    theme = data.get("theme")
+    return AppSettings(
+        theme=theme if theme in THEMES else default.theme,
+        retention_hours=_number(data.get("retention_hours"), RETENTION_HOURS, default.retention_hours),
+        low_disk_gb=_number(data.get("low_disk_gb"), LOW_DISK_GB, default.low_disk_gb),
+    )
+
+
+def save(data_directory: Path, settings: AppSettings) -> None:
+    with atomic_output(data_directory / FILE_NAME, overwrite=True) as temporary:
+        temporary.write_text(json.dumps(asdict(settings)), encoding="utf-8")

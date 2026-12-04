@@ -2,21 +2,17 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { engineDescription, PROTECTION_TEXT, useEngine } from '../components/documents';
 import { MacroManager, MacroSecurityCenter } from '../components/macros';
+import { StorageManagement } from '../components/storage';
 import { Page, Section } from '../components/ui';
 import { ApiError, apiGet, apiPost, isJobAccepted, isResources, type Resources } from '../lib/api';
+import { formatSize } from '../lib/format';
+import { savePreferences, usePreferences } from '../lib/preferences';
 import { THEMES, setTheme, useTheme, type Theme } from '../lib/theme';
 import { recorded, startAction, type ActionTiming } from '../lib/timing';
 import type { Connection } from '../lib/useConnection';
 
 const THEME_LABELS: Record<Theme, string> = { system: 'Match Windows or system', light: 'Light', dark: 'Dark' };
 const UNKNOWN = 'Unavailable';
-
-/** MB below 1 GB, GB from there. A missing value is never shown as zero. */
-export function formatSize(bytes: number | null): string {
-  if (bytes === null) return UNKNOWN;
-  const megabytes = bytes / 1024 ** 2;
-  return megabytes < 1024 ? `${megabytes.toFixed(megabytes < 10 ? 1 : 0)} MB` : `${(megabytes / 1024).toFixed(1)} GB`;
-}
 
 const ms = (value: number | null | undefined) => (value == null ? '-' : value.toFixed(1));
 
@@ -170,6 +166,11 @@ function BackupPanel() {
 export default function Settings({ connection }: { connection: Connection }) {
   const theme = useTheme();
   const engine = useEngine();
+  const saved = usePreferences();
+  const choose = (option: Theme) => {
+    setTheme(option);
+    void savePreferences({ theme: option });
+  };
   return (
     <Page title="Settings">
       <Section title="Appearance">
@@ -178,12 +179,14 @@ export default function Settings({ connection }: { connection: Connection }) {
           <div className="flex flex-wrap gap-5">
             {THEMES.map((option) => (
               <label key={option} className="flex items-center gap-2">
-                <input type="radio" name="theme" checked={theme === option} onChange={() => setTheme(option)} />
+                <input type="radio" name="theme" checked={theme === option} onChange={() => choose(option)} />
                 {THEME_LABELS[option]}
               </label>
             ))}
           </div>
-          <p className="status-note mt-3">This choice applies until you close the application.</p>
+          <p className="status-note mt-3">
+              {saved?.theme === theme ? 'This choice is saved.' : 'This choice applies until you close the application.'}
+            </p>
         </fieldset>
       </Section>
       <Section title="This installation">
@@ -203,6 +206,13 @@ export default function Settings({ connection }: { connection: Connection }) {
       </Section>
       <Section title="Macro manager">
         <MacroManager connected={connection.state === 'connected'} />
+      </Section>
+      <Section title="Storage">
+        {connection.state === 'connected' ? (
+          <StorageManagement />
+        ) : (
+          <p className="text-muted">Storage information needs a connection to the local service.</p>
+        )}
       </Section>
       <Section title="Application data">
         {connection.state === 'connected' ? (

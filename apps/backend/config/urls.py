@@ -6,6 +6,7 @@ from django.urls import URLPattern, URLResolver, path
 from core import ui_assets
 from core.document_views import DocumentPickView
 from core.views import HealthView, SystemResourcesView, metrics_exposition
+from engine.maintenance_views import SettingsView, StorageCleanView, StorageView
 from engine.views import (
     DocumentCreateView,
     DocumentOpenView,
@@ -41,6 +42,9 @@ urlpatterns: list[URLPattern | URLResolver] = [
     ),
     path("api/v1/macros/policy/", MacroPolicyView.as_view(), name="macros-policy"),
     path("api/v1/engine/", EngineView.as_view(), name="engine"),
+    path("api/v1/settings/", SettingsView.as_view(), name="settings"),
+    path("api/v1/system/storage/", StorageView.as_view(), name="system-storage"),
+    path("api/v1/system/storage/clean/", StorageCleanView.as_view(), name="system-storage-clean"),
     path("api/v1/system/backup/", DatabaseBackupView.as_view(), name="system-backup"),
     path("api/v1/jobs/", JobListView.as_view(), name="jobs"),
     path("api/v1/jobs/<str:job_id>/", JobDetailView.as_view(), name="job-detail"),

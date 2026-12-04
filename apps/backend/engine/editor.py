@@ -152,21 +152,33 @@ def remove_unused_profiles(root: Path) -> int:
         return _remove_unused(root)
 
 
+def _idle_profiles(root: Path) -> list[Path]:
+    """Profiles this module named that no running LibreOffice refers to. Never links."""
+    started = {profile.name for process, profile in _editors if process.poll() is None}
+    return [
+        entry for entry in root.iterdir()
+        if _PROFILE_NAME.fullmatch(entry.name) and not entry.is_symlink() and not entry.is_junction()
+        and entry.name not in started and entry.is_dir() and not _in_use(entry)
+    ]
+
+
+def removable_profiles(root: Path) -> list[Path]:
+    """What `remove_unused_profiles` would delete: idle profiles without recovery data."""
+    if not root.is_dir():
+        return []
+    with _launch_lock:
+        return [entry for entry in _idle_profiles(root) if not _has_recovery_data(entry)]
+
+
 def _remove_unused(root: Path) -> int:
     removed = 0
-    started = {profile.name for process, profile in _editors if process.poll() is None}
-    for entry in root.iterdir():
-        if not _PROFILE_NAME.fullmatch(entry.name) or entry.is_symlink() or entry.is_junction():
+    for entry in _idle_profiles(root):
+        if _has_recovery_data(entry):
+            # Preserved, or, if that fails, left where it is: never deleted while it may hold unsaved work.
+            _preserve(entry, recovery_root_for(root))
             continue
-        if entry.name in started:
-            continue
-        if entry.is_dir() and not _in_use(entry):
-            if _has_recovery_data(entry):
-                # Preserved, or, if that fails, left where it is: never deleted while it may hold unsaved work.
-                _preserve(entry, recovery_root_for(root))
-                continue
-            shutil.rmtree(entry, ignore_errors=True)
-            removed += not entry.exists()
+        shutil.rmtree(entry, ignore_errors=True)
+        removed += not entry.exists()
     return removed
 
 

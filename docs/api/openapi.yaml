@@ -291,6 +291,39 @@ paths:
               schema:
                 $ref: '#/components/schemas/MacroPolicy'
           description: ''
+  /api/v1/settings/:
+    get:
+      operationId: settings_retrieve
+      tags:
+      - settings
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settings'
+          description: ''
+    post:
+      operationId: settings_create
+      tags:
+      - settings
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Settings'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settings'
+          description: ''
   /api/v1/system/backup/:
     post:
       operationId: system_backup_create
@@ -329,8 +362,66 @@ paths:
               schema:
                 $ref: '#/components/schemas/SystemResources'
           description: ''
+  /api/v1/system/storage/:
+    get:
+      operationId: system_storage_retrieve
+      description: How much the application stores, and what a cleanup would remove.
+      tags:
+      - system
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Storage'
+          description: ''
+  /api/v1/system/storage/clean/:
+    post:
+      operationId: system_storage_clean_create
+      tags:
+      - system
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Clean'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Clean'
+          description: ''
 components:
   schemas:
+    Category:
+      type: object
+      properties:
+        id:
+          type: string
+        bytes:
+          type: integer
+        removable_bytes:
+          type: integer
+        removable_items:
+          type: integer
+      required:
+      - bytes
+      - id
+      - removable_bytes
+      - removable_items
+    Clean:
+      type: object
+      properties:
+        confirm:
+          type: boolean
+      required:
+      - confirm
     CreateResult:
       type: object
       properties:
@@ -708,11 +799,50 @@ components:
         * `conflict` - conflict
         * `original_changed` - original_changed
         * `original_missing` - original_missing
+    Settings:
+      type: object
+      properties:
+        theme:
+          $ref: '#/components/schemas/ThemeEnum'
+        retention_hours:
+          type: integer
+          maximum: 720
+          minimum: 1
+        low_disk_gb:
+          type: integer
+          maximum: 100
+          minimum: 1
+      required:
+      - low_disk_gb
+      - retention_hours
+      - theme
     StatusEnum:
       enum:
       - ok
       type: string
       description: '* `ok` - ok'
+    Storage:
+      type: object
+      properties:
+        custom_location:
+          type: boolean
+        free_bytes:
+          type: integer
+          nullable: true
+        low_space:
+          type: boolean
+        jobs_active:
+          type: boolean
+        categories:
+          type: array
+          items:
+            $ref: '#/components/schemas/Category'
+      required:
+      - categories
+      - custom_location
+      - free_bytes
+      - jobs_active
+      - low_space
     SystemResources:
       type: object
       properties:
@@ -746,6 +876,16 @@ components:
       - disk_free_bytes
       - dropped_log_records
       - latency
+    ThemeEnum:
+      enum:
+      - system
+      - light
+      - dark
+      type: string
+      description: |-
+        * `system` - system
+        * `light` - light
+        * `dark` - dark
   securitySchemes:
     launchToken:
       type: http
