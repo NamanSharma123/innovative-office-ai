@@ -14,6 +14,10 @@ The complete, unchanged product specification is `docs/specs/PRODUCT-CONTRACT.md
 - No unapproved dependency, plugin or tool installs; verify license and compatibility first, pin versions.
 - Run real milestone tests and record failures or NOT RUN. Skipped/unrun is not passed. Do not advance phases until mandatory gates pass.
 
+## Reporting every task
+`docs/FEATURE-VERIFICATION-MATRIX.md` holds three independent statuses per feature: Implemented (code exists), Working (executed in the actual running desktop application), Verified (tests and acceptance criteria passed). Never infer one from another; no PASS without evidence. Update it after every milestone; no phase is complete until its mandatory features are Verified.
+Every task report, and its `docs/progress.md` entry, answers: What was implemented? What actually works? What was verified? Which tests were executed? What failed or remains blocked?
+
 ## Efficient execution
 1. Check git status (if a repo), `docs/progress.md` and `docs/tasks.md`. State lives in these files, not in chat history.
 2. Choose one bounded task. Read relevant contract sections and relevant symbols only. Use local search or LSP; Serena only if installed with approval. Don't re-read unchanged large files. Never omit relevant security context.

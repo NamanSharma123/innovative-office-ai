@@ -1,0 +1,107 @@
+# Feature verification matrix
+Audit date 2026-12-04, branch `develop`, code at `d1a9cf7` plus this audit. One Windows 11 development machine. Update this file after every milestone.
+
+## How to read it
+Three independent statuses. None is inferred from another.
+- **Implemented**: product code for the feature exists.
+- **Working**: it was executed in the actual running desktop application (real window, real network check, nothing faked).
+- **Verified**: automated and integration tests passed **and** the feature's acceptance criteria are met.
+
+Values: `PASS`, `PARTIAL`, `FAIL`, `BLOCKED`, `NOT TESTED`. `FAIL` under Implemented means no code exists. `BLOCKED` means a security gate, approval or external resource prevents it. A phase is complete only when every mandatory feature in it is Verified `PASS`.
+
+## Evidence keys
+| Key | What it is |
+|---|---|
+| DA | Desktop audit 2026-12-04: `scripts/qa/desktop_audit.py`, results in `reports/audit-20261204/desktop-audit.json`. Source build, two launches, temporary data folder |
+| FC | Full check `scripts/check.ps1`; the run for this audit is recorded in `progress.md` |
+| NW | `tests/native/test_desktop_window.py`: real window and dialogs, **network protection faked**. Not evidence of Working in the product |
+| VA | `scripts/packaging/verify_alpha.py` 12/12 on 2026-12-04, build machine only |
+
+## Summary (41 features)
+| Status | PASS | PARTIAL | FAIL | BLOCKED | NOT TESTED |
+|---|---|---|---|---|---|
+| Implemented | 19 | 8 | 14 | 0 | 0 |
+| Working | 11 | 1 | 0 | 15 | 14 |
+| Verified | 5 | 17 | 0 | 3 | 16 |
+
+| Phase | Features | Working PASS | Verified PASS | Gate |
+|---|---|---|---|---|
+| 1 | 17 | 9 | 4 | OPEN |
+| 2 | 8 | 1 | 0 | OPEN |
+| 3 | 6 | 1 | 1 | OPEN |
+| 4 | 3 | 0 | 0 | Not started |
+| 5 | 3 | 0 | 0 | Not started |
+| 6 | 4 | 0 | 0 | Not started |
+
+## Next priorities
+1. PDF tools (libraries approved): worker, interface, tests, real desktop run.
+2. OCR interface and Hindi language data, with benchmarks that separate synthetic from real pages.
+3. Restricted-token launcher design and evaluation, and the LibreOffice profile template with security review. These do not by themselves unblock documents.
+4. Name the real cause on the Home tiles instead of "Not available in this build".
+5. Offline signing and verification design, without production keys.
+6. External, needed to unblock create, open and save: firewall run on a test VM, second-account test, isolation probes, clean-VM proof, genuine Office files.
+
+## Phase 1
+| Feature | Implemented | Working | Verified | Evidence | Remaining Issues |
+|---|---|---|---|---|---|
+| Desktop application: window, local service, authentication, clean exit | PASS | PASS | PARTIAL | DA, NW, `tests/security`, FC | Offline clean-VM proof NOT RUN. Second launch inside one process is not supported (the product never does it) |
+| Dashboard: status, engine and restriction messages, planned tools labelled | PASS | PASS | PASS | DA, `App.test.tsx`, `test_browser_dashboard.py` | Writer, Sheets and Slides tiles say "Not available in this build" when the real cause is missing network protection |
+| Saved settings: theme and limits, kept after restart | PASS | PASS | PASS | DA, TEST-SET-01..03 | - |
+| Storage management: usage, previewed cleanup | PASS | PASS | PARTIAL | DA, TEST-STO-13..15, `storage.test.tsx` | Quotas and refusing work on a full disk not implemented |
+| Backup of application data | PASS | PASS | PARTIAL | DA, `test_storage.py`, `test_jobs.py` | Restore from the interface not exercised |
+| Background jobs: progress, cancel, restart recovery | PASS | PASS | PASS | DA (backup job), `test_jobs.py`, `test_jobs_api.py`, `Jobs.test.tsx` | OS sandbox for workers not implemented (counted under isolation) |
+| Recent files: list, remove, clear | PASS | PASS | PASS | DA, TEST-REC-10 | Reopening is counted under opening documents |
+| Word processor: new document (DOCX) | PASS | BLOCKED | PARTIAL | DA (refused, reason shown), NW, `test_documents_api.py`, `test_document_editing.py` | Needs network protection verified; firewall rules not installed here; VM proof NOT RUN; visible editor check by a person NOT RUN |
+| Spreadsheet: new document (XLSX) | PASS | BLOCKED | PARTIAL | DA, `test_document_editing.py`, `test_documents_api.py` | Same |
+| Presentation: new document (PPTX) | PASS | BLOCKED | PARTIAL | DA, `test_document_editing.py`, `test_documents_api.py` | Same |
+| New Word document from text | PASS | BLOCKED | PARTIAL | DA, `test_generate.py` | Same. Generation p50 10.8 s misses the 2 s target |
+| Opening existing documents, Save As, save-back, conflicts, recovery | PASS | BLOCKED | PARTIAL | DA (no open control), `test_workcopy*.py`, `test_documents_api.py` | Opening is switched off: isolation not verified; genuine Office files and end-to-end crash recovery NOT RUN |
+| Security: loopback boundary, tokens, redacted logs, safe paths | PASS | PASS | PARTIAL | NW, `tests/security`, FC | Threat model not approved by the owner; second-account test NOT RUN; open review items PK2, PK3, PK5, PK6; ZAP and Gitleaks NOT RUN |
+| Security: hostile-document validation | PASS | BLOCKED | PARTIAL | `test_validator*.py` | Cannot be reached from the product while opening is off; Office-made hostile corpus NOT RUN |
+| Security: network protection gate | PASS | PASS | PARTIAL | DA (real refusal), `test_netguard.py` | Firewall install and capture NOT RUN; a linked video is still fetched (R-078) |
+| Security: file and process isolation (ADR 0005) | FAIL | BLOCKED | BLOCKED | `adr/0005-isolation-boundary.md` (experiment only) | Product launcher not written; VM probes NOT RUN |
+| Performance baseline against budgets | PARTIAL | NOT TESTED | PARTIAL | `benchmarks/baseline.md` | Some budgets missed; reference and 4 GB machines NOT RUN |
+
+## Phase 2
+| Feature | Implemented | Working | Verified | Evidence | Remaining Issues |
+|---|---|---|---|---|---|
+| Templates: letter, report, invoice, quotation with preview | PASS | PASS | PARTIAL | DA (Hindi preview), `Templates.test.tsx` | Plain paragraphs only; no tables |
+| Templates: save as Word document | PASS | BLOCKED | PARTIAL | DA (not offered), `test_generate.py` | Network protection |
+| Word editing features: formatting, tables, headers, images, links, find and replace | PARTIAL | BLOCKED | NOT TESTED | Provided by LibreOffice's window; NW | No feature-by-feature test; manual checklist NOT RUN |
+| Spreadsheet features: formulas, sort, filter, charts, CSV | PARTIAL | BLOCKED | NOT TESTED | Provided by LibreOffice's window; one live formula in `test_document_editing.py` | Same |
+| Presentation features: slides, layouts, themes, presentation mode | PARTIAL | BLOCKED | NOT TESTED | Provided by LibreOffice's window | Same |
+| ODT, ODS, ODP workflows | PARTIAL | BLOCKED | NOT TESTED | Validator accepts them; no new-document path | Create and save-as to ODF not offered |
+| PDF tools: view, merge, split, extract, rotate, reorder, compress, images, text, metadata | FAIL | NOT TESTED | NOT TESTED | DA (shown as planned) | No code. Libraries approved 2026-12-04, not yet installed |
+| Office to PDF conversion, previews, batch | FAIL | NOT TESTED | NOT TESTED | - | No code; opens user files (isolation gate) |
+
+## Phase 3
+| Feature | Implemented | Working | Verified | Evidence | Remaining Issues |
+|---|---|---|---|---|---|
+| OCR: English printed text from PNG or JPEG | PARTIAL | NOT TESTED | PARTIAL | `tests/engine/test_ocr.py` | Engine only, no interface or API; one synthetic page, no real-world benchmark |
+| OCR: Hindi | PARTIAL | BLOCKED | BLOCKED | `engine/ocr.py` | Hindi language data not installed (approved 2026-12-04) |
+| OCR to Word or Excel, PDF OCR | FAIL | NOT TESTED | NOT TESTED | - | No code |
+| Macros: detection, inventory, preservation | PASS | BLOCKED | PARTIAL | `test_validator_macros.py`, `test_macro_roundtrip.py`, `macros.test.tsx` | Needs opening; genuine VBA files NOT RUN |
+| Macros: Security Center (policy display) | PASS | PASS | PASS | DA, `test_macro_policy.py`, `macros.test.tsx` | Shows that execution is off |
+| Macros: editor, consent, trust settings, execution, compatibility | FAIL | BLOCKED | BLOCKED | `test_macro_compat.py` records that an unprotected macro can write, read and use the network | Isolation boundary first |
+
+## Phase 4
+| Feature | Implemented | Working | Verified | Evidence | Remaining Issues |
+|---|---|---|---|---|---|
+| Translation (Hindi and English, offline) | FAIL | NOT TESTED | NOT TESTED | DA (shown as planned) | No code; models and licences to choose and approve |
+| Offline AI: summarise, questions, writing, formula help, classify | FAIL | NOT TESTED | NOT TESTED | DA (shown as planned) | No code; same |
+| Offline model packs with verification | FAIL | NOT TESTED | NOT TESTED | - | No code; depends on signing |
+
+## Phase 5
+| Feature | Implemented | Working | Verified | Evidence | Remaining Issues |
+|---|---|---|---|---|---|
+| Offline licensing | FAIL | NOT TESTED | NOT TESTED | - | No code; key custody design first |
+| Encryption (Locker) | FAIL | NOT TESTED | NOT TESTED | DA (shown as planned) | No code. `cryptography` approved, not installed. Private folder permissions are not encryption |
+| Signed offline updates | FAIL | NOT TESTED | NOT TESTED | - | No code; no production keys exist |
+
+## Phase 6
+| Feature | Implemented | Working | Verified | Evidence | Remaining Issues |
+|---|---|---|---|---|---|
+| Windows installer | PARTIAL | PARTIAL | PARTIAL | VA | Unsigned script-based internal alpha; clean VM NOT RUN |
+| OEM deployment (silent, preconfigured) | FAIL | NOT TESTED | NOT TESTED | `deployment/network-protection.md` is a procedure only | No product code; procedures NOT RUN |
+| Linux | FAIL | NOT TESTED | NOT TESTED | - | No native build or machine |
+| macOS | FAIL | NOT TESTED | NOT TESTED | - | No native build or machine |

@@ -1,0 +1,202 @@
+"""Clicks through the REAL desktop window and records what each feature does. Developer tool; never packaged.
+
+    $env:PYTHONPATH = "apps\\backend;apps\\desktop"
+    .venv\\Scripts\\python.exe scripts\\qa\\desktop_audit.py <report folder>
+
+It uses a new data folder below the temporary folder and removes it afterwards. Nothing is faked: the network check is
+the real one, so features that need protection show their real refusal. The window is opened twice.
+"""
+
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+from typing import Any
+
+import django
+
+os.environ["DJANGO_SETTINGS_MODULE"] = "config.settings.desktop"
+ROOT = Path(__file__).resolve().parents[2]
+
+# Helpers inside the page. `fill` goes through the native setter so that React sees the change.
+PAGE = """
+window.qa = {
+  all: (s) => Array.from(document.querySelectorAll(s)),
+  button: (t) => qa.all('button').find((b) => b.textContent.trim() === t || b.getAttribute('aria-label') === t),
+  click: (t) => { const b = qa.button(t); if (!b || b.disabled) return false; b.click(); return true; },
+  field: (t) => { const l = qa.all('label').find((x) => x.textContent.trim().startsWith(t));
+                  return l && l.querySelector('input,textarea,select'); },
+  fill: (t, v) => { const e = qa.field(t); if (!e) return false;
+    const p = e.tagName === 'TEXTAREA' ? HTMLTextAreaElement
+      : e.tagName === 'SELECT' ? HTMLSelectElement : HTMLInputElement;
+    Object.getOwnPropertyDescriptor(p.prototype, 'value').set.call(e, v);
+    e.dispatchEvent(new Event(e.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })); return true; },
+  text: () => document.querySelector('main').innerText,
+}; true
+"""
+
+
+def run_window(number: int, work: Path, report: Path) -> None:
+    """One application launch, in its own process as a real restart is; writes its results to `report`."""
+    data = work / "data"
+    django.setup()
+    from ioai_launcher.shell import run_desktop
+
+    results: dict[str, dict[str, Any]] = {}
+
+    def check(name: str, passed: bool, detail: str = "") -> None:
+        results[name] = {"passed": bool(passed), "detail": detail[:1500]}
+
+    def session_one(js: Any, wait: Any, go: Any) -> None:
+        check("dashboard_connected", True, "status badge reached 'Local service ready'")
+        go("home", "Home")
+        home = wait(lambda: js("!qa.text().includes('Checking for') && qa.text()"), "editor check on home", 60)
+        check("home_new_document_enabled", js("!!qa.button('Create') && !qa.button('Create').disabled"), home)
+        go("settings", "Settings")
+        wait(lambda: js("qa.text().includes('Free space on this drive')"), "storage report", 40)
+        check("storage_report", js("qa.all('.data-table th[scope=row]').length >= 7"), "seven categories listed")
+        check("storage_nothing_to_clean_on_new_data", js("qa.text().includes('There is nothing to clean up.')"))
+        # An old temporary file, so that the real cleanup has something to remove.
+        old = data / "tmp" / "job-audit" / "left.bin"
+        old.parent.mkdir(parents=True)
+        old.write_bytes(b"x" * 4096)
+        for item in (old, old.parent):
+            old_time = time.time() - 7 * 86400
+            os.utime(item, (old_time, old_time))
+        js("qa.click('Measure again')")
+        wait(lambda: js("!!qa.button('Clean up')"), "something to clean")
+        js("qa.click('Clean up')")
+        wait(lambda: js("!!qa.button('Remove now')"), "confirmation")
+        check("storage_cleanup_asks_first", old.exists())
+        js("qa.click('Remove now')")
+        wait(lambda: js("qa.text().includes('Cleanup finished.')"), "cleanup")
+        check("storage_cleanup_removes", not old.exists())
+        js("qa.fill('Keep unused files for', '72') && qa.click('Save limits')")
+        wait(lambda: js("qa.text().includes('Saved.')"), "limits saved")
+        js("qa.all('input[name=theme]')[2].click()")
+        wait(lambda: js("document.documentElement.dataset.theme === 'dark' && "
+                        "qa.text().includes('This choice is saved.')"), "theme saved")
+        check("settings_saved", (data / "settings.json").is_file())
+        check("macro_security_center", js("qa.text().includes('Macro security')"))
+        js("qa.click('Back up application data')")
+        wait(lambda: js("qa.text().includes('Backup started.')"), "backup started")
+        go("jobs", "Jobs")
+        check("backup_job_completes", bool(wait(lambda: js("qa.text().includes('Completed')"), "backup job", 40)))
+        check("backup_file_written", any((data / "backups").iterdir()))
+        go("templates", "Templates")
+        wait(lambda: js("!!qa.field('Template')"), "templates")
+        js("qa.fill('Template', 'invoice')")
+        wait(lambda: js("!!qa.field('Invoice number')"), "invoice fields")
+        js("qa.fill('Invoice number', '७ / 2026'); qa.fill('Items', 'काग़ज़ 2 x 50')")
+        preview = wait(lambda: js("document.querySelector('[aria-label=Preview]').innerText.includes('काग़ज़') && "
+                                  "document.querySelector('[aria-label=Preview]').innerText"), "preview")
+        check("template_preview_hindi", "Invoice ७ / 2026" in preview, preview)
+        text = wait(lambda: js("!qa.text().includes('Checking for') && qa.text()"), "editor check on templates", 60)
+        can_save = js("!!qa.button('Save template as Word document')")
+        check("template_save_offered", can_save, "" if can_save else text[-300:])
+        # Two synthetic entries, to exercise the list controls.
+        from jobs.recent import record_opened
+
+        for name in ("one.docx", "दो.docx"):
+            (work / name).write_bytes(b"kept")
+            record_opened(work / name)
+        go("home", "Home")
+        go("recent", "Recent")
+        wait(lambda: js("qa.text().includes('दो.docx')"), "recent entries")
+        js("qa.click('Remove दो.docx from the list')")
+        wait(lambda: js("!qa.text().includes('दो.docx')"), "entry removed")
+        js("qa.click('Clear the list')")
+        wait(lambda: js("!!qa.button('Clear now')"), "clear confirmation")
+        js("qa.click('Clear now')")
+        wait(lambda: js("qa.text().includes('No recent files to show')"), "list cleared")
+        check("recent_remove_and_clear", (work / "one.docx").read_bytes() == b"kept", "files untouched")
+        check("open_existing_offered", js("qa.all('button').some((b) => b.textContent.trim() === 'Open')"))
+        for route, title in (("tools", "Tools"), ("ai", "AI")):
+            go(route, title)
+            check(f"{route}_screen_states_not_available", js("qa.text().includes('planned')"), js("qa.text()")[:200])
+
+    def session_two(js: Any, wait: Any, go: Any) -> None:
+        wait(lambda: js("document.documentElement.dataset.theme === 'dark'"), "saved theme after restart")
+        go("settings", "Settings")
+        hours = wait(lambda: js("qa.field('Keep unused files for')?.value"), "saved limit")
+        check("settings_survive_restart", hours == "72", f"hours={hours}, theme dark")
+
+    script = session_one if number == 1 else session_two
+    error: list[str] = []
+
+    def inspect(state: Any, session: Any) -> None:
+        window = state.window
+
+        def js(code: str) -> Any:
+            return window.run_js(code)
+
+        def wait(probe: Any, what: str, timeout: float = 25.0) -> Any:
+            deadline = time.monotonic() + timeout
+            while time.monotonic() < deadline:
+                value = probe()
+                if value:
+                    return value
+                time.sleep(0.05)
+            raise TimeoutError(what)
+
+        def go(route: str, title: str) -> None:
+            js(f"location.hash = '#/{route}'; true")
+            wait(lambda: js(f"document.querySelector('h1')?.textContent === '{title}'"), f"{title} screen")
+
+        try:
+            wait(lambda: js("document.querySelector('.status-badge')?.textContent === 'Local service ready'"),
+                 "ready", 60)
+            js(PAGE)
+            script(js, wait, go)
+        except Exception as failure:  # recorded, and the audit exits 1
+            error.append(f"{type(failure).__name__}: {failure}".replace(session.token, "[token]"))
+        finally:
+            state.window.destroy()
+
+    code, startup_failure = run_desktop(data, ROOT / "apps" / "frontend" / "dist", inspector=inspect)
+    check(f"window_{number}_opened_and_closed_cleanly", code == 0 and startup_failure is None,
+          f"code={code} failure={startup_failure}")
+    if error:
+        check(f"session_{number}_completed", False, error[0])
+    report.write_text(json.dumps(results, ensure_ascii=False), encoding="utf-8")
+
+
+def main() -> int:
+    out = Path(sys.argv[1]).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    work = Path(tempfile.mkdtemp(prefix="ioai-audit-"))
+    results: dict[str, dict[str, Any]] = {}
+    for number in (1, 2):
+        report = work / f"window-{number}.json"
+        command = [sys.executable, __file__, "--window", str(number), str(work), str(report)]
+        try:
+            subprocess.run(command, timeout=240, check=False)  # noqa: S603 - this script with its own arguments
+        except subprocess.TimeoutExpired:
+            results[f"session_{number}_completed"] = {"passed": False, "detail": "no result within 240 s"}
+        if report.is_file():
+            results.update(json.loads(report.read_text(encoding="utf-8")))
+        else:
+            results.setdefault(f"session_{number}_completed", {"passed": False, "detail": "no report written"})
+        if any(name.startswith("session_") for name in results):
+            break
+    (out / "desktop-audit.json").write_text(json.dumps(results, indent=1, ensure_ascii=False), encoding="utf-8")
+    for name, result in results.items():
+        print(f"{'PASS' if result['passed'] else 'NO  '} {name}")
+        if not result["passed"]:
+            print("     ", result["detail"].replace("\n", " "))
+    shutil.rmtree(work, ignore_errors=True)
+    return 0 if all(not name.startswith("session_") for name in results) else 1
+
+
+if __name__ == "__main__":
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(encoding="utf-8")
+    if sys.argv[1] == "--window":
+        run_window(int(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4]))
+    else:
+        sys.exit(main())
