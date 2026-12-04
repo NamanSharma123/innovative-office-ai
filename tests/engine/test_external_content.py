@@ -120,8 +120,11 @@ def load_headless(
     work: Path, name: str, document: Path, settings: tuple[tuple[str, str, str], ...], trusted: bool,
     update_mode: int,
 ) -> dict[str, Any]:
+    # Hidden, because a headless engine that builds a window often crashes. Except for linked media: loaded hidden,
+    # nothing is fetched, which would make a request the product has NOT blocked look blocked (R-078).
     return fixture(
-        work, "open_document", settings, path=str(document), pdf=str(work / "o.pdf"), settle=5, hidden=False,
+        work, "open_document", settings, path=str(document), pdf=str(work / "o.pdf"), settle=5,
+        hidden=name not in UNBLOCKED,
         trusted=str(work) if trusted else None, macro_mode=0, update_mode=update_mode,
         pdf_filter=PDF_FILTER[FIXTURES[name][0]], update_links=name in EXPLICIT_UPDATE,
     )
