@@ -8,6 +8,7 @@ test: the build host's runtimes can hide a missing prerequisite.
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -91,7 +92,11 @@ def main(archive: str) -> int:
     check("uninstall removes the program", done.returncode == 0 and not target.exists(),
           done.stderr.decode(errors="replace"))
     check("uninstall keeps application data", (work / "data" / "db").is_dir())
-    print(f"work folder (left for inspection): {work}")
+    if failures:
+        print(f"work folder (left for inspection): {work}")
+    else:
+        # Only the folder this run created. A file still held by a program is left rather than forced.
+        shutil.rmtree(work, ignore_errors=True)
     return 1 if failures else 0
 
 

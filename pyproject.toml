@@ -11,6 +11,9 @@ testpaths = ["tests"]
 addopts = "--strict-markers -ra"
 xfail_strict = true
 filterwarnings = ["error"]
+# Temporary folders are kept only for failed tests, and only from the latest run.
+tmp_path_retention_policy = "failed"
+tmp_path_retention_count = 1
 
 [tool.coverage.run]
 branch = true

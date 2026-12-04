@@ -23,7 +23,8 @@ from core.private_dirs import ensure_private_directory, verify_private_directory
 
 MARKER = ".ioai-dev-root"
 FOLDERS = ("temp", "cache", "runtime")
-LEFTOVER = re.compile(r"(ioai-|pytest-of-|tmp).*")
+# Also LibreOffice's own scratch folders (lu*.tmp), which a stopped test engine leaves behind.
+LEFTOVER = re.compile(r"(ioai-|pytest-of-|tmp).*|lu[0-9a-z]+\.tmp")
 
 
 def require_root(root: Path) -> None:

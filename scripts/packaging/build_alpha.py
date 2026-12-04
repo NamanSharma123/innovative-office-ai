@@ -120,6 +120,9 @@ def main() -> int:
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as target:
         for path in sorted(p for p in package.rglob("*") if p.is_file()):
             target.write(path, Path(name) / path.relative_to(package))
+    # Intermediate output; the package folder and the archive are what is kept.
+    for intermediate in (BUILD / "dist", BUILD / "work"):
+        shutil.rmtree(intermediate, ignore_errors=True)
     size = sum(p.stat().st_size for p in package.rglob("*") if p.is_file())
     print(f"folder {size / 1e6:.1f} MB, zip {archive.stat().st_size / 1e6:.1f} MB, {len(files) + 1} files")
     print(f"zip sha256 {sha256(archive)}")
