@@ -218,3 +218,10 @@ Owner instruction: independent P1-11 to P1-14 work while P1-10 external checks a
 - **Packaging:** installer refuses unlisted files; rebuilt; `verify_alpha.py` 12/12 PASS on the build machine (114 s). Install alone hashes 4391 files (about 60 s here).
 - NOT RUN: full `check.ps1` since these changes; VM, second account, clean VM; ZAP, Gitleaks.
 - **Full check** `20261203T111508Z`: **FAIL**. ruff, mypy, eslint, Vitest, build, secret scan PASS; pytest 715 passed, 9 failed, 12 skipped, 16 xfailed. All nine came from one fault: `stop()` raised WinError 10038 waking the server loop and left the instance lock held, so later starts said `already_running`. `stop()` now closes the sockets itself and finishes (TEST-LAUNCH-08). Why the socket was invalid is **not established** (seen once; free memory was low). Launcher and UI-serving files then 54/54, three times. Full suite not rerun.
+
+## 2026-12-04: product features (all phases still open)
+- Owner approvals: `cross-spawn` update; design and evaluation of ADR 0005; independent later-phase modules; automatic cleanup of disposable test artifacts.
+- `cross-spawn` 7.1.2; npm audit 0.
+- Added: saved settings, Storage Management, recent-list removal, four templates, English OCR foundation (worker only, no UI).
+- Cleanup: backup `c-temp-20261203` (157.6 MB, synthetic test data, verified) removed, hashes in `reports/storage-20261204/`; 178 leftover temp entries (378 MB) removed; pytest now keeps temporary folders only for failures; build and verifier remove intermediates.
+- Not done: restricted-token design work; LibreOffice profile template; PDF tools and signing (need new dependencies).

@@ -1,6 +1,8 @@
 # ADR 0005: Isolation boundary for LibreOffice (and the gate for macro execution)
 Status: **Proposed. Experiment only; nothing here is in the product.** 2026-12-02. **Needs owner approval before any of it becomes product code** (significant architecture change). It does not change `OPENING_USER_FILES_ENABLED`, `ISOLATION_BOUNDARY_VERIFIED` or any macro setting.
 
+**2026-12-04: the owner approved developing and evaluating the restricted-token design. It is not approved as a production sandbox.**
+
 ## Comparison for the owner (2026-12-03; no new measurements)
 | Approach | Protects files | Protects other processes | Protects network | Works with LibreOffice | Cost to customer | Verdict |
 |---|---|---|---|---|---|---|

@@ -106,3 +106,8 @@ Refs: `docs/specs/INDEX.md`. Result: PASS, FAIL or NOT RUN. Owner "dev" = implem
 | R-139 | The alpha installer refuses a changed or unlisted file | V2-OEM | P1-14 | TEST-PKG-01 | PASS | scripts/packaging/verify_alpha.py | dev |
 | R-140 | Server shutdown completes and releases the instance even if its wake-up socket fails | V3-DEBUG | P1-07 | TEST-LAUNCH-08 | PASS | tests/integration/test_launcher.py | dev |
 | R-141 | Simultaneous network-protection checks share one query; an expired answer is never reused | V3-BENCH, V2-SEC | P1-12 | TEST-NET-20 | PASS | tests/engine/test_netguard.py | dev |
+| R-142 | Settings are saved locally; damaged or unknown values become defaults | C-UI | P1-11 | TEST-SET-01 | PASS | tests/integration/test_maintenance.py | dev |
+| R-143 | Storage cleanup removes only what its preview listed and never protected data | V2-SEC | P1-11 | TEST-STO-13 | PASS | tests/integration/test_maintenance.py | dev |
+| R-144 | Settings and storage API is validated and sends no paths | V2-SEC | P1-11 | TEST-SET-03 | PASS | tests/contract/test_maintenance_api.py | dev |
+| R-145 | Removing recent entries changes the list only; clearing all needs confirmation | C-UI | P1-11 | TEST-REC-10 | PASS | tests/contract/test_maintenance_api.py | dev |
+| R-146 | OCR foundation: synthetic printed English read by real Tesseract in the limited worker (no UI; user images gated) | C-PHASES | P3 | TEST-OCR-01 | PASS | tests/engine/test_ocr.py | dev |
