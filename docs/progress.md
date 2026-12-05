@@ -242,3 +242,11 @@ Owner instruction: independent P1-11 to P1-14 work while P1-10 external checks a
 - Failed or blocked: user input (isolation); packaged build with PDFium NOT BUILT; native advisory review NOT RUN; third-party notices not yet bundled.
 - Next: OCR screen and Hindi language data.
 - **Full check** `20261205T053128Z` after commit `865808d`: **PASS** (ruff, mypy, eslint, Vitest 55, build, secret scan; pytest 755 passed, 12 skipped, 16 xfailed). Reported coverage 85% (was 89%); code that runs in worker processes is not measured.
+
+## 2026-12-05: PDF in the real window (test mode), text recognition, Home messages
+- Implemented: development-only fixtures mode (`scripts/qa/pdf_fixtures.py`, `pdf_dev_mode.py`, `ocr_dev_mode.py`); OCR for English, Hindi and both, scanned PDF, preview, editable text, copy, save as DOCX/XLSX/TXT (`engine/ocr*.py`, `text_documents.py`, `/api/v1/ocr/`, OCR panel); Hindi data `tessdata_fast` 4.1.0 in `D:\InnovativeOfficeAI_Data\models	essdata` (SHA-256 pinned in `engine/ocr.py`); PDF library licence notices; Home tiles state the real restriction; sizes below 100 KB shown in KB.
+- Actually works (real window, test mode only): every PDF operation (21 checks, `reports/pdf-ui-20261205/`), OCR flows (20 checks, `reports/ocr-ui-20261205/`). Product build: both panels say they are switched off.
+- Accuracy (generated pages, character error rate): English 0.0% clean / 0.4% degraded; Hindi 2.5% / 100%; mixed 2.2% / 59.7%. Upscaling tried and not adopted (no reliable gain). Real scans and photos NOT TESTED.
+- Verified: not accepted; both stay gated (`PDF_USER_FILES_ENABLED`, `OCR_USER_FILES_ENABLED` False).
+- Tests: `test_pdf.py`, `test_ocr.py`, `test_ocr_service.py` 26 passed before the fixture-mode additions to later files; Vitest 58; tsc, eslint, ruff, mypy PASS; secret scan 0. Product desktop audit `reports/audit-20261205-ocr/`. OSV: 135 pins, no advisories listed. Bundled PDFium 159.0.8149.0 is newer than the fixed versions of the PDFium advisories found by web search (Chrome 147-154): a version comparison, not an audit.
+- Failed or blocked: degraded Hindi unreadable; Hindi data not packaged; packaged build NOT BUILT; user files blocked on isolation.
