@@ -74,6 +74,67 @@ def locker_round_trip(js: Any, wait: Any, work: Path, check: Any) -> None:
     check("locker_round_trip", opened.read_bytes() == source.read_bytes())
 
 
+def offline_round_trip(js: Any, wait: Any, go: Any, work: Path, check: Any) -> None:
+    """First the product as it is (no key), then licence and model import with a key made here and discarded.
+    The window, service and verification are real; the trusted key and the file dialog are replaced."""
+    import base64
+    import hashlib
+
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+
+    from core import document_views, signed
+
+    go("settings", "Settings")
+    wait(lambda: js("qa.text().includes('Installation ID')"), "licence panel", 40)
+    check("licence_without_key_refuses", js(
+        "qa.text().includes('no trusted signing key') && qa.button('Import licence').disabled"))
+    key = Ed25519PrivateKey.generate()
+
+    def sealed(path: Path, purpose: str, body: Any) -> Path:
+        payload = json.dumps(body).encode()
+        path.write_text(json.dumps({
+            "format": 1, "key_id": "audit", "payload": base64.b64encode(payload).decode(),
+            "signature": base64.b64encode(key.sign(signed.message(purpose, payload))).decode(),
+        }), encoding="utf-8")
+        return path
+
+    pack = work / "pack"
+    (pack / "files").mkdir(parents=True)
+    (pack / "files" / "part.bin").write_bytes(b"not a model")
+    licence = sealed(work / "audit.ioailicense", "license", {
+        "product": "innovative-office-ai", "license_id": "AUDIT", "customer": "Audit", "edition": "test",
+        "features": ["translation"], "issued": "2020-01-01", "expires": None, "installation_id": None,
+    })
+    manifest = sealed(pack / "audit.ioaimanifest", "model-pack", {
+        "product": "innovative-office-ai", "version": "1.0.0", "sequence": 1, "min_version": "0.0.0",
+        "files": [{"name": "part.bin", "size": 11, "sha256": hashlib.sha256(b"not a model").hexdigest()}],
+        "model": {"id": "audit-pack", "name": "Audit placeholder", "task": "translation", "languages": ["en", "hi"],
+                  "ram_mb": 1, "license": "test only"},
+    })
+    before = signed.TRUSTED_KEYS
+    signed.TRUSTED_KEYS = {"audit": key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)}
+    try:
+        document_views.set_signed_picker(lambda suffix: str(licence))
+        go("home", "Home")
+        go("settings", "Settings")
+        wait(lambda: js("qa.click('Import licence')"), "import button")
+        wait(lambda: js("qa.text().includes('Licence accepted.')"), "licence accepted", 40)
+        wait(lambda: js("qa.text().includes('Audit (test)')"), "licence shown")
+        check("licence_imported_with_test_key", True)
+        document_views.set_signed_picker(lambda suffix: str(manifest))
+        go("ai", "AI")
+        wait(lambda: js("qa.click('Import model pack')"), "model button")
+        wait(lambda: js("qa.text().includes('Audit placeholder 1.0.0')"), "model listed", 40)
+        check("model_pack_imported_with_test_key", js("qa.text().includes('cannot run in this build')"))
+        wait(lambda: js("qa.click('Remove Audit placeholder')"), "remove")
+        wait(lambda: js("qa.text().includes('No model packs are installed.')"), "removed", 40)
+        check("model_pack_removed", True)
+    finally:
+        signed.TRUSTED_KEYS = before
+        document_views.set_signed_picker(None)
+
+
 def run_window(number: int, work: Path, report: Path) -> None:
     """One application launch, in its own process as a real restart is; writes its results to `report`."""
     data = work / "data"
@@ -158,6 +219,7 @@ def run_window(number: int, work: Path, report: Path) -> None:
         check("pdf_restriction_stated", "PDF tools are switched off" in tools, tools[:300])
         check("ocr_restriction_stated", "Reading text from pictures is switched off" in tools, tools[:300])
         locker_round_trip(js, wait, work, check)
+        offline_round_trip(js, wait, go, work, check)
         for route, title in (("tools", "Tools"), ("ai", "AI")):
             go(route, title)
             check(f"{route}_screen_states_not_available", js("qa.text().includes('planned')"), js("qa.text()")[:200])

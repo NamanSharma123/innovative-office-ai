@@ -16,7 +16,7 @@ from django.core.wsgi import get_wsgi_application
 from waitress import wasyncore
 from waitress.server import create_server
 
-from core import metrics, runtime, ui_assets
+from core import metrics, offline, runtime, ui_assets
 from core.logging_config import BoundedFileHandler, configure_logging, log_event, shutdown_logging
 from core.private_dirs import PrivateDirectoryError, ensure_private_directory
 from ioai_launcher.storage import InstanceRunning, Storage
@@ -124,6 +124,7 @@ class LocalServer:
         except OSError as error:
             raise StartupError("data_directory_unavailable") from error
         settings.IOAI_DATA_DIR = str(self.data_directory)
+        offline.load_trusted_keys(offline.application_folder())
         self.storage = Storage(self.data_directory)
         try:
             self.storage.open()

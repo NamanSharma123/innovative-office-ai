@@ -21,13 +21,14 @@ A phase is complete only when every mandatory feature in it is Verified `PASS`.
 | OU | OCR audit 2026-12-05, development test mode, `reports/ocr-ui-20261205/` (20 checks passed, with accuracy figures) |
 | OU2 | OCR audit after preprocessing, `reports/ocr-ui-20261205b/`; experiment `reports/ocr-experiments-20261205/` |
 | DA2 | Desktop audit 2026-12-05 including Locker, `reports/audit-20261205-locker/` |
+| DA3 | Desktop audit 2026-12-05 including licence and model import, `reports/audit-20261205-offline/` |
 | VA | `scripts/packaging/verify_alpha.py` 12/12 on 2026-12-04, build machine only |
 
 ## Summary (41 features)
 | Status | PASS | PARTIAL | FAIL | BLOCKED | NOT TESTED |
 |---|---|---|---|---|---|
-| Implemented | 24 | 9 | 8 | 0 | 0 |
-| Working | 12 | 5 | 0 | 14 | 10 |
+| Implemented | 26 | 7 | 8 | 0 | 0 |
+| Working | 12 | 7 | 0 | 14 | 8 |
 | Verified | 5 | 24 | 0 | 2 | 10 |
 
 | Phase | Features | Working PASS | Verified PASS | Gate |
@@ -95,14 +96,14 @@ A phase is complete only when every mandatory feature in it is Verified `PASS`.
 |---|---|---|---|---|---|
 | Translation (Hindi and English, offline) | FAIL | NOT TESTED | NOT TESTED | DA (shown as planned) | No code; models and licences to choose and approve |
 | Offline AI: summarise, questions, writing, formula help, classify | FAIL | NOT TESTED | NOT TESTED | DA (shown as planned) | No code; same |
-| Offline model packs with verification | PARTIAL | NOT TESTED | PARTIAL | `core/updates.py` (kind model-pack) | Verification only: no pack, no loading, no models approved |
+| Offline model packs with verification | PASS | PARTIAL | PARTIAL | DA3 (import, list, remove with a test key and scripted dialog), `test_offline_import.py` | The product has no trusted key, so it refuses all packs; no inference engine |
 
 ## Phase 5
 | Feature | Implemented | Working | Verified | Evidence | Remaining Issues |
 |---|---|---|---|---|---|
-| Offline licensing | PARTIAL | NOT TESTED | PARTIAL | `core/licensing.py`, `test_signed_and_locker.py` (test keys) | Verification and entitlement check only: no production key, no screen to load a licence, no feature is limited (owner decision) |
+| Offline licensing | PASS | PARTIAL | PARTIAL | DA3 (refusal without a key; import with a test key), `test_offline_import.py`, `test_signed_and_locker.py`, `offline.test.tsx` | No production key; only model packs need a licence feature; see `docs/offline-licensing.md` |
 | Encryption (Locker) | PASS | PASS | PARTIAL | DA2 (real window: lock, wrong password, unlock; dialogs scripted), `test_signed_and_locker.py` | Independent cryptography review NOT DONE; one file at a time up to 200 MB; file name visible; no recovery of a forgotten password |
-| Signed offline updates | PARTIAL | NOT TESTED | PARTIAL | `core/signed.py`, `core/updates.py`, `test_signed_and_locker.py` | Verification and rollback checks only: nothing installs an update; no production key |
+| Signed offline updates | PARTIAL | NOT TESTED | PARTIAL | `test_offline_import.py` (verify, keep, rollback refused) | Import screen exists; installing an update is not implemented; not run in the window |
 
 ## Phase 6
 | Feature | Implemented | Working | Verified | Evidence | Remaining Issues |

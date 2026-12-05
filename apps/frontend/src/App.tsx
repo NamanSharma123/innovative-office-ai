@@ -25,7 +25,7 @@ function CurrentPage({ route, connection }: { route: RouteId; connection: Connec
   if (route === 'recent') return <Recent connected={connected} />;
   if (route === 'settings') return <Settings connection={connection} />;
   const Selected = PAGES[route];
-  return <Selected />;
+  return <Selected connected={connected} />;
 }
 
 export function App() {

@@ -337,6 +337,8 @@ export interface RequestOptions {
     language?: string; columns?: boolean; format?: string; text?: string;
     /** Locker: used once for one file, never stored. */
     password?: string;
+    /** An installed model pack. */
+    id?: string;
   };
 }
 

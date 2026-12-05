@@ -1,0 +1,150 @@
+/** Licence, update and model-pack import. Files are chosen in operating system dialogs; nothing is downloaded. */
+import { useCallback, useEffect, useState } from 'react';
+
+import { ApiError, apiGet, apiPost } from '../lib/api';
+
+export interface OfflineState {
+  installation_id: string;
+  keys_configured: boolean;
+  license: { state: string; customer: string | null; edition: string | null; expires: string | null; features: string[] };
+  models: { id: string; name: string; task: string; languages: string[]; ram_mb: number; license: string;
+    version: string; enough_memory: boolean }[];
+  staged_update: string | null;
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
+const isState = (value: unknown): value is OfflineState =>
+  isRecord(value) && typeof value.installation_id === 'string' && typeof value.keys_configured === 'boolean' &&
+  isRecord(value.license) && typeof value.license.state === 'string' && Array.isArray(value.license.features) &&
+  Array.isArray(value.models);
+const isImported = (value: unknown): value is { imported: boolean } =>
+  isRecord(value) && typeof value.imported === 'boolean';
+const isRemoved = (value: unknown): value is { id: string } => isRecord(value) && typeof value.id === 'string';
+
+export const OFFLINE_ERRORS: Record<string, string> = {
+  unknown_key: 'This file was signed with a key this build does not trust.',
+  bad_signature: 'The signature does not match. The file was changed or is not genuine.',
+  malformed: 'This is not a valid file of this kind.',
+  wrong_product: 'This file is for a different product.',
+  wrong_installation: 'This licence was issued for a different installation.',
+  expired: 'The licence has expired.',
+  clock_turned_back: 'The computer date is earlier than expected. Correct the date and try again.',
+  not_newer: 'This is not newer than what was already accepted.',
+  installed_version_too_old: 'The installed version is too old for this package.',
+  files_differ: 'The package files are missing, added or changed. Nothing was imported.',
+  link_in_package: 'The package contains a link. Nothing was imported.',
+  not_licensed: 'The current licence does not include this feature.',
+  not_enough_space: 'There is not enough free disk space.',
+  package_too_large: 'The package is larger than this application accepts.',
+  unsupported_type: 'Choose a file of the expected type, stored on this computer.',
+  import_failed: 'The file could not be read or stored.',
+};
+
+const LICENCE_STATE: Record<string, string> = { none: 'No licence imported', valid: 'Valid' };
+const DIALOG_MS = 30 * 60 * 1000;
+
+function useOffline(connected: boolean) {
+  const [state, setState] = useState<OfflineState | null>(null);
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const refresh = useCallback(async () => {
+    try {
+      setState((await apiGet('/api/v1/offline/', isState)).data);
+    } catch {
+      setMessage('The licence and model information could not be read.');
+    }
+  }, []);
+  useEffect(() => {
+    if (!connected) return;
+    apiGet('/api/v1/offline/', isState).then(
+      ({ data }) => setState(data),
+      () => setMessage('The licence and model information could not be read.'),
+    );
+  }, [connected]);
+  const act = async (task: () => Promise<string>) => {
+    setBusy(true);
+    setMessage('');
+    try {
+      setMessage(await task());
+      await refresh();
+    } catch (error) {
+      setMessage(error instanceof ApiError ? OFFLINE_ERRORS[error.reason ?? ''] ?? error.message : 'The request failed.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const importFile = (kind: 'license' | 'update' | 'model-pack', done: string) => act(async () => {
+    const { data } = await apiPost('/api/v1/offline/import/', isImported, { body: { kind }, timeoutMs: DIALOG_MS });
+    return data.imported ? done : '';
+  });
+  return { state, message, busy, act, importFile };
+}
+
+const NO_KEY = 'This build has no trusted signing key, so no licence, update or model pack can be accepted.';
+
+export function LicencePanel({ connected }: { connected: boolean }) {
+  const { state, message, busy, importFile } = useOffline(connected);
+  if (!state) return <p className="text-muted">{message || 'Needs a connection to the local service.'}</p>;
+  const { license } = state;
+  return (
+    <div className="panel space-y-3 p-4">
+      <dl className="facts">
+        {([
+          ['Licence', LICENCE_STATE[license.state] ?? OFFLINE_ERRORS[license.state] ?? 'Not valid'],
+          ['Licensed to', license.customer && `${license.customer} (${license.edition})`],
+          ['Expires', license.state === 'valid' && (license.expires ?? 'Never')],
+          ['Includes', license.features.join(', ')],
+          ['Installation ID', state.installation_id],
+          ['Verified update', state.staged_update && `${state.staged_update} (not installed)`],
+        ] as const).filter(([, value]) => value).map(([name, value]) => (
+          <div key={name}><dt>{name}</dt><dd className="break-all">{value}</dd></div>
+        ))}
+      </dl>
+      {!state.keys_configured && <p className="status-note">{NO_KEY}</p>}
+      <div className="flex flex-wrap gap-3">
+        <button type="button" className="button" disabled={busy || !state.keys_configured}
+          onClick={() => void importFile('license', 'Licence accepted.')}>Import licence</button>
+        <button type="button" className="button-quiet" disabled={busy || !state.keys_configured}
+          onClick={() => void importFile('update', 'Update verified and kept. Installing it is not available yet.')}>
+          Import update
+        </button>
+      </div>
+      <p role="status" className="status-note">{busy ? 'Working' : message}</p>
+    </div>
+  );
+}
+
+const TASK_NAMES: Record<string, string> = { translation: 'Translation', assistant: 'Writing assistant' };
+
+export function ModelPanel({ connected }: { connected: boolean }) {
+  const { state, message, busy, act, importFile } = useOffline(connected);
+  if (!state) return <p className="text-muted">{message || 'Needs a connection to the local service.'}</p>;
+  return (
+    <div className="panel space-y-3 p-4">
+      <p className="max-w-prose">
+        Translation, summaries and writing help <strong>cannot run in this build</strong>: no inference engine is
+        included. Signed model packs can be checked and stored.
+      </p>
+      {state.models.length === 0 && <p className="text-muted">No model packs are installed.</p>}
+      <ul className="space-y-2">
+        {state.models.map((model) => (
+          <li key={model.id} className="flex flex-wrap items-center justify-between gap-2">
+            <span>
+              {model.name} {model.version}: {TASK_NAMES[model.task] ?? model.task}, {model.languages.join(', ')},
+              needs {model.ram_mb} MB memory{model.enough_memory ? '' : ' (more than is free now)'}, {model.license}
+            </span>
+            <button type="button" className="button-quiet" disabled={busy}
+              onClick={() => void act(async () => {
+                await apiPost('/api/v1/offline/models/remove/', isRemoved, { body: { id: model.id } });
+                return 'Model removed.';
+              })}>Remove {model.name}</button>
+          </li>
+        ))}
+      </ul>
+      {!state.keys_configured && <p className="status-note">{NO_KEY}</p>}
+      <button type="button" className="button" disabled={busy || !state.keys_configured}
+        onClick={() => void importFile('model-pack', 'Model pack verified and stored.')}>Import model pack</button>
+      <p role="status" className="status-note">{busy ? 'Working' : message}</p>
+    </div>
+  );
+}

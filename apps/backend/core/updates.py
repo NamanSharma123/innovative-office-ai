@@ -21,6 +21,8 @@ _VERSION = re.compile(r"(\d{1,5})\.(\d{1,5})\.(\d{1,5})")
 _PART = r"(?!\.\.?(?:/|$))[A-Za-z0-9_][A-Za-z0-9 ._-]{0,100}(?<![ .])"
 _NAME = re.compile(rf"{_PART}(?:/{_PART}){{0,10}}")
 _HASH = re.compile(r"[0-9a-f]{64}")
+_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,60}")
+TASKS = ("translation", "assistant")
 
 
 @dataclass(frozen=True)
@@ -29,6 +31,19 @@ class Manifest:
     version: tuple[int, int, int]
     sequence: int
     files: tuple[tuple[str, int, str], ...]
+    model: dict[str, Any] | None = None
+
+
+def _model(value: Any) -> dict[str, Any]:
+    """What a model pack says about its model. The id becomes a folder name."""
+    if not isinstance(value, dict) or set(value) != {"id", "name", "task", "languages", "ram_mb", "license"}:
+        raise SignedError("malformed")
+    texts = [value["name"], value["license"], *(value["languages"] if isinstance(value["languages"], list) else [None])]
+    if not (isinstance(value["id"], str) and _ID.fullmatch(value["id"]) and value["task"] in TASKS
+            and type(value["ram_mb"]) is int and 0 < value["ram_mb"] <= 1_000_000 and len(texts) <= 22
+            and all(isinstance(item, str) and 0 < len(item) <= 100 and item.isprintable() for item in texts)):
+        raise SignedError("malformed")
+    return value
 
 
 def version_tuple(text: Any) -> tuple[int, int, int]:
@@ -44,7 +59,8 @@ def verify_manifest(
 ) -> Manifest:
     """`kind` is "update" or "model-pack"; it is part of what was signed."""
     body = verify(data, kind, keys)
-    if set(body) != {"product", "version", "sequence", "min_version", "files"}:
+    extra = {"model"} if kind == "model-pack" else set()
+    if set(body) != {"product", "version", "sequence", "min_version", "files"} | extra:
         raise SignedError("malformed")
     if body["product"] != PRODUCT:
         raise SignedError("wrong_product")
@@ -67,7 +83,8 @@ def verify_manifest(
         listed.append((name, size, digest))
     if len({name.lower() for name, _, _ in listed}) != len(listed):
         raise SignedError("malformed")
-    return Manifest(kind, version, sequence, tuple(listed))
+    model = _model(body["model"]) if extra else None
+    return Manifest(kind, version, sequence, tuple(listed), model)
 
 
 def verify_files(manifest: Manifest, folder: Path) -> None:

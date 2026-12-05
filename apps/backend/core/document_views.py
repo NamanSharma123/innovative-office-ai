@@ -26,6 +26,7 @@ _picker: FilePicker | None = None
 _image_picker: FilePicker | None = None
 _any_picker: FilePicker | None = None
 _save_picker: SavePicker | None = None
+_signed_picker: SavePicker | None = None
 # One operating system dialog at a time.
 dialog_lock = threading.Lock()
 
@@ -51,6 +52,16 @@ def any_picker() -> FilePicker | None:
 def set_any_picker(picker: FilePicker | None) -> None:
     global _any_picker
     _any_picker = picker
+
+
+def signed_picker() -> SavePicker | None:
+    """For licences and signed packages: takes the one suffix to show."""
+    return _signed_picker
+
+
+def set_signed_picker(picker: SavePicker | None) -> None:
+    global _signed_picker
+    _signed_picker = picker
 
 
 def save_picker() -> SavePicker | None:

@@ -477,6 +477,60 @@ paths:
               schema:
                 $ref: '#/components/schemas/OcrSaveResult'
           description: ''
+  /api/v1/offline/:
+    get:
+      operationId: offline_retrieve
+      tags:
+      - offline
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfflineState'
+          description: ''
+  /api/v1/offline/import/:
+    post:
+      operationId: offline_import_create
+      tags:
+      - offline
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImportResult'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportResult'
+          description: ''
+  /api/v1/offline/models/remove/:
+    post:
+      operationId: offline_models_remove_create
+      tags:
+      - offline
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Remove'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Remove'
+          description: ''
   /api/v1/pdf/:
     get:
       operationId: pdf_retrieve
@@ -762,6 +816,13 @@ components:
       - api_version
       - status
       - version
+    ImportResult:
+      type: object
+      properties:
+        imported:
+          type: boolean
+      required:
+      - imported
     Job:
       type: object
       properties:
@@ -860,6 +921,30 @@ components:
       - p95_ms
       - p99_ms
       - route
+    LicenseState:
+      type: object
+      properties:
+        state:
+          type: string
+        customer:
+          type: string
+          nullable: true
+        edition:
+          type: string
+          nullable: true
+        expires:
+          type: string
+          nullable: true
+        features:
+          type: array
+          items:
+            type: string
+      required:
+      - customer
+      - edition
+      - expires
+      - features
+      - state
     LockerResult:
       type: object
       properties:
@@ -946,6 +1031,36 @@ components:
       - gate
       - mode
       - modes
+    Model:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        task:
+          type: string
+        languages:
+          type: array
+          items:
+            type: string
+        ram_mb:
+          type: integer
+        license:
+          type: string
+        version:
+          type: string
+        enough_memory:
+          type: boolean
+      required:
+      - enough_memory
+      - id
+      - languages
+      - license
+      - name
+      - ram_mb
+      - task
+      - version
     NetworkProtectionEnum:
       enum:
       - protected
@@ -1019,6 +1134,28 @@ components:
       - pages
       - text
       - truncated
+    OfflineState:
+      type: object
+      properties:
+        installation_id:
+          type: string
+        keys_configured:
+          type: boolean
+        license:
+          $ref: '#/components/schemas/LicenseState'
+        models:
+          type: array
+          items:
+            $ref: '#/components/schemas/Model'
+        staged_update:
+          type: string
+          nullable: true
+      required:
+      - installation_id
+      - keys_configured
+      - license
+      - models
+      - staged_update
     OpenResult:
       type: object
       properties:
@@ -1117,6 +1254,14 @@ components:
       - id
       - name
       - opened_at
+    Remove:
+      type: object
+      properties:
+        id:
+          type: string
+          maxLength: 61
+      required:
+      - id
     Session:
       type: object
       properties:

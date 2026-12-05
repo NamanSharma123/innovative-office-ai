@@ -265,6 +265,12 @@ def run_desktop(
             )
             return str(chosen[0]) if chosen else None
 
+        def pick_signed(suffix: str) -> str | None:
+            chosen = window.create_file_dialog(
+                webview.FileDialog.OPEN, directory=dialog_folder(), file_types=(f"Signed file (*{suffix})",)
+            )
+            return str(chosen[0]) if chosen else None
+
         def pick_destination(suffix: str) -> str | None:
             chosen = window.create_file_dialog(
                 webview.FileDialog.SAVE, directory=dialog_folder(), save_filename="Untitled" + suffix,
@@ -278,6 +284,7 @@ def run_desktop(
         document_views.set_save_picker(pick_destination)
         document_views.set_image_picker(pick_image)
         document_views.set_any_picker(pick_any)
+        document_views.set_signed_picker(pick_signed)
         threading.Thread(target=_watch_guards, args=(state, guard_timeout), daemon=True).start()
         if inspector is not None:
             window.events.loaded += lambda: _run_once(state, inspector, session)
@@ -293,6 +300,7 @@ def run_desktop(
     finally:
         document_views.set_file_picker(None)
         document_views.set_save_picker(None)
+        document_views.set_signed_picker(None)
         document_views.set_image_picker(None)
         document_views.set_any_picker(None)
         GRANTS.clear()
