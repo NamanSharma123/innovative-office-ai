@@ -241,3 +241,4 @@ Owner instruction: independent P1-11 to P1-14 work while P1-10 external checks a
 - Tests: `test_pdf.py` 8 passed; security, contract, unit, integration, e2e, documents API and PDF: 413 passed, 1 failed (job field list, intentional addition; test updated, file rerun 6 passed). Vitest 55, tsc, eslint, ruff, mypy, UI build PASS. Desktop audit `reports/audit-20261205-pdf/`. Full `check.ps1` NOT RUN since this change.
 - Failed or blocked: user input (isolation); packaged build with PDFium NOT BUILT; native advisory review NOT RUN; third-party notices not yet bundled.
 - Next: OCR screen and Hindi language data.
+- **Full check** `20261205T053128Z` after commit `865808d`: **PASS** (ruff, mypy, eslint, Vitest 55, build, secret scan; pytest 755 passed, 12 skipped, 16 xfailed). Reported coverage 85% (was 89%); code that runs in worker processes is not measured.
