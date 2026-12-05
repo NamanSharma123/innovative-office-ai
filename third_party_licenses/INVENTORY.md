@@ -7,6 +7,7 @@ Not a legal review. Excludes CPython, SQLite, OpenSSL, native libraries inside w
 | python | bottle | 0.13.4 | MIT License | 1 |
 | python | cffi | 2.1.1 | MIT-0 | 1 |
 | python | clr-loader | 0.3.1 | UNDECLARED | 1 |
+| python | cryptography | 51.0.1 | Apache-2.0 OR BSD-3-Clause | 3 |
 | python | django | 5.2.19 | BSD-3-Clause | 11 |
 | python | djangorestframework | 3.18.3 | BSD-3-Clause | 1 |
 | python | lxml | 6.1.3 | BSD-3-Clause | 2 |

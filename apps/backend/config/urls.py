@@ -5,6 +5,7 @@ from django.urls import URLPattern, URLResolver, path
 
 from core import ui_assets
 from core.document_views import DocumentPickView
+from core.locker_views import LockerPickView, LockerRunView
 from core.views import HealthView, SystemResourcesView, metrics_exposition
 from engine.maintenance_views import SettingsView, StorageCleanView, StorageView
 from engine.ocr_views import (
@@ -61,6 +62,8 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("api/v1/ocr/run/", OcrRunView.as_view(), name="ocr-run"),
     path("api/v1/ocr/result/<slug:job_id>/", OcrTextView.as_view(), name="ocr-result"),
     path("api/v1/ocr/save/", OcrSaveView.as_view(), name="ocr-save"),
+    path("api/v1/locker/pick/", LockerPickView.as_view(), name="locker-pick"),
+    path("api/v1/locker/run/", LockerRunView.as_view(), name="locker-run"),
     path("api/v1/macros/policy/", MacroPolicyView.as_view(), name="macros-policy"),
     path("api/v1/engine/", EngineView.as_view(), name="engine"),
     path("api/v1/settings/", SettingsView.as_view(), name="settings"),

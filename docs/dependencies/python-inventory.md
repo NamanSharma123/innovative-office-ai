@@ -16,7 +16,7 @@ OSV query and PyPI declared license. Not a legal review; bundled native librarie
 | brotli | 1.2.1 | benchmark | MIT | none listed |  |
 | cachecontrol | 0.15.0 | security | Apache-2.0 | none listed |  |
 | certifi | 2026.11.20 | security, benchmark | Mozilla Public License 2.0 (MPL 2.0) | none listed |  |
-| cffi | 2.1.1 | runtime, benchmark | MIT-0 | none listed | sys_platform == 'win32' |
+| cffi | 2.1.1 | runtime, benchmark | MIT-0 | none listed | platform_python_implementation != 'PyPy' or sys_platform == 'win32' |
 | chardet | 7.7.0 | security | 0BSD | none listed |  |
 | charset-normalizer | 3.5.3 | security, benchmark | MIT | none listed |  |
 | click | 8.5.1 | benchmark | BSD-3-Clause | none listed |  |
@@ -24,6 +24,7 @@ OSV query and PyPI declared license. Not a legal review; bundled native librarie
 | colorama | 0.4.6 | test, security, benchmark | BSD License | none listed | sys_platform == 'win32' |
 | configargparse | 1.10.2 | benchmark | MIT License | none listed |  |
 | coverage | 7.17.5 | test | Apache-2.0 | none listed |  |
+| cryptography | 51.0.1 | runtime | Apache-2.0 OR BSD-3-Clause | none listed |  |
 | cyclonedx-bom | 9.0.0 | security | Apache Software License | none listed |  |
 | cyclonedx-python-lib | 11.12.0 | security | Apache Software License | none listed |  |
 | defusedxml | 0.7.1 | security | Python Software Foundation License | none listed |  |
@@ -80,7 +81,7 @@ OSV query and PyPI declared license. Not a legal review; bundled native librarie
 | proxy-tools | 0.1.0 | runtime | MIT License | none listed |  |
 | psutil | 7.2.2 | runtime, benchmark | BSD-3-Clause | none listed |  |
 | py-serializable | 2.2.0 | security | Apache Software License | none listed |  |
-| pycparser | 3.12 | runtime, benchmark | BSD-3-Clause | none listed | implementation_name != 'PyPy' and sys_platform == 'win32' |
+| pycparser | 3.12 | runtime, benchmark | BSD-3-Clause | none listed | (implementation_name != 'PyPy' and platform_python_implementation != 'PyPy') or (implementation_name != 'PyPy' and sys_platform == 'win32') |
 | pygments | 2.21.0 | test, security, benchmark | BSD-2-Clause | none listed |  |
 | pyinstaller | 6.22.3 | packaging | GNU General Public License v2 (GPLv2) | none listed |  |
 | pyinstaller-hooks-contrib | 2026.10 | packaging | Apache Software License; GNU General Public License v2 (GPLv2) | none listed |  |

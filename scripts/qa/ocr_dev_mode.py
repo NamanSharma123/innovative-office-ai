@@ -46,7 +46,10 @@ SAMPLES = {
         "विषय: वार्षिक बजट Annual Budget 2026",
     ]),
 }
-TABLE = [("Item", "Quantity", "Price"), ("Paper", "12", "450"), ("Pencil", "30", "90"), ("Folder", "7", "210"), ("Staple", "", "35")]
+TABLE = [
+    ("Item", "Quantity", "Price"), ("Paper", "12", "450"), ("Pencil", "30", "90"), ("Folder", "7", "210"),
+    ("Staple", "", "35"),
+]
 
 
 def error_rate(expected: str, actual: str) -> float:

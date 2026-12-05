@@ -148,3 +148,8 @@ This model is **not approved**; approval is the owner's.
 - **Language data** in the application's own folder is user-writable: it is used only if its SHA-256 equals the pinned value, and the checked bytes are copied into the job folder.
 - **Outputs:** DOCX, TXT and XLSX written from the edited text; XLSX cells are inline text (no formulas); existing files are never replaced. Recognised text is kept in memory only (five results), not in the database or logs.
 - **Development test mode:** a developer script replaces the service class in its own process; it accepts only files whose digest matches files it generated. Not packaged, and no product code, setting or request reaches it.
+
+## Addendum 2026-12-05 (not approved): Locker, signed documents, bundled recognition
+- **Locker:** AES-256-GCM in chunks, key from scrypt (N=2^17, r=8, p=1), password of at least 10 characters. Chunk order and truncation are authenticated; nothing is published unless every chunk verifies. The password crosses the authenticated loopback request once and is not stored or logged; it can remain in process memory and the page until overwritten. The original file stays in clear. Independent review NOT DONE.
+- **Signed licences and manifests:** Ed25519 with the purpose inside the signed bytes. No trusted key is compiled in, so everything is refused. Key custody, rotation and revocation are undecided. The latest-date and sequence values a caller must keep are not yet stored by the product.
+- **Packaged recognition:** Tesseract copied into the application folder is as trustworthy as the application's own files (a per-user install is writable by that user). Native advisory and licence review of its libraries NOT DONE.

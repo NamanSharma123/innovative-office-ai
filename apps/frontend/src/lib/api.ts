@@ -335,6 +335,8 @@ export interface RequestOptions {
     operation?: string; angle?: number; every?: number; quality?: number;
     /** Text recognition: choices, and the recognised text being saved. */
     language?: string; columns?: boolean; format?: string; text?: string;
+    /** Locker: used once for one file, never stored. */
+    password?: string;
   };
 }
 

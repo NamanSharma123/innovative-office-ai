@@ -41,6 +41,39 @@ window.qa = {
 """
 
 
+def locker_round_trip(js: Any, wait: Any, work: Path, check: Any) -> None:
+    """Lock and unlock through the real window. Only the two operating system dialogs are replaced by a script."""
+    from core import document_views
+
+    source = work / "secret-letter.txt"
+    source.write_bytes("एक निजी पत्र".encode() * 100)
+    locked, opened = work / "secret-letter.ioailock", work / "opened.txt"
+    document_views.set_any_picker(lambda: str(source))
+    document_views.set_save_picker(lambda suffix: str(locked))
+    panel = "qa.button('Choose a file to lock').closest('.panel')"
+    status = "document.querySelector('input[name=locker]').closest('.panel').querySelector('[role=status]').textContent"
+    check("locker_offered", js(f"!!{panel}"))
+    js("qa.click('Choose a file to lock'); true")
+    wait(lambda: js("qa.text().includes('secret-letter.txt')"), "chosen file")
+    js("qa.fill('Password', 'correct horse battery'); qa.fill('Password again', 'correct horse battery'); true")
+    wait(lambda: js("qa.click('Save locked copy')"), "lock button")
+    wait(lambda: js(f"{status}.startsWith('Saved')"), "locked", 60)
+    check("locker_encrypts", locked.is_file() and "निजी".encode() not in locked.read_bytes() and source.is_file())
+    document_views.set_any_picker(lambda: str(locked))
+    document_views.set_save_picker(lambda suffix: str(opened))
+    js("qa.all('input[name=locker]')[1].click()")
+    wait(lambda: js("qa.click('Choose a locked file')"), "unlock mode")
+    wait(lambda: js("qa.text().includes('secret-letter.ioailock')"), "chosen locked file")
+    js("qa.fill('Password', 'wrong horse battery'); true")
+    wait(lambda: js("qa.click('Save unlocked copy')"), "unlock button")
+    wait(lambda: js(f"{status}.includes('password is wrong')"), "wrong password", 60)
+    check("locker_wrong_password_saves_nothing", not opened.exists())
+    js("qa.fill('Password', 'correct horse battery'); true")
+    wait(lambda: js("qa.click('Save unlocked copy')"), "unlock button")
+    wait(lambda: js(f"{status}.startsWith('Saved')"), "unlocked", 60)
+    check("locker_round_trip", opened.read_bytes() == source.read_bytes())
+
+
 def run_window(number: int, work: Path, report: Path) -> None:
     """One application launch, in its own process as a real restart is; writes its results to `report`."""
     data = work / "data"
@@ -124,6 +157,7 @@ def run_window(number: int, work: Path, report: Path) -> None:
         check("pdf_accepts_user_files", js("!!qa.button('Choose a PDF file') || !!qa.button('Add a PDF file')"), tools)
         check("pdf_restriction_stated", "PDF tools are switched off" in tools, tools[:300])
         check("ocr_restriction_stated", "Reading text from pictures is switched off" in tools, tools[:300])
+        locker_round_trip(js, wait, work, check)
         for route, title in (("tools", "Tools"), ("ai", "AI")):
             go(route, title)
             check(f"{route}_screen_states_not_available", js("qa.text().includes('planned')"), js("qa.text()")[:200])

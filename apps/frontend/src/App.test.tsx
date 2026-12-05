@@ -80,7 +80,7 @@ test('home lists every required tool without offering actions that do not exist'
   render(<App />);
   const main = screen.getByRole('main');
   const names = ['Writer', 'Sheets', 'Slides', 'Translator', 'Voice Reader and Typing',
-    'Generator', 'Image Extractor', 'Assistant', 'Draw', 'Locker', 'Batch'];
+    'Generator', 'Image Extractor', 'Assistant', 'Draw', 'Batch'];
   for (const name of names) expect(within(main).getByRole('heading', { level: 3, name })).toBeTruthy();
   // One visible note per group of planned tools; every unavailable item still says so to screen readers.
   expect(within(main).getAllByText(/None of them can be used in this build yet/)).toHaveLength(2);
@@ -92,7 +92,7 @@ test('home lists every required tool without offering actions that do not exist'
   expect(within(main).queryAllByRole('button')).toHaveLength(0);
   // The links lead to the PDF and text recognition panels, which say themselves whether they can take files.
   expect(within(main).queryAllByRole('link').map((link) => link.textContent)).toEqual(
-    ['PDF tools', 'Read text from a picture or scan']);
+    ['PDF tools', 'Read text from a picture or scan', 'Lock a file with a password']);
 });
 
 test('every section is reachable, marks itself current, and receives focus', async () => {

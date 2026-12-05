@@ -41,6 +41,11 @@ export default function Home({ connected }: { connected: boolean }) {
           screen says whether it can take your files.
         </p>
       </Section>
+      <Section title="Locker">
+        <p className="status-note">
+          <a className="underline" href="#/tools">Lock a file with a password</a> so that others cannot read the copy.
+        </p>
+      </Section>
       <Section title="Document tools">
         <ToolGrid tools={DOCUMENT_TOOLS} />
       </Section>

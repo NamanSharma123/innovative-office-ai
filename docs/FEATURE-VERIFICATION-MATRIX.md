@@ -20,14 +20,15 @@ A phase is complete only when every mandatory feature in it is Verified `PASS`.
 | PU | PDF audit 2026-12-05, development test mode, `reports/pdf-ui-20261205/` (21 checks passed, dialogs replaced by script) |
 | OU | OCR audit 2026-12-05, development test mode, `reports/ocr-ui-20261205/` (20 checks passed, with accuracy figures) |
 | OU2 | OCR audit after preprocessing, `reports/ocr-ui-20261205b/`; experiment `reports/ocr-experiments-20261205/` |
+| DA2 | Desktop audit 2026-12-05 including Locker, `reports/audit-20261205-locker/` |
 | VA | `scripts/packaging/verify_alpha.py` 12/12 on 2026-12-04, build machine only |
 
 ## Summary (41 features)
 | Status | PASS | PARTIAL | FAIL | BLOCKED | NOT TESTED |
 |---|---|---|---|---|---|
-| Implemented | 23 | 6 | 12 | 0 | 0 |
-| Working | 11 | 5 | 0 | 14 | 11 |
-| Verified | 5 | 20 | 0 | 2 | 14 |
+| Implemented | 24 | 9 | 8 | 0 | 0 |
+| Working | 12 | 5 | 0 | 14 | 10 |
+| Verified | 5 | 24 | 0 | 2 | 10 |
 
 | Phase | Features | Working PASS | Verified PASS | Gate |
 |---|---|---|---|---|
@@ -35,7 +36,7 @@ A phase is complete only when every mandatory feature in it is Verified `PASS`.
 | 2 | 8 | 1 | 0 | OPEN |
 | 3 | 6 | 1 | 1 | OPEN |
 | 4 | 3 | 0 | 0 | Not started |
-| 5 | 3 | 0 | 0 | Not started |
+| 5 | 3 | 1 | 0 | OPEN |
 | 6 | 4 | 0 | 0 | Not started |
 
 ## Next priorities
@@ -94,14 +95,14 @@ A phase is complete only when every mandatory feature in it is Verified `PASS`.
 |---|---|---|---|---|---|
 | Translation (Hindi and English, offline) | FAIL | NOT TESTED | NOT TESTED | DA (shown as planned) | No code; models and licences to choose and approve |
 | Offline AI: summarise, questions, writing, formula help, classify | FAIL | NOT TESTED | NOT TESTED | DA (shown as planned) | No code; same |
-| Offline model packs with verification | FAIL | NOT TESTED | NOT TESTED | - | No code; depends on signing |
+| Offline model packs with verification | PARTIAL | NOT TESTED | PARTIAL | `core/updates.py` (kind model-pack) | Verification only: no pack, no loading, no models approved |
 
 ## Phase 5
 | Feature | Implemented | Working | Verified | Evidence | Remaining Issues |
 |---|---|---|---|---|---|
-| Offline licensing | FAIL | NOT TESTED | NOT TESTED | - | No code; key custody design first |
-| Encryption (Locker) | FAIL | NOT TESTED | NOT TESTED | DA (shown as planned) | No code. `cryptography` approved, not installed. Private folder permissions are not encryption |
-| Signed offline updates | FAIL | NOT TESTED | NOT TESTED | - | No code; no production keys exist |
+| Offline licensing | PARTIAL | NOT TESTED | PARTIAL | `core/licensing.py`, `test_signed_and_locker.py` (test keys) | Verification and entitlement check only: no production key, no screen to load a licence, no feature is limited (owner decision) |
+| Encryption (Locker) | PASS | PASS | PARTIAL | DA2 (real window: lock, wrong password, unlock; dialogs scripted), `test_signed_and_locker.py` | Independent cryptography review NOT DONE; one file at a time up to 200 MB; file name visible; no recovery of a forgotten password |
+| Signed offline updates | PARTIAL | NOT TESTED | PARTIAL | `core/signed.py`, `core/updates.py`, `test_signed_and_locker.py` | Verification and rollback checks only: nothing installs an update; no production key |
 
 ## Phase 6
 | Feature | Implemented | Working | Verified | Evidence | Remaining Issues |

@@ -296,6 +296,48 @@ paths:
               schema:
                 $ref: '#/components/schemas/Job'
           description: ''
+  /api/v1/locker/pick/:
+    post:
+      operationId: locker_pick_create
+      tags:
+      - locker
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PickResult'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PickResult'
+          description: ''
+  /api/v1/locker/run/:
+    post:
+      operationId: locker_run_create
+      description: Asks where to save, then locks or unlocks. Done in the request
+        so the password reaches no job record.
+      tags:
+      - locker
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LockerResult'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LockerResult'
+          description: ''
   /api/v1/macros/policy/:
     get:
       operationId: macros_policy_retrieve
@@ -818,6 +860,17 @@ components:
       - p95_ms
       - p99_ms
       - route
+    LockerResult:
+      type: object
+      properties:
+        saved:
+          type: boolean
+        name:
+          type: string
+          nullable: true
+      required:
+      - name
+      - saved
     MacroInventory:
       type: object
       properties:

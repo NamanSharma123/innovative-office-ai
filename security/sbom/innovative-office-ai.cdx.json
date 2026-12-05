@@ -60,6 +60,18 @@
   },
   {
    "type": "library",
+   "name": "cryptography",
+   "version": "51.0.1",
+   "purl": "pkg:pypi/cryptography@51.0.1",
+   "properties": [
+    {
+     "name": "ioai:allowed-sha256-count",
+     "value": "62"
+    }
+   ]
+  },
+  {
+   "type": "library",
    "name": "django",
    "version": "5.2.19",
    "purl": "pkg:pypi/django@5.2.19",

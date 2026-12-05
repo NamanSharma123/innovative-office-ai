@@ -1,3 +1,4 @@
+import { Locker } from '../components/locker';
 import { OcrTool } from '../components/ocr';
 import { PdfTools } from '../components/pdf';
 import { Page, Section, ToolGrid } from '../components/ui';
@@ -11,6 +12,9 @@ export default function Tools() {
       </Section>
       <Section title="Photo to Word or Excel">
         <OcrTool />
+      </Section>
+      <Section title="Locker">
+        <Locker />
       </Section>
       <Section title="Planned tools">
         <ToolGrid tools={DOCUMENT_TOOLS} />
