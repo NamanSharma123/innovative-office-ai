@@ -81,3 +81,11 @@ A restricted token is created from the caller's own token with `DISABLE_MAX_PRIV
 
 ## Limit of the file-boundary measurement (review 4, NEW-10)
 The "no" results were measured against folders created with private ACLs. The token keeps `Users` and `Everyone` as restricting SIDs, so files whose ACL grants those groups (for example a Users-readable file, `C:\Users\Public`, or many folders on a secondary NTFS drive such as `D:\`) are likely still readable or writable. **Not yet probed:** a `D:\` subfolder, `C:\Users\Public`, a Users-readable file. Until probed, the claim is limited to user-only ACLs.
+
+## Addendum 2026-12-05: the PDF worker, and the locations not probed before
+Experiment only (`scripts/experiments/low_integrity/worker_boundary.py`, evidence `reports/isolation-worker-20261205/`). One development machine, one run, synthetic files.
+
+- **Files, restricted token:** a user-private folder and `C:\Users\Public` were unreachable. An ordinary folder on `D:` and a folder the `Users` group may read were **readable and listable**, not writable. The limit stated above is confirmed.
+- **Worker:** with the interpreter in the user's profile the restricted worker does not start (access denied). With the interpreter, libraries and application code copied to folders granted to the logon session, the PDF `info` operation worked.
+- **Design consequence (proposed, not built):** a restricted parser worker needs its program files in a location the token may read (a per-machine install, or a grant on the install folder), one granted work folder per job holding copies of the inputs, and a firewall rule for its executable. It still would not stop reading files that `Users` may read.
+- **Not measured:** network, other-process access, Tesseract as a child, rendering and other PDF operations under restriction, the packaged executable.
