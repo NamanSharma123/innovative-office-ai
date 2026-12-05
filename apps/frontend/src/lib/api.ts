@@ -111,6 +111,8 @@ export interface Job {
   progress: number;
   error_code: string;
   notice?: string;
+  /** Counts and sizes of a finished PDF task. */
+  measures?: Partial<Record<'pages' | 'files' | 'input_bytes' | 'output_bytes', number>>;
   created_at: string;
   started_at: string | null;
   finished_at: string | null;
@@ -127,6 +129,34 @@ export const isJob: Guard<Job> = (value): value is Job =>
   typeof value.progress === 'number' &&
   typeof value.error_code === 'string' &&
   typeof value.created_at === 'string';
+
+export interface PdfLook {
+  pages: number;
+  page?: number;
+  bytes?: number;
+  metadata?: Record<string, string>;
+  png?: string;
+}
+
+export const isPdfState: Guard<{ enabled: boolean }> = (value): value is { enabled: boolean } =>
+  isObject(value) && typeof value.enabled === 'boolean';
+
+export const isPdfPick: Guard<{ selected: boolean; document: { id: string; name: string } | null }> = (
+  value,
+): value is { selected: boolean; document: { id: string; name: string } | null } =>
+  isObject(value) && typeof value.selected === 'boolean' && (value.document === null ||
+    (isObject(value.document) && typeof value.document.id === 'string' &&
+      typeof value.document.name === 'string'));
+
+export const isPdfLook: Guard<PdfLook> = (value): value is PdfLook =>
+  isObject(value) && typeof value.pages === 'number' &&
+  (value.png === undefined || (typeof value.png === 'string' && /^[A-Za-z0-9+/=]*$/.test(value.png)));
+
+export const isPdfRun: Guard<{ selected: boolean; job_id: string | null }> = (
+  value,
+): value is { selected: boolean; job_id: string | null } =>
+  isObject(value) && typeof value.selected === 'boolean' &&
+  (value.job_id === null || (typeof value.job_id === 'string' && /^[0-9a-f]{32}$/.test(value.job_id)));
 
 export const isJobList: Guard<Job[]> = (value): value is Job[] => Array.isArray(value) && value.every(isJob);
 
@@ -274,6 +304,9 @@ export interface RequestOptions {
     /** Text for a new document. */
     title?: string; body?: string;
     theme?: string; retention_hours?: number; low_disk_gb?: number;
+    /** PDF tools: opaque file IDs and small choices. */
+    kind?: string; document?: string; documents?: string[]; page?: number; pages?: string;
+    operation?: string; angle?: number; every?: number; quality?: number;
   };
 }
 

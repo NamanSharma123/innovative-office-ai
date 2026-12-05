@@ -29,6 +29,12 @@ export default function Home({ connected }: { connected: boolean }) {
       <Section title="Recent files">
         <RecentList documents={recent.documents} failed={recent.failed} actions={actions} limit={5} />
       </Section>
+      <Section title="PDF">
+        <p className="status-note">
+          <a className="underline" href="#/tools">PDF tools</a>: merge, split, pages, pictures, text and
+          compression. The Tools screen says whether they can take your files.
+        </p>
+      </Section>
       <Section title="Document tools">
         <ToolGrid tools={DOCUMENT_TOOLS} />
       </Section>

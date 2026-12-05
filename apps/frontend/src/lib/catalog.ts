@@ -1,4 +1,4 @@
-/** Product tools required by the contract (C-UI). None of them is implemented yet. */
+/** Product tools required by the contract (C-UI) that are not implemented yet. PDF has its own panel. */
 import type { IconName } from '../components/icons';
 
 export interface Tool {
@@ -22,7 +22,6 @@ export const DOCUMENT_TYPES: readonly DocumentType[] = [
 ];
 
 export const DOCUMENT_TOOLS: readonly Tool[] = [
-  { id: 'pdf', name: 'PDF', summary: 'Merge, split, compress and convert PDF files', icon: 'file' },
   { id: 'ocr', name: 'Photo to Word or Excel', summary: 'Read printed pages from a photo or scan', icon: 'scan' },
   { id: 'images', name: 'Image Extractor', summary: 'Save the pictures inside a document', icon: 'image' },
   { id: 'draw', name: 'Draw', summary: 'Diagrams and drawings', icon: 'draw' },

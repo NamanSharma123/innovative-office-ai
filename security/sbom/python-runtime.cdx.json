@@ -1290,7 +1290,356 @@
     },
     {
       "bom-ref": "requirements-L307",
-      "description": "requirements line 307: prometheus-client==0.26.0     --hash=sha256:04a91bcf94e2cf74a44a1a874d651a2e853ed354b6e822f3b7487751465d5c2b     --hash=sha256:fa93d06737aa02bacd05794768508bb97d2fbee28cb3bca04eaae92f0ca953d6",
+      "description": "requirements line 307: pillow==13.0.0     --hash=sha256:02464da86f561f410e13b061ec37c3068a9cb557a095494157742d07b3c24a27     --hash=sha256:04a63720f79e22fd54d897c233a68314c50ca0603360f54ce2bd5db8f0f43782     --hash=sha256:05cd2cd39055d0b9650060e4513ef4a9a0aea870083950bd046a0d6490f93a22     --hash=sha256:06903aac074d00c988e77a1fc435286dc498506d4ca8d6f69df9babddf4ecc15     --hash=sha256:08b826a9bf1265c76de04a42061d61ea6b109418b7826f28ff1ecdfaa26c5502     --hash=sha256:0d1a9cf7bc6917538b20f8d06b9ab2147e542f68849e96fc58eb66bdf6acc692     --hash=sha256:10b5019883c98f1dd819ca48ffc6f33a91cee04948fe637c605f4345c7cafd6f     --hash=sha256:12b0fa15879fe5a9d9eebe66e4e2d74128a773b1a4448010c9c714f45e04b9d8     --hash=sha256:12fbb851cf323cc19aac3eea1df5ad17b57e91e9fe3cfd06100dba7bb8208c13     --hash=sha256:149a1c323ba366f90b48e6f1a6db6582eb50512df374588de56fc909abc0f0f3     --hash=sha256:19b66ca0a4d25cc0200b381ce824c7ea090db61427315e73cfb05dbf1b35c369     --hash=sha256:1c774b9c0ba0d0b356f71530677b39028878a2cae5a93e0a13779cfd17120f88     --hash=sha256:20722cd5375533ad754053363a80b8fb30c79d37930a6f7228030e237ce3bd5d     --hash=sha256:20822140c9a2ba9c5e42df342b0a892ab2e102fc0e3db967a133bb9ce3f898bb     --hash=sha256:21c32061a5512dc13f87cc7303e120e4d77c2f70df89a35af0e3ce246e5ac57f     --hash=sha256:2310e2adfc13c6d457d7d0f2ffdd5c56a74a317650cf765887df8d515a647ac0     --hash=sha256:23edf4ec4b6f4f240e8df6e4985e9ee2ced86474632433e55fb1e2548744bf40     --hash=sha256:2d50500a4a3bc6469adcdb319cf05d688b08ca3bf0f22a05339f3b25b433a599     --hash=sha256:2e31c4e68cffd7b1f116127626813b82fcba19edf6b940a7b0c266d6484d0055     --hash=sha256:34fb3db1149c879343861831728c243c432d4a5afc8f1878ca7612ef8de2a033     --hash=sha256:37290fbef0c73e2d51d594eb78fded7dc7170d1c3ad0a890269e6fd8c8c4e061     --hash=sha256:405be6058e206a86fedce2f715ecc2343f94072d7925251632dffa2c05f70dca     --hash=sha256:40a266371ece581e5de13b6635ef78d7487824af80561b6ca27694a88c19bc0f     --hash=sha256:42d63be3af4f9b951b199b0a9d23365d37ab14687e6d77b74940432c8515c4ca     --hash=sha256:44629d4498c9cb6b2051806155f22141df0d8a929c56134b166655232dfb2f8c     --hash=sha256:49c12af515073e9bf511e4ef736743bf70d531a643668722279314b937742ba4     --hash=sha256:4a25756244bdcce3b50580baadf320fa48297f0eeb8e114ba64139a40d4d0fc8     --hash=sha256:4bd024d567eca931b668978d672dba914d4b8e2628e2c3073a2ad178de8a2620     --hash=sha256:4f8db54177035a2b5f717f94475b74907e12a96dc74f6d487f3966b0a4694071     --hash=sha256:51ebb529fc5e8abdd55302f6c3f8943037348ec2384329a3e55677f69ae2fdfc     --hash=sha256:567f20f1c75897d7663830da6ea8af719e03d712b1d9ee7f813319f9ece42e5a     --hash=sha256:5933fcea5a5ba64c686f55c886a115cbfd92f2900460784a1e79909fdbafd7b6     --hash=sha256:5bdb38ba220b61b4ec31dd1046dea6b016d3c6850a23f43ed8b58332b2fc668e     --hash=sha256:5f56499c1a74d2b862beb0c33b8016f99d095858455df9d21583bbbc1c15b582     --hash=sha256:67871a13cf47275201553b536c025da777f997fa562a19eb798af4ad4b97c18f     --hash=sha256:67c8d44ad89fa7eb88de5d6ef6199b1e03dd24974f85a67639fc8badb801fe79     --hash=sha256:6a0920cb55df5a4d3f6862964908078c0bd59332bdd1bcd20d14e8c70ef27cc5     --hash=sha256:6bce6a29c3898191f4c9998e4d4e8f69790caeabde46e54da4bc235ce5bde683     --hash=sha256:6f38f3f885a09cafc93fd667b1173a92f379e43785d635e7983c893f0da319fb     --hash=sha256:73ee25cf8cf8b75d5a5aeed7cb6588f5e5dbfbb0fde51707b630bbb23897645c     --hash=sha256:7b999816b5850a35ada08443e6e03945f1f6488144a83afe2d37b240a552aafa     --hash=sha256:7c88c10dd432f3b39ccdafc9ed81d0c21b8fd634502574da76d1bfa4fe2c76d0     --hash=sha256:7d5e097eabd5d4915c27ac9f6e9325bb1e01a7c94d7348b5c4451d3fc30e8521     --hash=sha256:7e91e97a929232cdb828889ee6ad0e48d7f40f4ec38818f4e4a8968b2b1af22e     --hash=sha256:7f6299e494e46253d40c34653cac369412f44ca53b5f85d848d3f95b1ed0546c     --hash=sha256:816752a5ef76a80484c8c441c85593b7ea9304f6231fc5776ad1fbff7e773058     --hash=sha256:83b37abd87b590acd8f47ca8a61f70893322b11834d36e07c2298dacad4d14d2     --hash=sha256:8619685cad8efc4c38c66d3b36aad854523297c43d748b3b6f0cc03c90ba3463     --hash=sha256:8bf295fe459343bc6093c8e5e0df60bfa189e0fcb775a22e2c2488fdeccc6c0d     --hash=sha256:8e459b613cf31f8980f584387b4fe47bf08e076e288d61aa8eba1f7fd4ddbb81     --hash=sha256:8f36aa77f74b14a2103622b196402c71330e4e7cf4122ee45c854e9a01e0eecf     --hash=sha256:93ff9c9c3663ce23aaa5d0b6b6abac55359e2a0c06c7e30f3771829af816be63     --hash=sha256:9a635068d9793c7f0d929f39f18b58f1bd86c236e8e7b64167b86af9232ebca0     --hash=sha256:9dda0788a9932776a75d8bcc020076edc308ce2508b51f6739a45e3158b3fc42     --hash=sha256:a192360d512305fe92d3053e4f7627bbad1f7708f1f4ad38cccd9336acabe9ad     --hash=sha256:a2a14cd73d5e6c927f644b0110ee81f59c4ef506259ec9183904747f2caacc81     --hash=sha256:a625df9a2a5597fa5e5266e01aefc82604bb85d291e3547981e863560d75da6c     --hash=sha256:a6aaa7871aebca081eb5c45f83e845bbd9712ae99fa9286dbfdcee835e63f4b4     --hash=sha256:aa694c49787040943570d61c9b8fc01271bd2a2cfdd55f0d896f8aecdce1a981     --hash=sha256:adb3c2124c68e480f4632d06cb7caa3b48a51678475f483b4edb1c6dee29ea43     --hash=sha256:b84be41387fc00db28c13c02e30d42b02d8d8f6a4a741a1aee6012ca7f1f6039     --hash=sha256:bf97ba1b5542050e9b0c74e632323b6d8136cc99d64e193abebee22fe6013c76     --hash=sha256:c3bc8ee0271387e0b1e3ad0ff893645990a656e79bf9c42f4f734a3642b11d51     --hash=sha256:c50c80e3591e5cf9a8dfa6007d4f10732f02e32263850999286e56ccd650cfb2     --hash=sha256:c6fd031333dedcad7ce3e03d244093f43504f209e86925ebdb2b868fa4037630     --hash=sha256:c87a04e7f152ee4db5dbe15f0bfa3fe628a1aeedbe66b81c43b87f52c813f9ac     --hash=sha256:cdcd1ba258178f7356d74170c9a81ba4eab6a5d55748bc402a5a2a6fe6be3510     --hash=sha256:d4737f50d23ddd11d6685faacbb9252887dde0bc7997127757247983d74399d6     --hash=sha256:d7710eb676e9bb68965cb045be0d333b4c0d7f9dfbaa7fbf121385b1588683d3     --hash=sha256:d9b0a2bee3f3e03e9f29057aedb807dbf1e1d96ee1b9d0f422d9db6c8583271d     --hash=sha256:e65dd6e75de67b2362a4fa3e16aa627595f65054dc4ec73d64680c84d592fa61     --hash=sha256:e892354a424b1e82a78ba16785822bdd40de06f19446a3d4a28047df1a4f8932     --hash=sha256:e8ca8f69b7c77fa96dad99f8638c1fc4f1c0bed4acaa1baf7a3c31bdb80a0ab1     --hash=sha256:e91c2b1cbeae768c98752e67e717e283d68dae45717b41f2d91eaee648e37b7d     --hash=sha256:e98b4f91f99b24b1da72e10621ba181f7281922384a7403094debb4199de6c00     --hash=sha256:ef5fe6b7db3f501c56000ba8fe7c7e1a35ca1d45824fbeb95a67daa85cff4dbe     --hash=sha256:f11a3c1358bb3c68012a7b1f41b223c3db9f7bfde90b481df028cfe1c3363313     --hash=sha256:f391dc92a015c478745192fe4f2e120c2af2aba18d9fe0616341cbf537599806     --hash=sha256:f7cbb7a64e7ec664775195e4f81923bc8a93d9451b963f844e59118f63147a7a     --hash=sha256:f9bd7d260d986f3553518c5d723544346fa48031f8aef3265d786aeb59845bc0     --hash=sha256:fc481f742ccda20e9ed760b8f978dff50f2a4e9bc253ac167fb0a05b0783ef52     --hash=sha256:ff3fe9eb621fbb9db4c4be33ab946f6bac5f98ab50ca8d3260503653656c961b     --hash=sha256:ffea6b2986a797c84b6d1d27d4f43e0b83c73fc16281a930891cd237cf0d08fe",
+      "externalReferences": [
+        {
+          "comment": "implicit dist url",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "02464da86f561f410e13b061ec37c3068a9cb557a095494157742d07b3c24a27"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "04a63720f79e22fd54d897c233a68314c50ca0603360f54ce2bd5db8f0f43782"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "05cd2cd39055d0b9650060e4513ef4a9a0aea870083950bd046a0d6490f93a22"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "06903aac074d00c988e77a1fc435286dc498506d4ca8d6f69df9babddf4ecc15"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "08b826a9bf1265c76de04a42061d61ea6b109418b7826f28ff1ecdfaa26c5502"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "0d1a9cf7bc6917538b20f8d06b9ab2147e542f68849e96fc58eb66bdf6acc692"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "10b5019883c98f1dd819ca48ffc6f33a91cee04948fe637c605f4345c7cafd6f"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "12b0fa15879fe5a9d9eebe66e4e2d74128a773b1a4448010c9c714f45e04b9d8"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "12fbb851cf323cc19aac3eea1df5ad17b57e91e9fe3cfd06100dba7bb8208c13"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "149a1c323ba366f90b48e6f1a6db6582eb50512df374588de56fc909abc0f0f3"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "19b66ca0a4d25cc0200b381ce824c7ea090db61427315e73cfb05dbf1b35c369"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "1c774b9c0ba0d0b356f71530677b39028878a2cae5a93e0a13779cfd17120f88"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "20722cd5375533ad754053363a80b8fb30c79d37930a6f7228030e237ce3bd5d"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "20822140c9a2ba9c5e42df342b0a892ab2e102fc0e3db967a133bb9ce3f898bb"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "21c32061a5512dc13f87cc7303e120e4d77c2f70df89a35af0e3ce246e5ac57f"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "2310e2adfc13c6d457d7d0f2ffdd5c56a74a317650cf765887df8d515a647ac0"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "23edf4ec4b6f4f240e8df6e4985e9ee2ced86474632433e55fb1e2548744bf40"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "2d50500a4a3bc6469adcdb319cf05d688b08ca3bf0f22a05339f3b25b433a599"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "2e31c4e68cffd7b1f116127626813b82fcba19edf6b940a7b0c266d6484d0055"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "34fb3db1149c879343861831728c243c432d4a5afc8f1878ca7612ef8de2a033"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "37290fbef0c73e2d51d594eb78fded7dc7170d1c3ad0a890269e6fd8c8c4e061"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "405be6058e206a86fedce2f715ecc2343f94072d7925251632dffa2c05f70dca"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "40a266371ece581e5de13b6635ef78d7487824af80561b6ca27694a88c19bc0f"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "42d63be3af4f9b951b199b0a9d23365d37ab14687e6d77b74940432c8515c4ca"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "44629d4498c9cb6b2051806155f22141df0d8a929c56134b166655232dfb2f8c"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "49c12af515073e9bf511e4ef736743bf70d531a643668722279314b937742ba4"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "4a25756244bdcce3b50580baadf320fa48297f0eeb8e114ba64139a40d4d0fc8"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "4bd024d567eca931b668978d672dba914d4b8e2628e2c3073a2ad178de8a2620"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "4f8db54177035a2b5f717f94475b74907e12a96dc74f6d487f3966b0a4694071"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "51ebb529fc5e8abdd55302f6c3f8943037348ec2384329a3e55677f69ae2fdfc"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "567f20f1c75897d7663830da6ea8af719e03d712b1d9ee7f813319f9ece42e5a"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "5933fcea5a5ba64c686f55c886a115cbfd92f2900460784a1e79909fdbafd7b6"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "5bdb38ba220b61b4ec31dd1046dea6b016d3c6850a23f43ed8b58332b2fc668e"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "5f56499c1a74d2b862beb0c33b8016f99d095858455df9d21583bbbc1c15b582"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "67871a13cf47275201553b536c025da777f997fa562a19eb798af4ad4b97c18f"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "67c8d44ad89fa7eb88de5d6ef6199b1e03dd24974f85a67639fc8badb801fe79"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "6a0920cb55df5a4d3f6862964908078c0bd59332bdd1bcd20d14e8c70ef27cc5"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "6bce6a29c3898191f4c9998e4d4e8f69790caeabde46e54da4bc235ce5bde683"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "6f38f3f885a09cafc93fd667b1173a92f379e43785d635e7983c893f0da319fb"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "73ee25cf8cf8b75d5a5aeed7cb6588f5e5dbfbb0fde51707b630bbb23897645c"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "7b999816b5850a35ada08443e6e03945f1f6488144a83afe2d37b240a552aafa"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "7c88c10dd432f3b39ccdafc9ed81d0c21b8fd634502574da76d1bfa4fe2c76d0"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "7d5e097eabd5d4915c27ac9f6e9325bb1e01a7c94d7348b5c4451d3fc30e8521"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "7e91e97a929232cdb828889ee6ad0e48d7f40f4ec38818f4e4a8968b2b1af22e"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "7f6299e494e46253d40c34653cac369412f44ca53b5f85d848d3f95b1ed0546c"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "816752a5ef76a80484c8c441c85593b7ea9304f6231fc5776ad1fbff7e773058"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "83b37abd87b590acd8f47ca8a61f70893322b11834d36e07c2298dacad4d14d2"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "8619685cad8efc4c38c66d3b36aad854523297c43d748b3b6f0cc03c90ba3463"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "8bf295fe459343bc6093c8e5e0df60bfa189e0fcb775a22e2c2488fdeccc6c0d"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "8e459b613cf31f8980f584387b4fe47bf08e076e288d61aa8eba1f7fd4ddbb81"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "8f36aa77f74b14a2103622b196402c71330e4e7cf4122ee45c854e9a01e0eecf"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "93ff9c9c3663ce23aaa5d0b6b6abac55359e2a0c06c7e30f3771829af816be63"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "9a635068d9793c7f0d929f39f18b58f1bd86c236e8e7b64167b86af9232ebca0"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "9dda0788a9932776a75d8bcc020076edc308ce2508b51f6739a45e3158b3fc42"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "a192360d512305fe92d3053e4f7627bbad1f7708f1f4ad38cccd9336acabe9ad"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "a2a14cd73d5e6c927f644b0110ee81f59c4ef506259ec9183904747f2caacc81"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "a625df9a2a5597fa5e5266e01aefc82604bb85d291e3547981e863560d75da6c"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "a6aaa7871aebca081eb5c45f83e845bbd9712ae99fa9286dbfdcee835e63f4b4"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "aa694c49787040943570d61c9b8fc01271bd2a2cfdd55f0d896f8aecdce1a981"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "adb3c2124c68e480f4632d06cb7caa3b48a51678475f483b4edb1c6dee29ea43"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "b84be41387fc00db28c13c02e30d42b02d8d8f6a4a741a1aee6012ca7f1f6039"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "bf97ba1b5542050e9b0c74e632323b6d8136cc99d64e193abebee22fe6013c76"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "c3bc8ee0271387e0b1e3ad0ff893645990a656e79bf9c42f4f734a3642b11d51"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "c50c80e3591e5cf9a8dfa6007d4f10732f02e32263850999286e56ccd650cfb2"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "c6fd031333dedcad7ce3e03d244093f43504f209e86925ebdb2b868fa4037630"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "c87a04e7f152ee4db5dbe15f0bfa3fe628a1aeedbe66b81c43b87f52c813f9ac"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "cdcd1ba258178f7356d74170c9a81ba4eab6a5d55748bc402a5a2a6fe6be3510"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "d4737f50d23ddd11d6685faacbb9252887dde0bc7997127757247983d74399d6"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "d7710eb676e9bb68965cb045be0d333b4c0d7f9dfbaa7fbf121385b1588683d3"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "d9b0a2bee3f3e03e9f29057aedb807dbf1e1d96ee1b9d0f422d9db6c8583271d"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "e65dd6e75de67b2362a4fa3e16aa627595f65054dc4ec73d64680c84d592fa61"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "e892354a424b1e82a78ba16785822bdd40de06f19446a3d4a28047df1a4f8932"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "e8ca8f69b7c77fa96dad99f8638c1fc4f1c0bed4acaa1baf7a3c31bdb80a0ab1"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "e91c2b1cbeae768c98752e67e717e283d68dae45717b41f2d91eaee648e37b7d"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "e98b4f91f99b24b1da72e10621ba181f7281922384a7403094debb4199de6c00"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "ef5fe6b7db3f501c56000ba8fe7c7e1a35ca1d45824fbeb95a67daa85cff4dbe"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "f11a3c1358bb3c68012a7b1f41b223c3db9f7bfde90b481df028cfe1c3363313"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "f391dc92a015c478745192fe4f2e120c2af2aba18d9fe0616341cbf537599806"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "f7cbb7a64e7ec664775195e4f81923bc8a93d9451b963f844e59118f63147a7a"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "f9bd7d260d986f3553518c5d723544346fa48031f8aef3265d786aeb59845bc0"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "fc481f742ccda20e9ed760b8f978dff50f2a4e9bc253ac167fb0a05b0783ef52"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "ff3fe9eb621fbb9db4c4be33ab946f6bac5f98ab50ca8d3260503653656c961b"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "ffea6b2986a797c84b6d1d27d4f43e0b83c73fc16281a930891cd237cf0d08fe"
+            }
+          ],
+          "type": "distribution",
+          "url": "https://pypi.org/simple/pillow/"
+        }
+      ],
+      "name": "pillow",
+      "purl": "pkg:pypi/pillow@13.0.0",
+      "type": "library",
+      "version": "13.0.0"
+    },
+    {
+      "bom-ref": "requirements-L392",
+      "description": "requirements line 392: prometheus-client==0.26.0     --hash=sha256:04a91bcf94e2cf74a44a1a874d651a2e853ed354b6e822f3b7487751465d5c2b     --hash=sha256:fa93d06737aa02bacd05794768508bb97d2fbee28cb3bca04eaae92f0ca953d6",
       "externalReferences": [
         {
           "comment": "implicit dist url",
@@ -1314,8 +1663,8 @@
       "version": "0.26.0"
     },
     {
-      "bom-ref": "requirements-L311",
-      "description": "requirements line 311: proxy-tools==0.1.0     --hash=sha256:ccb3751f529c047e2d8a58440d86b205303cf0fe8146f784d1cbcd94f0a28010",
+      "bom-ref": "requirements-L396",
+      "description": "requirements line 396: proxy-tools==0.1.0     --hash=sha256:ccb3751f529c047e2d8a58440d86b205303cf0fe8146f784d1cbcd94f0a28010",
       "externalReferences": [
         {
           "comment": "implicit dist url",
@@ -1335,8 +1684,8 @@
       "version": "0.1.0"
     },
     {
-      "bom-ref": "requirements-L314",
-      "description": "requirements line 314: psutil==7.2.2     --hash=sha256:0746f5f8d406af344fd547f1c8daa5f5c33dbc293bb8d6a16d80b4bb88f59372     --hash=sha256:076a2d2f923fd4821644f5ba89f059523da90dc9014e85f8e45a5774ca5bc6f9     --hash=sha256:11fe5a4f613759764e79c65cf11ebdf26e33d6dd34336f8a337aa2996d71c841     --hash=sha256:1a571f2330c966c62aeda00dd24620425d4b0cc86881c89861fbc04549e5dc63     --hash=sha256:1a7b04c10f32cc88ab39cbf606e117fd74721c831c98a27dc04578deb0c16979     --hash=sha256:1fa4ecf83bcdf6e6c8f4449aff98eefb5d0604bf88cb883d7da3d8d2d909546a     --hash=sha256:2edccc433cbfa046b980b0df0171cd25bcaeb3a68fe9022db0979e7aa74a826b     --hash=sha256:7b6d09433a10592ce39b13d7be5a54fbac1d1228ed29abc880fb23df7cb694c9     --hash=sha256:8c233660f575a5a89e6d4cb65d9f938126312bca76d8fe087b947b3a1aaac9ee     --hash=sha256:917e891983ca3c1887b4ef36447b1e0873e70c933afc831c6b6da078ba474312     --hash=sha256:ab486563df44c17f5173621c7b198955bd6b613fb87c71c161f827d3fb149a9b     --hash=sha256:ae0aefdd8796a7737eccea863f80f81e468a1e4cf14d926bd9b6f5f2d5f90ca9     --hash=sha256:b0726cecd84f9474419d67252add4ac0cd9811b04d61123054b9fb6f57df6e9e     --hash=sha256:b58fabe35e80b264a4e3bb23e6b96f9e45a3df7fb7eed419ac0e5947c61e47cc     --hash=sha256:c7663d4e37f13e884d13994247449e9f8f574bc4655d509c3b95e9ec9e2b9dc1     --hash=sha256:e452c464a02e7dc7822a05d25db4cde564444a67e58539a00f929c51eddda0cf     --hash=sha256:e78c8603dcd9a04c7364f1a3e670cea95d51ee865e4efb3556a3a63adef958ea     --hash=sha256:eb7e81434c8d223ec4a219b5fc1c47d0417b12be7ea866e24fb5ad6e84b3d988     --hash=sha256:ed0cace939114f62738d808fdcecd4c869222507e266e574799e9c0faa17d486     --hash=sha256:eed63d3b4d62449571547b60578c5b2c4bcccc5387148db46e0c2313dad0ee00     --hash=sha256:fd04ef36b4a6d599bbdb225dd1d3f51e00105f6d48a28f006da7f9822f2606d8",
+      "bom-ref": "requirements-L399",
+      "description": "requirements line 399: psutil==7.2.2     --hash=sha256:0746f5f8d406af344fd547f1c8daa5f5c33dbc293bb8d6a16d80b4bb88f59372     --hash=sha256:076a2d2f923fd4821644f5ba89f059523da90dc9014e85f8e45a5774ca5bc6f9     --hash=sha256:11fe5a4f613759764e79c65cf11ebdf26e33d6dd34336f8a337aa2996d71c841     --hash=sha256:1a571f2330c966c62aeda00dd24620425d4b0cc86881c89861fbc04549e5dc63     --hash=sha256:1a7b04c10f32cc88ab39cbf606e117fd74721c831c98a27dc04578deb0c16979     --hash=sha256:1fa4ecf83bcdf6e6c8f4449aff98eefb5d0604bf88cb883d7da3d8d2d909546a     --hash=sha256:2edccc433cbfa046b980b0df0171cd25bcaeb3a68fe9022db0979e7aa74a826b     --hash=sha256:7b6d09433a10592ce39b13d7be5a54fbac1d1228ed29abc880fb23df7cb694c9     --hash=sha256:8c233660f575a5a89e6d4cb65d9f938126312bca76d8fe087b947b3a1aaac9ee     --hash=sha256:917e891983ca3c1887b4ef36447b1e0873e70c933afc831c6b6da078ba474312     --hash=sha256:ab486563df44c17f5173621c7b198955bd6b613fb87c71c161f827d3fb149a9b     --hash=sha256:ae0aefdd8796a7737eccea863f80f81e468a1e4cf14d926bd9b6f5f2d5f90ca9     --hash=sha256:b0726cecd84f9474419d67252add4ac0cd9811b04d61123054b9fb6f57df6e9e     --hash=sha256:b58fabe35e80b264a4e3bb23e6b96f9e45a3df7fb7eed419ac0e5947c61e47cc     --hash=sha256:c7663d4e37f13e884d13994247449e9f8f574bc4655d509c3b95e9ec9e2b9dc1     --hash=sha256:e452c464a02e7dc7822a05d25db4cde564444a67e58539a00f929c51eddda0cf     --hash=sha256:e78c8603dcd9a04c7364f1a3e670cea95d51ee865e4efb3556a3a63adef958ea     --hash=sha256:eb7e81434c8d223ec4a219b5fc1c47d0417b12be7ea866e24fb5ad6e84b3d988     --hash=sha256:ed0cace939114f62738d808fdcecd4c869222507e266e574799e9c0faa17d486     --hash=sha256:eed63d3b4d62449571547b60578c5b2c4bcccc5387148db46e0c2313dad0ee00     --hash=sha256:fd04ef36b4a6d599bbdb225dd1d3f51e00105f6d48a28f006da7f9822f2606d8",
       "externalReferences": [
         {
           "comment": "implicit dist url",
@@ -1436,8 +1785,8 @@
       "version": "7.2.2"
     },
     {
-      "bom-ref": "requirements-L337",
-      "description": "requirements line 337: pycparser==3.12 ; implementation_name != 'PyPy' and sys_platform == 'win32'     --hash=sha256:a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e     --hash=sha256:f03387877eab82ce01bbdfd0ba7252ee55a90b1c708d5129e2ce915475cf1db6",
+      "bom-ref": "requirements-L422",
+      "description": "requirements line 422: pycparser==3.12 ; implementation_name != 'PyPy' and sys_platform == 'win32'     --hash=sha256:a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e     --hash=sha256:f03387877eab82ce01bbdfd0ba7252ee55a90b1c708d5129e2ce915475cf1db6",
       "externalReferences": [
         {
           "comment": "implicit dist url",
@@ -1461,8 +1810,8 @@
       "version": "3.12"
     },
     {
-      "bom-ref": "requirements-L341",
-      "description": "requirements line 341: pyobjc-core==13.1 ; sys_platform == 'darwin'     --hash=sha256:0882594c79adee620a30dcb9ef370dcc2d40c43d5039aa44432b2d36b5af00ff     --hash=sha256:1afdf8c1b153c34f21fe1ec55638752bc319e44cc323b56c3ff330e8e2b4b80c     --hash=sha256:3eaf6cff348f9237ab6a8052aaae028390283ef9f5832edd3d69ef474b5de73a     --hash=sha256:46f7e1cbc9280c2ec6affb8d7ff463912c8f19b4718ae94add0f392340180125     --hash=sha256:5ac9595e3025dbcd6a048ea8e96719c0aee409afb16be48ac40e15e8fdabb438     --hash=sha256:91dfc1f50fa16753817eeb6b7fbd5de1290e3ebfe1bbfce677fe914de8365122     --hash=sha256:b622a421f9a0b8d892dc38209e7ef590d2b4a9661885c7641486c71432df6a50     --hash=sha256:cdcabc26fbffa9b2266b52f451e87afff385171a9a164d6c6d7e3ab6390dcd5c     --hash=sha256:fd73c9020389c325d2045992134a8d89f8f554b46084c8ff36fe05a54bc9996e",
+      "bom-ref": "requirements-L426",
+      "description": "requirements line 426: pyobjc-core==13.1 ; sys_platform == 'darwin'     --hash=sha256:0882594c79adee620a30dcb9ef370dcc2d40c43d5039aa44432b2d36b5af00ff     --hash=sha256:1afdf8c1b153c34f21fe1ec55638752bc319e44cc323b56c3ff330e8e2b4b80c     --hash=sha256:3eaf6cff348f9237ab6a8052aaae028390283ef9f5832edd3d69ef474b5de73a     --hash=sha256:46f7e1cbc9280c2ec6affb8d7ff463912c8f19b4718ae94add0f392340180125     --hash=sha256:5ac9595e3025dbcd6a048ea8e96719c0aee409afb16be48ac40e15e8fdabb438     --hash=sha256:91dfc1f50fa16753817eeb6b7fbd5de1290e3ebfe1bbfce677fe914de8365122     --hash=sha256:b622a421f9a0b8d892dc38209e7ef590d2b4a9661885c7641486c71432df6a50     --hash=sha256:cdcabc26fbffa9b2266b52f451e87afff385171a9a164d6c6d7e3ab6390dcd5c     --hash=sha256:fd73c9020389c325d2045992134a8d89f8f554b46084c8ff36fe05a54bc9996e",
       "externalReferences": [
         {
           "comment": "implicit dist url",
@@ -1514,8 +1863,8 @@
       "version": "13.1"
     },
     {
-      "bom-ref": "requirements-L358",
-      "description": "requirements line 358: pyobjc-framework-cocoa==13.1 ; sys_platform == 'darwin'     --hash=sha256:1316e2863994355be6d57cf63a7f370484adcfb068610e69d1c3d2640d6c5e66     --hash=sha256:18d3e550dcffd708169edc127d781e62957d5f02f6d3dde7759e9fd4ad5c7812     --hash=sha256:2f373dedbfffc236ed2f6278b45ea5f053940e621a486b2e9f4d23a06b06ba22     --hash=sha256:4af70d588f5b49bec29ee4b5252d14e401289d5d9928821c6fc387a108830f9a     --hash=sha256:4c30986901fa658a1160343993520a010dfbc44e35ab53ebb7852379d8c14ff1     --hash=sha256:62094842ff8c139d9468b7278c8e49659beffd8b24f7743c542913b5222d45d0     --hash=sha256:72f64c1990c424ccaa5ebc3014860220003b28269c41e35b0ad9f104e84baa43     --hash=sha256:97c0be3d7142597a7d895fe5e79721e9d2500a472136c017f0cbf27b18d3dda1     --hash=sha256:a1c1de3cdb469d66a7514a4c038f41eb8410f8ae1bbaf5fc56a297cd1607bf7a",
+      "bom-ref": "requirements-L443",
+      "description": "requirements line 443: pyobjc-framework-cocoa==13.1 ; sys_platform == 'darwin'     --hash=sha256:1316e2863994355be6d57cf63a7f370484adcfb068610e69d1c3d2640d6c5e66     --hash=sha256:18d3e550dcffd708169edc127d781e62957d5f02f6d3dde7759e9fd4ad5c7812     --hash=sha256:2f373dedbfffc236ed2f6278b45ea5f053940e621a486b2e9f4d23a06b06ba22     --hash=sha256:4af70d588f5b49bec29ee4b5252d14e401289d5d9928821c6fc387a108830f9a     --hash=sha256:4c30986901fa658a1160343993520a010dfbc44e35ab53ebb7852379d8c14ff1     --hash=sha256:62094842ff8c139d9468b7278c8e49659beffd8b24f7743c542913b5222d45d0     --hash=sha256:72f64c1990c424ccaa5ebc3014860220003b28269c41e35b0ad9f104e84baa43     --hash=sha256:97c0be3d7142597a7d895fe5e79721e9d2500a472136c017f0cbf27b18d3dda1     --hash=sha256:a1c1de3cdb469d66a7514a4c038f41eb8410f8ae1bbaf5fc56a297cd1607bf7a",
       "externalReferences": [
         {
           "comment": "implicit dist url",
@@ -1567,8 +1916,8 @@
       "version": "13.1"
     },
     {
-      "bom-ref": "requirements-L374",
-      "description": "requirements line 374: pyobjc-framework-quartz==13.1 ; sys_platform == 'darwin'     --hash=sha256:00c8a1d2b3927b6cdff43af3cbbe1e19cb78c8eefd277f66ec9b35cfd575537a     --hash=sha256:08ac31f4193e8f433cadc53d4e3681cc39021c5846de75424a317e51d20885b1     --hash=sha256:3c7fc8e00b447f301eb9cd8162e51baaf49c3aa47e70420fed4630eee5812d1f     --hash=sha256:41aefcddb9db7c8247c6a71c77d01906b21ca2245fdf1638361b03b3e1df6b1f     --hash=sha256:48d197fa1ae5c277c0339a922f35155bf64cffe834892dbdecf724e21e613125     --hash=sha256:65dd5606ca56b5b3fec2b5dff88df24fc4cd937da22eb0b3b18df9868e39459e     --hash=sha256:9f863103b14b05e59ea6de90b598c71f2c61edf7e8c6cd9160ca109789f6a2bd     --hash=sha256:a0cedaea6c500fa991c99153a8e6ff6ac9e5ca74269dbda980c81a6216c6461f     --hash=sha256:c7806ed9f79778b2668c79ce8dc1bc540bfc1de0f77a143eea289dcc078ffb77",
+      "bom-ref": "requirements-L459",
+      "description": "requirements line 459: pyobjc-framework-quartz==13.1 ; sys_platform == 'darwin'     --hash=sha256:00c8a1d2b3927b6cdff43af3cbbe1e19cb78c8eefd277f66ec9b35cfd575537a     --hash=sha256:08ac31f4193e8f433cadc53d4e3681cc39021c5846de75424a317e51d20885b1     --hash=sha256:3c7fc8e00b447f301eb9cd8162e51baaf49c3aa47e70420fed4630eee5812d1f     --hash=sha256:41aefcddb9db7c8247c6a71c77d01906b21ca2245fdf1638361b03b3e1df6b1f     --hash=sha256:48d197fa1ae5c277c0339a922f35155bf64cffe834892dbdecf724e21e613125     --hash=sha256:65dd5606ca56b5b3fec2b5dff88df24fc4cd937da22eb0b3b18df9868e39459e     --hash=sha256:9f863103b14b05e59ea6de90b598c71f2c61edf7e8c6cd9160ca109789f6a2bd     --hash=sha256:a0cedaea6c500fa991c99153a8e6ff6ac9e5ca74269dbda980c81a6216c6461f     --hash=sha256:c7806ed9f79778b2668c79ce8dc1bc540bfc1de0f77a143eea289dcc078ffb77",
       "externalReferences": [
         {
           "comment": "implicit dist url",
@@ -1620,8 +1969,8 @@
       "version": "13.1"
     },
     {
-      "bom-ref": "requirements-L385",
-      "description": "requirements line 385: pyobjc-framework-security==13.1 ; sys_platform == 'darwin'     --hash=sha256:0dcc04825f4fbc51c98a07d3f6f4848859fac479aca46017ef4a12e90aefc542     --hash=sha256:1e60291312723dfcaf357572aed4a1652250708d026bd2ea8eef27a4e734bcf0     --hash=sha256:218e3ca42dd88f720dc8b5f3e3bd22ae6f6d8050c22c850232ca1b08b407e1c7     --hash=sha256:3a557ac973490c0ed23065e266fc8c0c0f56a7cd0a85a85a0ec60b68eede18dc     --hash=sha256:69e1eeadf65888a12e874290a1fc9d856aa61316fb12ac12586ea71e7eaa1137     --hash=sha256:810225c706d2fe1301bc52c8f4408dd83d384c4485c91fd63c73b1f15d57eaf4     --hash=sha256:81a7c6337d1ba34b016b5fef86ee3677fdef6abcb5b46817e29526d0fde083ca     --hash=sha256:8da524adbd07881b66e4b6b3de75c8c7051a4c6480081a96cd0e533f9fd1f60d     --hash=sha256:9040f43f0ebda725f120b9d9aa435d875a42069e619a831304807530827af1d9",
+      "bom-ref": "requirements-L470",
+      "description": "requirements line 470: pyobjc-framework-security==13.1 ; sys_platform == 'darwin'     --hash=sha256:0dcc04825f4fbc51c98a07d3f6f4848859fac479aca46017ef4a12e90aefc542     --hash=sha256:1e60291312723dfcaf357572aed4a1652250708d026bd2ea8eef27a4e734bcf0     --hash=sha256:218e3ca42dd88f720dc8b5f3e3bd22ae6f6d8050c22c850232ca1b08b407e1c7     --hash=sha256:3a557ac973490c0ed23065e266fc8c0c0f56a7cd0a85a85a0ec60b68eede18dc     --hash=sha256:69e1eeadf65888a12e874290a1fc9d856aa61316fb12ac12586ea71e7eaa1137     --hash=sha256:810225c706d2fe1301bc52c8f4408dd83d384c4485c91fd63c73b1f15d57eaf4     --hash=sha256:81a7c6337d1ba34b016b5fef86ee3677fdef6abcb5b46817e29526d0fde083ca     --hash=sha256:8da524adbd07881b66e4b6b3de75c8c7051a4c6480081a96cd0e533f9fd1f60d     --hash=sha256:9040f43f0ebda725f120b9d9aa435d875a42069e619a831304807530827af1d9",
       "externalReferences": [
         {
           "comment": "implicit dist url",
@@ -1673,8 +2022,8 @@
       "version": "13.1"
     },
     {
-      "bom-ref": "requirements-L396",
-      "description": "requirements line 396: pyobjc-framework-uniformtypeidentifiers==13.1 ; sys_platform == 'darwin'     --hash=sha256:a2d8c9e94528dda9e6b95b1a1fd407c8ce33092b5ed7df869a634cdb82889d1a     --hash=sha256:ce86daab419e96faece6dc6a707f4173cc4823ccdd7649e17fc36d08b8e632c6",
+      "bom-ref": "requirements-L481",
+      "description": "requirements line 481: pyobjc-framework-uniformtypeidentifiers==13.1 ; sys_platform == 'darwin'     --hash=sha256:a2d8c9e94528dda9e6b95b1a1fd407c8ce33092b5ed7df869a634cdb82889d1a     --hash=sha256:ce86daab419e96faece6dc6a707f4173cc4823ccdd7649e17fc36d08b8e632c6",
       "externalReferences": [
         {
           "comment": "implicit dist url",
@@ -1698,8 +2047,8 @@
       "version": "13.1"
     },
     {
-      "bom-ref": "requirements-L400",
-      "description": "requirements line 400: pyobjc-framework-webkit==13.1 ; sys_platform == 'darwin'     --hash=sha256:000cac3b8dab85d7b134b3934713b8ad9e0e2a34ba935449fd88d5de31e55574     --hash=sha256:05d6f3f8f6e729a073ed9baf5d5b44bfd8a626e7f6bbe171e1b9632735bb6f23     --hash=sha256:2a788b932e7f0ed2bd19b784b350c534d1d46ed63d1a07d41cd27491cc625784     --hash=sha256:379585d2174a7a5d31eb573be895f5b8e92339844785603bec9c8fab9fccf4b7     --hash=sha256:39b49423b237edf81c08d419095e3c40ca90641c57a88bf00488e52687e4a1f5     --hash=sha256:8e3b7ad228dfe609b8d608d7c26512f1fd06333b3ce4e93453fd1d4b9c038b7a     --hash=sha256:b91564aab899665ea70556bb9fe83c97df6cf3c7d85fb76600e67678bbca534b     --hash=sha256:c3a013c9fc1062c82580b08775f6ad021471f75405793db7716d30d910ad9b3a     --hash=sha256:fbdfabc8309a232640bf59bde4cd924eb6153cf25e1bf188512fc6176c69eef2",
+      "bom-ref": "requirements-L485",
+      "description": "requirements line 485: pyobjc-framework-webkit==13.1 ; sys_platform == 'darwin'     --hash=sha256:000cac3b8dab85d7b134b3934713b8ad9e0e2a34ba935449fd88d5de31e55574     --hash=sha256:05d6f3f8f6e729a073ed9baf5d5b44bfd8a626e7f6bbe171e1b9632735bb6f23     --hash=sha256:2a788b932e7f0ed2bd19b784b350c534d1d46ed63d1a07d41cd27491cc625784     --hash=sha256:379585d2174a7a5d31eb573be895f5b8e92339844785603bec9c8fab9fccf4b7     --hash=sha256:39b49423b237edf81c08d419095e3c40ca90641c57a88bf00488e52687e4a1f5     --hash=sha256:8e3b7ad228dfe609b8d608d7c26512f1fd06333b3ce4e93453fd1d4b9c038b7a     --hash=sha256:b91564aab899665ea70556bb9fe83c97df6cf3c7d85fb76600e67678bbca534b     --hash=sha256:c3a013c9fc1062c82580b08775f6ad021471f75405793db7716d30d910ad9b3a     --hash=sha256:fbdfabc8309a232640bf59bde4cd924eb6153cf25e1bf188512fc6176c69eef2",
       "externalReferences": [
         {
           "comment": "implicit dist url",
@@ -1751,8 +2100,142 @@
       "version": "13.1"
     },
     {
-      "bom-ref": "requirements-L411",
-      "description": "requirements line 411: python-docx==1.2.0     --hash=sha256:3fd478f3250fbbbfd3b94fe1e985955737c145627498896a8a6bf81f4baf66c7     --hash=sha256:7bc9d7b7d8a69c9c02ca09216118c86552704edc23bac179283f2e38f86220ce",
+      "bom-ref": "requirements-L496",
+      "description": "requirements line 496: pypdf==7.2.0     --hash=sha256:5edb9b033dd55cecead9303370e6854c1a3b979669bde1c46024cde0228405b1     --hash=sha256:b2c637b6f0be3def1f762fd8be20118736bafdffc75badab80db003d7a9ed110",
+      "externalReferences": [
+        {
+          "comment": "implicit dist url",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "5edb9b033dd55cecead9303370e6854c1a3b979669bde1c46024cde0228405b1"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "b2c637b6f0be3def1f762fd8be20118736bafdffc75badab80db003d7a9ed110"
+            }
+          ],
+          "type": "distribution",
+          "url": "https://pypi.org/simple/pypdf/"
+        }
+      ],
+      "name": "pypdf",
+      "purl": "pkg:pypi/pypdf@7.2.0",
+      "type": "library",
+      "version": "7.2.0"
+    },
+    {
+      "bom-ref": "requirements-L500",
+      "description": "requirements line 500: pypdfium2==5.15.2     --hash=sha256:0185193bbdf0cc39f0bf31954c25f12edb81048bcb628ea4fc3dccf8d2ce2aef     --hash=sha256:2dd2ef2e966181b199870e109ae3c17af4415fc012ba12b7f8d7e08d521bd480     --hash=sha256:397271721330866d1da291042b128595f44cb0314c4675bb439ebaf5c7349b8b     --hash=sha256:4cfc5ae26b600f92c5be0a0dccb949c10bd8bd3c93e440b75a362f9c1453fd93     --hash=sha256:51e380faf433899d3b07a40b3f6aa97b9ab61399e732280f4007dc7aa0d0694f     --hash=sha256:5c4c89468afc3d9498b547becf9732cf710836a5a24f4c18dcf6041a895fcfe5     --hash=sha256:71ba93a356708cb2a7b1a82dbc2c07ddb62c501e35bb6a67c7323e1da6ae9cb7     --hash=sha256:74d1bace34fb01c660d0b64344d5a4b7d276942b7c6623c88ab59ea21c5acfbd     --hash=sha256:7a8edc5f3a020373ebf839e75db86590c364566b958703e89e5c0c9b4fa5a885     --hash=sha256:7f296a298074d76fb7c3d1ecb80d7097a96778bf0ad9c5c48a0170e56e2c6821     --hash=sha256:8faaafc2a18b17b3bcfad79b376bb382d536b011cb9e6eee2f4d7e8af0a23167     --hash=sha256:93e51d8ed458085cf67974834e6888bde0df5581e1212de46da2ff5c07dedfd2     --hash=sha256:95aa8134acaeac540bf8cf5b30def149b26df0db6a955f1d0e64b5f633b2721b     --hash=sha256:a20398367f188eb817be156bfd00077dcb5f8ad06c093849f3fa70b8087b4a87     --hash=sha256:c4eee1d6d483783a115953fbf9caae42fead0187ddd2a1178f616d4453afb6a0     --hash=sha256:dc31aea5b0fb9fefc9b537a65f4113980b2c40798445736a7e6565bc85161e37     --hash=sha256:dd46e93c0c3a73f6cea8489baff6d77a5d0759dd53fbbce0aeb49c91830176fc     --hash=sha256:de2ca1627ad8c08d577f7e17f1ac8b9ff599b26c727ebf687f964ddff8fed78e     --hash=sha256:e71fe832e94421ac3c28d6a6ed4a9e61f22417089652d339f391c4ffc2a44c35     --hash=sha256:ef452a7178744196d4ff97029f46b56a13817346fc7ee0473c75643512276b3a     --hash=sha256:f4d422d2662bf0be37118abb14dbac6acc3bfbc04a82da92cb200b570ee24da2     --hash=sha256:fddd832b17f11cae080c395530eed01da0c003c66d6c233ba656e93ddf570ee0     --hash=sha256:fe64472c32d0717669c99758ce234066500b0234730dad0327248f09399e9736",
+      "externalReferences": [
+        {
+          "comment": "implicit dist url",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "0185193bbdf0cc39f0bf31954c25f12edb81048bcb628ea4fc3dccf8d2ce2aef"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "2dd2ef2e966181b199870e109ae3c17af4415fc012ba12b7f8d7e08d521bd480"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "397271721330866d1da291042b128595f44cb0314c4675bb439ebaf5c7349b8b"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "4cfc5ae26b600f92c5be0a0dccb949c10bd8bd3c93e440b75a362f9c1453fd93"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "51e380faf433899d3b07a40b3f6aa97b9ab61399e732280f4007dc7aa0d0694f"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "5c4c89468afc3d9498b547becf9732cf710836a5a24f4c18dcf6041a895fcfe5"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "71ba93a356708cb2a7b1a82dbc2c07ddb62c501e35bb6a67c7323e1da6ae9cb7"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "74d1bace34fb01c660d0b64344d5a4b7d276942b7c6623c88ab59ea21c5acfbd"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "7a8edc5f3a020373ebf839e75db86590c364566b958703e89e5c0c9b4fa5a885"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "7f296a298074d76fb7c3d1ecb80d7097a96778bf0ad9c5c48a0170e56e2c6821"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "8faaafc2a18b17b3bcfad79b376bb382d536b011cb9e6eee2f4d7e8af0a23167"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "93e51d8ed458085cf67974834e6888bde0df5581e1212de46da2ff5c07dedfd2"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "95aa8134acaeac540bf8cf5b30def149b26df0db6a955f1d0e64b5f633b2721b"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "a20398367f188eb817be156bfd00077dcb5f8ad06c093849f3fa70b8087b4a87"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "c4eee1d6d483783a115953fbf9caae42fead0187ddd2a1178f616d4453afb6a0"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "dc31aea5b0fb9fefc9b537a65f4113980b2c40798445736a7e6565bc85161e37"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "dd46e93c0c3a73f6cea8489baff6d77a5d0759dd53fbbce0aeb49c91830176fc"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "de2ca1627ad8c08d577f7e17f1ac8b9ff599b26c727ebf687f964ddff8fed78e"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "e71fe832e94421ac3c28d6a6ed4a9e61f22417089652d339f391c4ffc2a44c35"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "ef452a7178744196d4ff97029f46b56a13817346fc7ee0473c75643512276b3a"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "f4d422d2662bf0be37118abb14dbac6acc3bfbc04a82da92cb200b570ee24da2"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "fddd832b17f11cae080c395530eed01da0c003c66d6c233ba656e93ddf570ee0"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "fe64472c32d0717669c99758ce234066500b0234730dad0327248f09399e9736"
+            }
+          ],
+          "type": "distribution",
+          "url": "https://pypi.org/simple/pypdfium2/"
+        }
+      ],
+      "name": "pypdfium2",
+      "purl": "pkg:pypi/pypdfium2@5.15.2",
+      "type": "library",
+      "version": "5.15.2"
+    },
+    {
+      "bom-ref": "requirements-L525",
+      "description": "requirements line 525: python-docx==1.2.0     --hash=sha256:3fd478f3250fbbbfd3b94fe1e985955737c145627498896a8a6bf81f4baf66c7     --hash=sha256:7bc9d7b7d8a69c9c02ca09216118c86552704edc23bac179283f2e38f86220ce",
       "externalReferences": [
         {
           "comment": "implicit dist url",
@@ -1776,8 +2259,8 @@
       "version": "1.2.0"
     },
     {
-      "bom-ref": "requirements-L415",
-      "description": "requirements line 415: pythonnet==3.2.1 ; sys_platform == 'win32'     --hash=sha256:c86e8dd31268f6e0c48fcc4d6030041316d49ed2764a1cb6ea8c37876e07c572     --hash=sha256:dd5668b74b0c903d9a24e1ba86f728fc490f8e919d56b3c24bf06739b9ee2b7f",
+      "bom-ref": "requirements-L529",
+      "description": "requirements line 529: pythonnet==3.2.1 ; sys_platform == 'win32'     --hash=sha256:c86e8dd31268f6e0c48fcc4d6030041316d49ed2764a1cb6ea8c37876e07c572     --hash=sha256:dd5668b74b0c903d9a24e1ba86f728fc490f8e919d56b3c24bf06739b9ee2b7f",
       "externalReferences": [
         {
           "comment": "implicit dist url",
@@ -1801,8 +2284,8 @@
       "version": "3.2.1"
     },
     {
-      "bom-ref": "requirements-L419",
-      "description": "requirements line 419: pywebview==6.2.1     --hash=sha256:71b7136752e40824655304d938efb62014218d1a90bd8e87e1cbdb1ce9c466af     --hash=sha256:9d07275f53894ab4d5e2e0e996227193e7187dec276d9b624dccbce029216b46",
+      "bom-ref": "requirements-L533",
+      "description": "requirements line 533: pywebview==6.2.1     --hash=sha256:71b7136752e40824655304d938efb62014218d1a90bd8e87e1cbdb1ce9c466af     --hash=sha256:9d07275f53894ab4d5e2e0e996227193e7187dec276d9b624dccbce029216b46",
       "externalReferences": [
         {
           "comment": "implicit dist url",
@@ -1826,8 +2309,8 @@
       "version": "6.2.1"
     },
     {
-      "bom-ref": "requirements-L423",
-      "description": "requirements line 423: qtpy==2.4.3 ; sys_platform == 'openbsd6'     --hash=sha256:72095afe13673e017946cc258b8d5da43314197b741ed2890e563cf384b51aa1     --hash=sha256:db744f7832e6d3da90568ba6ccbca3ee2b3b4a890c3d6fbbc63142f6e4cdf5bb",
+      "bom-ref": "requirements-L537",
+      "description": "requirements line 537: qtpy==2.4.3 ; sys_platform == 'openbsd6'     --hash=sha256:72095afe13673e017946cc258b8d5da43314197b741ed2890e563cf384b51aa1     --hash=sha256:db744f7832e6d3da90568ba6ccbca3ee2b3b4a890c3d6fbbc63142f6e4cdf5bb",
       "externalReferences": [
         {
           "comment": "implicit dist url",
@@ -1851,8 +2334,8 @@
       "version": "2.4.3"
     },
     {
-      "bom-ref": "requirements-L427",
-      "description": "requirements line 427: sqlparse==0.6.1     --hash=sha256:3be5a72d04c873d690d7c6dedd33d6fae2ef82759881ceec02fc2efd0cba564f     --hash=sha256:ca722573f848ff2d30e40ea30f53a104b7dea7635ea9285891263eb2c58fb6e7",
+      "bom-ref": "requirements-L541",
+      "description": "requirements line 541: sqlparse==0.6.1     --hash=sha256:3be5a72d04c873d690d7c6dedd33d6fae2ef82759881ceec02fc2efd0cba564f     --hash=sha256:ca722573f848ff2d30e40ea30f53a104b7dea7635ea9285891263eb2c58fb6e7",
       "externalReferences": [
         {
           "comment": "implicit dist url",
@@ -1876,8 +2359,8 @@
       "version": "0.6.1"
     },
     {
-      "bom-ref": "requirements-L431",
-      "description": "requirements line 431: typing-extensions==4.16.0     --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8     --hash=sha256:dc983d19a509c94dba722ee6abd33940f7c05a89e243c47e907eb4db6f1a43e5",
+      "bom-ref": "requirements-L545",
+      "description": "requirements line 545: typing-extensions==4.16.0     --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8     --hash=sha256:dc983d19a509c94dba722ee6abd33940f7c05a89e243c47e907eb4db6f1a43e5",
       "externalReferences": [
         {
           "comment": "implicit dist url",
@@ -1901,8 +2384,8 @@
       "version": "4.16.0"
     },
     {
-      "bom-ref": "requirements-L437",
-      "description": "requirements line 437: tzdata==2026.6 ; sys_platform == 'win32'     --hash=sha256:0a10eec6e13ef16b627fabed9a5f2ba61a62b1c67f327305f4e7e412a70b4aec     --hash=sha256:85d2cd9c09f81f0bb29db27759fc83af4f1e620efb814f8c5bf8b4cc4feece6d",
+      "bom-ref": "requirements-L551",
+      "description": "requirements line 551: tzdata==2026.6 ; sys_platform == 'win32'     --hash=sha256:0a10eec6e13ef16b627fabed9a5f2ba61a62b1c67f327305f4e7e412a70b4aec     --hash=sha256:85d2cd9c09f81f0bb29db27759fc83af4f1e620efb814f8c5bf8b4cc4feece6d",
       "externalReferences": [
         {
           "comment": "implicit dist url",
@@ -1926,8 +2409,8 @@
       "version": "2026.6"
     },
     {
-      "bom-ref": "requirements-L441",
-      "description": "requirements line 441: waitress==3.0.2     --hash=sha256:682aaaf2af0c44ada4abfb70ded36393f0e307f4ab9456a215ce0020baefc31f     --hash=sha256:c56d67fd6e87c2ee598b76abdd4e96cfad1f24cacdea5078d382b1f9d7b5ed2e",
+      "bom-ref": "requirements-L555",
+      "description": "requirements line 555: waitress==3.0.2     --hash=sha256:682aaaf2af0c44ada4abfb70ded36393f0e307f4ab9456a215ce0020baefc31f     --hash=sha256:c56d67fd6e87c2ee598b76abdd4e96cfad1f24cacdea5078d382b1f9d7b5ed2e",
       "externalReferences": [
         {
           "comment": "implicit dist url",
@@ -1974,65 +2457,74 @@
       "ref": "requirements-L307"
     },
     {
-      "ref": "requirements-L311"
-    },
-    {
-      "ref": "requirements-L314"
-    },
-    {
-      "ref": "requirements-L337"
-    },
-    {
-      "ref": "requirements-L341"
-    },
-    {
-      "ref": "requirements-L358"
-    },
-    {
-      "ref": "requirements-L374"
-    },
-    {
-      "ref": "requirements-L385"
+      "ref": "requirements-L392"
     },
     {
       "ref": "requirements-L396"
     },
     {
-      "ref": "requirements-L400"
+      "ref": "requirements-L399"
     },
     {
-      "ref": "requirements-L411"
+      "ref": "requirements-L422"
     },
     {
-      "ref": "requirements-L415"
+      "ref": "requirements-L426"
     },
     {
-      "ref": "requirements-L419"
+      "ref": "requirements-L443"
     },
     {
-      "ref": "requirements-L423"
+      "ref": "requirements-L459"
     },
     {
-      "ref": "requirements-L427"
+      "ref": "requirements-L470"
     },
     {
-      "ref": "requirements-L431"
+      "ref": "requirements-L481"
     },
     {
-      "ref": "requirements-L437"
+      "ref": "requirements-L485"
     },
     {
-      "ref": "requirements-L441"
+      "ref": "requirements-L496"
     },
     {
       "ref": "requirements-L5"
+    },
+    {
+      "ref": "requirements-L500"
+    },
+    {
+      "ref": "requirements-L525"
+    },
+    {
+      "ref": "requirements-L529"
+    },
+    {
+      "ref": "requirements-L533"
+    },
+    {
+      "ref": "requirements-L537"
+    },
+    {
+      "ref": "requirements-L541"
+    },
+    {
+      "ref": "requirements-L545"
+    },
+    {
+      "ref": "requirements-L551"
+    },
+    {
+      "ref": "requirements-L555"
     },
     {
       "ref": "requirements-L9"
     }
   ],
   "metadata": {
-    "timestamp": "2026-12-03T10:05:00.800975+00:00",
+    "timestamp": "2026-12-05T05:31:09.735855+00:00",
     "tools": {
       "components": [
         {
@@ -2136,7 +2628,7 @@
       ]
     }
   },
-  "serialNumber": "urn:uuid:5de8ed8c-14b2-4970-9a57-b45b0aec730f",
+  "serialNumber": "urn:uuid:c35c990f-ef5f-4748-b8bb-d6a4351e2922",
   "version": 1,
   "$schema": "http://cyclonedx.org/schema/bom-1.6.schema.json",
   "bomFormat": "CycloneDX",

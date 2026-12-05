@@ -1,5 +1,5 @@
 # Feature verification matrix
-Audit date 2026-12-04, branch `develop`, code at `d1a9cf7` plus this audit. One Windows 11 development machine. Update this file after every milestone.
+Audit date 2026-12-04, updated 2026-12-05 (PDF tools), branch `develop`. One Windows 11 development machine. Update this file after every milestone.
 
 ## How to read it
 Three independent statuses. None is inferred from another.
@@ -20,9 +20,9 @@ Values: `PASS`, `PARTIAL`, `FAIL`, `BLOCKED`, `NOT TESTED`. `FAIL` under Impleme
 ## Summary (41 features)
 | Status | PASS | PARTIAL | FAIL | BLOCKED | NOT TESTED |
 |---|---|---|---|---|---|
-| Implemented | 19 | 8 | 14 | 0 | 0 |
-| Working | 11 | 1 | 0 | 15 | 14 |
-| Verified | 5 | 17 | 0 | 3 | 16 |
+| Implemented | 20 | 8 | 13 | 0 | 0 |
+| Working | 11 | 1 | 0 | 16 | 13 |
+| Verified | 5 | 18 | 0 | 3 | 15 |
 
 | Phase | Features | Working PASS | Verified PASS | Gate |
 |---|---|---|---|---|
@@ -34,7 +34,7 @@ Values: `PASS`, `PARTIAL`, `FAIL`, `BLOCKED`, `NOT TESTED`. `FAIL` under Impleme
 | 6 | 4 | 0 | 0 | Not started |
 
 ## Next priorities
-1. PDF tools (libraries approved): worker, interface, tests, real desktop run.
+1. PDF tools are built: owner decision and isolation verification before they may take user files.
 2. OCR interface and Hindi language data, with benchmarks that separate synthetic from real pages.
 3. Restricted-token launcher design and evaluation, and the LibreOffice profile template with security review. These do not by themselves unblock documents.
 4. Name the real cause on the Home tiles instead of "Not available in this build".
@@ -71,7 +71,7 @@ Values: `PASS`, `PARTIAL`, `FAIL`, `BLOCKED`, `NOT TESTED`. `FAIL` under Impleme
 | Spreadsheet features: formulas, sort, filter, charts, CSV | PARTIAL | BLOCKED | NOT TESTED | Provided by LibreOffice's window; one live formula in `test_document_editing.py` | Same |
 | Presentation features: slides, layouts, themes, presentation mode | PARTIAL | BLOCKED | NOT TESTED | Provided by LibreOffice's window | Same |
 | ODT, ODS, ODP workflows | PARTIAL | BLOCKED | NOT TESTED | Validator accepts them; no new-document path | Create and save-as to ODF not offered |
-| PDF tools: view, merge, split, extract, rotate, reorder, compress, images, text, metadata | FAIL | NOT TESTED | NOT TESTED | DA (shown as planned) | No code. Libraries approved 2026-12-04, not yet installed |
+| PDF tools: view, merge, split, extract, rotate, reorder, compress, images, text, metadata | PASS | BLOCKED | PARTIAL | `tests/engine/test_pdf.py` (8, real workers and API, synthetic files), `pdf.test.tsx`; `reports/audit-20261205-pdf/` (real window: switched off, reason shown) | User files refused until isolation is verified. Genuine third-party PDFs, Hindi text extraction, real compression ratios and the packaged build NOT TESTED |
 | Office to PDF conversion, previews, batch | FAIL | NOT TESTED | NOT TESTED | - | No code; opens user files (isolation gate) |
 
 ## Phase 3

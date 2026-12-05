@@ -23,6 +23,7 @@ FilePicker = Callable[[], str | None]
 SavePicker = Callable[[str], str | None]
 
 _picker: FilePicker | None = None
+_image_picker: FilePicker | None = None
 _save_picker: SavePicker | None = None
 # One operating system dialog at a time.
 dialog_lock = threading.Lock()
@@ -30,6 +31,15 @@ dialog_lock = threading.Lock()
 
 def file_picker() -> FilePicker | None:
     return _picker
+
+
+def image_picker() -> FilePicker | None:
+    return _image_picker
+
+
+def set_image_picker(picker: FilePicker | None) -> None:
+    global _image_picker
+    _image_picker = picker
 
 
 def save_picker() -> SavePicker | None:

@@ -14,6 +14,7 @@ from jobs.manager import JOB_ID, IdempotencyConflict, JobManager, QueueFull
 from jobs.models import Job, JobState
 
 LIST_LIMIT = 50
+_MEASURES = ("pages", "files", "input_bytes", "output_bytes")
 _IDEMPOTENCY_KEY = re.compile(r"[A-Za-z0-9_-]{8,64}")
 _FIELDS = (
     "id", "kind", "state", "cancel_requested", "progress", "error_code", "created_at", "started_at", "finished_at"
@@ -41,6 +42,7 @@ class JobSerializer(serializers.Serializer[Any]):
     progress = serializers.IntegerField(min_value=0, max_value=100)
     error_code = serializers.CharField(allow_blank=True)
     notice = serializers.SerializerMethodField()
+    measures = serializers.SerializerMethodField()
     created_at = serializers.DateTimeField()
     started_at = serializers.DateTimeField(allow_null=True)
     finished_at = serializers.DateTimeField(allow_null=True)
@@ -49,6 +51,12 @@ class JobSerializer(serializers.Serializer[Any]):
         """A fixed code for a succeeded job that needs attention. The result itself is never returned."""
         result = job.result if isinstance(job.result, dict) else {}
         return "editor_not_started" if result.get("editor_started") is False else ""
+
+
+    def get_measures(self, job: Job) -> dict[str, int]:
+        """Sizes and counts only, so that a PDF result can be reported without names or paths."""
+        result = job.result if isinstance(job.result, dict) else {}
+        return {key: result[key] for key in _MEASURES if type(result.get(key)) is int}
 
 
 class JobAcceptedSerializer(serializers.Serializer[Any]):

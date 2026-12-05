@@ -108,6 +108,18 @@
   },
   {
    "type": "library",
+   "name": "pillow",
+   "version": "13.0.0",
+   "purl": "pkg:pypi/pillow@13.0.0",
+   "properties": [
+    {
+     "name": "ioai:allowed-sha256-count",
+     "value": "83"
+    }
+   ]
+  },
+  {
+   "type": "library",
    "name": "prometheus-client",
    "version": "0.26.0",
    "purl": "pkg:pypi/prometheus-client@0.26.0",
@@ -223,6 +235,30 @@
     {
      "name": "ioai:allowed-sha256-count",
      "value": "9"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "pypdf",
+   "version": "7.2.0",
+   "purl": "pkg:pypi/pypdf@7.2.0",
+   "properties": [
+    {
+     "name": "ioai:allowed-sha256-count",
+     "value": "2"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "pypdfium2",
+   "version": "5.15.2",
+   "purl": "pkg:pypi/pypdfium2@5.15.2",
+   "properties": [
+    {
+     "name": "ioai:allowed-sha256-count",
+     "value": "23"
     }
    ]
   },

@@ -10,9 +10,11 @@ import psutil
 from core import app_settings
 from core.logging_config import log_event
 from core.private_dirs import ensure_private_directory
+from engine import pdf_views
 from engine import views as engine_views
 from engine.detect import Engine, detect
 from engine.editor import remove_unused_profiles
+from engine.pdf_service import PdfService
 from engine.service import EngineService
 from ioai_launcher.profile_dirs import try_lock
 from jobs import database, views
@@ -63,8 +65,12 @@ class Storage:
         workcopies = ensure_private_directory(self.data_directory / "workcopies")
         service = EngineService(self.engine, profiles, folders["tmp"], workcopy_root=workcopies)
         service.workcopies.prune_clean(app_settings.load(self.data_directory).retention_hours * 3600)
+        pdf = PdfService(folders["tmp"])
         manager = JobManager(
-            [database_backup_kind(path, folders["backups"]), service.create_kind(), service.generate_kind()],
+            [
+                database_backup_kind(path, folders["backups"]), service.create_kind(),
+                service.generate_kind(), pdf.job_kind(),
+            ],
             folders["tmp"],
             process_workers=default_process_workers(psutil.virtual_memory().total),
         )
@@ -72,6 +78,7 @@ class Storage:
         self.manager = manager
         views.set_manager(manager)
         engine_views.set_service(service)
+        pdf_views.set_pdf_service(pdf)
         log_event(logger, f"engine_{self.engine.state}")
         return manager
 
@@ -80,6 +87,7 @@ class Storage:
         clean = True
         views.set_manager(None)
         engine_views.set_service(None)
+        pdf_views.set_pdf_service(None)
         if self.manager is not None:
             clean = self.manager.stop(timeout)
             self.manager = None

@@ -7,6 +7,7 @@ from core import ui_assets
 from core.document_views import DocumentPickView
 from core.views import HealthView, SystemResourcesView, metrics_exposition
 from engine.maintenance_views import SettingsView, StorageCleanView, StorageView
+from engine.pdf_views import PdfLookView, PdfPickView, PdfRunView, PdfStateView
 from engine.views import (
     DocumentCreateView,
     DocumentOpenView,
@@ -42,6 +43,10 @@ urlpatterns: list[URLPattern | URLResolver] = [
         "api/v1/documents/sessions/<str:session_id>/<str:action>/", SessionActionView.as_view(),
         name="documents-session-action",
     ),
+    path("api/v1/pdf/", PdfStateView.as_view(), name="pdf"),
+    path("api/v1/pdf/pick/", PdfPickView.as_view(), name="pdf-pick"),
+    path("api/v1/pdf/look/", PdfLookView.as_view(), name="pdf-look"),
+    path("api/v1/pdf/run/", PdfRunView.as_view(), name="pdf-run"),
     path("api/v1/macros/policy/", MacroPolicyView.as_view(), name="macros-policy"),
     path("api/v1/engine/", EngineView.as_view(), name="engine"),
     path("api/v1/settings/", SettingsView.as_view(), name="settings"),

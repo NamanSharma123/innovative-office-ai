@@ -23,6 +23,7 @@ from typing import Any
 from core import document_views, runtime
 from core.document_access import ALLOWED_SUFFIXES, GRANTS
 from core.logging_config import log_event
+from engine.pdf import IMAGE_SUFFIXES
 from ioai_launcher import webview_policy
 from ioai_launcher.profile_dirs import ProfileDirectory, remove_stale_profiles
 from ioai_launcher.server import LocalServer, StartupError
@@ -248,6 +249,13 @@ def run_desktop(
             )
             return str(chosen[0]) if chosen else None
 
+        def pick_image() -> str | None:
+            patterns = ";".join(f"*{suffix}" for suffix in IMAGE_SUFFIXES)
+            chosen = window.create_file_dialog(
+                webview.FileDialog.OPEN, directory=dialog_folder(), file_types=(f"Pictures ({patterns})",)
+            )
+            return str(chosen[0]) if chosen else None
+
         def pick_destination(suffix: str) -> str | None:
             chosen = window.create_file_dialog(
                 webview.FileDialog.SAVE, directory=dialog_folder(), save_filename="Untitled" + suffix,
@@ -259,6 +267,7 @@ def run_desktop(
 
         document_views.set_file_picker(pick_document)
         document_views.set_save_picker(pick_destination)
+        document_views.set_image_picker(pick_image)
         threading.Thread(target=_watch_guards, args=(state, guard_timeout), daemon=True).start()
         if inspector is not None:
             window.events.loaded += lambda: _run_once(state, inspector, session)
@@ -274,6 +283,7 @@ def run_desktop(
     finally:
         document_views.set_file_picker(None)
         document_views.set_save_picker(None)
+        document_views.set_image_picker(None)
         GRANTS.clear()
         if failure:
             log_event(logger, "startup_failed", logging.ERROR, error_code=failure)

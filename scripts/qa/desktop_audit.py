@@ -116,6 +116,10 @@ def run_window(number: int, work: Path, report: Path) -> None:
         wait(lambda: js("qa.text().includes('No recent files to show')"), "list cleared")
         check("recent_remove_and_clear", (work / "one.docx").read_bytes() == b"kept", "files untouched")
         check("open_existing_offered", js("qa.all('button').some((b) => b.textContent.trim() === 'Open')"))
+        go("tools", "Tools")
+        tools = wait(lambda: js("!qa.text().includes('Checking PDF tools') && qa.text()"), "PDF panel")
+        check("pdf_accepts_user_files", js("!!qa.button('Choose a PDF file') || !!qa.button('Add a PDF file')"), tools)
+        check("pdf_restriction_stated", "PDF tools are switched off" in tools, tools[:300])
         for route, title in (("tools", "Tools"), ("ai", "AI")):
             go(route, title)
             check(f"{route}_screen_states_not_available", js("qa.text().includes('planned')"), js("qa.text()")[:200])

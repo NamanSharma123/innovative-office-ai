@@ -92,6 +92,8 @@ def main() -> int:
         # DRF and Django load many modules from names in settings.
         "--collect-submodules", "rest_framework",
         "--collect-submodules", "django.db.backends.sqlite3",
+        # PDFium is a data file beside its Python bindings.
+        "--collect-all", "pypdfium2", "--collect-all", "pypdfium2_raw",
         "--paths", str(backend), "--paths", str(desktop),
         "--add-data", f"{ui}{os.pathsep}ui",
         # LibreOffice's own Python runs this file, so it must exist as source.

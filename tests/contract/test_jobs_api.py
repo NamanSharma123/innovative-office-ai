@@ -65,8 +65,10 @@ def test_backup_is_accepted_runs_and_produces_a_real_copy(server: tuple[LocalSer
     assert job["progress"] == 100
     assert set(job) == {
         "id", "kind", "state", "cancel_requested", "progress", "error_code", "notice", "created_at", "started_at",
-        "finished_at",
+        "finished_at", "measures",
     }
+    # Counts and sizes of PDF tasks only: a backup reports none.
+    assert job["measures"] == {}
     copies = list((data / "backups").glob("app-*.sqlite3"))
     assert len(copies) == 1
     reader = sqlite3.connect(copies[0])

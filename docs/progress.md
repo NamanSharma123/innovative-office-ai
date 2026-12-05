@@ -233,3 +233,11 @@ Owner instruction: independent P1-11 to P1-14 work while P1-10 external checks a
 - Verified: 5 of 41. Implemented 19 (8 partial, 14 no code); working 11.
 - Tests: full check `20261204T071506Z` **PASS** (ruff, mypy, eslint, Vitest 52, build, secret scan; pytest 746 passed, 12 skipped, 16 xfailed; coverage 89%). New matrix test run separately with governance tests: 3 passed. Desktop audit `reports/audit-20261204/`: all session steps completed; its three "NO" lines are the restrictions above.
 - Failed or blocked: no test failures. Blocked and not-run items are listed in the matrix. The packaged application was not clicked through in this audit.
+
+## 2026-12-05: Sprint A, PDF tools
+- Implemented: pypdf 7.2.0, pypdfium2 5.15.2, pillow 13.0.0 (pinned, hashed); `engine/pdf.py` (worker), `pdf_service.py`, `pdf_views.py`; `/api/v1/pdf/` (state, pick, look, run); PDF panel on Tools; picture file dialog; job measures.
+- Actually works (real window): the panel appears and states that user files are not accepted. No PDF operation can be run in the product: `PDF_USER_FILES_ENABLED = False`.
+- Verified: operations on synthetic files through real workers and the HTTP API; originals unchanged, existing outputs kept. Not accepted.
+- Tests: `test_pdf.py` 8 passed; security, contract, unit, integration, e2e, documents API and PDF: 413 passed, 1 failed (job field list, intentional addition; test updated, file rerun 6 passed). Vitest 55, tsc, eslint, ruff, mypy, UI build PASS. Desktop audit `reports/audit-20261205-pdf/`. Full `check.ps1` NOT RUN since this change.
+- Failed or blocked: user input (isolation); packaged build with PDFium NOT BUILT; native advisory review NOT RUN; third-party notices not yet bundled.
+- Next: OCR screen and Hindi language data.

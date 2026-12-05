@@ -1,0 +1,324 @@
+/** PDF tools. Files are chosen in operating system dialogs; the page holds names and opaque IDs only. */
+import { useEffect, useState } from 'react';
+
+import {
+  ApiError, apiGet, apiPost, isJob, isPdfLook, isPdfPick, isPdfRun, isPdfState, type Job, type PdfLook,
+} from '../lib/api';
+import { formatSize } from '../lib/format';
+
+type Operation = 'merge' | 'pages' | 'rotate' | 'split' | 'images' | 'text' | 'from_images' | 'compress';
+
+interface Task {
+  id: Operation;
+  name: string;
+  help: string;
+  action: string;
+}
+
+const OPERATIONS: readonly [Task, ...Task[]] = [
+  { id: 'merge', name: 'Merge PDF files', help: 'Joins two or more files in the order listed.', action: 'Merge' },
+  { id: 'pages', name: 'Extract or reorder pages', help: 'Makes a new file with the pages you list, in that order.',
+    action: 'Save pages' },
+  { id: 'rotate', name: 'Rotate pages', help: 'Turns the listed pages, or every page if the list is empty.',
+    action: 'Rotate' },
+  { id: 'split', name: 'Split', help: 'Cuts the file into parts, saved together in one ZIP file.', action: 'Split' },
+  { id: 'images', name: 'Extract pictures', help: 'Saves the pictures inside the file in one ZIP file.',
+    action: 'Extract pictures' },
+  { id: 'text', name: 'Extract text', help: 'Saves the text as a text file. Scanned pages hold no text.',
+    action: 'Extract text' },
+  { id: 'from_images', name: 'Pictures to PDF', help: 'One page for each PNG or JPEG, in the order listed.',
+    action: 'Make PDF' },
+  { id: 'compress', name: 'Compress', help: 'Saves a smaller copy if one can be made. The result is measured.',
+    action: 'Compress' },
+];
+
+export const PDF_ERRORS: Record<string, string> = {
+  pdf_disabled: 'PDF tools cannot take your files in this build.',
+  encrypted: 'This file is password protected. It was not changed.',
+  not_a_pdf: 'This file is not a PDF.',
+  damaged_pdf: 'This file is damaged and could not be read.',
+  invalid_pages: 'The page list does not match this file. Write it like 1-3, 5.',
+  too_many_pages: 'The file has more pages than can be processed.',
+  input_too_large: 'The file is too large.',
+  input_unreadable: 'The file could not be read.',
+  output_too_large: 'The result would be too large.',
+  image_too_large: 'The picture is too large.',
+  unsupported_image: 'Only PNG and JPEG pictures can be used.',
+  no_text: 'No text was found. The pages may be scanned pictures.',
+  no_images: 'No pictures were found in this file.',
+  image_not_extractable: 'A picture in this file could not be extracted.',
+  not_smaller: 'No smaller copy could be made, so nothing was saved.',
+  target_exists: 'A file with that name already exists. Nothing was replaced.',
+  unsupported_type: 'This type of file cannot be used here.',
+  network_or_device_path: 'Choose a file on this computer, not on a network.',
+  file_changed: 'The file changed after you chose it. Choose it again.',
+};
+
+export function pdfProblem(error: unknown): string {
+  if (error instanceof ApiError) return PDF_ERRORS[error.reason ?? ''] ?? error.message;
+  return 'The request failed.';
+}
+
+interface Chosen {
+  id: string;
+  name: string;
+}
+
+// A dialog stays open for as long as the user needs.
+const DIALOG_MS = 30 * 60 * 1000;
+const FINISHED = ['succeeded', 'failed', 'cancelled'];
+
+export function resultText(job: Job): string {
+  if (job.state === 'cancelled') return 'Cancelled. Nothing was saved.';
+  if (job.state === 'failed') return PDF_ERRORS[job.error_code] ?? 'It could not be done. Nothing was saved.';
+  const { pages, files, input_bytes: before, output_bytes: after } = job.measures ?? {};
+  const parts = ['Saved.'];
+  if (pages) parts.push(`Pages: ${pages}.`);
+  if (files && files > 1) parts.push(`Files in the ZIP: ${files}.`);
+  if (before && after) parts.push(`Size: ${formatSize(before)} before, ${formatSize(after)} after.`);
+  return parts.join(' ');
+}
+
+function Preview({ document }: { document: Chosen }) {
+  const [page, setPage] = useState(1);
+  const [look, setLook] = useState<PdfLook | null>(null);
+  const [info, setInfo] = useState<PdfLook | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    apiPost('/api/v1/pdf/look/', isPdfLook, { body: { document: document.id }, signal: controller.signal,
+      timeoutMs: 60_000 })
+      .then(({ data }) => setInfo(data))
+      .catch((error: unknown) => { if (!controller.signal.aborted) setProblem(pdfProblem(error)); });
+    return () => controller.abort();
+  }, [document.id]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    apiPost('/api/v1/pdf/look/', isPdfLook, { body: { document: document.id, page }, signal: controller.signal,
+      timeoutMs: 60_000 })
+      .then(({ data }) => setLook(data))
+      .catch((error: unknown) => { if (!controller.signal.aborted) setProblem(pdfProblem(error)); });
+    return () => controller.abort();
+  }, [document.id, page]);
+
+  if (problem) return <p role="alert" className="status-note">{problem}</p>;
+  const pages = info?.pages ?? look?.pages;
+  return (
+    <div className="space-y-2">
+      <p className="status-note">
+        {pages ? `${pages} ${pages === 1 ? 'page' : 'pages'}` : 'Reading the file'}
+        {info?.bytes !== undefined && `, ${formatSize(info.bytes)}`}
+        {Object.entries(info?.metadata ?? {}).map(([key, value]) => `. ${key}: ${value}`)}
+      </p>
+      {look?.png && (
+        <img className="max-h-96 border border-(--line) bg-white" src={`data:image/png;base64,${look.png}`}
+          alt={`Page ${look.page} of ${document.name}`} />
+      )}
+      {pages !== undefined && pages > 1 && (
+        <div className="flex items-center gap-2">
+          <button type="button" className="button-quiet" disabled={page <= 1} onClick={() => setPage(page - 1)}>
+            Previous page
+          </button>
+          <span className="status-note">Page {page} of {pages}</span>
+          <button type="button" className="button-quiet" disabled={page >= pages} onClick={() => setPage(page + 1)}>
+            Next page
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Workbench() {
+  const [operation, setOperation] = useState<Operation>('merge');
+  const [files, setFiles] = useState<Chosen[]>([]);
+  const [pages, setPages] = useState('');
+  const [angle, setAngle] = useState(90);
+  const [every, setEvery] = useState(1);
+  const [smaller, setSmaller] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [job, setJob] = useState<Job | null>(null);
+  const [jobId, setJobId] = useState<string | null>(null);
+
+  const chosen = OPERATIONS.find((item) => item.id === operation) ?? OPERATIONS[0];
+  const many = operation === 'merge' || operation === 'from_images';
+  const kind = operation === 'from_images' ? 'image' : 'pdf';
+  const enough = files.length >= (operation === 'merge' ? 2 : 1) && (operation !== 'pages' || pages.trim() !== '');
+  const running = jobId !== null && (job === null || !FINISHED.includes(job.state));
+
+  useEffect(() => {
+    if (jobId === null) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const controller = new AbortController();
+    const poll = async () => {
+      try {
+        const { data } = await apiGet(`/api/v1/jobs/${jobId}/`, isJob, { signal: controller.signal });
+        setJob(data);
+        if (FINISHED.includes(data.state)) return;
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        setMessage(pdfProblem(error));
+      }
+      timer = setTimeout(() => void poll(), 500);
+    };
+    void poll();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [jobId]);
+
+  const act = async (task: () => Promise<void>) => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      await task();
+    } catch (error) {
+      setMessage(pdfProblem(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const add = () => act(async () => {
+    const { data } = await apiPost('/api/v1/pdf/pick/', isPdfPick, { body: { kind }, timeoutMs: DIALOG_MS });
+    const document = data.document;
+    if (document) setFiles((current) => (many ? [...current, document] : [document]));
+  });
+
+  const run = () => act(async () => {
+    setJob(null);
+    setJobId(null);
+    const body = {
+      operation,
+      documents: files.map((file) => file.id),
+      ...((operation === 'pages' || (operation === 'rotate' && pages.trim())) ? { pages: pages.trim() } : {}),
+      ...(operation === 'rotate' ? { angle } : {}),
+      ...(operation === 'split' ? { every } : {}),
+      ...(operation === 'compress' && smaller ? { quality: 60 } : {}),
+    };
+    const { data } = await apiPost('/api/v1/pdf/run/', isPdfRun, { body, timeoutMs: DIALOG_MS });
+    setJobId(data.job_id);
+  });
+
+  const cancel = () => act(async () => {
+    await apiPost(`/api/v1/jobs/${jobId}/cancel/`, isJob);
+  });
+
+  const move = (index: number) => setFiles((current) => {
+    const next = [...current];
+    next.splice(index - 1, 0, ...next.splice(index, 1));
+    return next;
+  });
+
+  return (
+    <div className="panel max-w-2xl space-y-3 p-4">
+      <label className="block">
+        <span className="font-semibold">Task</span>
+        <select className="field mt-1" value={operation} onChange={(event) => {
+          const next = event.target.value as Operation;
+          // Pictures and PDF files cannot be mixed, and single-file tasks keep only the first file.
+          const sameKind = (next === 'from_images') === (operation === 'from_images');
+          setFiles((current) => (!sameKind ? [] : next === 'merge' || next === 'from_images' ? current
+            : current.slice(0, 1)));
+          setOperation(next);
+          setMessage(null);
+          setJob(null);
+          setJobId(null);
+        }}>
+          {OPERATIONS.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+        </select>
+        <span className="status-note">{chosen.help} Your own files are never changed.</span>
+      </label>
+      <ul className="space-y-1">
+        {files.map((file, index) => (
+          <li key={file.id} className="flex flex-wrap items-center gap-2">
+            <span className="min-w-0 grow break-all">{file.name}</span>
+            {many && index > 0 && (
+              <button type="button" className="button-quiet" onClick={() => move(index)}
+                aria-label={`Move ${file.name} up`}>Up</button>
+            )}
+            <button type="button" className="button-quiet" aria-label={`Remove ${file.name}`}
+              onClick={() => setFiles((current) => current.filter((item) => item.id !== file.id))}>Remove</button>
+          </li>
+        ))}
+      </ul>
+      <button type="button" className="button-quiet" disabled={busy} onClick={() => void add()}>
+        {kind === 'image' ? 'Add a picture' : many ? 'Add a PDF file' : 'Choose a PDF file'}
+      </button>
+      {(operation === 'pages' || operation === 'rotate') && (
+        <label className="block">
+          <span className="font-semibold">Pages</span>
+          <input className="field mt-1" value={pages} placeholder="1-3, 5" maxLength={500}
+            onChange={(event) => setPages(event.target.value.replace(/[^0-9, -]/g, ''))} />
+        </label>
+      )}
+      {operation === 'rotate' && (
+        <label className="block">
+          <span className="font-semibold">Turn clockwise</span>
+          <select className="field mt-1" value={angle} onChange={(event) => setAngle(Number(event.target.value))}>
+            <option value={90}>90 degrees</option>
+            <option value={180}>180 degrees</option>
+            <option value={270}>270 degrees</option>
+          </select>
+        </label>
+      )}
+      {operation === 'split' && (
+        <label className="block">
+          <span className="font-semibold">Pages in each part</span>
+          <input className="field mt-1" type="number" min={1} max={2000} value={every}
+            onChange={(event) => setEvery(Math.max(1, Math.min(2000, Number(event.target.value) || 1)))} />
+        </label>
+      )}
+      {operation === 'compress' && (
+        <label className="flex gap-2">
+          <input type="checkbox" checked={smaller} onChange={(event) => setSmaller(event.target.checked)} />
+          <span>Also reduce picture quality (smaller, but pictures lose detail)</span>
+        </label>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="button" disabled={busy || running || !enough} onClick={() => void run()}>
+          {chosen.action}
+        </button>
+        {running && (
+          <button type="button" className="button-quiet" onClick={() => void cancel()}>Cancel</button>
+        )}
+      </div>
+      <p role="status" className="status-note">
+        {message ?? (running ? `Working${job ? `: ${job.progress}%` : ''}` : job ? resultText(job) : '')}
+      </p>
+      {!many && files[0] && <Preview key={files[0].id} document={files[0]} />}
+    </div>
+  );
+}
+
+export function PdfTools() {
+  const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    apiGet('/api/v1/pdf/', isPdfState, { signal: controller.signal })
+      .then(({ data }) => setEnabled(data.enabled))
+      .catch((error: unknown) => { if (!controller.signal.aborted) setProblem(pdfProblem(error)); });
+    return () => controller.abort();
+  }, []);
+
+  if (problem) return <p className="status-note">PDF tools could not be reached. {problem}</p>;
+  if (enabled === null) return <p className="status-note">Checking PDF tools</p>;
+  if (!enabled) {
+    return (
+      <div className="empty-state">
+        <p className="font-semibold">PDF tools are switched off</p>
+        <p className="mt-1 max-w-prose text-muted">
+          A PDF or picture from someone else could attack the program that reads it. Until the protection around that
+          program has been verified, this build does not accept your files. Merge, split, page, picture, text and
+          compression tools are built and wait for that check.
+        </p>
+      </div>
+    );
+  }
+  return <Workbench />;
+}

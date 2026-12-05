@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
+import { PDF_ERRORS } from '../components/pdf';
 import { EmptyState, Page } from '../components/ui';
 import { ApiError, apiGet, apiPost, isJob, isJobAccepted, isJobList, type Job } from '../lib/api';
 import { retryDelay } from '../lib/useConnection';
@@ -11,11 +12,13 @@ const KIND_LABELS: Record<string, string> = {
   database_backup: 'Back up application data',
   document_create: 'Create a document',
   document_generate: 'Create a document from text',
+  pdf_task: 'PDF task',
 };
 const STATE_LABELS: Record<Job['state'], string> = {
   queued: 'Waiting', running: 'Running', succeeded: 'Completed', failed: 'Failed', cancelled: 'Cancelled',
 };
 const ERROR_LABELS: Record<string, string> = {
+  ...PDF_ERRORS,
   interrupted: 'The application closed before this finished.',
   timeout: 'It took too long and was stopped.',
   backup_failed: 'The copy could not be written. Check free disk space.',

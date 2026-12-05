@@ -54,7 +54,7 @@ exclude = ["/migrations/", "/engine/uno_worker\\.py$"]
 
 # types-psutil and types-waitress are not approved dependencies; behaviour is covered by tests.
 [[tool.mypy.overrides]]
-module = ["psutil", "waitress", "waitress.*", "webview", "webview.*", "Microsoft.*"]
+module = ["psutil", "waitress", "waitress.*", "webview", "webview.*", "Microsoft.*", "pypdfium2"]
 ignore_missing_imports = true
 
 [tool.django-stubs]

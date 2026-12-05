@@ -72,8 +72,8 @@ def _check_text(raw: str) -> None:
                 raise AccessError("invalid_name")
 
 
-def _check_allowed(path: Path) -> None:
-    if path.suffix.lower() not in ALLOWED_SUFFIXES:
+def _check_allowed(path: Path, suffixes: tuple[str, ...] = ALLOWED_SUFFIXES) -> None:
+    if path.suffix.lower() not in suffixes:
         raise AccessError("unsupported_type")
     if any(part.lower() in _DOWNLOAD_CACHE_FOLDERS for part in path.parts[:-1]):
         raise AccessError("download_cache")
@@ -95,11 +95,11 @@ def _check_folders(path: Path) -> None:
         )
 
 
-def validate_document_path(raw: str) -> Path:
+def validate_document_path(raw: str, suffixes: tuple[str, ...] = ALLOWED_SUFFIXES) -> Path:
     """Returns the path of an existing regular document file on a local drive, reached without links."""
     _check_text(raw)
     path = Path(raw)
-    _check_allowed(path)
+    _check_allowed(path, suffixes)
     if sys.platform == "win32" and _on_network_drive(raw[:2] + "\\"):
         raise AccessError("network_or_device_path")
     try:
@@ -122,17 +122,17 @@ def validate_document_path(raw: str) -> Path:
         raise AccessError("network_or_device_path")
     # Short names are expanded by now: the rules must also hold for the real name.
     _check_text(str(resolved))
-    _check_allowed(resolved)
+    _check_allowed(resolved, suffixes)
     return resolved
 
 
-def validate_output_path(raw: str, suffix: str) -> Path:
+def validate_output_path(raw: str, suffix: str, suffixes: tuple[str, ...] = ALLOWED_SUFFIXES) -> Path:
     """A new file of the given type, in an existing local folder reached without links. Never an existing file."""
     _check_text(raw)
     path = Path(raw)
     if path.suffix.lower() != suffix:
         raise AccessError("unsupported_type")
-    _check_allowed(path)
+    _check_allowed(path, suffixes)
     if sys.platform == "win32" and _on_network_drive(raw[:2] + "\\"):
         raise AccessError("network_or_device_path")
     try:
@@ -152,7 +152,7 @@ def validate_output_path(raw: str, suffix: str) -> Path:
     # The rules must also hold for the real names, with short names expanded.
     resolved = parent / path.name
     _check_text(str(resolved))
-    _check_allowed(resolved)
+    _check_allowed(resolved, suffixes)
     return resolved
 
 
@@ -168,16 +168,16 @@ class GrantStore:
     def __init__(self, capacity: int = MAX_GRANTS) -> None:
         self._capacity = capacity
         self._lock = threading.Lock()
-        self._grants: OrderedDict[str, tuple[Path, tuple[int, int]]] = OrderedDict()
+        self._grants: OrderedDict[str, tuple[Path, tuple[int, int], tuple[str, ...]]] = OrderedDict()
 
-    def grant(self, raw_path: str) -> Grant:
-        path = validate_document_path(raw_path)
+    def grant(self, raw_path: str, suffixes: tuple[str, ...] = ALLOWED_SUFFIXES) -> Grant:
+        path = validate_document_path(raw_path, suffixes)
         info = path.stat()
         document_id = secrets.token_urlsafe(24)
         with self._lock:
             while len(self._grants) >= self._capacity:
                 self._grants.popitem(last=False)
-            self._grants[document_id] = (path, (info.st_dev, info.st_ino))
+            self._grants[document_id] = (path, (info.st_dev, info.st_ino), suffixes)
         return Grant(document_id, path.name)
 
     def resolve(self, document_id: str) -> Path:
@@ -190,8 +190,8 @@ class GrantStore:
             entry = self._grants.get(document_id)
         if entry is None:
             raise AccessError("unknown_document")
-        path, identity = entry
-        current = validate_document_path(str(path))
+        path, identity, suffixes = entry
+        current = validate_document_path(str(path), suffixes)
         info = current.stat()
         if (info.st_dev, info.st_ino) != identity:
             raise AccessError("file_changed")

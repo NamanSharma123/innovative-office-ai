@@ -312,6 +312,86 @@ paths:
               schema:
                 $ref: '#/components/schemas/MacroPolicy'
           description: ''
+  /api/v1/pdf/:
+    get:
+      operationId: pdf_retrieve
+      description: Whether this build accepts PDF and image files chosen by the user.
+      tags:
+      - pdf
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PdfState'
+          description: ''
+  /api/v1/pdf/look/:
+    post:
+      operationId: pdf_look_create
+      description: Page count and properties of a picked PDF, or a picture of one
+        page.
+      tags:
+      - pdf
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PdfLookResult'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PdfLookResult'
+          description: ''
+  /api/v1/pdf/pick/:
+    post:
+      operationId: pdf_pick_create
+      description: Shows the file dialog for one PDF or picture.
+      tags:
+      - pdf
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PickResult'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PickResult'
+          description: ''
+  /api/v1/pdf/run/:
+    post:
+      operationId: pdf_run_create
+      description: Asks where to save with the operating system dialog, then runs
+        one operation as a job.
+      tags:
+      - pdf
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PdfRunResult'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PdfRunResult'
+          description: ''
   /api/v1/settings/:
     get:
       operationId: settings_retrieve
@@ -539,6 +619,13 @@ components:
           description: A fixed code for a succeeded job that needs attention. The
             result itself is never returned.
           readOnly: true
+        measures:
+          type: object
+          additionalProperties:
+            type: integer
+          description: Sizes and counts only, so that a PDF result can be reported
+            without names or paths.
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -557,6 +644,7 @@ components:
       - finished_at
       - id
       - kind
+      - measures
       - notice
       - progress
       - started_at
@@ -720,6 +808,41 @@ components:
         * `unchanged` - unchanged
         * `modified` - modified
         * `missing` - missing
+    PdfLookResult:
+      type: object
+      properties:
+        pages:
+          type: integer
+        page:
+          type: integer
+        bytes:
+          type: integer
+        metadata:
+          type: object
+          additionalProperties:
+            type: string
+        png:
+          type: string
+      required:
+      - pages
+    PdfRunResult:
+      type: object
+      properties:
+        selected:
+          type: boolean
+        job_id:
+          type: string
+          nullable: true
+      required:
+      - job_id
+      - selected
+    PdfState:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+      required:
+      - enabled
     PickResult:
       type: object
       properties:

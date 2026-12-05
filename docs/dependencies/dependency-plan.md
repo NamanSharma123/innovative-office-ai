@@ -56,3 +56,12 @@ Security, benchmark and packaging environments will be requested at their tasks.
 
 ## Regenerate (from `requirements/`)
 `uv pip compile <group>.in --config-file uv.toml --universal --python-version 3.14 --generate-hashes --only-binary :all: --no-binary proxy-tools --no-header -o <group>.lock` (omit `--no-binary` for build and benchmark). Compile `runtime` first.
+
+## Added 2026-12-05 (owner approval 2026-12-04), runtime
+| Package | Version | Declared licence | Use |
+|---|---|---|---|
+| pypdf | 7.2.0 | BSD-3-Clause | PDF structure |
+| pypdfium2 | 5.15.2 | BSD-3-Clause, Apache-2.0 and the licences of the bundled PDFium libraries (`*.dist-info/licenses/BUILD_LICENSES`, must ship as notices) | Page pictures and text |
+| pillow | 13.0.0 | MIT-CMU | Pictures |
+
+Hashes in `requirements/runtime.lock`. pip-audit on that lock: no known vulnerabilities (Python advisories only; the native PDFium and image libraries are not covered). `cryptography` is approved and not yet installed.

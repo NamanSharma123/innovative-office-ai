@@ -79,7 +79,7 @@ test('a refused session and an unreachable service show distinct errors with ret
 test('home lists every required tool without offering actions that do not exist', async () => {
   render(<App />);
   const main = screen.getByRole('main');
-  const names = ['Writer', 'Sheets', 'Slides', 'PDF', 'Photo to Word or Excel', 'Translator', 'Voice Reader and Typing',
+  const names = ['Writer', 'Sheets', 'Slides', 'Photo to Word or Excel', 'Translator', 'Voice Reader and Typing',
     'Generator', 'Image Extractor', 'Assistant', 'Draw', 'Locker', 'Batch'];
   for (const name of names) expect(within(main).getByRole('heading', { level: 3, name })).toBeTruthy();
   // One visible note per group of planned tools; every unavailable item still says so to screen readers.
@@ -88,7 +88,8 @@ test('home lists every required tool without offering actions that do not exist'
   expect(await within(main).findByText(/LibreOffice was not found/)).toBeTruthy();
   await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Local service ready'));
   expect(within(main).queryAllByRole('button')).toHaveLength(0);
-  expect(within(main).queryAllByRole('link')).toHaveLength(0);
+  // The one link leads to the PDF panel, which says itself whether it can take files.
+  expect(within(main).queryAllByRole('link').map((link) => link.textContent)).toEqual(['PDF tools']);
 });
 
 test('every section is reachable, marks itself current, and receives focus', async () => {
