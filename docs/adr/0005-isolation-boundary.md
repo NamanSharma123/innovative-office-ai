@@ -117,3 +117,15 @@ rights, per-user profile deleted afterwards. The control run (no container) come
   executable measured; one work folder per job; memory, time and cleanup tests under the container; UDP, DNS and SMB
   probes; the same run on a clean VM; independent review. The gates stay closed.
 - The visible office editor and the LibreOffice engine were not tried in an AppContainer. Nothing is claimed for them.
+
+## Addendum 2026-12-05 (3): the two open items of addendum (2)
+Same experiment, evidence `reports/appcontainer-20261205b/`.
+- **Recognition:** works inside the AppContainer when the parent passes the checked Tesseract folder (`program`
+  parameter of `engine.ocr:recognize`). The product does not pass it yet, because it has no AppContainer launcher.
+- **Child processes:** with the child-process creation policy set to restricted, starting `cmd.exe` is refused (367)
+  and PDF information and rendering still work. The worker must then be started detached: with a hidden console it
+  failed at start (`0xC0000142`). Recognition needs one child (Tesseract), so it keeps the job-object limit instead.
+- Proposed profiles: PDF = AppContainer + no children; recognition = AppContainer + process limit; LibreOffice =
+  separate, not evaluated.
+- Still open: product launcher, installer grants, packaged executable, memory/time/cleanup tests under the container,
+  UDP/DNS/SMB, second account, clean VM, independent review. All gates stay closed.

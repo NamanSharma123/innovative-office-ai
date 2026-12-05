@@ -38,6 +38,7 @@ PROFILE = "InnovativeOfficeAI.experiment." + uuid.uuid4().hex[:12]
 EXTENDED_STARTUPINFO_PRESENT, CREATE_SUSPENDED, CREATE_UNICODE_ENVIRONMENT = 0x00080000, 0x4, 0x400
 CREATE_NO_WINDOW, STARTF_USESTDHANDLES = 0x08000000, 0x100
 ATTRIBUTE_SECURITY_CAPABILITIES, ATTRIBUTE_HANDLE_LIST = 0x00020009, 0x00020002
+ATTRIBUTE_CHILD_PROCESS_POLICY, CHILD_PROCESS_RESTRICTED = 0x0002000E, 1
 
 kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
 userenv = ctypes.WinDLL("userenv", use_last_error=True)
@@ -99,6 +100,7 @@ def grant(path: Path, sid: str, rights: str) -> None:
 
 def run(
     sid: ctypes.c_void_p | None, command: list[str], environment: dict[str, str], work: Path, request: str,
+    no_children: bool = False,
 ) -> tuple[str | None, str]:
     """In an AppContainer if `sid` is given, otherwise the normal-token control. Same job limits for both."""
     stdin_path, stdout_path = work / "stdin.txt", work / "stdout.txt"
@@ -108,9 +110,9 @@ def run(
         for handle in handles:
             check(kernel32.SetHandleInformation(wintypes.HANDLE(handle), 1, 1))
         size = ctypes.c_size_t()
-        kernel32.InitializeProcThreadAttributeList(None, 2, 0, ctypes.byref(size))
+        kernel32.InitializeProcThreadAttributeList(None, 3, 0, ctypes.byref(size))
         attributes = ctypes.create_string_buffer(size.value)
-        check(kernel32.InitializeProcThreadAttributeList(attributes, 2, 0, ctypes.byref(size)))
+        check(kernel32.InitializeProcThreadAttributeList(attributes, 3, 0, ctypes.byref(size)))
         kernel32.UpdateProcThreadAttribute.argtypes = [
             ctypes.c_void_p, wintypes.DWORD, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p,
             ctypes.c_void_p,
@@ -125,6 +127,11 @@ def run(
                 attributes, 0, ATTRIBUTE_SECURITY_CAPABILITIES, ctypes.byref(capabilities),
                 ctypes.sizeof(capabilities), None, None,
             ))
+        policy = wintypes.DWORD(CHILD_PROCESS_RESTRICTED)
+        if no_children:
+            check(kernel32.UpdateProcThreadAttribute(
+                attributes, 0, ATTRIBUTE_CHILD_PROCESS_POLICY, ctypes.byref(policy), ctypes.sizeof(policy), None, None,
+            ))
         startup = StartupInfoEx()
         startup.info.cb = ctypes.sizeof(startup)
         startup.info.flags = STARTF_USESTDHANDLES
@@ -133,7 +140,9 @@ def run(
         info = ProcessInformation()
         block = ctypes.create_unicode_buffer("".join(f"{k}={v}\0" for k, v in sorted(environment.items())) + "\0")
         line = ctypes.create_unicode_buffer(subprocess.list2cmdline(command))
-        flags = EXTENDED_STARTUPINFO_PRESENT | CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT | CREATE_NO_WINDOW
+        flags = EXTENDED_STARTUPINFO_PRESENT | CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT
+        # A hidden console is itself a process: without children the worker is detached (0x8) instead.
+        flags |= 0x8 if no_children else CREATE_NO_WINDOW
         created = kernel32.CreateProcessW(
             command[0], line, None, None, True, flags, block, str(work), ctypes.byref(startup), ctypes.byref(info)
         )
@@ -250,6 +259,14 @@ def main() -> int:
             for path in canaries.values():
                 (path / "written.txt").unlink(missing_ok=True)
 
+        exit_code, output = run(
+            sid, [python, "-s", "-P", "-B", "-c", PROBE], environment, work, asked, no_children=True
+        )
+        lines = output.strip().splitlines()
+        results["probe_appcontainer_no_children"] = (
+            json.loads(lines[-1]) if exit_code == "0x0" and lines else {"exit": exit_code, "output": output}
+        )
+
         writer = pypdf.PdfWriter()
         writer.add_blank_page(width=200, height=100)
         with (work / "in.pdf").open("wb") as handle:
@@ -271,6 +288,10 @@ def main() -> int:
                             "Container check"),
         }
         results["tesseract"] = str(program)
+        # The parent checks the Tesseract folder and hands it over.
+        jobs["recognition_given_program"] = (job("engine.ocr:recognize", {
+            "image": str(work / "in.png"), "language": "eng", "program": str(program),
+        }), "Container check")
         for name, (request, expected) in jobs.items():
             for label, container in (("control", None), ("appcontainer", sid)):
                 (work / "page.png").unlink(missing_ok=True)
@@ -279,6 +300,13 @@ def main() -> int:
                     container, [python, "-s", "-P", "-B", "-m", "jobs.worker_main"], environment, work, request
                 )
                 results[f"{name}_{label}"] = {"exit": exit_code, "worked": expected in output, "output": output[-600:]}
+        for name in ("pdf_info", "pdf_render"):
+            (work / "page.png").unlink(missing_ok=True)
+            request, expected = jobs[name]
+            exit_code, output = run(
+                sid, [python, "-s", "-P", "-B", "-m", "jobs.worker_main"], environment, work, request, no_children=True
+            )
+            results[f"{name}_no_children"] = {"exit": exit_code, "worked": expected in output, "output": output[-600:]}
         # Tesseract itself, started directly: the product's own location check does not run inside the container.
         if program is not None:
             request = [str(program / "tesseract.exe"), str(work / "in.png"), "stdout", "-l", "eng"]

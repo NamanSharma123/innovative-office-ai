@@ -237,9 +237,12 @@ def _pages(data: bytes, workdir: Path) -> Iterator[tuple[int, int, Path]]:
 
 def recognize(params: dict[str, Any], workdir: Path, report: Callable[[int], None]) -> dict[str, Any]:
     """Worker target. `params`: image (path to a PNG, JPEG or PDF), language; optionally language_dir, columns and
-    staging. With `staging` the text is written there (it can be longer than one protocol line)."""
+    staging. With `staging` the text is written there (it can be longer than one protocol line).
+
+    `program`, if given, is the Tesseract folder the parent already checked: a restricted worker cannot read what the
+    check needs. It comes only from the parent process, never from the user."""
     choice = str(params["language"])
-    program = find_tesseract()
+    program = Path(str(params["program"])) if params.get("program") else find_tesseract()
     if program is None:
         raise JobFailed("ocr_unavailable")
     language_dir = Path(str(params["language_dir"])) if params.get("language_dir") else None
