@@ -46,7 +46,7 @@ SAMPLES = {
         "विषय: वार्षिक बजट Annual Budget 2026",
     ]),
 }
-TABLE = [("Item", "Quantity", "Price"), ("Paper", "12", "450"), ("Pencil", "30", "90"), ("Folder", "7", "210")]
+TABLE = [("Item", "Quantity", "Price"), ("Paper", "12", "450"), ("Pencil", "30", "90"), ("Folder", "7", "210"), ("Staple", "", "35")]
 
 
 def error_rate(expected: str, actual: str) -> float:
@@ -96,7 +96,7 @@ def build(folder: Path) -> dict[str, Path]:
     pages[0].save(files["scan"], "PDF", save_all=True, append_images=[pages[0]], resolution=200)
     files["long_scan"] = folder / "long-scan.pdf"
     pages[0].save(files["long_scan"], "PDF", save_all=True, append_images=[pages[0]] * 29, resolution=200)
-    grid = Image.new("L", (1300, 420), 255)
+    grid = Image.new("L", (1300, 520), 255)
     draw = ImageDraw.Draw(grid)
     font = ImageFont.truetype(str(Path(os.environ["SYSTEMROOT"]) / "Fonts" / "arial.ttf"), 40)
     for row, cells in enumerate(TABLE):
@@ -219,7 +219,7 @@ def audit(out: Path, language_data: Path) -> int:
         rows = []
         if target.is_file():
             sheet = openpyxl.load_workbook(target).active
-            rows = [tuple(cell or "" for cell in row) for row in sheet.iter_rows(values_only=True)]
+            rows = [tuple(str(cell or "") for cell in row) for row in sheet.iter_rows(values_only=True)]
         check("photo_to_excel_clean_grid", rows == TABLE, f"{rows} {message}")
 
         text = read(files["scan"], "eng")

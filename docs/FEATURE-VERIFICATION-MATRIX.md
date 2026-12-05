@@ -19,6 +19,7 @@ A phase is complete only when every mandatory feature in it is Verified `PASS`.
 | NW | `tests/native/test_desktop_window.py`: real window and dialogs, **network protection faked**. Not evidence of Working in the product |
 | PU | PDF audit 2026-12-05, development test mode, `reports/pdf-ui-20261205/` (21 checks passed, dialogs replaced by script) |
 | OU | OCR audit 2026-12-05, development test mode, `reports/ocr-ui-20261205/` (20 checks passed, with accuracy figures) |
+| OU2 | OCR audit after preprocessing, `reports/ocr-ui-20261205b/`; experiment `reports/ocr-experiments-20261205/` |
 | VA | `scripts/packaging/verify_alpha.py` 12/12 on 2026-12-04, build machine only |
 
 ## Summary (41 features)
@@ -81,9 +82,9 @@ A phase is complete only when every mandatory feature in it is Verified `PASS`.
 ## Phase 3
 | Feature | Implemented | Working | Verified | Evidence | Remaining Issues |
 |---|---|---|---|---|---|
-| OCR: English printed text from PNG or JPEG | PASS | PARTIAL | PARTIAL | OU (character errors: clean 0.0%, degraded 0.4%), `test_ocr.py`, `test_ocr_service.py`, `ocr.test.tsx` | **Development test mode only.** Generated pages; real scans and photographs NOT TESTED |
-| OCR: Hindi | PASS | PARTIAL | PARTIAL | OU (clean 2.5%, degraded 100%: nothing read; mixed clean 2.2%, degraded 59.7%) | **Development test mode only.** Poor on small or blurred pictures. Language data is not yet in the package, so an installed copy offers English only |
-| OCR to Word or Excel, PDF OCR | PASS | PARTIAL | PARTIAL | OU (edit, copy, DOCX, XLSX, TXT, 2-page scan, progress, cancel), `test_ocr_service.py` | **Development test mode only.** Columns are guessed from spacing: one clean grid only, no table reconstruction claimed. Clipboard write intercepted, not read back |
+| OCR: English printed text from PNG or JPEG | PASS | PARTIAL | PARTIAL | OU2 (character errors: clean 0.0%, degraded 2.7%), `test_ocr.py`, `test_ocr_service.py`, `ocr.test.tsx` | **Development test mode only.** Generated pages; real scans and photographs NOT TESTED |
+| OCR: Hindi | PASS | PARTIAL | PARTIAL | OU2 (clean 3.4%, degraded 15.8%; mixed clean 1.4%, degraded 29.5%) | **Development test mode only.** Poor on small or blurred pictures. Method chosen on the same kind of generated pages it is measured on. Package carries the language data (user files still refused) |
+| OCR to Word or Excel, PDF OCR | PASS | PARTIAL | PARTIAL | OU (edit, copy, DOCX, XLSX, TXT, 2-page scan, progress, cancel), `test_ocr_service.py` | **Development test mode only.** Columns are aligned from word positions: one clean grid with an empty cell only, no table reconstruction claimed. Clipboard write intercepted, not read back |
 | Macros: detection, inventory, preservation | PASS | BLOCKED | PARTIAL | `test_validator_macros.py`, `test_macro_roundtrip.py`, `macros.test.tsx` | Needs opening; genuine VBA files NOT RUN |
 | Macros: Security Center (policy display) | PASS | PASS | PASS | DA, `test_macro_policy.py`, `macros.test.tsx` | Shows that execution is off |
 | Macros: editor, consent, trust settings, execution, compatibility | FAIL | BLOCKED | BLOCKED | `test_macro_compat.py` records that an unprotected macro can write, read and use the network | Isolation boundary first |
@@ -105,7 +106,7 @@ A phase is complete only when every mandatory feature in it is Verified `PASS`.
 ## Phase 6
 | Feature | Implemented | Working | Verified | Evidence | Remaining Issues |
 |---|---|---|---|---|---|
-| Windows installer | PARTIAL | PARTIAL | PARTIAL | VA | Unsigned script-based internal alpha; clean VM NOT RUN |
+| Windows installer | PARTIAL | PARTIAL | PARTIAL | VA | Unsigned internal alpha with PDFium, Tesseract and language data (verify 16/16, build machine only). Native licences of Tesseract libraries NOT verified: not distributable. Clean VM NOT RUN |
 | OEM deployment (silent, preconfigured) | FAIL | NOT TESTED | NOT TESTED | `deployment/network-protection.md` is a procedure only | No product code; procedures NOT RUN |
 | Linux | FAIL | NOT TESTED | NOT TESTED | - | No native build or machine |
 | macOS | FAIL | NOT TESTED | NOT TESTED | - | No native build or machine |

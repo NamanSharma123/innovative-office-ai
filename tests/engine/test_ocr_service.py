@@ -8,7 +8,7 @@ from pathlib import Path
 import openpyxl
 import pytest
 from docx import Document
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFont
 from test_pdf import Client, client
 
 from core import document_views
@@ -72,6 +72,33 @@ def test_columns_come_from_the_space_between_words() -> None:
     rows = ["5\t1\t1\t1\t1\t1\t0\t0\t50\t20\t90\ttwo", "5\t1\t1\t1\t1\t2\t58\t0\t50\t20\t90\twords",
             "5\t1\t1\t1\t1\t3\t400\t0\t50\t20\t90\tapart", "4\t1\t1\t1\t1\t0\t0\t0\t9\t9\t-1\t"]
     assert ocr.tab_columns("\n".join([header, *rows])) == "two words\tapart"
+
+
+def test_an_empty_or_right_aligned_cell_stays_in_its_column() -> None:
+    """TEST-OCR-15"""
+    header = "level\tpage\tblock\tpar\tline\tword\tleft\ttop\twidth\theight\tconf\ttext"
+
+    def row(line: int, left: int, width: int, text: str) -> str:
+        return f"5\t1\t1\t1\t{line}\t{left}\t{left}\t0\t{width}\t20\t90\t{text}"
+
+    boxes = [row(1, 0, 60, "Item"), row(1, 300, 60, "Qty"), row(1, 600, 80, "Price"),
+             row(2, 0, 70, "Paper"), row(2, 645, 35, "450"),
+             row(3, 0, 70, "Pencil"), row(3, 330, 30, "30"), row(3, 660, 20, "90")]
+    assert ocr.tab_columns("\n".join([header, *boxes])).split("\n") == [
+        "Item\tQty\tPrice", "Paper\t\t450", "Pencil\t30\t90"]
+    assert ocr.confidence_score("\n".join([header, row(1, 0, 60, "ab")])) == 80
+
+
+@needs_tesseract
+def test_an_unevenly_lit_page_is_still_read(tmp_path: Path) -> None:
+    """TEST-OCR-16: generated shading, not a photograph."""
+    image = Image.new("L", (1300, 330), 255)
+    ImageDraw.Draw(image).text((60, 130), "The report is attached for approval", font=FONT, fill=0)
+    ImageDraw.Draw(image).text((820, 220), "Number 4821", font=FONT, fill=0)
+    ramp = Image.linear_gradient("L").rotate(90).resize(image.size).point(lambda value: 70 + value * 185 // 255)
+    ImageChops.multiply(image, ramp).save(tmp_path / "shaded.png")
+    text = str(run(tmp_path / "shaded.png", tmp_path)["text"])
+    assert "report is attached for approval" in text and "4821" in text
 
 
 def test_language_data_from_the_application_folder_must_be_the_pinned_file(tmp_path: Path) -> None:

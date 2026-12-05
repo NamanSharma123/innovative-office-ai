@@ -32,8 +32,11 @@ MAX_PIXELS = 40_000_000
 MAX_TEXT = 200_000
 TIMEOUT_SECONDS = 120
 LANGUAGES = ("eng", "hin")
-# What the screen may ask for. Combined recognition lists Hindi first, so Devanagari is preferred where both could fit.
+# What the screen may ask for.
 CHOICES = ("eng", "hin", "hin+eng")
+# The order given to Tesseract. English first read mixed pages better in the experiment.
+TESSERACT_LANGUAGES = {"eng": "eng", "hin": "hin", "hin+eng": "eng+hin"}
+MAX_VARIANT_PIXELS = 12_000_000
 MAX_PDF_PAGES = 50
 PDF_DPI = 300
 # Language data the application keeps in its own folder is used only if it is exactly this published file
@@ -112,27 +115,85 @@ def available_choices(program: Path | None, language_dir: Path | None) -> list[s
     return [choice for choice in CHOICES if set(choice.split("+")) <= present]
 
 
-def tab_columns(tsv: str) -> str:
-    """Tesseract's word boxes as text lines, with a tab where the space between two words is wide.
-
-    A guess from spacing only. It is not table recognition: merged, wrapped or empty cells come out wrong.
-    """
-    lines: dict[tuple[str, ...], list[tuple[int, int, int, str]]] = {}
+def _words(tsv: str) -> dict[tuple[str, ...], list[tuple[int, int, int, float, str]]]:
+    """Tesseract's word boxes by line: (left, width, height, confidence, text)."""
+    lines: dict[tuple[str, ...], list[tuple[int, int, int, float, str]]] = {}
     for row in tsv.splitlines()[1:]:
         cells = row.split("\t")
         if len(cells) == 12 and cells[0] == "5" and cells[11].strip():
-            left, width, height = int(cells[6]), int(cells[8]), int(cells[9])
-            lines.setdefault(tuple(cells[1:5]), []).append((left, width, height, cells[11].strip()))
-    output = []
-    for words in lines.values():
+            box = (int(cells[6]), int(cells[8]), int(cells[9]), float(cells[10]), cells[11].strip())
+            lines.setdefault(tuple(cells[1:5]), []).append(box)
+    return lines
+
+
+def confidence_score(tsv: str) -> float:
+    """Higher for more text read with more certainty. Used only to compare readings of the same page."""
+    return sum((word[3] - 50) * len(word[4]) for words in _words(tsv).values() for word in words)
+
+
+def tab_columns(tsv: str) -> str:
+    """Word boxes as rows of tab-separated cells.
+
+    Words closer than a wide space form a cell. Columns are the horizontal bands that cells of the multi-cell rows
+    occupy, so an empty cell stays empty and right-aligned figures stay in their column. It is still a guess from
+    positions: no ruling lines are read, and merged or wrapped cells come out wrong.
+    """
+    rows: list[list[tuple[int, int, str]]] = []
+    for words in _words(tsv).values():
         words.sort()
         gap = 1.5 * sorted(word[2] for word in words)[len(words) // 2]
-        text, end = words[0][3], words[0][0] + words[0][1]
-        for left, width, _, word in words[1:]:
-            text += ("\t" if left - end > gap else " ") + word
-            end = left + width
-        output.append(text)
+        cells = [(words[0][0], words[0][0] + words[0][1], words[0][4])]
+        for left, width, _, _, word in words[1:]:
+            start, end, text = cells[-1]
+            if left - end > gap:
+                cells.append((left, left + width, word))
+            else:
+                cells[-1] = (start, left + width, f"{text} {word}")
+        rows.append(cells)
+    bands: list[list[int]] = []
+    for start, end in sorted((cell[0], cell[1]) for cells in rows if len(cells) > 1 for cell in cells):
+        if bands and start <= bands[-1][1]:
+            bands[-1][1] = max(bands[-1][1], end)
+        else:
+            bands.append([start, end])
+    output = []
+    for cells in rows:
+        if len(cells) == 1 or not bands:
+            output.append("\t".join(cell[2] for cell in cells))
+            continue
+        placed = [""] * len(bands)
+        for start, _, text in cells:
+            index = max((i for i, band in enumerate(bands) if band[0] <= start), default=0)
+            placed[index] = f"{placed[index]} {text}".strip()
+        output.append("\t".join(placed).rstrip("\t"))
     return "\n".join(output)
+
+
+def variants(picture: Path, workdir: Path) -> list[Path]:
+    """The page as it is, with uneven light removed, and with speckle removed.
+
+    Each helps some damaged pages and harms others, so all are read and the most confident reading is kept (measured on
+    generated pages: scripts/experiments/ocr_preprocessing.py). Very large pages are read as they are only.
+    """
+    from PIL import Image, ImageChops, ImageFilter, ImageOps
+
+    try:
+        with Image.open(picture, formats=("PNG", "JPEG")) as opened:
+            page = ImageOps.exif_transpose(opened).convert("L")
+        original = workdir / "page-original.png"
+        page.save(original)
+        if page.width * page.height > MAX_VARIANT_PIXELS:
+            return [original]
+        paper = page.filter(ImageFilter.GaussianBlur(25))
+        flat = workdir / "page-flat.png"
+        ImageOps.invert(ImageChops.subtract(paper, page)).save(flat)
+        median = workdir / "page-median.png"
+        page.filter(ImageFilter.MedianFilter(3)).save(median)
+    except MemoryError:
+        raise
+    except Exception as error:
+        raise JobFailed("ocr_failed") from error
+    return [original, flat, median]
 
 
 def _checked_picture(data: bytes) -> str:
@@ -201,26 +262,34 @@ def recognize(params: dict[str, Any], workdir: Path, report: Callable[[int], Non
     length = count = 0
     report(5)
     for number, count, picture in _pages(data, workdir):
-        command = [
-            str(program / "tesseract.exe"), str(picture), str(workdir / "out"), "--tessdata-dir", str(models),
-            "-l", choice,
-        ]
-        # Page mode 6 reads straight across, which keeps the cells of a row together.
-        command += ["--psm", "6", "-c", "tessedit_create_tsv=1"] if columns else ["-c", "tessedit_create_txt=1"]
-        try:
-            done = subprocess.run(  # noqa: S603 - protected program, fixed arguments, our own file names
-                command, capture_output=True, timeout=TIMEOUT_SECONDS, check=False, stdin=subprocess.DEVNULL,
-                cwd=workdir, env={**os.environ, "OMP_THREAD_LIMIT": "1"},
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-            )
-        except subprocess.TimeoutExpired as error:
-            raise JobFailed("timeout") from error
-        output = workdir / ("out.tsv" if columns else "out.txt")
-        if done.returncode != 0 or not output.is_file():
-            raise JobFailed("ocr_failed")
-        raw = output.read_text(encoding="utf-8", errors="replace")
-        output.unlink()
-        text = (tab_columns(raw) if columns else raw.replace("\x0c", "")).strip()
+        best: tuple[float, str] | None = None
+        for candidate in variants(picture, workdir):
+            command = [
+                str(program / "tesseract.exe"), str(candidate), str(workdir / "out"), "--tessdata-dir", str(models),
+                "-l", TESSERACT_LANGUAGES[choice], "-c", "tessedit_create_txt=1", "-c", "tessedit_create_tsv=1",
+            ]
+            # Page mode 6 reads straight across, which keeps the cells of a row together.
+            command += ["--psm", "6"] if columns else []
+            try:
+                done = subprocess.run(  # noqa: S603 - protected program, fixed arguments, our own file names
+                    command, capture_output=True, timeout=TIMEOUT_SECONDS, check=False, stdin=subprocess.DEVNULL,
+                    cwd=workdir, env={**os.environ, "OMP_THREAD_LIMIT": "1"},
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                )
+            except subprocess.TimeoutExpired as error:
+                raise JobFailed("timeout") from error
+            plain, table = workdir / "out.txt", workdir / "out.tsv"
+            if done.returncode != 0 or not plain.is_file() or not table.is_file():
+                raise JobFailed("ocr_failed")
+            boxes = table.read_text(encoding="utf-8", errors="replace")
+            text = tab_columns(boxes) if columns else plain.read_text(encoding="utf-8", errors="replace")
+            plain.unlink()
+            table.unlink()
+            score = confidence_score(boxes)
+            # The page as it is comes first and keeps the lead on a tie.
+            if best is None or score > best[0]:
+                best = (score, text.replace("\x0c", "").strip())
+        text = best[1] if best else ""
         texts.append(text)
         length += len(text)
         report(5 + 90 * number // count)

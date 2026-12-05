@@ -167,7 +167,7 @@ function Reader({ languages }: { languages: string[] }) {
         <select className="field mt-1" value={language} onChange={(event) => setLanguage(event.target.value)}>
           {languages.map((code) => <option key={code} value={code}>{LANGUAGE_NAMES[code] ?? code}</option>)}
         </select>
-        <span className="status-note">Printed text only; handwriting is not supported. Small, blurred or tilted pictures read badly, Hindi most of all.</span>
+        <span className="status-note">Printed text only; handwriting is not supported. Small or blurred pictures read badly, Hindi most of all.</span>
       </label>
       <label className="flex gap-2">
         <input type="checkbox" checked={columns} onChange={(event) => setColumns(event.target.checked)} />
