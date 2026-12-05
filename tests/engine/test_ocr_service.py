@@ -9,8 +9,10 @@ import openpyxl
 import pytest
 from docx import Document
 from PIL import Image, ImageDraw, ImageFont
+from test_pdf import Client, client
 
-from engine import ocr, ocr_service
+from core import document_views
+from engine import ocr, ocr_service, ocr_views
 from engine.ocr_service import OcrService
 from engine.text_documents import write_docx, write_txt, write_xlsx
 from jobs.process_runner import run_process_job
@@ -136,3 +138,56 @@ def test_damaged_inputs_have_fixed_codes(tmp_path: Path) -> None:
         with pytest.raises(JobFailed) as caught:
             run(tmp_path / name, tmp_path)
         assert caught.value.code == code
+
+
+__all__ = ["client"]
+
+
+def test_the_api_refuses_before_any_dialog(client: Client) -> None:
+    """TEST-OCR-13"""
+    asked: list[str] = []
+    document_views.set_image_picker(lambda: asked.append("dialog"))
+    status, state = client.call("GET", "/api/v1/ocr/")
+    assert status == 200 and state["enabled"] is False and state["test_only"] is False
+    for path, body in (
+        ("pick", {"kind": "image"}), ("look", {"document": "x"}), ("run", {"document": "x", "language": "eng"}),
+        ("save", {"format": "txt", "text": "a"}),
+    ):
+        status, reply = client.call("POST", f"/api/v1/ocr/{path}/", body)
+        assert (status, reply.get("reason")) == (403, "ocr_disabled"), (path, reply)
+    assert not asked
+
+
+@needs_tesseract
+def test_the_whole_flow_over_http(client: Client) -> None:
+    """TEST-OCR-14: an instance turned on by the test, on a picture the test made."""
+    service = ocr_views._service
+    assert service is not None
+    service.enabled = True
+    source = table(client.folder / "table.png")
+    document_views.set_image_picker(lambda: str(source))
+    status, picked = client.call("POST", "/api/v1/ocr/pick/", {"kind": "image"})
+    assert status == 200 and str(client.folder) not in str(picked)
+    document = picked["document"]["id"]
+    status, look = client.call("POST", "/api/v1/ocr/look/", {"document": document})
+    assert status == 200 and look["png"].startswith("iVBOR")
+    choice = {"document": document, "language": "eng", "columns": True}
+    status, started = client.call("POST", "/api/v1/ocr/run/", choice)
+    assert status == 202, started
+    job = client.finish(started["job_id"])
+    assert job.state == "succeeded", job.error_code
+    # The text is not in the job record.
+    assert "Pencil" not in str(job.result)
+    status, result = client.call("GET", f"/api/v1/ocr/result/{started['job_id']}/")
+    assert status == 200 and "Pencil	30" in result["text"]
+    assert client.call("GET", f"/api/v1/ocr/result/{'0' * 32}/")[0] == 404
+    target = client.folder / "out.xlsx"
+    document_views.set_save_picker(lambda suffix: str(target))
+    save = {"format": "xlsx", "text": result["text"]}
+    assert client.call("POST", "/api/v1/ocr/save/", save) == (200, {"saved": True, "name": "out.xlsx"})
+    before = target.read_bytes()
+    assert client.call("POST", "/api/v1/ocr/save/", save)[0] == 409
+    assert target.read_bytes() == before
+    document_views.set_save_picker(lambda suffix: None)
+    assert client.call("POST", "/api/v1/ocr/save/", save) == (200, {"saved": False, "name": None})
+    assert client.call("POST", "/api/v1/ocr/save/", {**save, "path": "x"})[0] == 400

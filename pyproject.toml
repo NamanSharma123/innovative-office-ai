@@ -17,6 +17,8 @@ tmp_path_retention_count = 1
 
 [tool.coverage.run]
 branch = true
+# Measures code that runs in child processes, such as the limited workers (see tests/conftest.py).
+patch = ["subprocess"]
 source = ["apps/backend", "apps/desktop"]
 # shell.py runs only inside a real window, in a subprocess: tests/native covers it, line coverage does not.
 omit = ["apps/backend/engine/uno_worker.py", "apps/desktop/ioai_launcher/shell.py", "apps/backend/manage.py", "apps/backend/config/settings/development.py", "apps/backend/config/wsgi.py"]

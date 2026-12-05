@@ -1,5 +1,6 @@
 """Shared fixtures: a configured launch session that is always torn down."""
 
+import os
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -7,9 +8,21 @@ import personal_guard
 import pytest
 
 from core import runtime
+from jobs import process_runner
 
 # No test process may touch the user's Documents, Downloads, Desktop or other personal folders.
 personal_guard.install()
+
+# Workers start with a minimal environment, so coverage's own variable would not reach them. Only the test run
+# forwards it, and only that one variable; the product's worker environment is unchanged (TEST-JOB checks it).
+_COVERAGE = "COVERAGE_PROCESS_CONFIG"
+if _COVERAGE in os.environ:
+    _product_environment = process_runner.clean_environment
+
+    def _measured_environment(workdir: Path) -> dict[str, str]:
+        return {**_product_environment(workdir), _COVERAGE: os.environ[_COVERAGE]}
+
+    process_runner.clean_environment = _measured_environment
 
 PORT = 50123
 
