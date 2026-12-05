@@ -275,7 +275,9 @@ def test_nothing_in_the_product_turns_pdf_input_on() -> None:
     sources = [*(ROOT / "apps" / "backend").rglob("*.py"), *(ROOT / "apps" / "desktop").rglob("*.py")]
     text = "\n".join(path.read_text(encoding="utf-8") for path in sources)
     assert "PDF_USER_FILES_ENABLED = True" not in text
-    assert text.count(".enabled = ") == 1
+    assert "OCR_USER_FILES_ENABLED = True" not in text
+    # One assignment in each of the two services, from its closed constant.
+    assert text.count(".enabled = ") == 2
 
 
 def test_the_whole_flow_over_http(client: Client) -> None:

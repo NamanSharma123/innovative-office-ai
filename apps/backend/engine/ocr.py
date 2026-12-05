@@ -1,10 +1,14 @@
-"""Offline OCR of one image with an installed Tesseract. A foundation only: no screen or API offers it yet.
+"""Offline OCR of a picture or a scanned PDF with an installed Tesseract.
 
-An image is untrusted input to a native parser. It runs in the limited job worker (memory, process count, time), which
-limits damage but is NOT a sandbox, so user images stay closed off until the isolation gate that also holds back
+An image or PDF is untrusted input to a native parser. It runs in the limited job worker (memory,
+process count, time), which limits damage but is NOT a sandbox, so user files stay closed off until the isolation
+gate that also holds back
 opening documents is met. Printed text only; layout, tables and handwriting are not reconstructed.
 """
 
+import hashlib
+import io
+import json
 import os
 import shutil
 import struct
@@ -13,7 +17,7 @@ import sys
 import threading
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -22,11 +26,19 @@ from jobs.process_runner import run_process_job
 from jobs.registry import JobFailed, JobKind
 
 MAX_IMAGE_BYTES = 20 * 1024 * 1024
+MAX_PDF_BYTES = 100 * 1024 * 1024
 MAX_SIDE = 10_000
 MAX_PIXELS = 40_000_000
 MAX_TEXT = 200_000
 TIMEOUT_SECONDS = 120
 LANGUAGES = ("eng", "hin")
+# What the screen may ask for. Combined recognition lists Hindi first, so Devanagari is preferred where both could fit.
+CHOICES = ("eng", "hin", "hin+eng")
+MAX_PDF_PAGES = 50
+PDF_DPI = 300
+# Language data the application keeps in its own folder is used only if it is exactly this published file
+# (tesseract-ocr/tessdata_fast 4.1.0, Apache-2.0).
+APP_LANGUAGE_DATA = {"hin": "4c73ffc59d497c186b19d1e90f5d721d678ea6b2e277b719bee4e2af12271825"}
 _PNG = b"\x89PNG\r\n\x1a\n"
 
 
@@ -70,50 +82,200 @@ def image_size(data: bytes) -> tuple[str, int, int]:
     raise JobFailed("unsupported_image")
 
 
-def recognize(params: dict[str, Any], workdir: Path, report: Callable[[int], None]) -> dict[str, Any]:
-    """Worker target. `params`: image (path), language."""
-    language = str(params["language"])
-    program = find_tesseract()
+def language_data(program: Path, language_dir: Path | None, name: str) -> bytes | None:
+    """The language file from the protected installation, or a verified one from the application's folder."""
+    installed = program / "tessdata" / f"{name}.traineddata"
+    if name in LANGUAGES and installed.is_file():
+        return installed.read_bytes()
+    if language_dir is None or name not in APP_LANGUAGE_DATA:
+        return None
+    try:
+        data = (language_dir / f"{name}.traineddata").read_bytes()
+    except OSError:
+        return None
+    return data if hashlib.sha256(data).hexdigest() == APP_LANGUAGE_DATA[name] else None
+
+
+def available_choices(program: Path | None, language_dir: Path | None) -> list[str]:
     if program is None:
-        raise JobFailed("ocr_unavailable")
-    if language not in installed_languages(program):
-        raise JobFailed("language_unavailable")
-    source = Path(str(params["image"]))
-    with source.open("rb") as handle:
-        data = handle.read(MAX_IMAGE_BYTES + 1)
-    if len(data) > MAX_IMAGE_BYTES:
-        raise JobFailed("image_too_large")
+        return []
+    present = {name for name in LANGUAGES if language_data(program, language_dir, name) is not None}
+    return [choice for choice in CHOICES if set(choice.split("+")) <= present]
+
+
+def tab_columns(tsv: str) -> str:
+    """Tesseract's word boxes as text lines, with a tab where the space between two words is wide.
+
+    A guess from spacing only. It is not table recognition: merged, wrapped or empty cells come out wrong.
+    """
+    lines: dict[tuple[str, ...], list[tuple[int, int, int, str]]] = {}
+    for row in tsv.splitlines()[1:]:
+        cells = row.split("\t")
+        if len(cells) == 12 and cells[0] == "5" and cells[11].strip():
+            left, width, height = int(cells[6]), int(cells[8]), int(cells[9])
+            lines.setdefault(tuple(cells[1:5]), []).append((left, width, height, cells[11].strip()))
+    output = []
+    for words in lines.values():
+        words.sort()
+        gap = 1.5 * sorted(word[2] for word in words)[len(words) // 2]
+        text, end = words[0][3], words[0][0] + words[0][1]
+        for left, width, _, word in words[1:]:
+            text += ("\t" if left - end > gap else " ") + word
+            end = left + width
+        output.append(text)
+    return "\n".join(output)
+
+
+def _checked_picture(data: bytes) -> str:
     suffix, width, height = image_size(data)
     if not (0 < width <= MAX_SIDE and 0 < height <= MAX_SIDE and width * height <= MAX_PIXELS):
         raise JobFailed("image_too_large")
-    # Tesseract reads exactly the bytes that were checked, under a fixed name.
-    copy = workdir / f"input{suffix}"
-    copy.write_bytes(data)
-    report(20)
+    return suffix
+
+
+def _pages(data: bytes, workdir: Path) -> Iterator[tuple[int, int, Path]]:
+    """(number, count, picture file) for each page: the picture itself, or each PDF page rendered by PDFium."""
+    if not data.startswith(b"%PDF-"):
+        suffix = _checked_picture(data)
+        copy = workdir / f"input{suffix}"
+        copy.write_bytes(data)
+        yield 1, 1, copy
+        return
+    import pypdfium2
+
     try:
-        done = subprocess.run(  # noqa: S603 - protected program, fixed arguments, our own file names
-            [str(program / "tesseract.exe"), str(copy), "stdout", "-l", language],
-            capture_output=True, timeout=TIMEOUT_SECONDS, check=False, stdin=subprocess.DEVNULL, cwd=workdir,
-            env={**os.environ, "OMP_THREAD_LIMIT": "1"}, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        )
-    except subprocess.TimeoutExpired as error:
-        raise JobFailed("timeout") from error
-    if done.returncode != 0:
-        raise JobFailed("ocr_failed")
-    report(90)
-    text = done.stdout.decode("utf-8", errors="replace").replace("\r\n", "\n").strip()
-    return {"text": text[:MAX_TEXT], "truncated": len(text) > MAX_TEXT, "language": language}
+        document = pypdfium2.PdfDocument(data)
+    except pypdfium2.PdfiumError as error:
+        raise JobFailed("encrypted" if "password" in str(error).lower() else "damaged_pdf") from error
+    try:
+        count = len(document)
+        if not 1 <= count <= MAX_PDF_PAGES:
+            raise JobFailed("too_many_pages" if count else "damaged_pdf")
+        for index in range(count):
+            page = document[index]
+            width, height = page.get_size()
+            if width <= 0 or height <= 0:
+                raise JobFailed("damaged_pdf")
+            # A page of any claimed size cannot ask for a huge bitmap.
+            scale = min(PDF_DPI / 72, (MAX_PIXELS / 4 / (width * height)) ** 0.5, MAX_SIDE / max(width, height))
+            target = workdir / "page.png"
+            page.render(scale=scale, grayscale=True).to_pil().save(target, "PNG")
+            yield index + 1, count, target
+    finally:
+        document.close()
 
 
-KIND = JobKind(name="ocr_image", timeout_seconds=TIMEOUT_SECONDS + 30, target="engine.ocr:recognize", process_limit=4)
+def recognize(params: dict[str, Any], workdir: Path, report: Callable[[int], None]) -> dict[str, Any]:
+    """Worker target. `params`: image (path to a PNG, JPEG or PDF), language; optionally language_dir, columns and
+    staging. With `staging` the text is written there (it can be longer than one protocol line)."""
+    choice = str(params["language"])
+    program = find_tesseract()
+    if program is None:
+        raise JobFailed("ocr_unavailable")
+    language_dir = Path(str(params["language_dir"])) if params.get("language_dir") else None
+    if choice not in CHOICES:
+        raise JobFailed("language_unavailable")
+    # Tesseract reads one folder, so the checked language files are copied into this job's folder.
+    models = workdir / "tessdata"
+    models.mkdir()
+    for name in choice.split("+"):
+        model = language_data(program, language_dir, name)
+        if model is None:
+            raise JobFailed("language_unavailable")
+        (models / f"{name}.traineddata").write_bytes(model)
+    with Path(str(params["image"])).open("rb") as handle:
+        data = handle.read(MAX_PDF_BYTES + 1)
+    if len(data) > (MAX_PDF_BYTES if data.startswith(b"%PDF-") else MAX_IMAGE_BYTES):
+        raise JobFailed("image_too_large")
+    columns = bool(params.get("columns"))
+    texts: list[str] = []
+    length = count = 0
+    report(5)
+    for number, count, picture in _pages(data, workdir):
+        command = [
+            str(program / "tesseract.exe"), str(picture), str(workdir / "out"), "--tessdata-dir", str(models),
+            "-l", choice,
+        ]
+        # Page mode 6 reads straight across, which keeps the cells of a row together.
+        command += ["--psm", "6", "-c", "tessedit_create_tsv=1"] if columns else ["-c", "tessedit_create_txt=1"]
+        try:
+            done = subprocess.run(  # noqa: S603 - protected program, fixed arguments, our own file names
+                command, capture_output=True, timeout=TIMEOUT_SECONDS, check=False, stdin=subprocess.DEVNULL,
+                cwd=workdir, env={**os.environ, "OMP_THREAD_LIMIT": "1"},
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+        except subprocess.TimeoutExpired as error:
+            raise JobFailed("timeout") from error
+        output = workdir / ("out.tsv" if columns else "out.txt")
+        if done.returncode != 0 or not output.is_file():
+            raise JobFailed("ocr_failed")
+        raw = output.read_text(encoding="utf-8", errors="replace")
+        output.unlink()
+        text = (tab_columns(raw) if columns else raw.replace("\x0c", "")).strip()
+        texts.append(text)
+        length += len(text)
+        report(5 + 90 * number // count)
+        if length >= MAX_TEXT:
+            break
+    joined = "\n\n".join(texts).strip()
+    result: dict[str, Any] = {"text": joined[:MAX_TEXT], "truncated": len(joined) > MAX_TEXT, "language": choice,
+                              "pages": count}
+    if params.get("staging"):
+        (Path(str(params["staging"])) / "result.json").write_text(json.dumps(result), encoding="utf-8")
+        return {"pages": count}
+    return result
 
 
-def recognize_file(image: Path, language: str, temp_root: Path, stop: threading.Event | None = None) -> dict[str, Any]:
+def picture_preview(params: dict[str, Any], workdir: Path, report: Callable[[int], None]) -> dict[str, Any]:
+    """Worker target: a small PNG of a picture or of one PDF page, written to `staging`."""
+    import pypdfium2
+    from PIL import Image, ImageOps
+
+    with Path(str(params["image"])).open("rb") as handle:
+        data = handle.read(MAX_PDF_BYTES + 1)
+    page = int(params.get("page", 1))
+    target = Path(str(params["staging"])) / "page.png"
+    count = 1
+    try:
+        if data.startswith(b"%PDF-"):
+            document = pypdfium2.PdfDocument(data)
+            try:
+                count = len(document)
+                if not 1 <= page <= count:
+                    raise JobFailed("invalid_pages")
+                width, height = document[page - 1].get_size()
+                document[page - 1].render(scale=900 / max(width, height, 1)).to_pil().save(target, "PNG")
+            finally:
+                document.close()
+        else:
+            _checked_picture(data)
+            image = Image.open(io.BytesIO(data), formats=("PNG", "JPEG"))
+            upright = ImageOps.exif_transpose(image).convert("RGB")
+            upright.thumbnail((900, 900))
+            upright.save(target, "PNG")
+    except (JobFailed, MemoryError):
+        raise
+    except Exception as error:
+        raise JobFailed("damaged_pdf" if data.startswith(b"%PDF-") else "unsupported_image") from error
+    return {"pages": count, "page": page}
+
+
+KIND = JobKind(
+    name="ocr_image", timeout_seconds=TIMEOUT_SECONDS + 30, target="engine.ocr:recognize", process_limit=4,
+    memory_limit_bytes=1024 * 1024 * 1024,
+)
+
+
+def recognize_file(
+    image: Path, language: str, temp_root: Path, stop: threading.Event | None = None,
+    language_dir: Path | None = None,
+) -> dict[str, Any]:
     """Runs `recognize` in a limited worker. For application-controlled files only (see the module note)."""
     job_id = uuid.uuid4().hex
+    params = {"image": str(image), "language": language, "language_dir": str(language_dir or "")}
     try:
         return run_process_job(
-            KIND, job_id, {"image": str(image), "language": language}, temp_root, stop or threading.Event(),
+            KIND, job_id, params, temp_root, stop or threading.Event(),
             time.monotonic() + KIND.timeout_seconds, lambda _: None,
         )
     finally:

@@ -79,17 +79,20 @@ test('a refused session and an unreachable service show distinct errors with ret
 test('home lists every required tool without offering actions that do not exist', async () => {
   render(<App />);
   const main = screen.getByRole('main');
-  const names = ['Writer', 'Sheets', 'Slides', 'Photo to Word or Excel', 'Translator', 'Voice Reader and Typing',
+  const names = ['Writer', 'Sheets', 'Slides', 'Translator', 'Voice Reader and Typing',
     'Generator', 'Image Extractor', 'Assistant', 'Draw', 'Locker', 'Batch'];
   for (const name of names) expect(within(main).getByRole('heading', { level: 3, name })).toBeTruthy();
   // One visible note per group of planned tools; every unavailable item still says so to screen readers.
   expect(within(main).getAllByText(/None of them can be used in this build yet/)).toHaveLength(2);
-  expect(within(main).getAllByText('Not available in this build')).toHaveLength(names.length);
+  // The three document tiles state their real reason instead of the general one.
+  expect(within(main).getAllByText('Not available in this build')).toHaveLength(names.length - 3);
+  await waitFor(() => expect(within(main).getAllByText('Needs LibreOffice, which was not found.')).toHaveLength(3));
   expect(await within(main).findByText(/LibreOffice was not found/)).toBeTruthy();
   await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Local service ready'));
   expect(within(main).queryAllByRole('button')).toHaveLength(0);
-  // The one link leads to the PDF panel, which says itself whether it can take files.
-  expect(within(main).queryAllByRole('link').map((link) => link.textContent)).toEqual(['PDF tools']);
+  // The links lead to the PDF and text recognition panels, which say themselves whether they can take files.
+  expect(within(main).queryAllByRole('link').map((link) => link.textContent)).toEqual(
+    ['PDF tools', 'Read text from a picture or scan']);
 });
 
 test('every section is reachable, marks itself current, and receives focus', async () => {

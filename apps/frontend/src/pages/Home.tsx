@@ -35,6 +35,12 @@ export default function Home({ connected }: { connected: boolean }) {
           compression. The Tools screen says whether they can take your files.
         </p>
       </Section>
+      <Section title="Photo to Word or Excel">
+        <p className="status-note">
+          <a className="underline" href="#/tools">Read text from a picture or scan</a> in English or Hindi. The Tools
+          screen says whether it can take your files.
+        </p>
+      </Section>
       <Section title="Document tools">
         <ToolGrid tools={DOCUMENT_TOOLS} />
       </Section>

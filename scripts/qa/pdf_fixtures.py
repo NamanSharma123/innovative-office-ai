@@ -20,9 +20,10 @@ from PIL import Image, ImageDraw
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
 from engine.detect import detect
+from engine.ocr_service import OcrService
 from engine.pdf import MAX_INPUT_BYTES
 from engine.pdf_service import PdfService
-from jobs.registry import JobFailed
+from jobs.registry import JobFailed, JobKind
 
 HINDI_LINES = ["भारत सरकार, अभिलेख विभाग", "यह हिन्दी पाठ निकालने की जाँच है।", "Reference number 4821"]
 
@@ -58,19 +59,19 @@ def photo(seed: int) -> Image.Image:
     return image
 
 
-def hindi_pdf(folder: Path) -> Path | None:
-    """Made by the installed LibreOffice from text written here, so that the Hindi is shaped as real documents are."""
+def text_to_pdf(folder: Path, name: str, lines: list[str]) -> Path | None:
+    """Made by the installed LibreOffice from text written here, so that Hindi is shaped as in real documents."""
     engine = detect()
-    if engine.state != "ready" and not (engine.program and engine.soffice.is_file()):
+    if engine.program is None or not engine.soffice.is_file():
         return None
-    source = folder / "hindi.txt"
-    source.write_text("\n".join(HINDI_LINES), encoding="utf-8")
+    source = folder / f"{name}.txt"
+    source.write_text("\n".join(lines), encoding="utf-8")
     command = [
         str(engine.soffice), f"-env:UserInstallation={(folder / 'lo-profile').as_uri()}", "--headless",
         "--norestore", "--infilter=Text (encoded):UTF8", "--convert-to", "pdf", "--outdir", str(folder), str(source),
     ]
     subprocess.run(command, check=True, capture_output=True, timeout=180)  # noqa: S603 - fixed program and our file
-    target = folder / "hindi.pdf"
+    target = folder / f"{name}.pdf"
     return target if target.is_file() else None
 
 
@@ -95,7 +96,7 @@ def build(folder: Path) -> dict[str, Path]:
     writer.encrypt("fixture-only", algorithm="RC4-128")
     with files["locked"].open("wb") as handle:
         writer.write(handle)
-    hindi = hindi_pdf(folder)
+    hindi = text_to_pdf(folder, "hindi", HINDI_LINES)
     if hindi is not None:
         files["hindi"] = hindi
     return files
@@ -103,6 +104,24 @@ def build(folder: Path) -> dict[str, Path]:
 
 def digest(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+def checked_copies(items: list[Any], staging: Path, accepted: frozenset[str]) -> list[str]:
+    """Copies of the inputs, made from the very bytes whose digest was found among the fixtures."""
+    checked = []
+    for number, item in enumerate(items):
+        source = Path(str(item))
+        try:
+            with source.open("rb") as handle:
+                data = handle.read(MAX_INPUT_BYTES + 1)
+        except OSError as error:
+            raise JobFailed("input_unreadable") from error
+        if digest(data) not in accepted:
+            raise JobFailed("not_a_test_fixture")
+        copy = staging / f"input-{number}{source.suffix.lower()}"
+        copy.write_bytes(data)
+        checked.append(str(copy))
+    return checked
 
 
 class FixturePdfService(PdfService):
@@ -117,30 +136,37 @@ class FixturePdfService(PdfService):
         self, job_id: str, params: dict[str, Any], stop: threading.Event, timeout: float,
         report: Callable[[int], None],
     ) -> dict[str, Any]:
-        staging = Path(str(params["staging"]))
-        checked = []
-        for number, item in enumerate(params["inputs"]):
-            source = Path(str(item))
-            try:
-                with source.open("rb") as handle:
-                    data = handle.read(MAX_INPUT_BYTES + 1)
-            except OSError as error:
-                raise JobFailed("input_unreadable") from error
-            if digest(data) not in self._accepted:
-                raise JobFailed("not_a_test_fixture")
-            copy = staging / f"input-{number}{source.suffix.lower()}"
-            copy.write_bytes(data)
-            checked.append(str(copy))
+        checked = checked_copies(params["inputs"], Path(str(params["staging"])), self._accepted)
         return super()._worker(job_id, {**params, "inputs": checked}, stop, timeout, report)
 
 
-def install(files: dict[str, Path]) -> None:
-    """Replaces the service class used by this process's next application start."""
+class FixtureOcrService(OcrService):
+    test_only = True
+
+    def __init__(self, temp_root: Path, language_dir: Path, accepted: frozenset[str]) -> None:
+        super().__init__(temp_root, language_dir)
+        self.enabled = True
+        self._accepted = accepted
+
+    def _worker(
+        self, kind: JobKind, job_id: str, params: dict[str, Any], stop: threading.Event, timeout: float,
+        report: Callable[[int], None],
+    ) -> dict[str, Any]:
+        [checked] = checked_copies([params["image"]], Path(str(params["staging"])), self._accepted)
+        return super()._worker(kind, job_id, {**params, "image": checked}, stop, timeout, report)
+
+
+def install(files: dict[str, Path], language_data: Path | None = None) -> None:
+    """Replaces the service classes used by this process's next application start."""
     from ioai_launcher import storage
 
     accepted = frozenset(digest(path.read_bytes()) for path in files.values())
 
-    def factory(temp_root: Path) -> PdfService:
+    def pdf(temp_root: Path) -> PdfService:
         return FixturePdfService(temp_root, accepted)
 
-    vars(storage)["PdfService"] = factory
+    def ocr(temp_root: Path, language_dir: Path) -> OcrService:
+        return FixtureOcrService(temp_root, language_data or language_dir, accepted)
+
+    vars(storage)["PdfService"] = pdf
+    vars(storage)["OcrService"] = ocr

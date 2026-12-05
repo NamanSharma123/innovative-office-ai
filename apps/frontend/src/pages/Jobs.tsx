@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
+import { OCR_ERRORS } from '../components/ocr';
 import { PDF_ERRORS } from '../components/pdf';
 import { EmptyState, Page } from '../components/ui';
 import { ApiError, apiGet, apiPost, isJob, isJobAccepted, isJobList, type Job } from '../lib/api';
@@ -13,11 +14,13 @@ const KIND_LABELS: Record<string, string> = {
   document_create: 'Create a document',
   document_generate: 'Create a document from text',
   pdf_task: 'PDF task',
+  ocr_task: 'Read text from a picture',
 };
 const STATE_LABELS: Record<Job['state'], string> = {
   queued: 'Waiting', running: 'Running', succeeded: 'Completed', failed: 'Failed', cancelled: 'Cancelled',
 };
 const ERROR_LABELS: Record<string, string> = {
+  ...OCR_ERRORS,
   ...PDF_ERRORS,
   interrupted: 'The application closed before this finished.',
   timeout: 'It took too long and was stopped.',

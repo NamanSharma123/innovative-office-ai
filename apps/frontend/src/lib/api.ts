@@ -154,6 +154,30 @@ export const isPdfLook: Guard<PdfLook> = (value): value is PdfLook =>
   isObject(value) && typeof value.pages === 'number' &&
   (value.png === undefined || (typeof value.png === 'string' && /^[A-Za-z0-9+/=]*$/.test(value.png)));
 
+export interface OcrState {
+  enabled: boolean;
+  test_only: boolean;
+  languages: string[];
+}
+
+export const isOcrState: Guard<OcrState> = (value): value is OcrState =>
+  isObject(value) && typeof value.enabled === 'boolean' && typeof value.test_only === 'boolean' &&
+  Array.isArray(value.languages) && value.languages.every((item) => typeof item === 'string');
+
+export const isOcrRun: Guard<{ job_id: string }> = (value): value is { job_id: string } =>
+  isObject(value) && typeof value.job_id === 'string';
+
+export const isOcrText: Guard<{ text: string; truncated: boolean; pages: number }> = (
+  value,
+): value is { text: string; truncated: boolean; pages: number } =>
+  isObject(value) && typeof value.text === 'string' && typeof value.truncated === 'boolean' &&
+  typeof value.pages === 'number';
+
+export const isOcrSave: Guard<{ saved: boolean; name: string | null }> = (
+  value,
+): value is { saved: boolean; name: string | null } =>
+  isObject(value) && typeof value.saved === 'boolean' && (value.name === null || typeof value.name === 'string');
+
 export const isPdfRun: Guard<{ selected: boolean; job_id: string | null }> = (
   value,
 ): value is { selected: boolean; job_id: string | null } =>
@@ -309,6 +333,8 @@ export interface RequestOptions {
     /** PDF tools: opaque file IDs and small choices. */
     kind?: string; document?: string; documents?: string[]; page?: number; pages?: string;
     operation?: string; angle?: number; every?: number; quality?: number;
+    /** Text recognition: choices, and the recognised text being saved. */
+    language?: string; columns?: boolean; format?: string; text?: string;
   };
 }
 

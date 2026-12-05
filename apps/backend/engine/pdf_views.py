@@ -70,7 +70,7 @@ class PdfRunResultSerializer(serializers.Serializer[Any]):
     job_id = serializers.CharField(allow_null=True)
 
 
-def _validated(serializer: type[serializers.Serializer[Any]], request: Request) -> dict[str, Any] | None:
+def validated(serializer: type[serializers.Serializer[Any]], request: Request) -> dict[str, Any] | None:
     if not isinstance(request.data, dict):
         return None
     instance = serializer(data=request.data)
@@ -88,7 +88,7 @@ def _ready(request: Request) -> PdfService | HttpResponseBase:
     return _service
 
 
-def _resolve(request: Request, document_id: str, suffixes: tuple[str, ...]) -> Path | HttpResponseBase:
+def resolve_document(request: Request, document_id: str, suffixes: tuple[str, ...]) -> Path | HttpResponseBase:
     try:
         path = GRANTS.resolve(document_id)
     except AccessError as error:
@@ -115,7 +115,7 @@ class PdfPickView(GenericAPIView[Any]):
     serializer_class = document_views.PickResultSerializer
 
     def post(self, request: Request) -> Any:
-        data = _validated(PdfPickSerializer, request)
+        data = validated(PdfPickSerializer, request)
         if data is None:
             return error_response(request._request, 400)
         ready = _ready(request)
@@ -146,13 +146,13 @@ class PdfLookView(GenericAPIView[Any]):
     serializer_class = PdfLookResultSerializer
 
     def post(self, request: Request) -> Any:
-        data = _validated(PdfLookSerializer, request)
+        data = validated(PdfLookSerializer, request)
         if data is None:
             return error_response(request._request, 400)
         service = _ready(request)
         if not isinstance(service, PdfService):
             return service
-        path = _resolve(request, data["document"], (".pdf",))
+        path = resolve_document(request, data["document"], (".pdf",))
         if not isinstance(path, Path):
             return path
         try:
@@ -167,7 +167,7 @@ class PdfRunView(GenericAPIView[Any]):
     serializer_class = PdfRunResultSerializer
 
     def post(self, request: Request) -> Any:
-        data = _validated(PdfRunSerializer, request)
+        data = validated(PdfRunSerializer, request)
         if data is None:
             return error_response(request._request, 400)
         service = _ready(request)
@@ -184,7 +184,7 @@ class PdfRunView(GenericAPIView[Any]):
         suffixes = IMAGE_SUFFIXES if operation == "from_images" else (".pdf",)
         inputs: list[Path] = []
         for document_id in documents:
-            path = _resolve(request, document_id, suffixes)
+            path = resolve_document(request, document_id, suffixes)
             if not isinstance(path, Path):
                 return path
             inputs.append(path)

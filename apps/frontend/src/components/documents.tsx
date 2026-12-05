@@ -8,7 +8,7 @@ import {
 import { REASON_TEXT } from '../lib/reasons';
 import type { DocumentType } from '../lib/catalog';
 import { PageArt } from './icons';
-import { EmptyState, NOT_AVAILABLE } from './ui';
+import { EmptyState } from './ui';
 
 // The request waits while the user is in the Windows file dialog.
 export const DIALOG_TIMEOUT_MS = 15 * 60 * 1000;
@@ -62,6 +62,24 @@ export function EngineProvider({ connected, children }: { connected: boolean; ch
     return () => controller.abort();
   }, [connected]);
   return <EngineContext.Provider value={engine}>{children}</EngineContext.Provider>;
+}
+
+/** Why a document cannot be made here: the real restriction, never a general "not available". */
+export function createBlockedReason(engine: EngineState): string {
+  switch (engine.state) {
+    case 'available':
+      return `Blocked for security. Network protection: ${PROTECTION_TEXT[engine.network_protection].toLowerCase()}.`;
+    case 'missing':
+      return 'Needs LibreOffice, which was not found.';
+    case 'untrusted':
+      return 'Blocked for security: LibreOffice is in a folder others can change.';
+    case 'unsupported':
+      return 'Needs a supported LibreOffice version.';
+    case 'checking':
+      return 'Checking the office editor';
+    default:
+      return 'The office editor could not be checked.';
+  }
 }
 
 export function engineDescription(engine: EngineState): string {
@@ -204,7 +222,7 @@ export function DocumentTiles({ types, actions }: { types: readonly DocumentType
                 New {type.name} document
               </button>
             ) : (
-              <span className="sr-only">{NOT_AVAILABLE}</span>
+              <p className="status-note mt-2">{createBlockedReason(engine)}</p>
             )}
           </div>
         </li>

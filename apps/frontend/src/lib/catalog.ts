@@ -1,4 +1,4 @@
-/** Product tools required by the contract (C-UI) that are not implemented yet. PDF has its own panel. */
+/** Product tools required by the contract (C-UI) that are not implemented yet. PDF and text recognition have their own panels. */
 import type { IconName } from '../components/icons';
 
 export interface Tool {
@@ -22,7 +22,6 @@ export const DOCUMENT_TYPES: readonly DocumentType[] = [
 ];
 
 export const DOCUMENT_TOOLS: readonly Tool[] = [
-  { id: 'ocr', name: 'Photo to Word or Excel', summary: 'Read printed pages from a photo or scan', icon: 'scan' },
   { id: 'images', name: 'Image Extractor', summary: 'Save the pictures inside a document', icon: 'image' },
   { id: 'draw', name: 'Draw', summary: 'Diagrams and drawings', icon: 'draw' },
   { id: 'locker', name: 'Locker', summary: 'Keep selected files encrypted', icon: 'lock' },

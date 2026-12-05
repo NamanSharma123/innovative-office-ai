@@ -7,6 +7,14 @@ from core import ui_assets
 from core.document_views import DocumentPickView
 from core.views import HealthView, SystemResourcesView, metrics_exposition
 from engine.maintenance_views import SettingsView, StorageCleanView, StorageView
+from engine.ocr_views import (
+    OcrLookView,
+    OcrPickView,
+    OcrRunView,
+    OcrSaveView,
+    OcrStateView,
+    OcrTextView,
+)
 from engine.pdf_views import PdfLookView, PdfPickView, PdfRunView, PdfStateView
 from engine.views import (
     DocumentCreateView,
@@ -47,6 +55,12 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("api/v1/pdf/pick/", PdfPickView.as_view(), name="pdf-pick"),
     path("api/v1/pdf/look/", PdfLookView.as_view(), name="pdf-look"),
     path("api/v1/pdf/run/", PdfRunView.as_view(), name="pdf-run"),
+    path("api/v1/ocr/", OcrStateView.as_view(), name="ocr"),
+    path("api/v1/ocr/pick/", OcrPickView.as_view(), name="ocr-pick"),
+    path("api/v1/ocr/look/", OcrLookView.as_view(), name="ocr-look"),
+    path("api/v1/ocr/run/", OcrRunView.as_view(), name="ocr-run"),
+    path("api/v1/ocr/result/<slug:job_id>/", OcrTextView.as_view(), name="ocr-result"),
+    path("api/v1/ocr/save/", OcrSaveView.as_view(), name="ocr-save"),
     path("api/v1/macros/policy/", MacroPolicyView.as_view(), name="macros-policy"),
     path("api/v1/engine/", EngineView.as_view(), name="engine"),
     path("api/v1/settings/", SettingsView.as_view(), name="settings"),

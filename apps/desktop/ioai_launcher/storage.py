@@ -10,10 +10,11 @@ import psutil
 from core import app_settings
 from core.logging_config import log_event
 from core.private_dirs import ensure_private_directory
-from engine import pdf_views
+from engine import ocr_views, pdf_views
 from engine import views as engine_views
 from engine.detect import Engine, detect
 from engine.editor import remove_unused_profiles
+from engine.ocr_service import OcrService
 from engine.pdf_service import PdfService
 from engine.service import EngineService
 from ioai_launcher.profile_dirs import try_lock
@@ -66,10 +67,12 @@ class Storage:
         service = EngineService(self.engine, profiles, folders["tmp"], workcopy_root=workcopies)
         service.workcopies.prune_clean(app_settings.load(self.data_directory).retention_hours * 3600)
         pdf = PdfService(folders["tmp"])
+        # Language data the installer or the user adds; each file is checked against a pinned hash before use.
+        ocr = OcrService(folders["tmp"], self.data_directory / "language-data")
         manager = JobManager(
             [
                 database_backup_kind(path, folders["backups"]), service.create_kind(),
-                service.generate_kind(), pdf.job_kind(),
+                service.generate_kind(), pdf.job_kind(), ocr.job_kind(),
             ],
             folders["tmp"],
             process_workers=default_process_workers(psutil.virtual_memory().total),
@@ -79,6 +82,7 @@ class Storage:
         views.set_manager(manager)
         engine_views.set_service(service)
         pdf_views.set_pdf_service(pdf)
+        ocr_views.set_ocr_service(ocr)
         log_event(logger, f"engine_{self.engine.state}")
         return manager
 
@@ -88,6 +92,7 @@ class Storage:
         views.set_manager(None)
         engine_views.set_service(None)
         pdf_views.set_pdf_service(None)
+        ocr_views.set_ocr_service(None)
         if self.manager is not None:
             clean = self.manager.stop(timeout)
             self.manager = None

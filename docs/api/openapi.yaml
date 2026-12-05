@@ -312,6 +312,129 @@ paths:
               schema:
                 $ref: '#/components/schemas/MacroPolicy'
           description: ''
+  /api/v1/ocr/:
+    get:
+      operationId: ocr_retrieve
+      description: Whether this build accepts pictures chosen by the user, and which
+        languages can be read.
+      tags:
+      - ocr
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OcrState'
+          description: ''
+  /api/v1/ocr/look/:
+    post:
+      operationId: ocr_look_create
+      description: A small picture of the chosen file, or of one page of it.
+      tags:
+      - ocr
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OcrLookResult'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OcrLookResult'
+          description: ''
+  /api/v1/ocr/pick/:
+    post:
+      operationId: ocr_pick_create
+      description: Shows the file dialog for one picture or scanned PDF.
+      tags:
+      - ocr
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PickResult'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PickResult'
+          description: ''
+  /api/v1/ocr/result/{job_id}/:
+    get:
+      operationId: ocr_result_retrieve
+      description: The text a finished job read. It is held in memory only, so it
+        is gone after a restart.
+      parameters:
+      - in: path
+        name: job_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - ocr
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OcrText'
+          description: ''
+  /api/v1/ocr/run/:
+    post:
+      operationId: ocr_run_create
+      description: Starts recognition as a job.
+      tags:
+      - ocr
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OcrRunResult'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OcrRunResult'
+          description: ''
+  /api/v1/ocr/save/:
+    post:
+      operationId: ocr_save_create
+      description: Saves the (possibly edited) text where the user chooses. An existing
+        file is never replaced.
+      tags:
+      - ocr
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OcrSaveResult'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OcrSaveResult'
+          description: ''
   /api/v1/pdf/:
     get:
       operationId: pdf_retrieve
@@ -784,6 +907,65 @@ components:
         * `ineffective` - ineffective
         * `unknown` - unknown
         * `unsupported` - unsupported
+    OcrLookResult:
+      type: object
+      properties:
+        pages:
+          type: integer
+        page:
+          type: integer
+        png:
+          type: string
+      required:
+      - page
+      - pages
+      - png
+    OcrRunResult:
+      type: object
+      properties:
+        job_id:
+          type: string
+      required:
+      - job_id
+    OcrSaveResult:
+      type: object
+      properties:
+        saved:
+          type: boolean
+        name:
+          type: string
+          nullable: true
+      required:
+      - name
+      - saved
+    OcrState:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        test_only:
+          type: boolean
+        languages:
+          type: array
+          items:
+            type: string
+      required:
+      - enabled
+      - languages
+      - test_only
+    OcrText:
+      type: object
+      properties:
+        text:
+          type: string
+        truncated:
+          type: boolean
+        pages:
+          type: integer
+      required:
+      - pages
+      - text
+      - truncated
     OpenResult:
       type: object
       properties:
