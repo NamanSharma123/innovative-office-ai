@@ -24,6 +24,33 @@ def check(name: str, passed: bool, detail: str = "") -> None:
     print(f"{'PASS' if passed else 'FAIL'} {name}" + ("" if passed else f": {detail[-600:]}"))
 
 
+def native_requests(job: Path, internal: Path) -> list[tuple[str, dict[str, object], str]]:
+    import pypdf
+    from PIL import Image, ImageDraw, ImageFont
+
+    writer = pypdf.PdfWriter()
+    writer.add_blank_page(width=100, height=100)
+    pdf = job / "in.pdf"
+    with pdf.open("wb") as handle:
+        writer.write(handle)
+    picture = job / "in.png"
+    image = Image.new("L", (900, 200), 255)
+    ImageDraw.Draw(image).text((40, 60), "Packaged check 4821", font=ImageFont.truetype("arial.ttf", 48), fill=0)
+    image.save(picture)
+
+    def request(target: str, params: dict[str, object]) -> dict[str, object]:
+        return {"target": target, "params": params, "workdir": str(job)}
+
+    preview = {"operation": "preview", "inputs": [str(pdf)], "staging": str(job), "options": {"page": 1}}
+    return [
+        ("packaged worker renders a PDF page with PDFium", request("engine.pdf:run", preview), '"page": 1'),
+        ("packaged recognition reads English with Hindi data loaded", request(
+            "engine.ocr:recognize",
+            {"image": str(picture), "language": "hin+eng", "language_dir": str(internal / "language-data")},
+        ), "Packaged check"),
+    ]
+
+
 def main(archive: str) -> int:
     system = Path(os.environ["SYSTEMROOT"])
     powershell = str(system / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe")
@@ -76,6 +103,19 @@ def main(archive: str) -> int:
     check("job worker mode answers", b'{"error": "job_error"}' in done.stdout, done.stderr.decode(errors="replace"))
     done = run([exe, "--worker", "os"])
     check("any other worker name refused", done.returncode == 2, str(done.returncode))
+
+    internal = target / "app" / "_internal"
+    developer = [p.name for p in internal.rglob("*") if "dev_mode" in p.name or "fixtures" in p.name]
+    check("developer test mode absent", not developer, str(developer))
+    check("recognition files shipped", (internal / "tesseract" / "tesseract.exe").is_file()
+          and (internal / "tesseract" / "tessdata" / "eng.traineddata").is_file()
+          and (internal / "language-data" / "hin.traineddata").is_file())
+    # Synthetic inputs made here, run through the PACKAGED worker: shows the shipped native libraries load and work.
+    # It does not show that the product accepts user files; it does not.
+    for name, request, expected in native_requests(job, internal):
+        done = run([exe, "--worker", "jobs.worker_main"], json.dumps(request).encode() + b"\n")
+        text = done.stdout.decode(errors="replace")
+        check(name, expected in text, text[-400:] + done.stderr.decode(errors="replace"))
 
     (package / "VERSION.txt").write_text("changed", encoding="utf-8")
     second = work / "second"

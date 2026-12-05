@@ -42,8 +42,17 @@ APP_LANGUAGE_DATA = {"hin": "4c73ffc59d497c186b19d1e90f5d721d678ea6b2e277b719bee
 _PNG = b"\x89PNG\r\n\x1a\n"
 
 
+def application_folder() -> Path | None:
+    """Where a packaged build keeps its own files; None when running from source."""
+    return Path(getattr(sys, "_MEIPASS")) if getattr(sys, "frozen", False) else None  # noqa: B009
+
+
 def find_tesseract() -> Path | None:
-    """The machine-wide installation only (never PATH), and only if ordinary users cannot change it."""
+    """The copy shipped inside a packaged build, which is as trustworthy as the application's own files. Otherwise the
+    machine-wide installation (never PATH), and only if ordinary users cannot change it."""
+    bundled = application_folder()
+    if bundled is not None and (bundled / "tesseract" / "tesseract.exe").is_file():
+        return bundled / "tesseract"
     if sys.platform != "win32":
         return None
     import winreg

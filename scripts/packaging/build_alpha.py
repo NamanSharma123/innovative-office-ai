@@ -1,6 +1,8 @@
 """Builds the UNSIGNED internal alpha package for Windows. Nothing is uploaded or distributed.
 
-Prerequisite: `npm run build` in apps/frontend. Run with the packaging environment:
+Prerequisites: `npm run build` in apps/frontend; the packaging environment holds runtime.lock and packaging.lock;
+Tesseract is installed in Program Files; the folder of extra language data holds hin.traineddata and LICENSE
+(IOAI_LANGUAGE_DATA, a build-time setting only). Run with the packaging environment:
     .venv-packaging\\Scripts\\python.exe scripts\\packaging\\build_alpha.py
 Output: build/alpha/InnovativeOfficeAI-<version>-alpha-win64/ and the same as a .zip, with SHA256SUMS.txt inside.
 """
@@ -69,6 +71,72 @@ def sha256(path: Path) -> str:
         return hashlib.file_digest(handle, "sha256").hexdigest()
 
 
+LANGUAGE_DATA = Path(os.environ.get("IOAI_LANGUAGE_DATA", r"D:\InnovativeOfficeAI_Data\models\tessdata"))
+
+
+def native_closure(program: Path) -> list[Path]:
+    """tesseract.exe and only the libraries beside it that it (directly or indirectly) imports."""
+    import pefile
+
+    present = {path.name.lower(): path for path in program.glob("*.dll")}
+    chosen: dict[str, Path] = {}
+    pending = [program / "tesseract.exe"]
+    while pending:
+        image = pefile.PE(str(pending.pop()), fast_load=True)
+        image.parse_data_directories(directories=[1, 13])
+        kinds = ("DIRECTORY_ENTRY_IMPORT", "DIRECTORY_ENTRY_DELAY_IMPORT")
+        for entry in [item for kind in kinds for item in getattr(image, kind, [])]:
+            name = entry.dll.decode().lower()
+            if name in present and name not in chosen:
+                chosen[name] = present[name]
+                pending.append(present[name])
+        image.close()
+    return [program / "tesseract.exe", *(chosen[name] for name in sorted(chosen))]
+
+
+def add_recognition(internal: Path, package: Path) -> None:
+    """Puts Tesseract, English and Hindi data, and a record of exactly what was copied into the package."""
+    from engine.ocr import APP_LANGUAGE_DATA, find_tesseract
+
+    program = find_tesseract()
+    if program is None:
+        raise SystemExit("Tesseract is not installed in a protected folder")
+    hindi = LANGUAGE_DATA / "hin.traineddata"
+    if not hindi.is_file() or sha256(hindi) != APP_LANGUAGE_DATA["hin"]:
+        raise SystemExit("the Hindi language data is missing or not the pinned file")
+    target = internal / "tesseract"
+    (target / "tessdata").mkdir(parents=True)
+    files = native_closure(program)
+    for source in files:
+        shutil.copyfile(source, target / source.name)
+    shutil.copyfile(program / "tessdata" / "eng.traineddata", target / "tessdata" / "eng.traineddata")
+    (internal / "language-data").mkdir()
+    shutil.copyfile(hindi, internal / "language-data" / "hin.traineddata")
+    notices = package / "third_party_licenses" / "tesseract"
+    notices.mkdir(parents=True)
+    shutil.copyfile(program / "doc" / "LICENSE", notices / "TESSERACT-LICENSE")
+    shutil.copyfile(program / "doc" / "AUTHORS", notices / "TESSERACT-AUTHORS")
+    shutil.copyfile(LANGUAGE_DATA / "LICENSE", notices / "tessdata_fast-LICENSE")
+    copied = [*sorted(target.rglob("*")), internal / "language-data" / "hin.traineddata"]
+    (notices / "NATIVE-FILES.txt").write_text(
+        "Copied from an installed Tesseract build. DISTRIBUTION BLOCKED: the licence texts of the libraries beside\n"
+        "tesseract.exe are not included and have NOT been verified; no security advisory review of them has been done."
+        "\n\n"
+        + "".join(f"{sha256(p)}  {p.relative_to(internal).as_posix()}\n" for p in copied if p.is_file()),
+        encoding="utf-8", newline="\n",
+    )
+
+
+def check_no_developer_code(work: Path) -> None:
+    """The fixtures-only test mode and the audit tools must never be part of the program."""
+    listed = "\n".join(path.read_text(encoding="utf-8", errors="replace") for path in work.rglob("*.toc"))
+    if "ioai_launcher" not in listed:
+        raise SystemExit("the build's module list could not be read")
+    found = [name for name in ("pdf_fixtures", "pdf_dev_mode", "ocr_dev_mode", "desktop_audit") if name in listed]
+    if found:
+        raise SystemExit(f"developer code in the build: {found}")
+
+
 def main() -> int:
     ui = ROOT / "apps" / "frontend" / "dist"
     if not (ui / "index.html").is_file():
@@ -104,14 +172,16 @@ def main() -> int:
     ]
     environment = {**os.environ, "PYTHONPATH": os.pathsep.join((str(backend), str(desktop)))}
     subprocess.run(arguments, check=True, env=environment, cwd=BUILD)  # noqa: S603
+    check_no_developer_code(BUILD / "work")
 
     package = BUILD / name
     if package.exists():
         shutil.rmtree(package)
     shutil.copytree(BUILD / "dist" / APP, package / "app")
+    add_recognition(package / "app" / "_internal", package)
     for item in ("Install.ps1", "Uninstall.ps1", "README-ALPHA.txt"):
         shutil.copyfile(HERE / "alpha" / item, package / item)
-    shutil.copytree(ROOT / "third_party_licenses", package / "third_party_licenses")
+    shutil.copytree(ROOT / "third_party_licenses", package / "third_party_licenses", dirs_exist_ok=True)
     shutil.copyfile(ROOT / "security" / "sbom" / "innovative-office-ai.cdx.json", package / "sbom.cdx.json")
     (package / "VERSION.txt").write_text(f"{release}-alpha (internal, unsigned)\n", encoding="utf-8")
     files = sorted(p for p in package.rglob("*") if p.is_file())

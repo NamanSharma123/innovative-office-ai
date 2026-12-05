@@ -14,6 +14,7 @@ from engine import ocr_views, pdf_views
 from engine import views as engine_views
 from engine.detect import Engine, detect
 from engine.editor import remove_unused_profiles
+from engine.ocr import application_folder
 from engine.ocr_service import OcrService
 from engine.pdf_service import PdfService
 from engine.service import EngineService
@@ -67,8 +68,10 @@ class Storage:
         service = EngineService(self.engine, profiles, folders["tmp"], workcopy_root=workcopies)
         service.workcopies.prune_clean(app_settings.load(self.data_directory).retention_hours * 3600)
         pdf = PdfService(folders["tmp"])
-        # Language data the installer or the user adds; each file is checked against a pinned hash before use.
-        ocr = OcrService(folders["tmp"], self.data_directory / "language-data")
+        # Language data shipped in a packaged build, or added to the data folder. Each file is checked against a pinned
+        # hash before use.
+        languages = (application_folder() or self.data_directory) / "language-data"
+        ocr = OcrService(folders["tmp"], languages)
         manager = JobManager(
             [
                 database_backup_kind(path, folders["backups"]), service.create_kind(),
