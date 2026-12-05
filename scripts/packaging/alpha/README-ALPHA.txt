@@ -15,6 +15,10 @@ INSTALL (PowerShell, no administrator rights)
   3. powershell -ExecutionPolicy Bypass -File .\Install.ps1
      Another folder:  ... -File .\Install.ps1 -Target D:\Apps\IOAI-alpha
 
+  Silent options: -NoShortcut -LogFile <file>
+  Upgrade an installed copy:  ... -File .\Install.ps1 -Upgrade   (data is kept; the old copy returns if it fails)
+  OEM defaults:  -Provision defaults.json   e.g. {"theme":"light","retention_hours":48,"low_disk_gb":5}
+
 UNINSTALL
   powershell -ExecutionPolicy Bypass -File "<installation folder>\Uninstall.ps1"
   Documents and application data are kept.
@@ -38,4 +42,4 @@ KNOWN LIMITATIONS
   - Macros cannot be run.
   - A linked video in PPTX/ODP is fetched by LibreOffice despite its hardened settings.
   - No process sandbox. No cross-account test, packet capture or clean-computer test has been run.
-  - No silent installer, MSI, repair, upgrade or rollback. English only. Windows only.
+  - Script installer only: no MSI, repair or downgrade protection. English only. Windows only.

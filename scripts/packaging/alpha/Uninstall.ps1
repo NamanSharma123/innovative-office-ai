@@ -1,6 +1,13 @@
 # Removes the program folder that Install.ps1 created, and its shortcut. Your documents and the application's
 # data folder (settings, recovery copies, logs) are NOT removed.
+# Runs without any prompt. -LogFile appends the result. Exit code 0 on success, 1 on any failure.
+param([string]$LogFile)
 $ErrorActionPreference = 'Stop'
+function Write-Log([string]$Text) {
+    Write-Output $Text
+    if ($LogFile) { Add-Content -LiteralPath $LogFile -Value "$(Get-Date -Format o) $Text" -Encoding UTF8 }
+}
+trap { Write-Log "FAILED: $_"; break }
 $target = $PSScriptRoot
 if (-not (Test-Path -LiteralPath (Join-Path $target '.ioai-installed'))) {
     throw 'This is not an installed copy (run the Uninstall.ps1 inside the installation folder). Nothing was removed.'
@@ -19,4 +26,4 @@ foreach ($name in 'app', 'third_party_licenses', 'sbom.cdx.json', 'VERSION.txt',
     if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force }
 }
 if (-not (Get-ChildItem -LiteralPath $target -Force)) { Remove-Item -LiteralPath $target }
-Write-Output 'Uninstalled. Documents and application data were kept.'
+Write-Log 'Uninstalled. Documents and application data were kept.'

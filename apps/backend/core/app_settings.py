@@ -5,8 +5,11 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from core.atomic import atomic_output
+from core.offline import application_folder
 
 FILE_NAME = "settings.json"
+# Defaults placed in the application folder by the installer (OEM provisioning); the user's own choice wins.
+PROVISIONING = "provisioning.json"
 _MAX_BYTES = 4096
 THEMES = ("system", "light", "dark")
 RETENTION_HOURS = (1, 720)
@@ -26,9 +29,13 @@ def _number(value: object, bounds: tuple[int, int], default: int) -> int:
     return value if valid else default  # type: ignore[return-value]
 
 
-def load(data_directory: Path) -> AppSettings:
+def load(data_directory: Path, application: Path | None = None) -> AppSettings:
+    source = data_directory / FILE_NAME
+    application = application or application_folder()
+    if not source.exists() and application is not None:
+        source = application / PROVISIONING
     try:
-        with (data_directory / FILE_NAME).open("rb") as handle:
+        with source.open("rb") as handle:
             data = json.loads(handle.read(_MAX_BYTES))
     except (OSError, ValueError, RecursionError):
         return AppSettings()

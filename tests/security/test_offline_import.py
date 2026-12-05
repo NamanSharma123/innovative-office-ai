@@ -12,7 +12,7 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
-from core import offline, signed
+from core import app_settings, offline, signed
 from core.signed import SignedError
 
 KEY = Ed25519PrivateKey.generate()
@@ -124,3 +124,14 @@ def test_model_packs_need_the_licence_feature(tmp_path: Path) -> None:
     assert offline.installed_models(data) == [] and data.is_dir()
     # An update signature is not a model-pack signature.
     assert refused(lambda: offline.import_model(data, package(tmp_path / "w", "update", 9), "0.1.0")) == "bad_signature"
+
+
+def test_provisioned_defaults_apply_only_until_the_user_chooses(tmp_path: Path) -> None:
+    """TEST-OEM-01"""
+    data, application = tmp_path / "data", tmp_path / "app"
+    data.mkdir()
+    application.mkdir()
+    (application / app_settings.PROVISIONING).write_text('{"theme":"light","low_disk_gb":999}', encoding="utf-8")
+    assert app_settings.load(data, application) == app_settings.AppSettings(theme="light")
+    app_settings.save(data, app_settings.AppSettings(theme="dark"))
+    assert app_settings.load(data, application).theme == "dark"

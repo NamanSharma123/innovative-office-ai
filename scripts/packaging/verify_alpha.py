@@ -128,6 +128,24 @@ def main(archive: str) -> int:
     check("unlisted file stops the install",
           done.returncode != 0 and not third.exists() and b"Unlisted file" in done.stderr,
           done.stderr.decode(errors="replace"))
+    # Upgrade the installed copy with provisioned defaults, using a package restored to its listed state.
+    (package / "app" / "planted.dll").unlink()
+    defaults, log = work / "defaults.json", work / "install.log"
+    defaults.write_text('{"theme":"light"}', encoding="utf-8")
+    (target / "user-note.txt").write_text("mine", encoding="utf-8")
+    done = script(package / "Install.ps1", "-Target", str(target), "-NoShortcut", "-LogFile", str(log))
+    check("existing target refused without -Upgrade", done.returncode != 0 and (target / "user-note.txt").is_file())
+    done = script(package / "Install.ps1", "-Target", str(target), "-NoShortcut", "-Upgrade", "-Provision",
+                  str(defaults), "-LogFile", str(log))
+    check("silent upgrade with provisioning", done.returncode == 0 and Path(exe).is_file()
+          and (target / "app/_internal/provisioning.json").is_file(), done.stderr.decode(errors="replace"))
+    check("upgrade keeps unknown files and application data",
+          (Path(f"{target}.previous") / "user-note.txt").is_file() and (work / "data" / "db").is_dir())
+    check("install log written", log.is_file() and "FAILED" in log.read_text("utf-8-sig")
+          and "Installed to" in log.read_text("utf-8-sig"))
+    defaults.write_text('{"proxy":"x"}', encoding="utf-8")
+    done = script(package / "Install.ps1", "-Target", str(work / "fourth"), "-NoShortcut", "-Provision", str(defaults))
+    check("unknown provisioning setting refused", done.returncode != 0 and not (work / "fourth").exists())
     done = script(target / "Uninstall.ps1")
     check("uninstall removes the program", done.returncode == 0 and not target.exists(),
           done.stderr.decode(errors="replace"))

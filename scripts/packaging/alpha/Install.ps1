@@ -1,12 +1,41 @@
 # Installs the UNSIGNED internal alpha for the current user. No administrator rights; no registry changes,
-# file associations, services or firewall rules. -Target chooses the folder (it must not exist yet).
+# file associations, services or firewall rules. Runs without any prompt.
+#   -Target     folder to install into (must not exist, unless -Upgrade)
+#   -Upgrade    replace an installed copy in -Target; the old copy is restored if anything fails
+#   -Provision  JSON with default settings for this installation (theme, retention_hours, low_disk_gb)
+#   -NoShortcut no Start menu entry
+#   -LogFile    append what happened to this file
+# Exit code 0 on success, 1 on any failure.
 param(
     [string]$Target = (Join-Path $env:LOCALAPPDATA 'Programs\InnovativeOfficeAI-alpha'),
-    [switch]$NoShortcut
+    [switch]$NoShortcut,
+    [switch]$Upgrade,
+    [string]$Provision,
+    [string]$LogFile
 )
 $ErrorActionPreference = 'Stop'
 $source = $PSScriptRoot
-if (Test-Path -LiteralPath $Target) { throw "The target already exists. Uninstall first or choose another: $Target" }
+
+function Write-Log([string]$Text) {
+    Write-Output $Text
+    if ($LogFile) { Add-Content -LiteralPath $LogFile -Value "$(Get-Date -Format o) $Text" -Encoding UTF8 }
+}
+trap { Write-Log "FAILED: $_"; break }
+
+$installed = Test-Path -LiteralPath (Join-Path $Target '.ioai-installed')
+if (Test-Path -LiteralPath $Target) {
+    if (-not $Upgrade) { throw "The target already exists. Use -Upgrade, uninstall first or choose another: $Target" }
+    if (-not $installed) { throw "The target is not an installed copy, so it will not be replaced: $Target" }
+    if (Get-Process -Name InnovativeOfficeAI -ErrorAction SilentlyContinue) { throw 'Close Innovative Office AI first.' }
+}
+$settings = $null
+if ($Provision) {
+    $settings = Get-Content -LiteralPath $Provision -Raw -Encoding UTF8 | ConvertFrom-Json
+    foreach ($name in $settings.PSObject.Properties.Name) {
+        if (@('theme', 'retention_hours', 'low_disk_gb') -notcontains $name) { throw "Unknown provisioning setting: $name" }
+    }
+}
+Write-Log "Checking package files"
 # Every listed file must be present and unchanged before anything is copied.
 foreach ($line in Get-Content -LiteralPath (Join-Path $source 'SHA256SUMS.txt') -Encoding UTF8) {
     $hash, $relative = $line -split '  ', 2
@@ -24,9 +53,37 @@ foreach ($file in [IO.Directory]::EnumerateFiles($folder, '*', [IO.SearchOption]
     $relative = $file.Substring($folder.Length + 1)
     if (-not $listed.Contains($relative)) { throw "Unlisted file in the package, nothing was installed: $relative" }
 }
-New-Item -ItemType Directory -Path $Target | Out-Null
-Copy-Item -Path (Join-Path $source '*') -Destination $Target -Recurse
-Set-Content -LiteralPath (Join-Path $Target '.ioai-installed') -Value 'Innovative Office AI internal alpha' -Encoding UTF8
+$previous = $null
+$kept = $null
+if (Test-Path -LiteralPath $Target) {
+    $old = Join-Path $Target 'app\_internal\provisioning.json'
+    if (Test-Path -LiteralPath $old) { $kept = [IO.File]::ReadAllBytes($old) }
+    $previous = "$($Target.TrimEnd('\')).previous"
+    if (Test-Path -LiteralPath $previous) { throw "An earlier upgrade left this folder; inspect and remove it: $previous" }
+    Move-Item -LiteralPath $Target -Destination $previous
+}
+try {
+    New-Item -ItemType Directory -Path $Target | Out-Null
+    Copy-Item -Path (Join-Path $source '*') -Destination $Target -Recurse
+    $provisioned = Join-Path $Target 'app\_internal\provisioning.json'
+    if ($settings) { Copy-Item -LiteralPath $Provision -Destination $provisioned }
+    elseif ($kept) { [IO.File]::WriteAllBytes($provisioned, $kept) }
+    Set-Content -LiteralPath (Join-Path $Target '.ioai-installed') -Value 'Innovative Office AI internal alpha' -Encoding UTF8
+} catch {
+    if (Test-Path -LiteralPath $Target) { Remove-Item -LiteralPath $Target -Recurse -Force }
+    if ($previous) { Move-Item -LiteralPath $previous -Destination $Target }
+    throw
+}
+if ($previous) {
+    # Only what a package contains; anything else the user put there stays, and the folder with it.
+    foreach ($name in 'app', 'third_party_licenses', 'sbom.cdx.json', 'VERSION.txt', 'SHA256SUMS.txt', 'README-ALPHA.txt',
+        'Install.ps1', '.ioai-installed', 'Uninstall.ps1') {
+        $path = Join-Path $previous $name
+        if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force }
+    }
+    if (-not (Get-ChildItem -LiteralPath $previous -Force)) { Remove-Item -LiteralPath $previous }
+    else { Write-Log "Other files from the old copy were kept in $previous" }
+}
 if (-not $NoShortcut) {
     $link = Join-Path ([Environment]::GetFolderPath('Programs')) 'Innovative Office AI (alpha).lnk'
     $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
@@ -34,4 +91,4 @@ if (-not $NoShortcut) {
     $shortcut.WorkingDirectory = Join-Path $Target 'app'
     $shortcut.Save()
 }
-Write-Output "Installed to $Target"
+Write-Log "Installed to $Target"
