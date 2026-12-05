@@ -250,3 +250,6 @@ Owner instruction: independent P1-11 to P1-14 work while P1-10 external checks a
 - Verified: not accepted; both stay gated (`PDF_USER_FILES_ENABLED`, `OCR_USER_FILES_ENABLED` False).
 - Tests: `test_pdf.py`, `test_ocr.py`, `test_ocr_service.py` 26 passed before the fixture-mode additions to later files; Vitest 58; tsc, eslint, ruff, mypy PASS; secret scan 0. Product desktop audit `reports/audit-20261205-ocr/`. OSV: 135 pins, no advisories listed. Bundled PDFium 159.0.8149.0 is newer than the fixed versions of the PDFium advisories found by web search (Chrome 147-154): a version comparison, not an audit.
 - Failed or blocked: degraded Hindi unreadable; Hindi data not packaged; packaged build NOT BUILT; user files blocked on isolation.
+- Restricted token measured on the PDF worker and unprobed folders (ADR 0005 addendum); `docs/testing/technical-team-handoff.md` written. Coverage now includes worker processes (test configuration only).
+- **Full check** `20261205T074045Z`: **PASS** (ruff, mypy, eslint, Vitest 58, build, secret scan; pytest 766 passed, 12 skipped, 16 xfailed). Coverage 88% with worker code measured.
+- Not done in this session: packaged build with PDF and OCR; LibreOffice profile template; Save As, Macro Manager, diagnostics, native icon; all of Sprint D.
