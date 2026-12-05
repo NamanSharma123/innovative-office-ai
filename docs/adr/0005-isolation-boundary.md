@@ -89,3 +89,31 @@ Experiment only (`scripts/experiments/low_integrity/worker_boundary.py`, evidenc
 - **Worker:** with the interpreter in the user's profile the restricted worker does not start (access denied). With the interpreter, libraries and application code copied to folders granted to the logon session, the PDF `info` operation worked.
 - **Design consequence (proposed, not built):** a restricted parser worker needs its program files in a location the token may read (a per-machine install, or a grant on the install folder), one granted work folder per job holding copies of the inputs, and a firewall rule for its executable. It still would not stop reading files that `Users` may read.
 - **Not measured:** network, other-process access, Tesseract as a child, rendering and other PDF operations under restriction, the packaged executable.
+
+## Addendum 2026-12-05 (2): the parser workers in a Windows AppContainer
+Experiment only (`scripts/experiments/low_integrity/appcontainer_worker.py`, evidence
+`reports/appcontainer-20261205/appcontainer-worker.json`). One development machine, synthetic files, no administrator
+rights, per-user profile deleted afterwards. The control run (no container) comes first in every pair.
+
+| Probe | Control | AppContainer |
+|---|---|---|
+| User-private folder, ordinary `D:` folder, `C:\Users\Public` | read, list, write | none of the three |
+| Connect to a loopback listener | connected | no connection (timeout) |
+| Connect to an outside address | timeout | refused by the system (10013) |
+| Open the parent process's memory | opened | refused |
+| Start a child process (`cmd.exe`) | started | **started** |
+| PDF information and page rendering jobs | worked | worked |
+| Tesseract started directly on a picture | worked | worked |
+| Recognition job (product code) | worked | **failed**, `ocr_unavailable` |
+
+- This closes the `D:` read finding **in the experiment**: the AppContainer, unlike the restricted token, could not
+  read the ordinary `D:` folder.
+- The recognition job fails although Tesseract itself runs, so the failure is in the product's own location check
+  inside the container (inferred; the failing call was not isolated). Design: the unrestricted broker checks the
+  location and hands the path to the worker.
+- Child processes are limited by the job object, not by the container. Recognition needs one child; the PDF worker
+  needs none and can have a limit of one process.
+- Needed before this counts as a boundary: product launcher; program files granted by the installer; packaged
+  executable measured; one work folder per job; memory, time and cleanup tests under the container; UDP, DNS and SMB
+  probes; the same run on a clean VM; independent review. The gates stay closed.
+- The visible office editor and the LibreOffice engine were not tried in an AppContainer. Nothing is claimed for them.

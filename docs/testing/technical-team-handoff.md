@@ -55,3 +55,14 @@ Also record on the VM, by hand:
 
 ## What to send back
 For each test: PASS, FAIL or NOT RUN for every step, the logs, the capture files, Windows and LibreOffice versions and the commit. Do not summarise a skipped step as passed.
+
+## Test 6: parser workers (added 2026-12-05), isolated VM only
+1. Unpack the alpha package; `scripts\security\firewall\IoaiWorkerFirewall.ps1 -Action Plan -AppDir <folder>\app`.
+2. Start a packet capture. Run `scripts\experiments\low_integrity\appcontainer_worker.py <evidence folder>` without rules.
+3. As administrator: the same script with `-Action Install -Apply`, then `-Action Status` (expect 4 of 4).
+4. From the packaged `InnovativeOfficeAI.exe` and `tesseract.exe`, confirm that no outbound or inbound traffic appears
+   and that the application window still works (loopback). Include UDP, DNS and an SMB path.
+5. `-Action Remove -Apply` and confirm `Status` reports 0 of 4.
+
+Send back the capture, both JSON result files, the script output and the Windows version. The experiment's probes use the
+development interpreter, so step 2 does not by itself prove anything about the packaged executable.
