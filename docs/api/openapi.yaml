@@ -841,8 +841,11 @@ components:
       properties:
         enabled:
           type: boolean
+        test_only:
+          type: boolean
       required:
       - enabled
+      - test_only
     PickResult:
       type: object
       properties:

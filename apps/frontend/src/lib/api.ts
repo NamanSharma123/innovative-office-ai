@@ -138,7 +138,9 @@ export interface PdfLook {
   png?: string;
 }
 
-export const isPdfState: Guard<{ enabled: boolean }> = (value): value is { enabled: boolean } =>
+export const isPdfState: Guard<{ enabled: boolean; test_only?: boolean }> = (
+  value,
+): value is { enabled: boolean; test_only?: boolean } =>
   isObject(value) && typeof value.enabled === 'boolean';
 
 export const isPdfPick: Guard<{ selected: boolean; document: { id: string; name: string } | null }> = (

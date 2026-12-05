@@ -13,6 +13,11 @@ OUT = ROOT / "third_party_licenses"
 LICENSE_NAME = re.compile(r"(?i)(^|/)(licen[cs]e|copying|notice)[^/]*$")
 
 
+def wheel_license(name: str) -> bool:
+    """A named license file, or anything the wheel keeps in its dist-info licenses folder (bundled native code)."""
+    return bool(LICENSE_NAME.search(name)) or ".dist-info/licenses/" in name
+
+
 def copy_texts(sources, target: Path) -> int:
     count = 0
     for source in sources:
@@ -36,7 +41,7 @@ def main() -> None:
         except metadata.PackageNotFoundError:
             rows.append(f"| python | {name} | {version} | {declared} | not installed on this platform |")
             continue
-        files = [Path(str(dist.locate_file(f))) for f in dist.files or [] if LICENSE_NAME.search(str(f).replace("\\", "/"))
+        files = [Path(str(dist.locate_file(f))) for f in dist.files or [] if wheel_license(str(f).replace("\\", "/"))
                  and not str(f).endswith((".py", ".pyc"))]
         count = copy_texts(files, OUT / "python" / name)
         rows.append(f"| python | {name} | {dist.version} | {declared} | {count or 'MISSING'} |")

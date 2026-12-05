@@ -52,6 +52,7 @@ export const PDF_ERRORS: Record<string, string> = {
   unsupported_type: 'This type of file cannot be used here.',
   network_or_device_path: 'Choose a file on this computer, not on a network.',
   file_changed: 'The file changed after you chose it. Choose it again.',
+  not_a_test_fixture: 'Development test mode takes only its own test files. Nothing was read or saved.',
 };
 
 export function pdfProblem(error: unknown): string {
@@ -296,19 +297,19 @@ function Workbench() {
 }
 
 export function PdfTools() {
-  const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [state, setState] = useState<{ enabled: boolean; test_only?: boolean } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   useEffect(() => {
     const controller = new AbortController();
     apiGet('/api/v1/pdf/', isPdfState, { signal: controller.signal })
-      .then(({ data }) => setEnabled(data.enabled))
+      .then(({ data }) => setState(data))
       .catch((error: unknown) => { if (!controller.signal.aborted) setProblem(pdfProblem(error)); });
     return () => controller.abort();
   }, []);
 
   if (problem) return <p className="status-note">PDF tools could not be reached. {problem}</p>;
-  if (enabled === null) return <p className="status-note">Checking PDF tools</p>;
-  if (!enabled) {
+  if (state === null) return <p className="status-note">Checking PDF tools</p>;
+  if (!state.enabled) {
     return (
       <div className="empty-state">
         <p className="font-semibold">PDF tools are switched off</p>
@@ -320,5 +321,14 @@ export function PdfTools() {
       </div>
     );
   }
-  return <Workbench />;
+  return (
+    <>
+      {state.test_only && (
+        <p role="note" className="status-note mb-2 font-semibold">
+          Development test mode: only the generated test files are accepted. This is not a released feature.
+        </p>
+      )}
+      <Workbench />
+    </>
+  );
 }

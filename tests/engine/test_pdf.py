@@ -256,7 +256,7 @@ def test_the_product_refuses_user_files_before_any_dialog(client: Client) -> Non
     document_views.set_file_picker(lambda: asked.append("open") or None)  # type: ignore[func-returns-value]
     document_views.set_save_picker(lambda _: asked.append("save") or None)  # type: ignore[func-returns-value]
     assert pdf_service.PDF_USER_FILES_ENABLED is False
-    assert client.call("GET", "/api/v1/pdf/") == (200, {"enabled": False})
+    assert client.call("GET", "/api/v1/pdf/") == (200, {"enabled": False, "test_only": False})
     for path, body in (
         ("/api/v1/pdf/pick/", {"kind": "pdf"}),
         ("/api/v1/pdf/look/", {"document": "x"}),
@@ -331,3 +331,25 @@ def test_the_whole_flow_over_http(client: Client) -> None:
     make_pdf(first, [999])
     status, reply = client.call("POST", "/api/v1/pdf/look/", {"document": ids[0]})
     assert status == 400 and reply["reason"] == "file_changed"
+
+
+def test_the_developer_test_mode_takes_only_its_own_fixtures(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The audit tool's service: not part of the product, and no product code refers to it."""
+    monkeypatch.syspath_prepend(str(ROOT / "scripts" / "qa"))
+    import pdf_fixtures
+
+    known = make_pdf(tmp_path / "known.pdf", [100])
+    other = make_pdf(tmp_path / "other.pdf", [101])
+    temp = tmp_path / "temp"
+    temp.mkdir()
+    service = pdf_fixtures.FixturePdfService(temp, frozenset({pdf_fixtures.digest(known.read_bytes())}))
+    assert service.test_only and not PdfService(temp).test_only
+    assert service.look(known)["pages"] == 1
+    with pytest.raises(JobFailed) as caught:
+        service.look(other)
+    assert caught.value.code == "not_a_test_fixture"
+    known.write_bytes(other.read_bytes())
+    with pytest.raises(JobFailed):
+        service.look(known)
+    for source in (ROOT / "apps").rglob("*.py"):
+        assert "pdf_fixtures" not in source.read_text(encoding="utf-8"), source

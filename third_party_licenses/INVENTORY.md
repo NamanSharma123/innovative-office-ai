@@ -7,10 +7,11 @@ Not a legal review. Excludes CPython, SQLite, OpenSSL, native libraries inside w
 | python | bottle | 0.13.4 | MIT License | 1 |
 | python | cffi | 2.1.1 | MIT-0 | 1 |
 | python | clr-loader | 0.3.1 | UNDECLARED | 1 |
-| python | django | 5.2.19 | BSD-3-Clause | 10 |
+| python | django | 5.2.19 | BSD-3-Clause | 11 |
 | python | djangorestframework | 3.18.3 | BSD-3-Clause | 1 |
 | python | lxml | 6.1.3 | BSD-3-Clause | 2 |
 | python | packaging | 26.4 | Apache-2.0 OR BSD-2-Clause | 3 |
+| python | pillow | 13.0.0 | MIT-CMU | 1 |
 | python | prometheus-client | 0.26.0 | Apache-2.0 AND BSD-2-Clause | 2 |
 | python | proxy-tools | 0.1.0 | MIT License | MISSING |
 | python | psutil | 7.2.2 | BSD-3-Clause | 1 |
@@ -21,11 +22,13 @@ Not a legal review. Excludes CPython, SQLite, OpenSSL, native libraries inside w
 | python | pyobjc-framework-security | 13.1 | MIT | not installed on this platform |
 | python | pyobjc-framework-uniformtypeidentifiers | 13.1 | MIT | not installed on this platform |
 | python | pyobjc-framework-webkit | 13.1 | MIT | not installed on this platform |
+| python | pypdf | 7.2.0 | BSD-3-Clause | 1 |
+| python | pypdfium2 | 5.15.2 | BSD-3-Clause, Apache-2.0, dependency licenses | 37 |
 | python | python-docx | 1.2.0 | MIT License | 1 |
-| python | pythonnet | 3.2.1 | MIT | 1 |
+| python | pythonnet | 3.2.1 | MIT | 2 |
 | python | pywebview | 6.2.1 | BSD License | 1 |
 | python | qtpy | 2.4.3 | MIT License | not installed on this platform |
-| python | sqlparse | 0.6.1 | BSD License | 1 |
+| python | sqlparse | 0.6.1 | BSD License | 2 |
 | python | typing-extensions | 4.16.0 | PSF-2.0 | 1 |
 | python | tzdata | 2026.6 | Apache-2.0 | 2 |
 | python | waitress | 3.0.2 | Zope Public License | 1 |

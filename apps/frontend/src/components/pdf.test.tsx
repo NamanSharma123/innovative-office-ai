@@ -59,3 +59,9 @@ test('a failed task says why and that nothing was saved', () => {
   const failed = { state: 'failed', error_code: 'not_smaller' } as Parameters<typeof resultText>[0];
   expect(resultText(failed)).toContain('nothing was saved');
 });
+
+test('the development test mode is labelled as one', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ enabled: true, test_only: true }))));
+  render(<PdfTools />);
+  expect((await screen.findByRole('note')).textContent).toContain('Development test mode');
+});

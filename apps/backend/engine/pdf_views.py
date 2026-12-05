@@ -36,6 +36,7 @@ def current_pdf_service() -> PdfService | None:
 
 class PdfStateSerializer(serializers.Serializer[Any]):
     enabled = serializers.BooleanField()
+    test_only = serializers.BooleanField()
 
 
 class PdfPickSerializer(serializers.Serializer[Any]):
@@ -105,7 +106,7 @@ class PdfStateView(GenericAPIView[Any]):
     def get(self, request: Request) -> Any:
         if _service is None:
             return error_response(request._request, 503)
-        return Response({"enabled": _service.enabled})
+        return Response({"enabled": _service.enabled, "test_only": _service.test_only})
 
 
 class PdfPickView(GenericAPIView[Any]):

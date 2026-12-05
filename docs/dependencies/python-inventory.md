@@ -66,10 +66,10 @@ OSV query and PyPI declared license. Not a legal review; bundled native librarie
 | mypy-extensions | 1.2.0 | dev | MIT | none listed |  |
 | openpyxl | 3.1.5 | test | MIT License | none listed |  |
 | packageurl-python | 0.17.6 | security | MIT License | none listed |  |
-| packaging | 26.4 | runtime, test, packaging, security, benchmark | Apache-2.0 OR BSD-2-Clause | none listed | sys_platform == 'openbsd6' |
+| packaging | 26.4 | runtime, test, security, packaging, benchmark | Apache-2.0 OR BSD-2-Clause | none listed | sys_platform == 'openbsd6' |
 | pathspec | 1.1.1 | dev | Mozilla Public License 2.0 (MPL 2.0) | none listed |  |
 | pefile | 2024.8.26 | packaging | MIT | none listed | sys_platform == 'win32' |
-| pillow | 13.0.0 | test | MIT-CMU | none listed |  |
+| pillow | 13.0.0 | runtime, test | MIT-CMU | none listed |  |
 | pip | 26.3 | security | MIT | none listed |  |
 | pip-api | 0.0.35 | security | Apache Software License | none listed |  |
 | pip-audit | 2.10.1 | security | Apache Software License | none listed |  |
@@ -91,6 +91,8 @@ OSV query and PyPI declared license. Not a legal review; bundled native librarie
 | pyobjc-framework-uniformtypeidentifiers | 13.1 | runtime | MIT | none listed | sys_platform == 'darwin' |
 | pyobjc-framework-webkit | 13.1 | runtime | MIT | none listed | sys_platform == 'darwin' |
 | pyparsing | 3.3.3 | security | MIT | none listed |  |
+| pypdf | 7.2.0 | runtime | BSD-3-Clause | none listed |  |
+| pypdfium2 | 5.15.2 | runtime | BSD-3-Clause, Apache-2.0, dependency licenses | none listed |  |
 | pytest | 9.2.0 | test, benchmark | MIT | none listed |  |
 | pytest-cov | 7.1.0 | test | MIT | none listed |  |
 | pytest-django | 4.14.0 | test | BSD License | none listed |  |
@@ -114,7 +116,7 @@ OSV query and PyPI declared license. Not a legal review; bundled native librarie
 | rich | 15.0.0 | security | MIT License | none listed |  |
 | rpds-py | 2026.9.1 | dev, security | MIT | none listed |  |
 | ruff | 0.17.6 | dev | MIT | none listed |  |
-| setuptools | 84.2.1 | packaging, build | MIT | none listed |  |
+| setuptools | 84.2.1 | build, packaging | MIT | none listed |  |
 | simple-websocket | 1.1.0 | benchmark | MIT License | none listed |  |
 | six | 1.17.0 | security | MIT License | none listed |  |
 | sortedcontainers | 2.4.0 | security | Apache Software License | none listed |  |

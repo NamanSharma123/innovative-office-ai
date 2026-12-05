@@ -33,6 +33,9 @@ _WORKER = JobKind(
 
 
 class PdfService:
+    # True only in a developer subclass that takes nothing but its own generated fixtures; the screen says so.
+    test_only = False
+
     def __init__(self, temp_root: Path) -> None:
         self.temp_root = temp_root
         # Only tests, with files they generate themselves, set this on an instance.
