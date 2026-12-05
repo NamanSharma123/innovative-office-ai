@@ -22,14 +22,15 @@ A phase is complete only when every mandatory feature in it is Verified `PASS`.
 | OU2 | OCR audit after preprocessing, `reports/ocr-ui-20261205b/`; experiment `reports/ocr-experiments-20261205/` |
 | DA2 | Desktop audit 2026-12-05 including Locker, `reports/audit-20261205-locker/` |
 | DA3 | Desktop audit 2026-12-05 including licence and model import, `reports/audit-20261205-offline/` |
+| VA2 | Package verification 2026-12-05, `reports/verify-alpha-20261205e.log` (21 checks) |
 | VA | `scripts/packaging/verify_alpha.py` 12/12 on 2026-12-04, build machine only |
 
 ## Summary (41 features)
 | Status | PASS | PARTIAL | FAIL | BLOCKED | NOT TESTED |
 |---|---|---|---|---|---|
-| Implemented | 26 | 7 | 8 | 0 | 0 |
-| Working | 12 | 7 | 0 | 14 | 8 |
-| Verified | 5 | 24 | 0 | 2 | 10 |
+| Implemented | 26 | 8 | 7 | 0 | 0 |
+| Working | 12 | 8 | 0 | 14 | 7 |
+| Verified | 5 | 25 | 0 | 2 | 9 |
 
 | Phase | Features | Working PASS | Verified PASS | Gate |
 |---|---|---|---|---|
@@ -108,7 +109,7 @@ A phase is complete only when every mandatory feature in it is Verified `PASS`.
 ## Phase 6
 | Feature | Implemented | Working | Verified | Evidence | Remaining Issues |
 |---|---|---|---|---|---|
-| Windows installer | PARTIAL | PARTIAL | PARTIAL | VA | Unsigned internal alpha with PDFium, Tesseract and language data (verify 16/16, build machine only). Native licences of Tesseract libraries NOT verified: not distributable. Clean VM NOT RUN |
-| OEM deployment (silent, preconfigured) | FAIL | NOT TESTED | NOT TESTED | `deployment/network-protection.md` is a procedure only | No product code; procedures NOT RUN |
+| Windows installer | PARTIAL | PARTIAL | PARTIAL | VA2 | Unsigned internal alpha with PDFium, Tesseract and language data (verify 21/21, build machine only). Native licences of Tesseract libraries NOT verified: not distributable. Clean VM NOT RUN |
+| OEM deployment (silent, preconfigured) | PARTIAL | PARTIAL | PARTIAL | VA2 (silent install, upgrade, log, default settings), `test_offline_import.py` | Build machine only; script installer, no MSI; no licence or key provisioning; clean VM NOT RUN |
 | Linux | FAIL | NOT TESTED | NOT TESTED | - | No native build or machine |
 | macOS | FAIL | NOT TESTED | NOT TESTED | - | No native build or machine |
