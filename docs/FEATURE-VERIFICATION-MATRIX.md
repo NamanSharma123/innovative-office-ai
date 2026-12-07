@@ -29,27 +29,27 @@ A phase is complete only when every mandatory feature in it is Verified `PASS`.
 | DD | Documents audit 2026-12-07, development mode with opening and network gates forced, `reports/documents-ui-20261207b/` (14 checks). Not evidence of Working in the product |
 | VA2 | Package verification 2026-12-05, `reports/verify-alpha-20261205e.log` (21 checks) |
 | VA | `scripts/packaging/verify_alpha.py` 12/12 on 2026-12-04, build machine only |
-| UI3 | Redesigned interface, 2026-12-07: desktop audit `reports/m3-desktop-audit/`, PDF 21 and recognition 20 checks in the normal window (`reports/m3-pdf-product.log`, `m3-ocr-product.log`), installed program 8 checks (`reports/installed-app-m3/`), package verification 24 checks (`reports/m3-verify-alpha.log`), 270 window pictures in `D:\InnovativeOfficeAI_Data\screenshotsfter-20261207\` |
+| UI3 | Redesigned interface, 2026-12-07: desktop audit `reports/m3-desktop-audit/`, PDF 21 and recognition 20 checks in the normal window (`reports/m3-pdf-product.log`, `m3-ocr-product.log`), installed program 8 checks (`reports/installed-app-m3/`), package verification 24 checks (`reports/m3-verify-alpha.log`), 270 window pictures in `D:\InnovativeOfficeAI_Data\screenshots\after-20261207\` |
 
 ## Summary (42 features)
 | Status | PASS | PARTIAL | FAIL | BLOCKED | NOT TESTED |
 |---|---|---|---|---|---|
-| Implemented | 27 | 9 | 6 | 0 | 0 |
-| Working | 17 | 4 | 0 | 14 | 7 |
-| Verified | 5 | 26 | 0 | 2 | 9 |
+| Implemented | 28 | 9 | 5 | 0 | 0 |
+| Working | 18 | 4 | 0 | 14 | 6 |
+| Verified | 5 | 27 | 0 | 2 | 8 |
 
 | Phase | Features | Working PASS | Verified PASS | Gate |
 |---|---|---|---|---|
 | 1 | 18 | 10 | 4 | OPEN |
 | 2 | 8 | 2 | 0 | OPEN |
 | 3 | 6 | 4 | 1 | OPEN |
-| 4 | 3 | 0 | 0 | Not started |
+| 4 | 3 | 1 | 0 | OPEN |
 | 5 | 3 | 1 | 0 | OPEN |
 | 6 | 4 | 0 | 0 | Not started |
 
 ## Next priorities
 1. LibreOffice isolation, which keeps create, open and save blocked in the product.
-2. Offline translation and assistant trial.
+2. Writing assistant trial; a Hindi reader's review of the translation.
 3. Text recognition on real scans and photographs.
 4. External: firewall run on a test VM, second-account test, clean-VM proof, genuine Office files, independent security review.
 

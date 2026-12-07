@@ -35,3 +35,62 @@ htmlcov/
 .ruff_cache/
 coverage/
 *.tsbuildinfo
+# more key and credential forms
+*.ppk
+*.pvk
+*.snk
+*.jks
+*.keystore
+id_rsa*
+id_ed25519*
+id_ecdsa*
+credentials.json
+secrets.json
+.npmrc
+.pypirc
+.netrc
+# signed licence and update files issued for real use
+*.ioailicense
+*.ioaimanifest
+# model weights and language data (supplied separately, checked by hash)
+model.bin
+*.spm
+*.traineddata
+*.pt
+*.npz
+translation-models/
+# installers and packages
+*.zip
+*.7z
+*.exe
+*.msi
+*.msix
+*.dll
+*.pyd
+# documents: none belong here; a permanent test fixture goes under tests/fixtures/
+*.doc
+*.docx
+*.docm
+*.xls
+*.xlsx
+*.xlsm
+*.ppt
+*.pptx
+*.pptm
+*.odt
+*.ods
+*.odp
+*.pdf
+*.ioailock
+!tests/fixtures/**
+# recovery copies, editor locks and temporary files
+*.bak
+*.tmp
+*.swp
+*~
+~$*
+.~lock.*
+*.dmp
+Thumbs.db
+desktop.ini
+.DS_Store

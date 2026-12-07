@@ -244,7 +244,7 @@ Owner instruction: independent P1-11 to P1-14 work while P1-10 external checks a
 - **Full check** `20261205T053128Z` after commit `865808d`: **PASS** (ruff, mypy, eslint, Vitest 55, build, secret scan; pytest 755 passed, 12 skipped, 16 xfailed). Reported coverage 85% (was 89%); code that runs in worker processes is not measured.
 
 ## 2026-12-05: PDF in the real window (test mode), text recognition, Home messages
-- Implemented: development-only fixtures mode (`scripts/qa/pdf_fixtures.py`, `pdf_dev_mode.py`, `ocr_dev_mode.py`); OCR for English, Hindi and both, scanned PDF, preview, editable text, copy, save as DOCX/XLSX/TXT (`engine/ocr*.py`, `text_documents.py`, `/api/v1/ocr/`, OCR panel); Hindi data `tessdata_fast` 4.1.0 in `D:\InnovativeOfficeAI_Data\models	essdata` (SHA-256 pinned in `engine/ocr.py`); PDF library licence notices; Home tiles state the real restriction; sizes below 100 KB shown in KB.
+- Implemented: development-only fixtures mode (`scripts/qa/pdf_fixtures.py`, `pdf_dev_mode.py`, `ocr_dev_mode.py`); OCR for English, Hindi and both, scanned PDF, preview, editable text, copy, save as DOCX/XLSX/TXT (`engine/ocr*.py`, `text_documents.py`, `/api/v1/ocr/`, OCR panel); Hindi data `tessdata_fast` 4.1.0 in `D:\InnovativeOfficeAI_Data\models\tessdata` (SHA-256 pinned in `engine/ocr.py`); PDF library licence notices; Home tiles state the real restriction; sizes below 100 KB shown in KB.
 - Actually works (real window, test mode only): every PDF operation (21 checks, `reports/pdf-ui-20261205/`), OCR flows (20 checks, `reports/ocr-ui-20261205/`). Product build: both panels say they are switched off.
 - Accuracy (generated pages, character error rate): English 0.0% clean / 0.4% degraded; Hindi 2.5% / 100%; mixed 2.2% / 59.7%. Upscaling tried and not adopted (no reliable gain). Real scans and photos NOT TESTED.
 - Verified: not accepted; both stay gated (`PDF_USER_FILES_ENABLED`, `OCR_USER_FILES_ENABLED` False).
@@ -308,3 +308,11 @@ Owner instruction: independent P1-11 to P1-14 work while P1-10 external checks a
 - **Next:** licensing enforcement and signed update installation (M6).
 - **Full check** `20261207T114745Z`: **PASS** (ruff, mypy, eslint, Vitest 70/70, build, secret scan; pytest 830 passed, 12 skipped, 16 xfailed; coverage 87.29%). Skipped and expected-fail tests are not passes.
 - **Storage:** removed about 1.6 GB of this task's own disposable files (trial environment, model download archives, test installs); the converted models are kept.
+
+## 2026-12-07: preparation for a private GitHub repository (nothing pushed)
+- **Implemented:** new README, `docs/DEVELOPMENT.md`, `docs/HANDOFF.md`; drafts of CONTRIBUTING, SECURITY, LICENSE and NOTICE for owner review; wider `.gitignore`; corrected matrix totals and three stray control characters in documents.
+- **Actually works:** no product code changed.
+- **Verified:** scan of all blobs and commit messages for credential patterns: none found (one test marker string); the project's secret scan: 0 findings; no tracked file matches an ignore rule; links in the new documents resolve; the documented dependency sync matches both environments (dry run).
+- **Tests:** full check not rerun (documents and ignore rules only).
+- **Not done:** Gitleaks (not installed); setup from a fresh clone or clean computer; legal review; no remote added, nothing pushed.
+- **Next:** owner decisions in the report, then push.

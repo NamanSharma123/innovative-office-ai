@@ -155,7 +155,7 @@ This replaces the "not covered" and "`..._USER_FILES_ENABLED = False`" statement
 - **Gate:** the tools are offered only after a self-check on the running computer; any failure refuses files before a dialog opens.
 - **Internal review (read-only AI agent, not independent):** no direct escape found. Fixed with TEST-ISO-09..11: size limits on files read back by the application, disk limit per job, checks of returned values, retry of a failed self-check, container entry removed from job folders, nothing used if a job's processes cannot be confirmed gone.
 - **Residual:** UDP send and listening sockets unverified; drives without access lists (FAT32, exFAT) not protected by this; the self-check's network step covers loopback only; parser output is untrusted content; other users and clean machines NOT RUN. Native advisory review of PDFium and Tesseract NOT DONE. Independent review NOT DONE.
-- **Installer:** grants one private capability read and execute on `<install>pp`.
+- **Installer:** grants one private capability read and execute on `<install>\app`.
 
 ## Addendum 2026-12-05 (not approved): Locker, signed documents, bundled recognition
 - **Locker:** AES-256-GCM in chunks, key from scrypt (N=2^17, r=8, p=1), password of at least 10 characters. Chunk order and truncation are authenticated; nothing is published unless every chunk verifies. The password crosses the authenticated loopback request once and is not stored or logged; it can remain in process memory and the page until overwritten. The original file stays in clear. Independent review NOT DONE.
