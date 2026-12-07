@@ -275,7 +275,10 @@ def test_a_stalled_instance_pipe_cannot_block_later_documents(tmp_path: Path) ->
         stop_all(root)
         _reap()
     assert processes_under(root) == []
-    assert editor.remove_unused_profiles(root) == 2 and list(root.iterdir()) == []
+    # Both editors were killed with a document open. Since AutoRecovery runs (2026-12-07) they have recorded a recovery
+    # list, so their profiles are PRESERVED rather than deleted (review L2). Either way none stays in the working root.
+    editor.remove_unused_profiles(root)
+    assert list(root.iterdir()) == []
 
 
 @pytest.mark.parametrize("which", ["engine", "editor"])

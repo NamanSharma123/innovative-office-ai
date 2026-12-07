@@ -311,6 +311,34 @@ export const isMacroInventory: Guard<MacroInventory> = (value): value is MacroIn
     isObject(part) && typeof part.name === 'string' && typeof part.kind === 'string' &&
     typeof part.size === 'number' && typeof part.sha256 === 'string');
 
+export interface RecoveryItem {
+  set_id: string;
+  name: string;
+  suffix: string;
+  size: number;
+  preserved_at: string;
+}
+
+export const isRecoveryList: Guard<RecoveryItem[]> = (value): value is RecoveryItem[] =>
+  Array.isArray(value) && value.every((item: unknown) =>
+    isObject(item) && typeof item.set_id === 'string' && typeof item.name === 'string' &&
+    typeof item.suffix === 'string' && typeof item.size === 'number' && typeof item.preserved_at === 'string');
+
+export interface MacroModule {
+  library: string;
+  module: string;
+}
+
+export const isMacroModules: Guard<MacroModule[]> = (value): value is MacroModule[] =>
+  Array.isArray(value) && value.every((item: unknown) =>
+    isObject(item) && typeof item.library === 'string' && typeof item.module === 'string');
+
+export const isMacroSource: Guard<MacroModule & { source: string }> = (
+  value,
+): value is MacroModule & { source: string } =>
+  isObject(value) && typeof value.library === 'string' && typeof value.module === 'string' &&
+  typeof value.source === 'string';
+
 function serverTiming(header: string | null, name: string): number | null {
   const match = header?.match(new RegExp(`(?:^|,)\\s*${name};dur=([0-9]+(?:\\.[0-9]+)?)`));
   return match ? Number(match[1]) : null;
@@ -339,6 +367,10 @@ export interface RequestOptions {
     password?: string;
     /** An installed model pack. */
     id?: string;
+    /** Recovered work: an opaque set and a file name from the service's own list. */
+    set_id?: string; name?: string;
+    /** Basic macro text in a private working copy. Stored, never run. */
+    library?: string; module?: string; source?: string; create?: boolean;
   };
 }
 

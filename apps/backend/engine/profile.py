@@ -32,6 +32,10 @@ SETTINGS: tuple[tuple[str, str, str], ...] = (
     (_MISC, "CrashReport", "false"),
     (_MISC, "FirstRun", "false"),
     (_MISC, "ShowTipOfTheDay", "false"),
+    # Recovery information every minute (LibreOffice's smallest interval; its default is ten), so that less typed
+    # work is lost if the editor ends unexpectedly. The copies stay in this private profile.
+    ("/org.openoffice.Office.Recovery/AutoSave", "Enabled", "true"),
+    ("/org.openoffice.Office.Recovery/AutoSave", "TimeIntervall", "1"),
 )
 
 

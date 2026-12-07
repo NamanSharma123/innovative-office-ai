@@ -2,7 +2,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
-import { MacroManager, MacroSecurityCenter } from './macros';
+import { MacroEditor, MacroManager, MacroSecurityCenter } from './macros';
 
 const ID = `session-${'b'.repeat(32)}`;
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -64,22 +64,49 @@ test('the security center says macros are off, and only the disable mode can be 
   expect(screen.queryByRole('button')).toBeNull();
 });
 
-test('the manager lists the macros a document carries, without running or editing them', async () => {
-  serve([SESSION, { ...SESSION, id: `session-${'c'.repeat(32)}`, name: 'plain.ods', macros_bearing: false }]);
+test('the manager lists the macros a document carries, and offers no way to run them', async () => {
+  serve([SESSION, { ...SESSION, id: `session-${'c'.repeat(32)}`, name: 'plain.docx', suffix: '.docx', macros_bearing: false }]);
   const user = userEvent.setup();
   render(<MacroManager connected />);
   expect(await screen.findByText('book.ods')).toBeTruthy();
-  expect(screen.queryByText('plain.ods')).toBeNull();
+  expect(screen.queryByText('plain.docx')).toBeNull();
   await user.click(screen.getByRole('button', { name: /Show the macros in book.ods/ }));
   expect(await screen.findByText('Basic/Standard/Module1.xml')).toBeTruthy();
   expect(screen.getByText('Basic module')).toBeTruthy();
   expect(screen.getByText(/1 event binding .* Nothing runs/)).toBeTruthy();
   expect(screen.getByText(/No signature is present./)).toBeTruthy();
-  expect(screen.queryByRole('button', { name: /run|edit|record|create/i })).toBeNull();
+  expect(screen.queryByRole('button', { name: /run|record/i })).toBeNull();
 });
 
 test('with no macro documents the manager is an explanation, not an empty table', async () => {
-  serve([{ ...SESSION, macros_bearing: false }]);
+  serve([{ ...SESSION, name: 'plain.docx', suffix: '.docx', macros_bearing: false }]);
   render(<MacroManager connected />);
-  expect(await screen.findByText('No open documents contain macros')).toBeTruthy();
+  expect(await screen.findByText('No documents to manage macros for')).toBeTruthy();
+});
+
+test('a module is shown as text, edited and sent to the working copy only', async () => {
+  const sent: unknown[] = [];
+  fetchMock.mockImplementation(async (input, init) => {
+    const path = String(input);
+    if (path.endsWith('/modules/read/')) return reply({ library: 'Standard', module: 'Module1', source: 'Sub A\nEnd Sub' });
+    if (path.endsWith('/modules/') && init?.method === 'POST') {
+      sent.push(JSON.parse(String(init.body)));
+      return reply({ done: true, result: 'saved' });
+    }
+    return reply([{ library: 'Standard', module: 'Module1' }]);
+  });
+  const user = userEvent.setup();
+  render(<MacroEditor id={ID} editorOpen={false} />);
+  await user.click(await screen.findByRole('button', { name: 'Standard.Module1' }));
+  await user.type(screen.getByRole('textbox', { name: /Basic source/ }), "\n' note");
+  await user.click(screen.getByRole('button', { name: 'Save module' }));
+  expect(await screen.findByText(/the original is not replaced/)).toBeTruthy();
+  expect(sent).toEqual([{ library: 'Standard', module: 'Module1', source: "Sub A\nEnd Sub\n' note", create: false }]);
+});
+
+test('while the document is open in LibreOffice its macros cannot be changed', async () => {
+  fetchMock.mockImplementation(async () => reply([]));
+  render(<MacroEditor id={ID} editorOpen />);
+  const button = screen.getByRole('button', { name: 'New module' }) as HTMLButtonElement;
+  expect(button.disabled).toBe(true);
 });

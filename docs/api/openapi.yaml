@@ -106,6 +106,50 @@ paths:
               schema:
                 $ref: '#/components/schemas/Forget'
           description: ''
+  /api/v1/documents/recovery/:
+    get:
+      operationId: documents_recovery_retrieve
+      description: Unsaved work that LibreOffice left behind when it ended unexpectedly.
+        Names and sizes only.
+      tags:
+      - documents
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecoveryItem'
+          description: ''
+  /api/v1/documents/recovery/{action}/:
+    post:
+      operationId: documents_recovery_create
+      description: Saves one recovered document under a new name, or discards a recovery
+        set after confirmation.
+      parameters:
+      - in: path
+        name: action
+        schema:
+          type: string
+        required: true
+      tags:
+      - documents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessionResult'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionResult'
+          description: ''
   /api/v1/documents/sessions/:
     get:
       operationId: documents_sessions_retrieve
@@ -159,7 +203,7 @@ paths:
     get:
       operationId: documents_sessions_macros_retrieve
       description: 'Macro Manager data for one working copy: what it carries. Never
-        the macro text, never executed.'
+        executed.'
       parameters:
       - in: path
         name: session_id
@@ -176,6 +220,83 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MacroInventory'
+          description: ''
+  /api/v1/documents/sessions/{session_id}/modules/:
+    get:
+      operationId: documents_sessions_modules_retrieve
+      description: The Basic modules of one OpenDocument working copy, as text. Nothing
+        is ever executed.
+      parameters:
+      - in: path
+        name: session_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - documents
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MacroModule'
+          description: ''
+    post:
+      operationId: documents_sessions_modules_create
+      description: Writes a module into the WORKING COPY only. The original can then
+        be reached only through Save As.
+      parameters:
+      - in: path
+        name: session_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - documents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MacroModule'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MacroModule'
+          description: ''
+  /api/v1/documents/sessions/{session_id}/modules/read/:
+    post:
+      operationId: documents_sessions_modules_read_create
+      description: The text of one Basic module, to show it. A POST so that module
+        names never appear in an address.
+      parameters:
+      - in: path
+        name: session_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - documents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MacroSource'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MacroSource'
           description: ''
   /api/v1/engine/:
     get:
@@ -995,6 +1116,16 @@ components:
       - id
       - reasons
       - title
+    MacroModule:
+      type: object
+      properties:
+        library:
+          type: string
+        module:
+          type: string
+      required:
+      - library
+      - module
     MacroPart:
       type: object
       properties:
@@ -1031,6 +1162,24 @@ components:
       - gate
       - mode
       - modes
+    MacroSource:
+      type: object
+      properties:
+        library:
+          type: string
+          maxLength: 31
+        module:
+          type: string
+          maxLength: 31
+        source:
+          type: string
+          maxLength: 200000
+        create:
+          type: boolean
+      required:
+      - library
+      - module
+      - source
     Model:
       type: object
       properties:
@@ -1254,6 +1403,25 @@ components:
       - id
       - name
       - opened_at
+    RecoveryItem:
+      type: object
+      properties:
+        set_id:
+          type: string
+        name:
+          type: string
+        suffix:
+          type: string
+        size:
+          type: integer
+        preserved_at:
+          type: string
+      required:
+      - name
+      - preserved_at
+      - set_id
+      - size
+      - suffix
     Remove:
       type: object
       properties:

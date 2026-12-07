@@ -6,6 +6,8 @@ import { describeFailure, STATE_TEXT } from '../lib/reasons';
 import { DIALOG_TIMEOUT_MS } from './documents';
 import { EmptyState } from './ui';
 
+export const SESSION_POLL_MS = 3000;
+
 export function useSessions(connected: boolean) {
   const [sessions, setSessions] = useState<DocumentSession[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -25,6 +27,17 @@ export function useSessions(connected: boolean) {
     return () => controller.abort();
   }, [connected, version]);
   const refresh = useCallback(() => setVersion((value) => value + 1), []);
+  // The user saves and closes in LibreOffice's own window, so this screen looks again when they come back to it,
+  // and every few seconds while a document is still open there.
+  const watching = (sessions ?? []).some((item) => item.editor_open);
+  useEffect(() => {
+    window.addEventListener('focus', refresh);
+    const timer = watching ? window.setInterval(refresh, SESSION_POLL_MS) : undefined;
+    return () => {
+      window.removeEventListener('focus', refresh);
+      window.clearInterval(timer);
+    };
+  }, [watching, refresh]);
   return { sessions, failed, refresh };
 }
 

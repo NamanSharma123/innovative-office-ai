@@ -26,9 +26,13 @@ from engine.views import (
     MacroPolicyView,
     RecentDocumentsView,
     RecentForgetView,
+    RecoveryActionView,
+    RecoveryListView,
     SessionActionView,
     SessionListView,
     SessionMacrosView,
+    SessionModuleReadView,
+    SessionModulesView,
 )
 from jobs.views import DatabaseBackupView, JobCancelView, JobDetailView, JobListView
 
@@ -44,7 +48,19 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("api/v1/documents/recent/", RecentDocumentsView.as_view(), name="documents-recent"),
     path("api/v1/documents/recent/forget/", RecentForgetView.as_view(), name="documents-recent-forget"),
     path("api/v1/documents/sessions/", SessionListView.as_view(), name="documents-sessions"),
-    # The specific route first: the generic action route would otherwise take /macros/.
+    path("api/v1/documents/recovery/", RecoveryListView.as_view(), name="documents-recovery"),
+    path(
+        "api/v1/documents/recovery/<str:action>/", RecoveryActionView.as_view(), name="documents-recovery-action"
+    ),
+    # The specific routes first: the generic action route would otherwise take /macros/ and /modules/.
+    path(
+        "api/v1/documents/sessions/<str:session_id>/modules/", SessionModulesView.as_view(),
+        name="documents-session-modules",
+    ),
+    path(
+        "api/v1/documents/sessions/<str:session_id>/modules/read/", SessionModuleReadView.as_view(),
+        name="documents-session-module-read",
+    ),
     path(
         "api/v1/documents/sessions/<str:session_id>/macros/", SessionMacrosView.as_view(),
         name="documents-session-macros",

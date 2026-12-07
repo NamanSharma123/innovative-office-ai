@@ -61,6 +61,13 @@ def test_an_ordinary_empty_profile_is_still_deleted(root: Path) -> None:
     assert not profile.exists() and not recovery_root_for(root).exists()
 
 
+def test_backups_of_completed_saves_are_not_recovery_data(root: Path) -> None:
+    """TEST-REC-07: measured 2026-12-07: every ordinary save leaves `<name>.bak` in the profile."""
+    profile = make_profile(root, 7, {"letter.docx.bak": b"previous version"}, registry=b"<oor:items/>")
+    assert remove_unused_profiles(root) == 1
+    assert not profile.exists() and not recovery_root_for(root).exists()
+
+
 def test_a_running_editors_profile_is_never_moved(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """TEST-REC-04"""
     profile = make_profile(root, 4, {"live.docx": b"open right now"})

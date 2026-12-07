@@ -1,7 +1,11 @@
 /** Macro Security Center and Macro Manager. They report facts from the local service; nothing here can turn macros on. */
 import { useEffect, useState } from 'react';
 
-import { apiGet, isMacroInventory, isMacroPolicy, type MacroInventory, type MacroPolicy } from '../lib/api';
+import {
+  apiGet, apiPost, isMacroInventory, isMacroModules, isMacroPolicy, isMacroSource, isSessionResult,
+  type MacroInventory, type MacroModule, type MacroPolicy,
+} from '../lib/api';
+import { describeFailure } from '../lib/reasons';
 import { useSessions } from './sessions';
 import { EmptyState } from './ui';
 
@@ -58,8 +62,9 @@ export function MacroSecurityCenter({ connected }: { connected: boolean }) {
       <div className="panel p-4">
         <p className="font-semibold">{policy.execution_enabled ? 'Macros can run.' : 'Macros are turned off.'}</p>
         <p className="mt-1 max-w-prose text-muted">
-          Macros inside your documents are kept exactly as they are and listed in the Macro Manager. This build cannot
-          create, edit, record or run macros. A trusted signature or your approval will never replace the checks below.
+          Macros inside your documents are kept as they are and listed in the Macro Manager, where Basic macros in
+          OpenDocument files can be read and edited as text. This build cannot record or run macros. A trusted signature
+          or your approval will never replace the checks below.
         </p>
       </div>
       <fieldset className="panel p-4">
@@ -143,17 +148,107 @@ function Inventory({ id }: { id: string }) {
   );
 }
 
+const OPEN_DOCUMENT = ['.odt', '.ods', '.odp'];
+const NEW_SOURCE = 'Sub Main\n\nEnd Sub\n';
+
+type Editing = { library: string; module: string; source: string; create: boolean };
+
+/** Basic source as text. Saving changes the private working copy only; nothing here runs a macro. */
+export function MacroEditor({ id, editorOpen }: { id: string; editorOpen: boolean }) {
+  const [modules, setModules] = useState<MacroModule[] | null>(null);
+  const [editing, setEditing] = useState<Editing | null>(null);
+  const [version, setVersion] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<{ kind: 'status' | 'alert'; text: string } | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    apiGet(`/api/v1/documents/sessions/${id}/modules/`, isMacroModules, { signal: controller.signal }).then(
+      ({ data }) => setModules(data),
+      (error: unknown) => {
+        if (!controller.signal.aborted) setNotice({ kind: 'alert', text: describeFailure(error) });
+      },
+    );
+    return () => controller.abort();
+  }, [id, version]);
+
+  const run = async (task: () => Promise<void>) => {
+    setBusy(true);
+    setNotice(null);
+    try {
+      await task();
+    } catch (error) {
+      setNotice({ kind: 'alert', text: describeFailure(error) });
+    }
+    setBusy(false);
+  };
+
+  const show = (item: MacroModule) => run(async () => {
+    const { data } = await apiPost(`/api/v1/documents/sessions/${id}/modules/read/`, isMacroSource, {
+      body: { library: item.library, module: item.module },
+    });
+    setEditing({ ...data, create: false });
+  });
+
+  const save = (current: Editing) => run(async () => {
+    await apiPost(`/api/v1/documents/sessions/${id}/modules/`, isSessionResult, {
+      body: { library: current.library, module: current.module, source: current.source, create: current.create },
+    });
+    setEditing({ ...current, create: false });
+    setVersion((value) => value + 1);
+    setNotice({ kind: 'status', text: 'Saved in the working copy. Use Save as to write a document that contains this macro; the original is not replaced.' });
+  });
+
+  return (
+    <div className="space-y-3">
+      {notice && <p role={notice.kind} className={notice.kind === 'alert' ? 'alert !mx-0' : 'status-note'}>{notice.text}</p>}
+      {editorOpen && <p className="status-note">Close the document in LibreOffice before editing its macros here.</p>}
+      <div className="flex flex-wrap gap-2">
+        {(modules ?? []).map((item) => (
+          <button key={`${item.library}.${item.module}`} type="button" className="button-quiet" disabled={busy}
+            onClick={() => void show(item)}>
+            {item.library}.{item.module}
+          </button>
+        ))}
+        <button type="button" className="button-quiet" disabled={busy || editorOpen}
+          onClick={() => setEditing({ library: 'Standard', module: `Module${(modules?.length ?? 0) + 1}`, source: NEW_SOURCE, create: true })}>
+          New module
+        </button>
+      </div>
+      {editing && (
+        <div className="space-y-2">
+          {editing.create && (
+            <label className="block max-w-xs">Module name
+              <input className="field" value={editing.module} maxLength={31}
+                onChange={(event) => setEditing({ ...editing, module: event.target.value })} />
+            </label>
+          )}
+          <label className="block">Basic source of {editing.library}.{editing.module}
+            <textarea className="field code" rows={12} spellCheck={false} value={editing.source} readOnly={editorOpen}
+              onChange={(event) => setEditing({ ...editing, source: event.target.value })} />
+          </label>
+          <div className="flex gap-2">
+            <button type="button" className="button" disabled={busy || editorOpen} onClick={() => void save(editing)}>Save module</button>
+            <button type="button" className="button-quiet" disabled={busy} onClick={() => setEditing(null)}>Close</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function MacroManager({ connected }: { connected: boolean }) {
   const { sessions, failed } = useSessions(connected);
   const [open, setOpen] = useState<string | null>(null);
   if (!connected) return <p className="text-muted">The Macro Manager needs a connection to the local service.</p>;
   if (failed) return <p role="alert">Documents in progress could not be read.</p>;
   if (sessions === null) return <p className="text-muted">Reading documents in progress.</p>;
-  const carrying = sessions.filter((item) => item.macros_bearing);
+  // OpenDocument copies are listed even without macros, so that a first module can be written.
+  const carrying = sessions.filter((item) => item.macros_bearing || OPEN_DOCUMENT.includes(item.suffix));
   if (carrying.length === 0) {
     return (
-      <EmptyState title="No open documents contain macros">
-        When a document you open contains macros, they are listed here. They are kept as they are and are not run.
+      <EmptyState title="No documents to manage macros for">
+        When a document you open contains macros, or is an OpenDocument file, it is listed here. Macros are not run.
       </EmptyState>
     );
   }
@@ -169,7 +264,10 @@ export function MacroManager({ connected }: { connected: boolean }) {
               {open === item.id ? 'Hide macros' : 'Show macros'}
             </button>
           </div>
-          {open === item.id && <Inventory id={item.id} />}
+          {open === item.id && item.macros_bearing && <Inventory id={item.id} />}
+          {open === item.id && (OPEN_DOCUMENT.includes(item.suffix)
+            ? <MacroEditor id={item.id} editorOpen={item.editor_open} />
+            : <p className="status-note">The text of VBA macros cannot be shown or edited in this build. The macros are kept as they are.</p>)}
         </li>
       ))}
     </ul>

@@ -24,6 +24,15 @@ export const REASON_TEXT: Record<string, string> = {
   unknown_session: 'That working copy no longer exists.',
   network_protection_missing: 'Network protection for the editor is not verified on this computer, so documents cannot be opened.',
   too_many_sessions: 'Too many documents are in progress. Save back or discard some first.',
+  unknown_recovery: 'That recovered document is no longer there.',
+  discard_failed: 'The recovered data could not be removed. Close LibreOffice and try again.',
+  macro_module_unknown: 'That module is no longer in the document.',
+  macro_module_exists: 'A module with that name already exists. Choose another name.',
+  macro_name_invalid: 'Use a name of up to 31 letters, digits or underscores that does not start with a digit.',
+  macro_source_unsupported: 'Macro text can be shown and edited only in OpenDocument files (ODT, ODS, ODP).',
+  macro_source_unreadable: 'The macro text could not be read.',
+  macro_source_too_large: 'The macro text is too large.',
+  macro_source_invalid: 'The text contains characters that cannot be stored.',
 };
 
 export function describeFailure(error: unknown): string {

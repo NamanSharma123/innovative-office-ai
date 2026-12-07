@@ -22,6 +22,7 @@ import psutil
 from core.private_dirs import PrivateDirectoryError, ensure_private_directory
 from engine.detect import Engine
 from engine.profile import write_hardened_profile
+from engine.profile_template import seed
 from jobs.registry import JobFailed
 
 logger = logging.getLogger("ioai.editor")
@@ -45,7 +46,10 @@ def editor_environment() -> dict[str, str]:
 
 def editor_command(engine: Engine, profile: Path, document: Path, input_filter: str | None = None) -> list[str]:
     # An absolute path starts with a drive letter, so it cannot be read as an option.
-    command = [str(engine.soffice), f"-env:UserInstallation={profile.as_uri()}", "--norestore", "--nologo"]
+    # No `--norestore`: with it LibreOffice never starts its AutoRecovery service, so unsaved work could not be
+    # recovered after a crash (measured 2026-12-07). Every launch has a new, empty profile, so there is never
+    # anything for a start-up recovery dialog to offer.
+    command = [str(engine.soffice), f"-env:UserInstallation={profile.as_uri()}", "--nologo"]
     if input_filter is not None:
         # Forces the format that was validated, so that LibreOffice does not choose another from the content.
         command.append(f"--infilter={input_filter}")
@@ -75,10 +79,21 @@ def recovery_root_for(profiles_root: Path) -> Path:
     return profiles_root.with_name(profiles_root.name + "-recoverable")
 
 
-def _has_recovery_data(profile: Path) -> bool:
+def _has_restorable_copy(profile: Path) -> bool:
     backup = profile / "user" / "backup"
     try:
-        if backup.is_dir() and not backup.is_symlink() and not backup.is_junction() and any(backup.iterdir()):
+        return backup.is_dir() and not backup.is_symlink() and not backup.is_junction() and any(
+            entry.suffix.lower() != ".bak" for entry in backup.iterdir()
+        )
+    except OSError:
+        return True
+
+
+def _has_recovery_data(profile: Path) -> bool:
+    try:
+        # A `.bak` file is the previous version LibreOffice keeps after an ordinary, completed save. It is not unsaved
+        # work; counting it kept every cleanly closed profile and could push real recovery sets past the limit.
+        if _has_restorable_copy(profile):
             return True
         settings = profile / "user" / "registrymodifications.xcu"
         if settings.is_file() and not settings.is_symlink():
@@ -107,18 +122,22 @@ def _prune_preserved(recovery_root: Path) -> None:
     Age is measured from when a set was preserved. Sets older than MAX_PRESERVED_DAYS go, so that copies of
     documents are not kept for ever (data minimisation).
     """
+    # Sets with no copy to restore (only a recovery list) go before any set that holds one, so they cannot push real
+    # unsaved work past the limits.
     sets = sorted(
         (entry for entry in recovery_root.iterdir() if entry.is_dir() and not entry.is_symlink()),
-        key=lambda entry: entry.stat().st_mtime,
+        key=lambda entry: (_has_restorable_copy(entry), entry.stat().st_mtime),
     )
     sizes = {entry: _size(entry) for entry in sets}
     cutoff = time.time() - MAX_PRESERVED_DAYS * 86400
     while len(sets) > 1 and (
         len(sets) > MAX_PRESERVED_PROFILES
         or sum(sizes[e] for e in sets) > MAX_PRESERVED_BYTES
-        or sets[0].stat().st_mtime < cutoff
+        or any(entry.stat().st_mtime < cutoff for entry in sets[:-1])
     ):
-        oldest = sets.pop(0)
+        expired = [entry for entry in sets[:-1] if entry.stat().st_mtime < cutoff]
+        oldest = expired[0] if expired else sets[0]
+        sets.remove(oldest)
         logger.warning("recovery_set_pruned")
         shutil.rmtree(oldest, ignore_errors=True)
 
@@ -204,6 +223,7 @@ def launch_editor(
         try:
             # A folder that already exists would not be ours.
             profile.mkdir()
+            seed(profiles_root.with_name("engine-template"), engine.version, profile)
             write_hardened_profile(profile)
             process: subprocess.Popen[bytes] = subprocess.Popen(  # noqa: S603 - detected program, validated path
                 editor_command(engine, profile, document, input_filter), env=editor_environment(), cwd=str(profile),

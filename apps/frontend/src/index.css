@@ -134,6 +134,7 @@
   .facts > div { display: grid; grid-template-columns: minmax(10rem, 1fr) 2fr; gap: 0.75rem; padding: 0.625rem 1rem; }
   .facts > div + div { border-top: 1px solid var(--line); }
   .facts dt { color: var(--muted); }
+  .code { font-family: 'Cascadia Mono', Consolas, 'Nirmala UI', monospace; font-size: 0.8125rem; white-space: pre; }
   .job-progress { width: min(20rem, 100%); height: 0.75rem; accent-color: var(--accent); }
   .data-table { width: 100%; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
   .data-table caption { padding: 0.75rem 1rem; text-align: left; color: var(--muted); }

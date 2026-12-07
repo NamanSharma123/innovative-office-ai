@@ -11,6 +11,7 @@ from typing import Any
 from engine.detect import Engine
 from engine.generate import check_generated
 from engine.profile import write_hardened_profile
+from engine.profile_template import capture, seed
 from jobs.process_runner import clean_environment, run_worker
 from jobs.registry import JobFailed
 
@@ -49,6 +50,7 @@ def create_blank_document(
     deadline: float,
     report: Callable[[int], None],
     content: dict[str, object] | None = None,
+    template_root: Path | None = None,
 ) -> tuple[Path, dict[str, Any]]:
     """Creates and verifies a new document inside the private `workdir`: blank, or holding `content` (Writer only).
 
@@ -61,6 +63,7 @@ def create_blank_document(
         if stop.is_set() or time.monotonic() >= deadline:
             raise JobFailed("engine_busy")
     try:
+        seeded = seed(template_root, engine.version, workdir / "profile")
         profile = write_hardened_profile(workdir / "profile")
         output = workdir / ("new" + EXTENSIONS[document_type])
         params: dict[str, object] = {
@@ -85,6 +88,9 @@ def create_blank_document(
         check_package(output, document_type)
         if content is not None:
             check_generated(output, content)
+        elif not seeded:
+            # The engine has ended and only ever made a blank document with this profile.
+            capture(template_root, engine.version, profile)
         return output, timings
     finally:
         _engine_slot.release()

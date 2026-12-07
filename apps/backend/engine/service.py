@@ -78,6 +78,7 @@ class EngineService:
         self.workcopies = WorkCopies(workcopy_root or editor_profiles.with_name(editor_profiles.name + "-workcopies"))
         self.network_guard = network_guard or NetworkGuard(engine.program)
         self.editor_profiles = editor_profiles
+        self.profile_template = editor_profiles.with_name("engine-template")
         self.temp_root = temp_root
         self._launcher = launcher
         # Text waiting to be written into a document. Held in memory only, so it never reaches the job database.
@@ -247,7 +248,7 @@ class EngineService:
         try:
             output, timings = create_blank_document(
                 self.engine, document_type, workdir, context.job_id, context.stop,
-                started + CREATE_TIMEOUT_SECONDS, context.progress, content,
+                started + CREATE_TIMEOUT_SECONDS, context.progress, content, self.profile_template,
             )
             context.check()
             try:

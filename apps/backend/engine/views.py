@@ -1,6 +1,7 @@
 """Engine and document API. The client never sends or receives a path."""
 
 import logging
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
@@ -14,6 +15,7 @@ from core import document_views
 from core.document_access import AccessError, validate_output_path
 from core.errors import error_response, reason_response, rejection_response
 from core.logging_config import log_event
+from engine import macro_source, recovery
 from engine.adapter import EXTENSIONS
 from engine.generate import MAX_BODY, MAX_TITLE, ContentRefused, normalize_content
 from engine.macro_policy import current_policy
@@ -214,6 +216,7 @@ _SESSION_STATUS = {
     "copy_changed": 409, "original_locked": 409, "target_exists": 409, "editor_open": 409,
     "original_changed_while_copying": 409, "save_location_refused": 400, "confirmation_required": 400,
     "invalid_name": 400, "too_many_sessions": 429, "save_failed": 503, "network_protection_missing": 503,
+    "unknown_recovery": 404, "discard_failed": 409, "macro_module_unknown": 404, "macro_module_exists": 409,
 }
 
 
@@ -433,7 +436,7 @@ class MacroPolicyView(GenericAPIView[Any]):
 
 
 class SessionMacrosView(GenericAPIView[Any]):
-    """Macro Manager data for one working copy: what it carries. Never the macro text, never executed."""
+    """Macro Manager data for one working copy: what it carries. Never executed."""
 
     serializer_class = MacroInventorySerializer
 
@@ -444,3 +447,146 @@ class SessionMacrosView(GenericAPIView[Any]):
             return Response(_service.workcopies.macro_inventory(session_id))
         except SessionError:
             return error_response(request._request, 404)
+
+
+class RecoveryItemSerializer(serializers.Serializer[Any]):
+    set_id = serializers.CharField()
+    name = serializers.CharField()
+    suffix = serializers.CharField()
+    size = serializers.IntegerField()
+    preserved_at = serializers.CharField()
+
+
+class RecoveryListView(GenericAPIView[Any]):
+    """Unsaved work that LibreOffice left behind when it ended unexpectedly. Names and sizes only."""
+
+    serializer_class = RecoveryItemSerializer
+
+    def get(self, request: Request) -> Any:
+        if _service is None:
+            return error_response(request._request, 503)
+        return Response([asdict(item) for item in recovery.list_items(_service.editor_profiles)])
+
+
+class RecoveryActionSerializer(serializers.Serializer[Any]):
+    set_id = serializers.CharField(max_length=64)
+    name = serializers.CharField(max_length=255, required=False, trim_whitespace=False)
+    confirm = serializers.BooleanField(required=False)
+
+
+class RecoveryActionView(GenericAPIView[Any]):
+    """Saves one recovered document under a new name, or discards a recovery set after confirmation."""
+
+    serializer_class = SessionResultSerializer
+
+    def post(self, request: Request, action: str) -> Any:
+        if action not in ("save", "discard"):
+            return error_response(request._request, 404)
+        data = _validated(RecoveryActionSerializer, request)
+        if data is None:
+            return error_response(request._request, 400)
+        if _service is None:
+            return error_response(request._request, 503)
+        profiles = _service.editor_profiles
+        try:
+            if action == "discard":
+                recovery.discard(profiles, data["set_id"], confirm=data.get("confirm", False))
+                return Response({"done": True, "result": "discarded"})
+            source = recovery.find(profiles, data["set_id"], data.get("name", ""))
+            saver = document_views.save_picker()
+            if saver is None:
+                return error_response(request._request, 503)
+            if not document_views.dialog_lock.acquire(blocking=False):
+                return error_response(request._request, 429)
+            try:
+                chosen = saver(source.suffix.lower())
+            finally:
+                document_views.dialog_lock.release()
+            if chosen is None:
+                return Response({"done": False, "result": "cancelled"})
+            written = recovery.export(profiles, data["set_id"], source.name, Path(chosen))
+        except recovery.RecoveryError as error:
+            log_event(logger, "recovery_refused", logging.WARNING, error_code=error.code)
+            return reason_response(request._request, _SESSION_STATUS.get(error.code, 400), error.code)
+        return Response({"done": True, "result": "saved", "name": written.name})
+
+
+class MacroModuleSerializer(serializers.Serializer[Any]):
+    library = serializers.CharField()
+    module = serializers.CharField()
+
+
+class MacroSourceSerializer(serializers.Serializer[Any]):
+    library = serializers.CharField(max_length=31)
+    module = serializers.CharField(max_length=31)
+    # DRF removes declared fields from the class, so these names do not replace its attributes.
+    source = serializers.CharField(  # type: ignore[assignment]
+        max_length=macro_source.MAX_SOURCE_CHARS, trim_whitespace=False, allow_blank=True
+    )
+    create = serializers.BooleanField(required=False)  # type: ignore[assignment]
+
+
+class SessionModulesView(GenericAPIView[Any]):
+    """The Basic modules of one OpenDocument working copy, as text. Nothing is ever executed."""
+
+    serializer_class = MacroModuleSerializer
+
+    def get(self, request: Request, session_id: str) -> Any:
+        if _service is None:
+            return error_response(request._request, 503)
+        try:
+            found = macro_source.list_modules(_service.workcopies.copy_path(session_id))
+        except SessionError:
+            return error_response(request._request, 404)
+        except macro_source.MacroSourceError as error:
+            return reason_response(request._request, _SESSION_STATUS.get(error.code, 400), error.code)
+        return Response([{"library": library, "module": module} for library, module in found])
+
+    def post(self, request: Request, session_id: str) -> Any:
+        """Writes a module into the WORKING COPY only. The original can then be reached only through Save As."""
+        data = _validated(MacroSourceSerializer, request)
+        raw: Any = request.data
+        if data is None or not isinstance(raw.get("source"), str):
+            return error_response(request._request, 400)
+        if _service is None:
+            return error_response(request._request, 503)
+        try:
+            if _service.workcopies.summary(session_id).editor_open:
+                return reason_response(request._request, 409, "editor_open")
+            macro_source.write_module(
+                _service.workcopies.copy_path(session_id), data["library"], data["module"], data["source"],
+                create=data.get("create", False),
+            )
+        except SessionError:
+            return error_response(request._request, 404)
+        except macro_source.MacroSourceError as error:
+            log_event(logger, "macro_edit_refused", logging.WARNING, error_code=error.code)
+            return reason_response(request._request, _SESSION_STATUS.get(error.code, 400), error.code)
+        return Response({"done": True, "result": "saved"})
+
+
+class MacroReadSerializer(serializers.Serializer[Any]):
+    library = serializers.CharField(max_length=31)
+    module = serializers.CharField(max_length=31)
+
+
+class SessionModuleReadView(GenericAPIView[Any]):
+    """The text of one Basic module, to show it. A POST so that module names never appear in an address."""
+
+    serializer_class = MacroSourceSerializer
+
+    def post(self, request: Request, session_id: str) -> Any:
+        data = _validated(MacroReadSerializer, request)
+        if data is None:
+            return error_response(request._request, 400)
+        if _service is None:
+            return error_response(request._request, 503)
+        try:
+            source = macro_source.read_module(
+                _service.workcopies.copy_path(session_id), data["library"], data["module"]
+            )
+        except SessionError:
+            return error_response(request._request, 404)
+        except macro_source.MacroSourceError as error:
+            return reason_response(request._request, _SESSION_STATUS.get(error.code, 400), error.code)
+        return Response({**data, "source": source})

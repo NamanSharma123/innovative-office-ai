@@ -4,6 +4,7 @@ import {
   FeedbackMessage, OPENING_OFF, PROTECTION_NEEDED, RecentList, useDocumentActions, useEngine, useOpeningEnabled,
   useRecentDocuments,
 } from '../components/documents';
+import { RecoveryPanel } from '../components/recovery';
 import { SessionsPanel } from '../components/sessions';
 import { ApiError, apiPost, isForgotten } from '../lib/api';
 import { Page, Section } from '../components/ui';
@@ -45,6 +46,9 @@ export default function Recent({ connected }: { connected: boolean }) {
       <FeedbackMessage feedback={actions.feedback} />
       <Section title="Documents in progress">
         <SessionsPanel connected={connected} onChanged={recent.refresh} />
+      </Section>
+      <Section title="Recovered work">
+        <RecoveryPanel connected={connected} />
       </Section>
       <Section title="Recent files">
         {problem && <p role="alert">The list was not changed. {problem}</p>}

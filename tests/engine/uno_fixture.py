@@ -216,6 +216,20 @@ def make_macro_formats(desktop, params):
     return result
 
 
+def read_modules(desktop, params):
+    """What LibreOffice itself finds in a document's Basic libraries. Loaded hidden with execution off; reads only."""
+    document = desktop.loadComponentFromURL(
+        Path(params["path"]).as_uri(), "_blank", 0, (prop("Hidden", True), prop("MacroExecutionMode", 0))
+    )
+    try:
+        libraries = document.BasicLibraries
+        libraries.loadLibrary("Standard")
+        library = libraries.getByName("Standard")
+        return {name: library.getByName(name) for name in library.getElementNames()}
+    finally:
+        document.close(True)
+
+
 def make_corpus(desktop, params):
     """Documents with tables, an image, formulas, a chart and Hindi, written by LibreOffice in ODF and OOXML.
 
@@ -410,6 +424,7 @@ def main() -> int:
             result = read_settings(context, request)
         else:
             actions = {
+                "read_modules": read_modules,
                 "make_macro_document": make_macro_document,
                 "open_document": open_document,
                 "edit_save_reopen": edit_save_reopen,
