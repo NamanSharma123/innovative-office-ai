@@ -4,10 +4,8 @@ import {
   FeedbackMessage, OPENING_OFF, PROTECTION_NEEDED, RecentList, useDocumentActions, useEngine, useOpeningEnabled,
   useRecentDocuments,
 } from '../components/documents';
-import { RecoveryPanel } from '../components/recovery';
-import { SessionsPanel } from '../components/sessions';
+import { Notice, Page, Section } from '../components/ui';
 import { ApiError, apiPost, isForgotten } from '../lib/api';
-import { Page, Section } from '../components/ui';
 
 function ClearList({ onClear }: { onClear: () => void }) {
   const [asking, setAsking] = useState(false);
@@ -30,6 +28,7 @@ export default function Recent({ connected }: { connected: boolean }) {
   const canOpen = useOpeningEnabled();
   const protectedEditor = engine.state === 'available' && engine.network_protection === 'protected';
   const [problem, setProblem] = useState('');
+  const [query, setQuery] = useState('');
   const forget = async (choice: { recent_id: number } | { confirm: true }) => {
     setProblem('');
     try {
@@ -39,23 +38,29 @@ export default function Recent({ connected }: { connected: boolean }) {
     }
     recent.refresh();
   };
+  const wanted = query.trim().toLocaleLowerCase();
+  const shown = recent.documents?.filter((item) => item.name.toLocaleLowerCase().includes(wanted)) ?? null;
+  const any = recent.documents !== null && recent.documents.length > 0;
   return (
-    <Page title="Recent" intro="Documents you created or opened here.">
-      {engine.state === 'available' && !protectedEditor && <p role="status" className="status-note">{PROTECTION_NEEDED}</p>}
-      {engine.state === 'available' && protectedEditor && !canOpen && <p className="status-note">{OPENING_OFF}</p>}
+    <Page title="Recent" intro="Documents you created or opened here." icon="recent">
+      {engine.state === 'available' && !protectedEditor && <div role="status"><Notice>{PROTECTION_NEEDED}</Notice></div>}
+      {engine.state === 'available' && protectedEditor && !canOpen && <Notice>{OPENING_OFF}</Notice>}
       <FeedbackMessage feedback={actions.feedback} />
-      <Section title="Documents in progress">
-        <SessionsPanel connected={connected} onChanged={recent.refresh} />
-      </Section>
-      <Section title="Recovered work">
-        <RecoveryPanel connected={connected} />
-      </Section>
       <Section title="Recent files">
+        {any && (
+          <input type="search" className="field mb-3 max-w-sm" value={query} placeholder="Search by file name"
+            aria-label="Search recent files" onChange={(event) => setQuery(event.target.value)} />
+        )}
         {problem && <p role="alert">The list was not changed. {problem}</p>}
-        <RecentList documents={recent.documents} failed={recent.failed} actions={actions}
-          onForget={(id) => void forget({ recent_id: id })} />
-        {recent.documents && recent.documents.length > 0 && <ClearList onClear={() => void forget({ confirm: true })} />}
+        {any && shown?.length === 0 ? <p className="text-muted">No recent file has that name.</p> : (
+          <RecentList documents={shown} failed={recent.failed} actions={actions}
+            onForget={(id) => void forget({ recent_id: id })} />
+        )}
+        {any && <ClearList onClear={() => void forget({ confirm: true })} />}
       </Section>
+      <p className="status-note">
+        Unsaved work and documents still open in the editor are on the <a className="underline" href="#/recovery">Recovery</a> screen.
+      </p>
     </Page>
   );
 }

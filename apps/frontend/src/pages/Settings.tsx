@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import logo from '../assets/logo.png';
 import { engineDescription, PROTECTION_TEXT, useEngine } from '../components/documents';
-import { MacroManager, MacroSecurityCenter } from '../components/macros';
 import { StorageManagement } from '../components/storage';
 import { LicencePanel } from '../components/offline';
-import { Page, Section } from '../components/ui';
+import { Page, Section, sectionId } from '../components/ui';
 import { ApiError, apiGet, apiPost, isJobAccepted, isResources, type Resources } from '../lib/api';
 import { formatSize } from '../lib/format';
 import { savePreferences, usePreferences } from '../lib/preferences';
@@ -164,72 +164,119 @@ function BackupPanel() {
   );
 }
 
+const CATEGORIES = [
+  'General', 'Appearance', 'Office', 'PDF and OCR', 'AI and models', 'Privacy and security', 'Storage',
+  'Licensing and updates', 'Diagnostics', 'About',
+] as const;
+
+/** Buttons, not links: the address after "#" names the screen. */
+function SettingsIndex() {
+  const show = (title: string) => {
+    const heading = document.getElementById(sectionId(title));
+    heading?.scrollIntoView?.({ block: 'start' });
+    heading?.focus({ preventScroll: true });
+  };
+  return (
+    <nav className="settings-index" aria-label="Settings categories">
+      {CATEGORIES.map((title) => <button key={title} type="button" onClick={() => show(title)}>{title}</button>)}
+    </nav>
+  );
+}
+
 export default function Settings({ connection }: { connection: Connection }) {
   const theme = useTheme();
   const engine = useEngine();
   const saved = usePreferences();
+  const connected = connection.state === 'connected';
   const choose = (option: Theme) => {
     setTheme(option);
     void savePreferences({ theme: option });
   };
+  const needs = (what: string) => <p className="text-muted">{what} needs a connection to the local service.</p>;
   return (
-    <Page title="Settings">
-      <Section title="Appearance">
-        <fieldset className="panel p-4">
-          <legend className="sr-only">Colour theme</legend>
-          <div className="flex flex-wrap gap-5">
-            {THEMES.map((option) => (
-              <label key={option} className="flex items-center gap-2">
-                <input type="radio" name="theme" checked={theme === option} onChange={() => choose(option)} />
-                {THEME_LABELS[option]}
-              </label>
-            ))}
-          </div>
-          <p className="status-note mt-3">
-              {saved?.theme === theme ? 'This choice is saved.' : 'This choice applies until you close the application.'}
+    <Page title="Settings" icon="settings">
+      <div className="settings-layout">
+        <SettingsIndex />
+        <div className="min-w-0 space-y-6">
+          <Section title="General">
+            {connected ? <BackupPanel /> : needs('Backup')}
+          </Section>
+          <Section title="Appearance">
+            <fieldset className="panel p-4">
+              <legend className="sr-only">Colour theme</legend>
+              <div className="flex flex-wrap gap-5">
+                {THEMES.map((option) => (
+                  <label key={option} className="flex items-center gap-2">
+                    <input type="radio" name="theme" checked={theme === option} onChange={() => choose(option)} />
+                    {THEME_LABELS[option]}
+                  </label>
+                ))}
+              </div>
+              <p className="status-note mt-3">
+                {saved?.theme === theme ? 'This choice is saved.' : 'This choice applies until you close the application.'}
+              </p>
+            </fieldset>
+          </Section>
+          <Section title="Office">
+            <Facts
+              items={[
+                ['Office editor', engineDescription(engine)],
+                ['Network protection for the editor', engine.state === 'available' ? PROTECTION_TEXT[engine.network_protection] : 'Not applicable'],
+              ]}
+            />
+          </Section>
+          <Section title="PDF and OCR">
+            <p className="panel p-4">
+              Files are read inside a protected area that is checked on this computer before any file is accepted. The
+              result of that check is shown in <a className="underline" href="#/pdf">PDF Studio</a> and <a className="underline" href="#/ocr">Document OCR</a>.
             </p>
-        </fieldset>
-      </Section>
-      <Section title="This installation">
-        <Facts
-          items={[
-            ['Application version', connection.state === 'connected' ? connection.health.version : UNKNOWN],
-            ['Local API version', connection.state === 'connected' ? connection.health.api_version : UNKNOWN],
-            ['Office editor', engineDescription(engine)],
-            ['Network protection for the editor', engine.state === 'available' ? PROTECTION_TEXT[engine.network_protection] : 'Not applicable'],
-          ]}
-        />
-      </Section>
-      <Section title="Licence and updates">
-        <LicencePanel connected={connection.state === 'connected'} />
-      </Section>
-      <Section title="Macro security">
-        <MacroSecurityCenter connected={connection.state === 'connected'} />
-      </Section>
-      <Section title="Macro manager">
-        <MacroManager connected={connection.state === 'connected'} />
-      </Section>
-      <Section title="Storage">
-        {connection.state === 'connected' ? (
-          <StorageManagement />
-        ) : (
-          <p className="text-muted">Storage information needs a connection to the local service.</p>
-        )}
-      </Section>
-      <Section title="Application data">
-        {connection.state === 'connected' ? (
-          <BackupPanel />
-        ) : (
-          <p className="text-muted">Backup needs a connection to the local service.</p>
-        )}
-      </Section>
-      <Section title="Diagnostics">
-        {connection.state === 'connected' ? (
-          <DiagnosticsPanel />
-        ) : (
-          <p className="text-muted">Diagnostics need a connection to the local service.</p>
-        )}
-      </Section>
+          </Section>
+          <Section title="AI and models">
+            <p className="panel p-4">
+              No AI engine is included in this build. Model packs are managed on the <a className="underline" href="#/ai">AI Assistant</a> screen.
+            </p>
+          </Section>
+          <Section title="Privacy and security">
+            <Facts
+              items={[
+                ['Cloud services', 'None. The application does not send your files or usage anywhere.'],
+                ['Usage reporting', 'None'],
+                ['Macros', 'Switched off'],
+              ]}
+            />
+            <p className="status-note mt-2">
+              Macro settings are in <a className="underline" href="#/macros">Macro Manager</a>; password protection is in <a className="underline" href="#/locker">Secure Locker</a>.
+            </p>
+          </Section>
+          <Section title="Storage">
+            {connected ? <StorageManagement /> : needs('Storage information')}
+          </Section>
+          <Section title="Licensing and updates">
+            <LicencePanel connected={connected} />
+          </Section>
+          <Section title="Diagnostics">
+            {connected ? <DiagnosticsPanel /> : needs('Diagnostics information')}
+          </Section>
+          <Section title="About">
+            <div className="panel flex flex-wrap items-start gap-4 p-4">
+              <img src={logo} alt="Innovative AI Solutions logo" className="size-24 rounded-full bg-white" />
+              <div className="min-w-0 flex-1">
+                <p className="section-title">Innovative Office AI</p>
+                <p>Innovative AI Solutions, innovativeais.com</p>
+                <p className="status-note">Internal alpha. Not released for sale or distribution.</p>
+              </div>
+            </div>
+            <div className="mt-3">
+              <Facts
+                items={[
+                  ['Application version', connected ? connection.health.version : UNKNOWN],
+                  ['Local service version', connected ? connection.health.api_version : UNKNOWN],
+                ]}
+              />
+            </div>
+          </Section>
+        </div>
+      </div>
     </Page>
   );
 }

@@ -123,7 +123,7 @@ def offline_round_trip(js: Any, wait: Any, go: Any, work: Path, check: Any) -> N
         wait(lambda: js("qa.text().includes('Audit (test)')"), "licence shown")
         check("licence_imported_with_test_key", True)
         document_views.set_signed_picker(lambda suffix: str(manifest))
-        go("ai", "AI")
+        go("ai", "AI Assistant")
         wait(lambda: js("qa.click('Import model pack')"), "model button")
         wait(lambda: js("qa.text().includes('Audit placeholder 1.0.0')"), "model listed", 40)
         check("model_pack_imported_with_test_key", js("qa.text().includes('cannot run in this build')"))
@@ -178,9 +178,10 @@ def run_window(number: int, work: Path, report: Path) -> None:
         wait(lambda: js("document.documentElement.dataset.theme === 'dark' && "
                         "qa.text().includes('This choice is saved.')"), "theme saved")
         check("settings_saved", (data / "settings.json").is_file())
-        check("macro_security_center", js("qa.text().includes('Macro security')"))
         js("qa.click('Back up application data')")
         wait(lambda: js("qa.text().includes('Backup started.')"), "backup started")
+        go("macros", "Macro Manager")
+        check("macro_security_center", js("qa.text().includes('Macro security')"))
         go("jobs", "Jobs")
         check("backup_job_completes", bool(wait(lambda: js("qa.text().includes('Completed')"), "backup job", 40)))
         check("backup_file_written", any((data / "backups").iterdir()))
@@ -212,16 +213,20 @@ def run_window(number: int, work: Path, report: Path) -> None:
         wait(lambda: js("qa.text().includes('No recent files to show')"), "list cleared")
         check("recent_remove_and_clear", (work / "one.docx").read_bytes() == b"kept", "files untouched")
         check("open_existing_offered", js("qa.all('button').some((b) => b.textContent.trim() === 'Open')"))
-        go("tools", "Tools")
         settled = "!qa.text().includes('Checking the protected area') && qa.text()"
-        tools = wait(lambda: js(settled), "PDF and text recognition panels", 60)
-        check("pdf_accepts_user_files", js("!!qa.button('Choose a PDF file') || !!qa.button('Add a PDF file')"), tools)
-        check("ocr_accepts_user_files", js("!!qa.button('Choose a picture')"), tools[:300])
+        go("pdf", "PDF Studio")
+        shown = wait(lambda: js(settled), "PDF Studio", 60)
+        check("pdf_accepts_user_files", js("!!qa.button('Choose a PDF file') || !!qa.button('Add a PDF file')"), shown)
+        go("ocr", "Document OCR")
+        shown = wait(lambda: js(settled), "Document OCR", 60)
+        check("ocr_accepts_user_files", js("!!qa.button('Choose a picture')"), shown[:300])
+        go("locker", "Secure Locker")
         locker_round_trip(js, wait, work, check)
         offline_round_trip(js, wait, go, work, check)
-        for route, title in (("tools", "Tools"), ("ai", "AI")):
+        for route, title in (("home", "Home"), ("ai", "AI Assistant"), ("translator", "Translator")):
             go(route, title)
-            check(f"{route}_screen_states_not_available", js("qa.text().includes('planned')"), js("qa.text()")[:200])
+            stated = js("/planned|not available in this build|cannot run in this build/i.test(qa.text())")
+            check(f"{route}_screen_states_not_available", stated, js("qa.text()")[:200])
 
     def session_two(js: Any, wait: Any, go: Any) -> None:
         wait(lambda: js("document.documentElement.dataset.theme === 'dark'"), "saved theme after restart")

@@ -115,7 +115,7 @@ export default function Jobs() {
   };
 
   return (
-    <Page title="Jobs" intro="Tasks that run in the background on this computer.">
+    <Page title="Jobs" icon="jobs" intro="Tasks that run in the background on this computer.">
       {problem && <div role="alert" className="alert"><p>Jobs could not be read. {problem}</p></div>}
       {actionProblem && <div role="alert" className="alert"><p>That did not work. {actionProblem}</p></div>}
       {jobs === null && !problem && <p role="status">Reading jobs</p>}

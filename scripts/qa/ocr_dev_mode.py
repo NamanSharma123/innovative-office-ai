@@ -144,14 +144,14 @@ def audit(out: Path, language_data: Path, product: bool = False) -> int:
     def save(suffix: str) -> str | None:
         return str(destination.pop(0)) if destination else None
 
-    # The panel is found by its own control, because the PDF panel is on the same screen.
+    # The panel is found by its own control.
     panel = "qa.field('Language of the text').closest('.panel')"
 
     def script(js: Any, wait: Any) -> None:
         document_views.set_file_picker(pick)
         document_views.set_image_picker(pick)
         document_views.set_save_picker(save)
-        js("location.hash = '#/tools'; true")
+        js("location.hash = '#/ocr'; true")
         wait(lambda: js("!!qa.field('Language of the text')"), "text recognition panel")
         options = js("Array.from(qa.field('Language of the text').options).map((o) => o.value).join(',')")
         check("english_hindi_and_combined_offered", options == "eng,hin,hin+eng", str(options))

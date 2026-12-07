@@ -8,7 +8,7 @@ import {
 import { REASON_TEXT } from '../lib/reasons';
 import type { DocumentType } from '../lib/catalog';
 import { PageArt } from './icons';
-import { EmptyState } from './ui';
+import { EmptyState, Notice } from './ui';
 
 // The request waits while the user is in the Windows file dialog.
 export const DIALOG_TIMEOUT_MS = 15 * 60 * 1000;
@@ -209,13 +209,13 @@ export function DocumentTiles({ types, actions }: { types: readonly DocumentType
   const available = useEditorReady();
   return (
     <>
-    {engine.state === 'available' && !available && <p role="status" className="status-note mb-3 max-w-prose">{PROTECTION_NEEDED}</p>}
-    <ul className="grid gap-4 sm:grid-cols-3">
+    {engine.state === 'available' && !available && <div role="status" className="mb-3"><Notice>{PROTECTION_NEEDED}</Notice></div>}
+    <ul className={`grid gap-3 ${types.length > 1 ? 'lg:grid-cols-3' : 'max-w-xl'}`}>
       {types.map((type) => (
         <li key={type.id} className="document-tile" data-type={type.id}>
           <PageArt type={type.id} />
           <div>
-            <h3 className="text-lg font-semibold">{type.name}</h3>
+            <h3 className="text-lg">{type.name}</h3>
             <p className="text-sm text-muted">{type.summary} ({type.formats})</p>
             {available ? (
               <button type="button" className="button mt-3" disabled={actions.busy} onClick={() => void actions.create(type)}>

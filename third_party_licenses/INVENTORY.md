@@ -33,6 +33,8 @@ Not a legal review. Excludes CPython, SQLite, OpenSSL, native libraries inside w
 | python | typing-extensions | 4.16.0 | PSF-2.0 | 1 |
 | python | tzdata | 2026.6 | Apache-2.0 | 2 |
 | python | waitress | 3.0.2 | Zope Public License | 1 |
+| npm | @fontsource-variable/inter | 5.3.1 | OFL-1.1 | 1 |
+| npm | @fontsource-variable/manrope | 5.3.2 | OFL-1.1 | 1 |
 | npm | react | 19.3.1 | MIT | 1 |
 | npm | react-dom | 19.3.1 | MIT | 1 |
 | npm | scheduler | 0.28.0 | MIT | 1 |

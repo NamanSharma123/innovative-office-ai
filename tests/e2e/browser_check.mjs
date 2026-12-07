@@ -174,8 +174,10 @@ try {
   // 4. Every screen, three widths, both themes.
   const layout = [];
   const contrast = [];
-  const routes = [['home', 'Home'], ['recent', 'Recent'], ['templates', 'Templates'], ['tools', 'Tools'], ['ai', 'AI'],
-    ['jobs', 'Jobs'], ['settings', 'Settings']];
+  const routes = [['home', 'Home'], ['recent', 'Recent'], ['writer', 'Writer'], ['sheets', 'Sheets'],
+    ['slides', 'Slides'], ['templates', 'Templates'], ['pdf', 'PDF Studio'], ['ocr', 'Document OCR'],
+    ['locker', 'Secure Locker'], ['ai', 'AI Assistant'], ['translator', 'Translator'], ['recovery', 'Recovery'],
+    ['macros', 'Macro Manager'], ['jobs', 'Jobs'], ['settings', 'Settings']];
   for (const theme of ['light', 'dark']) {
     await evaluate(`document.documentElement.dataset.theme = '${theme}'`);
     for (const [route, heading] of routes) {

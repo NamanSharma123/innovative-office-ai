@@ -1,37 +1,77 @@
-import { Suspense, lazy, useEffect } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 
+import logo from './assets/logo.png';
 import { ConnectionAlert, StatusBadge } from './components/ConnectionStatus';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { EngineProvider } from './components/documents';
-import { BrandMark, Icon } from './components/icons';
+import { Icon } from './components/icons';
+import { OpenPalette, Palette, routeIcon } from './components/palette';
+import { apiGet, isJobList } from './lib/api';
 import { loadPreferences } from './lib/preferences';
-import { ROUTES, useRoute, type RouteId } from './lib/router';
+import { NAV_GROUPS, ROUTES, useRoute, type RouteId } from './lib/router';
 import { useConnection, type Connection } from './lib/useConnection';
 import Home from './pages/Home';
 
 // The first screen is in the main bundle; the others load when first opened.
+const OfficeApp = lazy(() => import('./pages/Office'));
 const PAGES = {
+  recent: lazy(() => import('./pages/Recent')),
   templates: lazy(() => import('./pages/Templates')),
-  tools: lazy(() => import('./pages/Tools')),
+  pdf: lazy(() => import('./pages/PdfStudio')),
+  ocr: lazy(() => import('./pages/OcrStudio')),
+  locker: lazy(() => import('./pages/SecureLocker')),
   ai: lazy(() => import('./pages/Ai')),
+  translator: lazy(() => import('./pages/Translator')),
+  recovery: lazy(() => import('./pages/Recovery')),
+  macros: lazy(() => import('./pages/Macros')),
   jobs: lazy(() => import('./pages/Jobs')),
 };
 const Settings = lazy(() => import('./pages/Settings'));
-const Recent = lazy(() => import('./pages/Recent'));
 
 function CurrentPage({ route, connection }: { route: RouteId; connection: Connection }) {
   const connected = connection.state === 'connected';
   if (route === 'home') return <Home connected={connected} />;
-  if (route === 'recent') return <Recent connected={connected} />;
   if (route === 'settings') return <Settings connection={connection} />;
+  if (route === 'writer' || route === 'sheets' || route === 'slides') {
+    return <OfficeApp key={route} type={route} connected={connected} />;
+  }
   const Selected = PAGES[route];
   return <Selected connected={connected} />;
+}
+
+export const JOBS_CHECK_MS = 4_000;
+
+/** How many background tasks are waiting or running, from the real job list. */
+function useActiveJobs(connected: boolean): number {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    if (!connected) return;
+    const controller = new AbortController();
+    const check = () => {
+      if (document.hidden) return;
+      apiGet('/api/v1/jobs/', isJobList, { signal: controller.signal }).then(
+        ({ data }) => setCount(data.filter((job) => job.state === 'queued' || job.state === 'running').length),
+        () => {},
+      );
+    };
+    const timer = setInterval(check, JOBS_CHECK_MS);
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+    };
+  }, [connected]);
+  return count;
 }
 
 export function App() {
   const route = useRoute();
   const { connection, retry } = useConnection();
   const connected = connection.state === 'connected';
+  const [palette, setPalette] = useState(false);
+  const [narrow, setNarrow] = useState(false);
+  const openPalette = useCallback(() => setPalette(true), []);
+  const jobs = useActiveJobs(connected);
+
   useEffect(() => {
     if (!connected) return;
     const controller = new AbortController();
@@ -39,33 +79,68 @@ export function App() {
     loadPreferences(controller.signal).catch(() => {});
     return () => controller.abort();
   }, [connected]);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setPalette((open) => !open);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   return (
     <EngineProvider connected={connected}>
-    <div className="app-shell">
+    <OpenPalette.Provider value={openPalette}>
+    <div className="app-shell" data-rail={narrow ? 'narrow' : 'wide'}>
       {/* A button: a hash link would collide with the hash routes. */}
       <button type="button" className="skip-link" onClick={() => document.getElementById('content')?.focus()}>
         Skip to content
       </button>
       <nav className="sidebar" aria-label="Main">
         <p className="brand">
-          <BrandMark />
-          <span className="brand-name">Innovative Office AI</span>
+          <img src={logo} alt="" />
+          <span className="brand-name">
+            Innovative Office AI
+            <span className="brand-owner">Innovative AI Solutions</span>
+          </span>
         </p>
-        <ul>
-          {ROUTES.map((item) => (
-            <li key={item.id}>
-              <a href={`#/${item.id}`} aria-current={route === item.id ? 'page' : undefined}>
-                <Icon name={item.id} />
-                <span>{item.label}</span>
-              </a>
-            </li>
+        <div className="sidebar-scroll">
+          {NAV_GROUPS.map((group) => (
+            <div key={group.id} className="nav-group">
+              {group.name && <p className="nav-group-name">{group.name}</p>}
+              <ul>
+                {ROUTES.filter((item) => item.group === group.id).map((item) => (
+                  <li key={item.id}>
+                    <a href={`#/${item.id}`} aria-current={route === item.id ? 'page' : undefined}
+                      title={narrow ? item.label : undefined}>
+                      <Icon name={routeIcon(item.id)} className="size-[1.125rem] shrink-0" />
+                      <span className="nav-label">{item.label}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
           ))}
-        </ul>
-        <p className="sidebar-note">Works on this computer. No cloud services.</p>
+        </div>
+        <div className="sidebar-foot">
+          <button type="button" className="rail-toggle" onClick={() => setNarrow(!narrow)} aria-pressed={narrow}>
+            <Icon name={narrow ? 'expand' : 'collapse'} className="size-[1.125rem]" />
+            <span className="nav-label">Collapse the menu</span>
+          </button>
+        </div>
       </nav>
       <div className="workspace">
         <header className="topbar">
-          <StatusBadge connection={connection} />
+          <button type="button" className="command-open" onClick={openPalette}>
+            <Icon name="search" className="size-4" />
+            <span>Search commands and recent files</span>
+            <kbd className="ml-auto">Ctrl K</kbd>
+          </button>
+          <div className="topbar-end">
+            {jobs > 0 && <a className="jobs-chip" href="#/jobs">{jobs === 1 ? '1 task running' : `${jobs} tasks running`}</a>}
+          </div>
         </header>
         <main id="content" tabIndex={-1}>
           <ConnectionAlert connection={connection} retry={retry} />
@@ -75,8 +150,15 @@ export function App() {
             </Suspense>
           </ErrorBoundary>
         </main>
+        <footer className="statusbar">
+          <StatusBadge connection={connection} />
+          <span>Works on this computer. No cloud services.</span>
+          {connection.state === 'connected' && <span className="ml-auto">Version {connection.health.version}, internal alpha</span>}
+        </footer>
       </div>
+      {palette && <Palette connected={connected} onClose={() => setPalette(false)} />}
     </div>
+    </OpenPalette.Provider>
     </EngineProvider>
   );
 }

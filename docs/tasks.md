@@ -27,7 +27,7 @@ Status: TODO, IN PROGRESS, BLOCKED, DONE. Plan and sequencing: `product-completi
 |---|---|---|
 | M1 | Sprint C: recovery restore, macro text editing, start-up profile, controlled document workflows | DONE as code and development-mode evidence (`b8966af`); product use blocked on LibreOffice isolation |
 | M2 | Parser container for PDF and recognition; user files on | DONE on this computer, source and installed package (ADR 0006); independent review, clean machine NOT RUN |
-| M3 | Premium interface redesign | IN PROGRESS |
+| M3 | Premium interface redesign | DONE on this computer; owner review of the look, screen-reader and true 1920x1080 at 100% checks NOT RUN |
 | M4 | LibreOffice and macro isolation | TODO |
 | M5 | Offline translation and assistant trial | TODO |
 | M6 | Licensing enforcement, update installation, recognition quality | TODO |

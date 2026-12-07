@@ -3,14 +3,31 @@ import { useEffect, useSyncExternalStore } from 'react';
 
 import { startAction, type PendingAction } from './timing';
 
+/** `group` orders the navigation rail. `label` is also the page's heading and window title. */
 export const ROUTES = [
-  { id: 'home', label: 'Home' },
-  { id: 'recent', label: 'Recent' },
-  { id: 'templates', label: 'Templates' },
-  { id: 'tools', label: 'Tools' },
-  { id: 'ai', label: 'AI' },
-  { id: 'jobs', label: 'Jobs' },
-  { id: 'settings', label: 'Settings' },
+  { id: 'home', label: 'Home', group: 'start' },
+  { id: 'recent', label: 'Recent', group: 'start' },
+  { id: 'writer', label: 'Writer', group: 'create' },
+  { id: 'sheets', label: 'Sheets', group: 'create' },
+  { id: 'slides', label: 'Slides', group: 'create' },
+  { id: 'templates', label: 'Templates', group: 'create' },
+  { id: 'pdf', label: 'PDF Studio', group: 'files' },
+  { id: 'ocr', label: 'Document OCR', group: 'files' },
+  { id: 'locker', label: 'Secure Locker', group: 'files' },
+  { id: 'ai', label: 'AI Assistant', group: 'intelligence' },
+  { id: 'translator', label: 'Translator', group: 'intelligence' },
+  { id: 'recovery', label: 'Recovery', group: 'manage' },
+  { id: 'macros', label: 'Macro Manager', group: 'manage' },
+  { id: 'jobs', label: 'Jobs', group: 'manage' },
+  { id: 'settings', label: 'Settings', group: 'manage' },
+] as const;
+
+export const NAV_GROUPS = [
+  { id: 'start', name: '' },
+  { id: 'create', name: 'Create' },
+  { id: 'files', name: 'Files' },
+  { id: 'intelligence', name: 'Intelligence' },
+  { id: 'manage', name: 'Manage' },
 ] as const;
 
 export type RouteId = (typeof ROUTES)[number]['id'];

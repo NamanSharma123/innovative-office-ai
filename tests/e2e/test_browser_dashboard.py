@@ -101,7 +101,7 @@ def test_other_screens_load_lazily(report: dict[str, Any]) -> None:
     """TEST-UI-01"""
     scripts = [name for name in report["initialResources"] if name.endswith(".js")]
     # The entry bundle and the two shared modules the bundler splits from it. A screen's own file (Templates, Jobs,
-    # Settings, Recent, Tools, Ai) appearing here means it is no longer loaded on demand.
+    # Settings, Recent and the rest) appearing here means it is no longer loaded on demand.
     names = sorted(name.rsplit("/", 1)[-1].split("-")[0] for name in scripts)
     assert "index" in names and set(names) <= {"index", "ui", "api"} and len(names) == len(set(names)), scripts
 
@@ -110,7 +110,7 @@ def test_keyboard_navigation_and_visible_focus(report: dict[str, Any]) -> None:
     """TEST-UI-04: automated Tab/Enter checks only; no screen reader or manual review."""
     order = report["tabOrder"]
     assert [item["text"] for item in order] == [
-        "Skip to content", "Home", "Recent", "Templates", "Tools", "AI", "Jobs", "Settings",
+        "Skip to content", "Home", "Recent", "Writer", "Sheets", "Slides", "Templates", "PDF Studio",
     ]
     assert all(item["outline"] != "none" for item in order)
     assert report["keyboardNavigation"]["text"] == "Recent"
@@ -119,7 +119,7 @@ def test_keyboard_navigation_and_visible_focus(report: dict[str, Any]) -> None:
 
 def test_no_horizontal_overflow(report: dict[str, Any]) -> None:
     """TEST-UI-01"""
-    assert len(report["layout"]) == 42
+    assert len(report["layout"]) == 15 * 3 * 2  # every screen, three widths, both themes
     assert [row for row in report["layout"] if row["pageOverflow"] > 0 or row["mainOverflow"] > 0] == []
     # Only the content area scrolls: the page itself never gets a second scrollbar.
     assert [row for row in report["layout"] if row["pageOverflowY"] > 0] == []

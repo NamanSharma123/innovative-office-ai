@@ -1,0 +1,52 @@
+/**
+ * Writer, Sheets and Slides. Documents are edited in LibreOffice's own window: this screen creates, opens and lists
+ * them and does not pretend to be an editor.
+ */
+import {
+  DocumentTiles, FeedbackMessage, OPENING_OFF, RecentList, engineDescription, useDocumentActions, useEngine,
+  useOpeningEnabled, useRecentDocuments,
+} from '../components/documents';
+import { Icon } from '../components/icons';
+import { Page, Section } from '../components/ui';
+import { DOCUMENT_TYPES, type DocumentType } from '../lib/catalog';
+
+export const EXTENSIONS: Record<DocumentType['id'], readonly string[]> = {
+  writer: ['.docx', '.docm', '.doc', '.odt', '.rtf', '.txt'],
+  sheets: ['.xlsx', '.xlsm', '.xls', '.ods', '.csv'],
+  slides: ['.pptx', '.pptm', '.ppt', '.odp'],
+};
+
+export const isKind = (type: DocumentType['id'], name: string) =>
+  EXTENSIONS[type].some((extension) => name.toLowerCase().endsWith(extension));
+
+export default function Office({ type, connected }: { type: DocumentType['id']; connected: boolean }) {
+  const document = DOCUMENT_TYPES.find((item) => item.id === type) as DocumentType;
+  const engine = useEngine();
+  const canOpen = useOpeningEnabled();
+  const protectedEditor = engine.state === 'available' && engine.network_protection === 'protected';
+  const recent = useRecentDocuments(connected);
+  const actions = useDocumentActions(recent.refresh);
+  const own = recent.documents?.filter((item) => isKind(type, item.name)) ?? null;
+  return (
+    <Page title={document.name} intro={document.summary} icon={type} tone={`var(--${type})`}>
+      <Section title="New">
+        {!(engine.state === 'available' && !protectedEditor) && <p className="status-note mb-3">{engineDescription(engine)}</p>}
+        <FeedbackMessage feedback={actions.feedback} />
+        <DocumentTiles types={[document]} actions={actions} />
+        <div className="mt-3 flex flex-wrap gap-2">
+          {canOpen && (
+            <button type="button" className="button-quiet" disabled={actions.busy} onClick={() => void actions.open()}>
+              <Icon name="open" className="size-4" />
+              Open a file
+            </button>
+          )}
+          {type === 'writer' && <a className="button-quiet" href="#/templates">Start from a template</a>}
+        </div>
+        {protectedEditor && !canOpen && <p className="status-note mt-3">{OPENING_OFF}</p>}
+      </Section>
+      <Section title={`Recent ${document.name} files`}>
+        <RecentList documents={own} failed={recent.failed} actions={actions} limit={10} />
+      </Section>
+    </Page>
+  );
+}

@@ -5,6 +5,7 @@ import {
   ApiError, apiGet, apiPost, isJob, isOcrRun, isOcrSave, isOcrState, isOcrText, isPdfLook, isPdfPick, type Job,
   type OcrState, type PdfLook,
 } from '../lib/api';
+import { Icon } from './icons';
 
 export const OCR_ERRORS: Record<string, string> = {
   ocr_disabled: 'Reading text cannot take your files in this build.',
@@ -57,8 +58,9 @@ function Preview({ document }: { document: Chosen }) {
   if (!look?.png) return <p className="status-note">Preparing the preview</p>;
   return (
     <div className="space-y-2">
-      <img className="max-h-96 max-w-full border border-(--line) bg-white" src={`data:image/png;base64,${look.png}`}
-        alt={`Preview of ${document.name}, page ${look.page ?? 1}`} />
+      <div className="canvas">
+        <img src={`data:image/png;base64,${look.png}`} alt={`Preview of ${document.name}, page ${look.page ?? 1}`} />
+      </div>
       {look.pages > 1 && (
         <div className="flex items-center gap-2">
           <button type="button" className="button-quiet" disabled={page <= 1} onClick={() => setPage(page - 1)}>
@@ -70,6 +72,25 @@ function Preview({ document }: { document: Chosen }) {
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+export const PREVIEW_ROWS = 50;
+
+/** The rows and columns as an Excel export would receive them. */
+function TablePreview({ text }: { text: string }) {
+  const rows = text.split('\n').filter(Boolean).map((line) => line.split('\t'));
+  return (
+    <div className="panel max-h-56 overflow-auto" tabIndex={0} role="region" aria-label="Table preview">
+      <table className="data-table">
+        <caption>Table preview{rows.length > PREVIEW_ROWS && `: first ${PREVIEW_ROWS} of ${rows.length} rows`}</caption>
+        <tbody>
+          {rows.slice(0, PREVIEW_ROWS).map((cells, row) => (
+            <tr key={row}>{cells.map((cell, column) => <td key={column}>{cell}</td>)}</tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
@@ -163,70 +184,82 @@ function Reader({ languages }: { languages: string[] }) {
   });
 
   return (
-    <div className="panel max-w-2xl space-y-3 p-4">
-      <label className="block">
-        <span className="font-semibold">Language of the text</span>
-        <select className="field mt-1" value={language} onChange={(event) => setLanguage(event.target.value)}>
-          {languages.map((code) => <option key={code} value={code}>{LANGUAGE_NAMES[code] ?? code}</option>)}
-        </select>
-        <span className="status-note">Printed text only; handwriting is not supported. Small or blurred pictures read badly, Hindi most of all.</span>
-      </label>
-      <label className="flex gap-2">
-        <input type="checkbox" checked={columns} onChange={(event) => setColumns(event.target.checked)} />
-        <span>Keep rows and columns apart (for Excel). Columns are guessed from spacing, so check them.</span>
-      </label>
-      <div className="flex flex-wrap gap-2">
-        <button type="button" className="button-quiet" disabled={busy || running} onClick={() => void choose('image')}>
-          Choose a picture
-        </button>
-        <button type="button" className="button-quiet" disabled={busy || running} onClick={() => void choose('pdf')}>
-          Choose a scanned PDF
-        </button>
-      </div>
-      {file && (
-        <>
-          <p className="break-all">{file.name}</p>
-          <Preview key={file.id} document={file} />
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className="button" disabled={busy || running} onClick={() => void read()}>
-              Read text
-            </button>
-            {running && (
-              <button type="button" className="button-quiet"
-                onClick={() => void act(async () => { await apiPost(`/api/v1/jobs/${jobId}/cancel/`, isJob); })}>
-                Cancel
+    <div className="panel studio-split p-4">
+      <div className="min-w-0 space-y-3">
+        <label className="block">
+          <span className="font-semibold">Language of the text</span>
+          <select className="field mt-1" value={language} onChange={(event) => setLanguage(event.target.value)}>
+            {languages.map((code) => <option key={code} value={code}>{LANGUAGE_NAMES[code] ?? code}</option>)}
+          </select>
+          <span className="status-note">Printed text only; handwriting is not supported. Small or blurred pictures read badly, Hindi most of all.</span>
+        </label>
+        <label className="flex gap-2">
+          <input type="checkbox" checked={columns} onChange={(event) => setColumns(event.target.checked)} />
+          <span>Keep rows and columns apart (for Excel). Columns are guessed from spacing, so check them.</span>
+        </label>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="button-quiet" disabled={busy || running} onClick={() => void choose('image')}>
+            Choose a picture
+          </button>
+          <button type="button" className="button-quiet" disabled={busy || running} onClick={() => void choose('pdf')}>
+            Choose a scanned PDF
+          </button>
+        </div>
+        {file && (
+          <>
+            <p className="font-semibold break-all">{file.name}</p>
+            <Preview key={file.id} document={file} />
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="button" disabled={busy || running} onClick={() => void read()}>
+                Read text
               </button>
-            )}
+              {running && (
+                <button type="button" className="button-quiet"
+                  onClick={() => void act(async () => { await apiPost(`/api/v1/jobs/${jobId}/cancel/`, isJob); })}>
+                  Cancel
+                </button>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+
+      <div className="min-w-0 space-y-3">
+        {text === null ? (
+          <div className="drop-zone min-h-64 justify-center">
+            <Icon name="text" className="size-8 text-muted" />
+            <p className="max-w-prose text-muted">The text appears here, ready to correct before you save it.</p>
           </div>
-        </>
-      )}
-      <p role="status" className="status-note">
-        {running ? `Reading${job ? `: ${job.progress}%` : ''}` : message}
-      </p>
-      {text !== null && (
-        <>
-          <label className="block">
-            <span className="font-semibold">Recognised text</span>
-            <textarea className="field mt-1 min-h-48 w-full" value={text} maxLength={200_000}
-              onChange={(event) => setText(event.target.value)} />
-            {columns && <span className="status-note">A tab starts a new column.</span>}
-          </label>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className="button-quiet" disabled={busy || !text} onClick={() => void copy()}>
-              Copy text
-            </button>
-            <button type="button" className="button-quiet" disabled={busy || !text} onClick={() => void save('docx')}>
-              Save as Word
-            </button>
-            <button type="button" className="button-quiet" disabled={busy || !text} onClick={() => void save('xlsx')}>
-              Save as Excel
-            </button>
-            <button type="button" className="button-quiet" disabled={busy || !text} onClick={() => void save('txt')}>
-              Save as text file
-            </button>
-          </div>
-        </>
-      )}
+        ) : (
+          <>
+            <label className="block">
+              <span className="font-semibold">Recognised text</span>
+              <textarea className="field mt-1 min-h-64 w-full" value={text} maxLength={200_000}
+                onChange={(event) => setText(event.target.value)} />
+              {columns && <span className="status-note">A tab starts a new column.</span>}
+            </label>
+            {columns && text && <TablePreview text={text} />}
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="button-quiet" disabled={busy || !text} onClick={() => void copy()}>
+                Copy text
+              </button>
+              <button type="button" className="button-quiet" disabled={busy || !text} onClick={() => void save('docx')}>
+                Save as Word
+              </button>
+              <button type="button" className="button-quiet" disabled={busy || !text} onClick={() => void save('xlsx')}>
+                Save as Excel
+              </button>
+              <button type="button" className="button-quiet" disabled={busy || !text} onClick={() => void save('txt')}>
+                Save as text file
+              </button>
+            </div>
+          </>
+        )}
+        {running && <progress className="job-progress" max={100} value={job?.progress ?? 0} aria-label="Progress" />}
+        <p role="status" className="status-note">
+          {running ? `Reading${job ? `: ${job.progress}%` : ''}` : message}
+        </p>
+      </div>
     </div>
   );
 }

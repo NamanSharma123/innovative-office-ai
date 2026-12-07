@@ -163,7 +163,13 @@ def test_real_build_is_loadable_and_compatible_with_the_policy() -> None:
         # "data:," is the deliberately empty icon.
         assert url in built or url == "data:,", url
     for url, asset in built.items():
+        if url.endswith((".png", ".woff2")):
+            continue  # pictures and fonts are not text; the loader allows no other binary type
         text = asset.content.decode()
         assert "sourceMappingURL" not in text, url
+        if url.endswith(".css"):
+            # Everything a stylesheet loads is part of this build: no remote fonts or pictures.
+            for target in re.findall(r"""url\(\s*['"]?([^'")]+)""", text):
+                assert target in built or target.startswith("data:"), target
         if url.endswith(".js"):
             assert not re.search(r"\beval\(|\bnew Function\(", text), url

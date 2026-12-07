@@ -5,6 +5,7 @@ import {
   ApiError, apiGet, apiPost, isJob, isPdfLook, isPdfPick, isPdfRun, isPdfState, type Job, type PdfLook,
 } from '../lib/api';
 import { formatSize } from '../lib/format';
+import { Icon, type IconName } from './icons';
 
 type Operation = 'merge' | 'pages' | 'rotate' | 'split' | 'images' | 'text' | 'from_images' | 'compress';
 
@@ -13,22 +14,23 @@ interface Task {
   name: string;
   help: string;
   action: string;
+  icon: IconName;
 }
 
 const OPERATIONS: readonly [Task, ...Task[]] = [
-  { id: 'merge', name: 'Merge PDF files', help: 'Joins two or more files in the order listed.', action: 'Merge' },
-  { id: 'pages', name: 'Extract or reorder pages', help: 'Makes a new file with the pages you list, in that order.',
+  { id: 'merge', icon: 'merge', name: 'Merge PDF files', help: 'Joins two or more files in the order listed.', action: 'Merge' },
+  { id: 'pages', icon: 'pages', name: 'Extract or reorder pages', help: 'Makes a new file with the pages you list, in that order.',
     action: 'Save pages' },
-  { id: 'rotate', name: 'Rotate pages', help: 'Turns the listed pages, or every page if the list is empty.',
+  { id: 'rotate', icon: 'rotate', name: 'Rotate pages', help: 'Turns the listed pages, or every page if the list is empty.',
     action: 'Rotate' },
-  { id: 'split', name: 'Split', help: 'Cuts the file into parts, saved together in one ZIP file.', action: 'Split' },
-  { id: 'images', name: 'Extract pictures', help: 'Saves the pictures inside the file in one ZIP file.',
+  { id: 'split', icon: 'split', name: 'Split', help: 'Cuts the file into parts, saved together in one ZIP file.', action: 'Split' },
+  { id: 'images', icon: 'image', name: 'Extract pictures', help: 'Saves the pictures inside the file in one ZIP file.',
     action: 'Extract pictures' },
-  { id: 'text', name: 'Extract text', help: 'Saves the text as a text file. Scanned pages hold no text.',
+  { id: 'text', icon: 'text', name: 'Extract text', help: 'Saves the text as a text file. Scanned pages hold no text.',
     action: 'Extract text' },
-  { id: 'from_images', name: 'Pictures to PDF', help: 'One page for each PNG or JPEG, in the order listed.',
+  { id: 'from_images', icon: 'pdf', name: 'Pictures to PDF', help: 'One page for each PNG or JPEG, in the order listed.',
     action: 'Make PDF' },
-  { id: 'compress', name: 'Compress', help: 'Saves a smaller copy if one can be made. The result is measured.',
+  { id: 'compress', icon: 'compress', name: 'Compress', help: 'Saves a smaller copy if one can be made. The result is measured.',
     action: 'Compress' },
 ];
 
@@ -114,8 +116,9 @@ function Preview({ document }: { document: Chosen }) {
         {Object.entries(info?.metadata ?? {}).map(([key, value]) => `. ${key}: ${value}`)}
       </p>
       {look?.png && (
-        <img className="max-h-96 border border-(--line) bg-white" src={`data:image/png;base64,${look.png}`}
-          alt={`Page ${look.page} of ${document.name}`} />
+        <div className="canvas">
+          <img src={`data:image/png;base64,${look.png}`} alt={`Page ${look.page} of ${document.name}`} />
+        </div>
       )}
       {pages !== undefined && pages > 1 && (
         <div className="flex items-center gap-2">
@@ -143,6 +146,8 @@ function Workbench() {
   const [message, setMessage] = useState<string | null>(null);
   const [job, setJob] = useState<Job | null>(null);
   const [jobId, setJobId] = useState<string | null>(null);
+  const [dragged, setDragged] = useState<number | null>(null);
+  const [over, setOver] = useState<number | null>(null);
 
   const chosen = OPERATIONS.find((item) => item.id === operation) ?? OPERATIONS[0];
   const many = operation === 'merge' || operation === 'from_images';
@@ -209,89 +214,122 @@ function Workbench() {
     await apiPost(`/api/v1/jobs/${jobId}/cancel/`, isJob);
   });
 
-  const move = (index: number) => setFiles((current) => {
+  const move = (from: number, to: number) => setFiles((current) => {
     const next = [...current];
-    next.splice(index - 1, 0, ...next.splice(index, 1));
+    next.splice(to, 0, ...next.splice(from, 1));
     return next;
   });
 
+  const change = (next: Operation) => {
+    // Pictures and PDF files cannot be mixed, and single-file tasks keep only the first file.
+    const sameKind = (next === 'from_images') === (operation === 'from_images');
+    setFiles((current) => (!sameKind ? [] : next === 'merge' || next === 'from_images' ? current
+      : current.slice(0, 1)));
+    setOperation(next);
+    setMessage(null);
+    setJob(null);
+    setJobId(null);
+  };
+
   return (
-    <div className="panel max-w-2xl space-y-3 p-4">
-      <label className="block">
-        <span className="font-semibold">Task</span>
-        <select className="field mt-1" value={operation} onChange={(event) => {
-          const next = event.target.value as Operation;
-          // Pictures and PDF files cannot be mixed, and single-file tasks keep only the first file.
-          const sameKind = (next === 'from_images') === (operation === 'from_images');
-          setFiles((current) => (!sameKind ? [] : next === 'merge' || next === 'from_images' ? current
-            : current.slice(0, 1)));
-          setOperation(next);
-          setMessage(null);
-          setJob(null);
-          setJobId(null);
-        }}>
-          {OPERATIONS.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-        </select>
-        <span className="status-note">{chosen.help} Your own files are never changed.</span>
-      </label>
-      <ul className="space-y-1">
-        {files.map((file, index) => (
-          <li key={file.id} className="flex flex-wrap items-center gap-2">
-            <span className="min-w-0 grow break-all">{file.name}</span>
-            {many && index > 0 && (
-              <button type="button" className="button-quiet" onClick={() => move(index)}
-                aria-label={`Move ${file.name} up`}>Up</button>
-            )}
-            <button type="button" className="button-quiet" aria-label={`Remove ${file.name}`}
-              onClick={() => setFiles((current) => current.filter((item) => item.id !== file.id))}>Remove</button>
-          </li>
+    <div className="studio">
+      <fieldset className="panel tool-list">
+        <legend className="sr-only">Task</legend>
+        {OPERATIONS.map((item) => (
+          <label key={item.id}>
+            <input type="radio" name="pdf-task" value={item.id} checked={operation === item.id}
+              onChange={() => change(item.id)} />
+            <Icon name={item.icon} className="size-4 shrink-0" />
+            <span>{item.name}</span>
+          </label>
         ))}
-      </ul>
-      <button type="button" className="button-quiet" disabled={busy} onClick={() => void add()}>
-        {kind === 'image' ? 'Add a picture' : many ? 'Add a PDF file' : 'Choose a PDF file'}
-      </button>
-      {(operation === 'pages' || operation === 'rotate') && (
-        <label className="block">
-          <span className="font-semibold">Pages</span>
-          <input className="field mt-1" value={pages} placeholder="1-3, 5" maxLength={500}
-            onChange={(event) => setPages(event.target.value.replace(/[^0-9, -]/g, ''))} />
-        </label>
-      )}
-      {operation === 'rotate' && (
-        <label className="block">
-          <span className="font-semibold">Turn clockwise</span>
-          <select className="field mt-1" value={angle} onChange={(event) => setAngle(Number(event.target.value))}>
-            <option value={90}>90 degrees</option>
-            <option value={180}>180 degrees</option>
-            <option value={270}>270 degrees</option>
-          </select>
-        </label>
-      )}
-      {operation === 'split' && (
-        <label className="block">
-          <span className="font-semibold">Pages in each part</span>
-          <input className="field mt-1" type="number" min={1} max={2000} value={every}
-            onChange={(event) => setEvery(Math.max(1, Math.min(2000, Number(event.target.value) || 1)))} />
-        </label>
-      )}
-      {operation === 'compress' && (
-        <label className="flex gap-2">
-          <input type="checkbox" checked={smaller} onChange={(event) => setSmaller(event.target.checked)} />
-          <span>Also reduce picture quality (smaller, but pictures lose detail)</span>
-        </label>
-      )}
-      <div className="flex flex-wrap gap-2">
-        <button type="button" className="button" disabled={busy || running || !enough} onClick={() => void run()}>
-          {chosen.action}
-        </button>
-        {running && (
-          <button type="button" className="button-quiet" onClick={() => void cancel()}>Cancel</button>
+      </fieldset>
+
+      <div className="panel min-w-0 space-y-3 p-4">
+        {files.length === 0 ? (
+          <div className="drop-zone">
+            <Icon name={chosen.icon} className="size-8 text-muted" />
+            <p className="max-w-prose text-muted">{chosen.help}</p>
+          </div>
+        ) : (
+          <ul className="space-y-1.5" aria-label="Chosen files">
+            {files.map((file, index) => (
+              // Dragging is a shortcut; the Up button does the same from the keyboard.
+              <li key={file.id} className="file-row" draggable={many && files.length > 1} data-over={over === index}
+                onDragStart={(event) => { event.dataTransfer.setData('text/plain', String(index)); setDragged(index); }}
+                onDragOver={(event) => { if (dragged !== null) { event.preventDefault(); setOver(index); } }}
+                onDragEnd={() => { setDragged(null); setOver(null); }}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  if (dragged !== null) move(dragged, index);
+                  setDragged(null);
+                  setOver(null);
+                }}>
+                <Icon name="file" className="size-4 shrink-0 text-muted" />
+                <span className="min-w-0 grow break-all">{file.name}</span>
+                {many && index > 0 && (
+                  <button type="button" className="button-quiet" onClick={() => move(index, index - 1)}
+                    aria-label={`Move ${file.name} up`}>Up</button>
+                )}
+                <button type="button" className="button-quiet" aria-label={`Remove ${file.name}`}
+                  onClick={() => setFiles((current) => current.filter((item) => item.id !== file.id))}>Remove</button>
+              </li>
+            ))}
+          </ul>
         )}
+        <button type="button" className="button-quiet" disabled={busy} onClick={() => void add()}>
+          <Icon name="plus" className="size-4" />
+          {kind === 'image' ? 'Add a picture' : many ? 'Add a PDF file' : 'Choose a PDF file'}
+        </button>
+        {!many && files[0] && <Preview key={files[0].id} document={files[0]} />}
       </div>
-      <p role="status" className="status-note">
-        {message ?? (running ? `Working${job ? `: ${job.progress}%` : ''}` : job ? resultText(job) : '')}
-      </p>
-      {!many && files[0] && <Preview key={files[0].id} document={files[0]} />}
+
+      <div className="panel space-y-3 p-4">
+        <p className="section-title">{chosen.name}</p>
+        <p className="status-note">{chosen.help}</p>
+        {(operation === 'pages' || operation === 'rotate') && (
+          <label className="block">
+            <span className="font-semibold">Pages</span>
+            <input className="field mt-1" value={pages} placeholder="1-3, 5" maxLength={500}
+              onChange={(event) => setPages(event.target.value.replace(/[^0-9, -]/g, ''))} />
+          </label>
+        )}
+        {operation === 'rotate' && (
+          <label className="block">
+            <span className="font-semibold">Turn clockwise</span>
+            <select className="field mt-1" value={angle} onChange={(event) => setAngle(Number(event.target.value))}>
+              <option value={90}>90 degrees</option>
+              <option value={180}>180 degrees</option>
+              <option value={270}>270 degrees</option>
+            </select>
+          </label>
+        )}
+        {operation === 'split' && (
+          <label className="block">
+            <span className="font-semibold">Pages in each part</span>
+            <input className="field mt-1" type="number" min={1} max={2000} value={every}
+              onChange={(event) => setEvery(Math.max(1, Math.min(2000, Number(event.target.value) || 1)))} />
+          </label>
+        )}
+        {operation === 'compress' && (
+          <label className="flex gap-2">
+            <input type="checkbox" checked={smaller} onChange={(event) => setSmaller(event.target.checked)} />
+            <span>Also reduce picture quality (smaller, but pictures lose detail)</span>
+          </label>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="button" disabled={busy || running || !enough} onClick={() => void run()}>
+            {chosen.action}
+          </button>
+          {running && (
+            <button type="button" className="button-quiet" onClick={() => void cancel()}>Cancel</button>
+          )}
+        </div>
+        {running && <progress className="job-progress" max={100} value={job?.progress ?? 0} aria-label="Progress" />}
+        <p role="status" className="status-note">
+          {message ?? (running ? `Working${job ? `: ${job.progress}%` : ''}` : job ? resultText(job) : '')}
+        </p>
+      </div>
     </div>
   );
 }

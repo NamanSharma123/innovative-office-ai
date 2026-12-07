@@ -1,5 +1,5 @@
 # Feature verification matrix
-Audit date 2026-12-04, updated 2026-12-07 (PDF and recognition in the product behind the parser container; Sprint C), branch `develop`. One Windows 11 development machine. Update this file after every milestone.
+Audit date 2026-12-04, updated 2026-12-07 (PDF and recognition in the product behind the parser container; Sprint C; interface redesign), branch `develop`. One Windows 11 development machine. Update this file after every milestone.
 
 ## How to read it
 Three independent statuses. None is inferred from another.
@@ -29,6 +29,7 @@ A phase is complete only when every mandatory feature in it is Verified `PASS`.
 | DD | Documents audit 2026-12-07, development mode with opening and network gates forced, `reports/documents-ui-20261207b/` (14 checks). Not evidence of Working in the product |
 | VA2 | Package verification 2026-12-05, `reports/verify-alpha-20261205e.log` (21 checks) |
 | VA | `scripts/packaging/verify_alpha.py` 12/12 on 2026-12-04, build machine only |
+| UI3 | Redesigned interface, 2026-12-07: desktop audit `reports/m3-desktop-audit/`, PDF 21 and recognition 20 checks in the normal window (`reports/m3-pdf-product.log`, `m3-ocr-product.log`), installed program 8 checks (`reports/installed-app-m3/`), package verification 24 checks (`reports/m3-verify-alpha.log`), 270 window pictures in `D:\InnovativeOfficeAI_Data\screenshotsfter-20261207\` |
 
 ## Summary (42 features)
 | Status | PASS | PARTIAL | FAIL | BLOCKED | NOT TESTED |
@@ -47,17 +48,16 @@ A phase is complete only when every mandatory feature in it is Verified `PASS`.
 | 6 | 4 | 0 | 0 | Not started |
 
 ## Next priorities
-1. Premium interface redesign of the working screens.
-2. LibreOffice isolation, which keeps create, open and save blocked in the product.
-3. Offline translation and assistant trial.
-4. Text recognition on real scans and photographs.
-5. External: firewall run on a test VM, second-account test, clean-VM proof, genuine Office files, independent security review.
+1. LibreOffice isolation, which keeps create, open and save blocked in the product.
+2. Offline translation and assistant trial.
+3. Text recognition on real scans and photographs.
+4. External: firewall run on a test VM, second-account test, clean-VM proof, genuine Office files, independent security review.
 
 ## Phase 1
 | Feature | Implemented | Working | Verified | Evidence | Remaining Issues |
 |---|---|---|---|---|---|
 | Desktop application: window, local service, authentication, clean exit | PASS | PASS | PARTIAL | DA, NW, `tests/security`, FC | Offline clean-VM proof NOT RUN. Second launch inside one process is not supported (the product never does it) |
-| Dashboard: status, engine and restriction messages, planned tools labelled | PASS | PASS | PASS | DA (document tiles state the real restriction), `App.test.tsx`, `test_browser_dashboard.py` | - |
+| Dashboard: status, engine and restriction messages, planned tools labelled | PASS | PASS | PASS | UI3, DA (document tiles state the real restriction), `App.test.tsx`, `test_browser_dashboard.py` | - |
 | Saved settings: theme and limits, kept after restart | PASS | PASS | PASS | DA, TEST-SET-01..03 | - |
 | Storage management: usage, previewed cleanup | PASS | PASS | PARTIAL | DA, TEST-STO-13..15, `storage.test.tsx` | Quotas and refusing work on a full disk not implemented |
 | Backup of application data | PASS | PASS | PARTIAL | DA, `test_storage.py`, `test_jobs.py` | Restore from the interface not exercised |

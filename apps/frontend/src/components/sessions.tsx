@@ -187,7 +187,7 @@ export function RecoveryNotice({ connected }: { connected: boolean }) {
       {waiting.length === 1
         ? `${waiting[0]?.name ?? 'A document'} has changes that are not saved to the original file. `
         : `${waiting.length} documents have changes that are not saved to the original files. `}
-      <a className="underline" href="#/recent">Review them in Recent</a>.
+      <a className="underline" href="#/recovery">Review them in Recovery</a>.
     </p>
   );
 }

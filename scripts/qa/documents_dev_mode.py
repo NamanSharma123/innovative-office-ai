@@ -138,6 +138,10 @@ def run_window(number: int, work: Path, report: Path) -> None:
             go("home", "Home")
             go("recent", "Recent")
 
+        def in_progress() -> None:
+            go("home", "Home")
+            go("recovery", "Recovery")
+
         if number == 1:
             for kind, label, suffix in TYPES:
                 target = docs / f"{kind}{suffix}"
@@ -157,7 +161,7 @@ def run_window(number: int, work: Path, report: Path) -> None:
             before = original.read_bytes()
             drive("save_close", original.name, "second-edit")
             check("editing_the_copy_leaves_the_original", original.read_bytes() == before)
-            recent()
+            in_progress()
             click("Save changes to the original of writer.docx")
             says("Saved to the original file")
             check("save_back_after_close", "second-edit" in text_of(original))
@@ -170,7 +174,7 @@ def run_window(number: int, work: Path, report: Path) -> None:
             outside = docx.Document(str(original))
             outside.add_paragraph("changed-by-someone-else")
             outside.save(str(original))
-            recent()
+            in_progress()
             says("Someone else changed the original file, and this copy has changes too.")
             check("conflict_is_detected", True)
             copy = docs / "saved-as.docx"
@@ -204,12 +208,12 @@ def run_window(number: int, work: Path, report: Path) -> None:
             wait_gone(pipe)
             check("editor_killed_with_unsaved_text", True)
         else:
-            recent()
+            in_progress()
             says("sheets.xlsx")
             click("Open sheets.xlsx again")
             says("LibreOffice is opening the working copy")
             drive("save_close", "sheets.xlsx")
-            recent()
+            in_progress()
             click("Save changes to the original of sheets.xlsx")
             says("Saved to the original file")
             check("work_survives_restart_and_saves", "kept-over-restart" in text_of(docs / "sheets.xlsx"))
@@ -237,7 +241,7 @@ def run_window(number: int, work: Path, report: Path) -> None:
             click("Open a file")
             says("private working copy")
             drive("save_close", source.name)
-            go("settings", "Settings")
+            go("macros", "Macro Manager")
             click("Show the macros in real.odt")
             click("New module")
             js("qa.fill('Module name', 'Greeting'); true")
@@ -247,7 +251,7 @@ def run_window(number: int, work: Path, report: Path) -> None:
             says("the original is not replaced")
             saved = docs / "with-macro.odt"
             destination.append(saved)
-            recent()
+            in_progress()
             click("Save a copy of real.odt under a new name")
             says("Saved under the new name")
             check("macro_created_and_saved_as",

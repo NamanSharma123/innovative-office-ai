@@ -66,16 +66,17 @@ def audit(out: Path, product: bool = False) -> int:
         document_views.set_file_picker(pick)
         document_views.set_image_picker(pick)
         document_views.set_save_picker(save)
-        js("location.hash = '#/tools'; true")
-        wait(lambda: js("!!qa.field('Task')"), "PDF workbench")
+        js("location.hash = '#/pdf'; true")
+        wait(lambda: js("!!document.querySelector('input[name=pdf-task]')"), "PDF workbench")
         labelled = js("qa.text().includes('Development test mode')")
         check("product_mode_has_no_test_label" if product else "test_mode_is_labelled", labelled != product)
         status = "document.querySelector('main [role=status]').textContent"
 
         def start(task: str, inputs: list[Path], add: str) -> None:
             js("qa.all('button[aria-label^=\"Remove \"]').forEach((b) => b.click()); true")
-            js("qa.fill('Task', 'compress'); true")
-            js(f"qa.fill('Task', '{task}'); true")
+            choose = "document.querySelector('input[name=pdf-task][value={}]').click(); true"
+            js(choose.format("compress"))
+            js(choose.format(task))
             js("qa.all('button[aria-label^=\"Remove \"]').forEach((b) => b.click()); true")
             wait(lambda: js("qa.all('button[aria-label^=\"Remove \"]').length === 0"), "empty list")
             for number, path in enumerate(inputs, start=1):

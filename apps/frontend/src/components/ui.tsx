@@ -2,33 +2,64 @@ import { useEffect, useRef, type ReactNode } from 'react';
 
 import type { Tool } from '../lib/catalog';
 import { usePageReady } from '../lib/router';
-import { Icon } from './icons';
+import { Icon, type IconName } from './icons';
 
 export const NOT_AVAILABLE = 'Not available in this build';
 
-/** Page frame. After navigation, focus moves to the heading so keyboard and screen-reader users follow. */
-export function Page({ title, intro, children }: { title: string; intro?: string; children: ReactNode }) {
+/**
+ * The screen's heading and window title. After navigation, focus moves to the heading so keyboard and screen-reader
+ * users follow.
+ */
+export function useHeading(title: string) {
   const heading = useRef<HTMLHeadingElement>(null);
   usePageReady(() => heading.current?.focus());
   useEffect(() => {
     document.title = `${title} - Innovative Office AI`;
   }, [title]);
+  return heading;
+}
+
+export function Page({ title, intro, icon, tone, children }: {
+  title: string; intro?: string; icon?: IconName; tone?: string; children: ReactNode;
+}) {
+  const heading = useHeading(title);
   return (
-    <div className="mx-auto w-full max-w-5xl px-5 py-6 sm:px-8">
-      <h1 ref={heading} tabIndex={-1} className="page-title">{title}</h1>
-      {intro && <p className="mt-1 max-w-prose text-muted">{intro}</p>}
-      <div className="mt-6 space-y-8">{children}</div>
+    <div className="page">
+      <div className="page-head">
+        {icon && (
+          <span className="page-mark" style={tone ? { color: tone } : undefined}>
+            <Icon name={icon} className="size-6" />
+          </span>
+        )}
+        <div className="min-w-0">
+          <h1 ref={heading} tabIndex={-1} className="page-title">{title}</h1>
+          {intro && <p className="max-w-prose text-muted">{intro}</p>}
+        </div>
+      </div>
+      <div className="mt-5 space-y-6">{children}</div>
     </div>
   );
 }
 
+export const sectionId = (title: string) => `section-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+
 export function Section({ title, children }: { title: string; children: ReactNode }) {
-  const id = `section-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+  const id = sectionId(title);
   return (
     <section aria-labelledby={id}>
-      <h2 id={id} className="section-title">{title}</h2>
-      <div className="mt-3">{children}</div>
+      <h2 id={id} tabIndex={-1} className="section-title">{title}</h2>
+      <div className="mt-2.5">{children}</div>
     </section>
+  );
+}
+
+/** A restriction or caution, stated where it applies. */
+export function Notice({ children }: { children: ReactNode }) {
+  return (
+    <div className="notice">
+      <Icon name="warning" className="size-5" />
+      <div className="min-w-0">{children}</div>
+    </div>
   );
 }
 

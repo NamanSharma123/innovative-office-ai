@@ -4,7 +4,7 @@ import {
   FeedbackMessage, PROTECTION_NEEDED, engineDescription, useDocumentActions, useEditorReady, useEngine,
 } from '../components/documents';
 import { Page, Section } from '../components/ui';
-import { TEMPLATES, fill } from '../lib/templates';
+import { TEMPLATES, fill, pickTemplate, pickedTemplate } from '../lib/templates';
 
 // The service enforces the same limits.
 export const MAX_TITLE = 200;
@@ -42,7 +42,7 @@ function NewFromText() {
 
 function FromTemplate({ ready, restriction }: { ready: boolean; restriction: string }) {
   const actions = useDocumentActions(nothingToRefresh);
-  const [id, setId] = useState(TEMPLATES[0].id);
+  const [id, setId] = useState(pickedTemplate);
   const [values, setValues] = useState<Record<string, string>>({});
   const template = TEMPLATES.find((item) => item.id === id) ?? TEMPLATES[0];
   const filled = fill(template, values);
@@ -56,7 +56,7 @@ function FromTemplate({ ready, restriction }: { ready: boolean; restriction: str
       <div className="panel space-y-3 p-4">
         <label className="block">
           <span className="font-semibold">Template</span>
-          <select className="field mt-1" value={id} onChange={(event) => { setId(event.target.value); setValues({}); }}>
+          <select className="field mt-1" value={id} onChange={(event) => { setId(event.target.value); pickTemplate(event.target.value); setValues({}); }}>
             {TEMPLATES.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
         </label>
@@ -97,7 +97,7 @@ export default function Templates() {
   const ready = useEditorReady();
   const restriction = engine.state === 'available' ? PROTECTION_NEEDED : engineDescription(engine);
   return (
-    <Page title="Templates">
+    <Page title="Templates" icon="templates" intro="Fill in the fields and save a Word document.">
       <Section title="Ready-made templates">
         <FromTemplate ready={ready} restriction={restriction} />
       </Section>

@@ -18,6 +18,25 @@ const PATHS = {
   voice: 'M12 4a3 3 0 0 0-3 3v4a3 3 0 0 0 6 0V7a3 3 0 0 0-3-3M6 11a6 6 0 0 0 12 0M12 17v3M9 20h6',
   spark: 'M5 19 15 9M14 4v3M12.5 5.5h3M19 10v4M17 12h4M13 11l2-2',
   chat: 'M4 5h16v11H10l-4 4v-4H4zM8 9h8M8 12h5',
+  writer: 'M6 3h8l4 4v14H6zM14 3v4h4M9 11h6M9 14h6M9 17h4',
+  sheets: 'M5 4h14v16H5zM5 9h14M5 14h14M11 9v11',
+  slides: 'M3 5h18v11H3zM12 16v4M8 20h8M7 12l3-3 2 2 4-4',
+  pdf: 'M6 3h8l4 4v14H6zM14 3v4h4M9 17v-6h2a1.8 1.8 0 0 1 0 3.600000H9',
+  recovery: 'M12 4a8 8 0 1 0 8 8M12 4V1.5M12 4l3 2.5M12 8v4l3 2',
+  macros: 'M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14',
+  search: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13M15.5 15.5 20 20',
+  plus: 'M12 5v14M5 12h14',
+  shield: 'M12 3l7 3v5c0 4.500000-3 8-7 10-4-2-7-5.500000-7-10V6zM9 12l2 2 4-4',
+  collapse: 'M14 7l-5 5 5 5M5 4v16',
+  expand: 'M10 7l5 5-5 5M5 4v16',
+  open: 'M3 7h6l2 2h10v10H3z',
+  merge: 'M6 4v5l6 5v6M18 4v5l-6 5',
+  split: 'M12 4v6l-6 5v5M12 10l6 5v5',
+  rotate: 'M19 12a7 7 0 1 1-2.500000-5.400000M17 3v4h-4',
+  pages: 'M8 3h11v14M5 7h11v14H5zM8 12h5M8 16h5',
+  text: 'M5 6h14M12 6v14M8.500000 20h7',
+  compress: 'M12 3v6M9 7l3 3 3-3M12 21v-6M9 17l3-3 3 3M5 12h14',
+  warning: 'M12 4 2.500000 20h19zM12 10v4M12 17v.500000',
 } as const;
 
 export type IconName = keyof typeof PATHS;
@@ -31,13 +50,17 @@ export function Icon({ name, className = 'size-5' }: { name: IconName; className
   );
 }
 
-export function BrandMark() {
+/** The broken rings of the company logo: the one decorative element of the product. */
+export function Orbit() {
   return (
-    <svg className="size-8 shrink-0" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
-      <path d="M6 3h14l7 7v19H6z" fill="#fff" />
-      <path d="M20 3v7h7z" fill="#a9b0ff" />
-      <path d="M6 3h5v26H6z" fill="#7a82e8" />
-      <circle cx="19" cy="20" r="4" fill="#232850" />
+    <svg className="orbit" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+      <g className="turn">
+        <circle cx="100" cy="100" r="96" strokeWidth="0.7" strokeDasharray="3 6" opacity="0.6" />
+        <circle cx="100" cy="100" r="84" strokeWidth="2.5" strokeDasharray="130 60 40 300" opacity="0.85" />
+        <circle cx="100" cy="100" r="72" strokeWidth="1.2" strokeDasharray="0.1 7" opacity="0.8" />
+        <circle cx="100" cy="100" r="60" strokeWidth="5" strokeDasharray="96 80 60 141" />
+        <circle cx="100" cy="100" r="46" strokeWidth="9" opacity="0.22" />
+      </g>
     </svg>
   );
 }

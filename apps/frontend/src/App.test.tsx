@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import { App } from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { ROUTES } from './lib/router';
 import { setTheme } from './lib/theme';
 import { clearTimings, recorded } from './lib/timing';
 import { formatSize } from './lib/format';
@@ -89,21 +90,23 @@ test('home lists every required tool without offering actions that do not exist'
   await waitFor(() => expect(within(main).getAllByText('Needs LibreOffice, which was not found.')).toHaveLength(3));
   expect(await within(main).findByText(/LibreOffice was not found/)).toBeTruthy();
   await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Local service ready'));
-  expect(within(main).queryAllByRole('button')).toHaveLength(0);
-  // The links lead to the PDF and text recognition panels, which say themselves whether they can take files.
-  expect(within(main).queryAllByRole('link').map((link) => link.textContent)).toEqual(
-    ['PDF tools', 'Read text from a picture or scan', 'Lock a file with a password']);
+  // The only button opens the command palette: nothing offers an action that does not exist.
+  expect(within(main).queryAllByRole('button').map((button) => button.textContent)).toEqual(
+    ['What do you want to do?Ctrl K']);
+  // Links lead to screens that exist and say themselves whether they can take files.
+  expect(within(main).queryAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(
+    ['#/pdf', '#/ocr', '#/locker', '#/templates', '#/templates', '#/templates', '#/templates']);
 });
 
 test('every section is reachable, marks itself current, and receives focus', async () => {
   render(<App />);
   const nav = screen.getByRole('navigation', { name: 'Main' });
   expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(
-    ['Home', 'Recent', 'Templates', 'Tools', 'AI', 'Jobs', 'Settings'],
+    ROUTES.map((route) => route.label),
   );
-  for (const name of ['Recent', 'Templates', 'Tools', 'AI', 'Jobs', 'Settings', 'Home']) {
+  for (const { id, label: name } of [...ROUTES.slice(1), ROUTES[0]]) {
     await act(async () => {
-      window.location.hash = `#/${name.toLowerCase()}`;
+      window.location.hash = `#/${id}`;
       window.dispatchEvent(new HashChangeEvent('hashchange'));
     });
     const heading = await screen.findByRole('heading', { level: 1, name });
@@ -112,6 +115,25 @@ test('every section is reachable, marks itself current, and receives focus', asy
     expect(document.title).toBe(`${name} - Innovative Office AI`);
   }
   await waitFor(() => expect(recorded().some((sample) => sample.action === 'navigate')).toBe(true));
+});
+
+test('the command palette opens with Ctrl+K, finds a screen by words and closes with Escape', async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await user.keyboard('{Control>}k{/Control}');
+  const search = screen.getByRole('combobox', { name: 'Search commands' });
+  expect(document.activeElement).toBe(search);
+  await user.type(search, 'merge pdf');
+  expect(screen.getAllByRole('option').map((item) => item.textContent)).toEqual(
+    ['Merge, split or compress a PDFPDF Studio']);
+  await user.keyboard('{Enter}');
+  expect(window.location.hash).toBe('#/pdf');
+  expect(screen.queryByRole('dialog')).toBeNull();
+  await user.keyboard('{Control>}k{/Control}');
+  await user.type(screen.getByRole('combobox', { name: 'Search commands' }), 'no such thing');
+  expect(screen.getByRole('option').textContent).toBe('Nothing matches.');
+  await user.keyboard('{Escape}');
+  expect(screen.queryByRole('dialog')).toBeNull();
 });
 
 test('settings shows real diagnostics, unknown values as unavailable, and applies a theme', async () => {

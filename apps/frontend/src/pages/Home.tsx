@@ -2,56 +2,97 @@ import {
   DocumentTiles, FeedbackMessage, OPENING_OFF, RecentList, engineDescription, useDocumentActions, useEngine,
   useOpeningEnabled, useRecentDocuments,
 } from '../components/documents';
+import { Icon, Orbit, type IconName } from '../components/icons';
+import { useOpenPalette } from '../components/palette';
 import { RecoveryNotice } from '../components/sessions';
-import { Page, Section, ToolGrid } from '../components/ui';
+import { Section, ToolGrid, useHeading } from '../components/ui';
 import { AI_TOOLS, DOCUMENT_TOOLS, DOCUMENT_TYPES } from '../lib/catalog';
+import { TEMPLATES, pickTemplate } from '../lib/templates';
+
+const QUICK: readonly { href: string; icon: IconName; name: string; summary: string }[] = [
+  { href: '#/pdf', icon: 'pdf', name: 'Work with PDF files', summary: 'Merge, split, rotate, extract and compress' },
+  { href: '#/ocr', icon: 'scan', name: 'Read text from a picture or scan', summary: 'English and Hindi, saved to Word or Excel' },
+  { href: '#/locker', icon: 'lock', name: 'Lock a file with a password', summary: 'An encrypted copy that others cannot read' },
+];
 
 export default function Home({ connected }: { connected: boolean }) {
+  const heading = useHeading('Home');
+  const openPalette = useOpenPalette();
   const engine = useEngine();
   const canOpen = useOpeningEnabled();
   const protectedEditor = engine.state === 'available' && engine.network_protection === 'protected';
   const recent = useRecentDocuments(connected);
   const actions = useDocumentActions(recent.refresh);
   return (
-    <Page title="Home" intro="Your documents stay on this computer. No cloud service is used.">
-      <Section title="Documents">
-        <p className="status-note mb-3">{engineDescription(engine)}</p>
-        <RecoveryNotice connected={connected} />
+    <div className="page space-y-6">
+      <div className="hero">
+        <Orbit />
+        <h1 ref={heading} tabIndex={-1} className="sr-only">Home</h1>
+        <p className="hero-line">Your documents stay on this computer.</p>
+        <button type="button" className="command-open" onClick={openPalette}>
+          <Icon name="search" className="size-5" />
+          <span>What do you want to do?</span>
+          <kbd>Ctrl K</kbd>
+        </button>
+      </div>
+
+      <RecoveryNotice connected={connected} />
+      <Section title="Create">
+        {!(engine.state === 'available' && !protectedEditor) && <p className="status-note mb-3">{engineDescription(engine)}</p>}
         <FeedbackMessage feedback={actions.feedback} />
         {canOpen && (
-          <button type="button" className="button mb-4" disabled={actions.busy} onClick={() => void actions.open()}>
+          <button type="button" className="button mb-3" disabled={actions.busy} onClick={() => void actions.open()}>
+            <Icon name="open" className="size-4" />
             Open a file
           </button>
         )}
         {protectedEditor && !canOpen && <p className="status-note mb-3">{OPENING_OFF}</p>}
         <DocumentTiles types={DOCUMENT_TYPES} actions={actions} />
       </Section>
-      <Section title="Recent files">
-        <RecentList documents={recent.documents} failed={recent.failed} actions={actions} limit={5} />
+
+      <div className="grid items-start gap-6 xl:grid-cols-2">
+        <Section title="Quick actions">
+          <div className="panel overflow-hidden">
+            {QUICK.map((item) => (
+              <a key={item.href} href={item.href} className="action-row">
+                <span className="page-mark"><Icon name={item.icon} className="size-5" /></span>
+                <span>
+                  <span className="block font-semibold">{item.name}</span>
+                  <span className="status-note">{item.summary}</span>
+                </span>
+              </a>
+            ))}
+          </div>
+        </Section>
+        <Section title="Recent files">
+          <RecentList documents={recent.documents} failed={recent.failed} actions={actions} limit={4} />
+        </Section>
+      </div>
+
+      <Section title="Start from a template">
+        <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {TEMPLATES.map((template) => (
+            <li key={template.id}>
+              <a href="#/templates" className="sheet-preview" onClick={() => pickTemplate(template.id)}>
+                {/* The fields the template asks for, drawn as the page it makes. No made-up content. */}
+                <span className="sheet-paper block" aria-hidden="true">
+                  {template.fields.map((field) => field.label).join('\n')}
+                </span>
+                <span className="block py-2 font-semibold">{template.name}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
       </Section>
-      <Section title="PDF">
-        <p className="status-note">
-          <a className="underline" href="#/tools">PDF tools</a>: merge, split, pages, pictures, text and
-          compression. The Tools screen says whether they can take your files.
-        </p>
-      </Section>
-      <Section title="Photo to Word or Excel">
-        <p className="status-note">
-          <a className="underline" href="#/tools">Read text from a picture or scan</a> in English or Hindi. The Tools
-          screen says whether it can take your files.
-        </p>
-      </Section>
-      <Section title="Locker">
-        <p className="status-note">
-          <a className="underline" href="#/tools">Lock a file with a password</a> so that others cannot read the copy.
-        </p>
-      </Section>
-      <Section title="Document tools">
-        <ToolGrid tools={DOCUMENT_TOOLS} />
-      </Section>
-      <Section title="AI tools">
-        <ToolGrid tools={AI_TOOLS} />
-      </Section>
-    </Page>
+
+      <div className="grid items-start gap-6 xl:grid-cols-2">
+        <Section title="Planned document tools">
+          <ToolGrid tools={DOCUMENT_TOOLS} />
+        </Section>
+        <Section title="Planned AI tools">
+          <ToolGrid tools={AI_TOOLS} />
+        </Section>
+      </div>
+    </div>
   );
 }

@@ -114,6 +114,11 @@ export const TEMPLATES: [Template, ...Template[]] = [
   },
 ];
 
+/** The template picked on the Home screen, so that the Templates screen opens on it. */
+let picked = 'letter';
+export const pickTemplate = (id: string) => { picked = id; };
+export const pickedTemplate = () => picked;
+
 export function fill(template: Template, values: Record<string, string>): { title: string; body: string } {
   const { title, lines } = template.build((key) => (values[key] ?? '').trim());
   return { title, body: lines.join('\n').replace(/\n+$/, '') };

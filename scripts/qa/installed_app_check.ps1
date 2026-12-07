@@ -15,6 +15,7 @@ using System; using System.Runtime.InteropServices;
 public static class Win {
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr dc, uint flags);
   [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "SendMessageW")]
   public static extern IntPtr SetText(IntPtr h, int message, IntPtr w, string text);
   [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, int message, IntPtr w, IntPtr l);
@@ -79,15 +80,14 @@ function Complete-Dialog($path) {
     [Win]::PostMessage($handle, 0x0111, [IntPtr]1, [IntPtr]::Zero) | Out-Null   # WM_COMMAND, IDOK
 }
 function Save-Shot($name) {
-    [Win]::SetForegroundWindow([IntPtr]$script:window.Current.NativeWindowHandle) | Out-Null
+    # The window draws itself (PrintWindow): a screen copy would also take notifications and other programs' windows.
     Start-Sleep -Milliseconds 500
     $r = $script:window.Current.BoundingRectangle
-    # Only the part above the taskbar, so a picture never includes anything but the application.
-    $area = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
-    $height = [Math]::Min($r.Y + $r.Height, $area.Bottom) - $r.Y
-    $bitmap = New-Object System.Drawing.Bitmap([int]$r.Width, [int]$height)
+    $bitmap = New-Object System.Drawing.Bitmap([int]$r.Width, [int]$r.Height)
     $g = [System.Drawing.Graphics]::FromImage($bitmap)
-    $g.CopyFromScreen([int]$r.X, [int]$r.Y, 0, 0, $bitmap.Size)
+    $dc = $g.GetHdc()
+    [Win]::PrintWindow([IntPtr]$script:window.Current.NativeWindowHandle, $dc, 2) | Out-Null   # PW_RENDERFULLCONTENT
+    $g.ReleaseHdc($dc)
     $bitmap.Save((Join-Path $Work "$name.png"), [System.Drawing.Imaging.ImageFormat]::Png)
     $g.Dispose(); $bitmap.Dispose()
 }
@@ -109,7 +109,7 @@ try {
                     $ae::ControlTypeProperty, [System.Windows.Automation.ControlType]::Window)))))
     } 'the application window'
     Write-Check 'window_opens' $true $script:window.Current.Name
-    Invoke-Named 'Tools' ([System.Windows.Automation.ControlType]::Hyperlink)
+    Invoke-Named 'PDF Studio' ([System.Windows.Automation.ControlType]::Hyperlink)
 
     # PDF: merge two files chosen in the real dialog, saved through the real dialog.
     Invoke-Named 'Add a PDF file'
@@ -127,6 +127,7 @@ try {
     Save-Shot 'installed-pdf'
 
     # Recognition: picture chosen in the real dialog, text saved through the real dialog.
+    Invoke-Named 'Document OCR' ([System.Windows.Automation.ControlType]::Hyperlink)
     Invoke-Named 'Choose a picture'
     Complete-Dialog (Join-Path $Work 'scan.png')
     Invoke-Named 'Read text'
