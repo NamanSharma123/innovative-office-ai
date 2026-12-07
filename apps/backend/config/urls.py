@@ -18,6 +18,7 @@ from engine.ocr_views import (
     OcrTextView,
 )
 from engine.pdf_views import PdfLookView, PdfPickView, PdfRunView, PdfStateView
+from engine.translate_views import TranslateRunView, TranslateStateView, TranslateTextView
 from engine.views import (
     DocumentCreateView,
     DocumentOpenView,
@@ -79,6 +80,9 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("api/v1/ocr/run/", OcrRunView.as_view(), name="ocr-run"),
     path("api/v1/ocr/result/<slug:job_id>/", OcrTextView.as_view(), name="ocr-result"),
     path("api/v1/ocr/save/", OcrSaveView.as_view(), name="ocr-save"),
+    path("api/v1/translate/", TranslateStateView.as_view(), name="translate"),
+    path("api/v1/translate/run/", TranslateRunView.as_view(), name="translate-run"),
+    path("api/v1/translate/result/<slug:job_id>/", TranslateTextView.as_view(), name="translate-result"),
     path("api/v1/locker/pick/", LockerPickView.as_view(), name="locker-pick"),
     path("api/v1/locker/run/", LockerRunView.as_view(), name="locker-run"),
     path("api/v1/offline/", OfflineStateView.as_view(), name="offline"),

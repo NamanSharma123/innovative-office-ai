@@ -9,7 +9,7 @@ export default function Ai({ connected }: { connected: boolean }) {
         <ModelPanel connected={connected} />
       </Section>
       <Section title="What is planned">
-        <ToolGrid tools={AI_TOOLS.filter((tool) => tool.id !== 'translator')} />
+        <ToolGrid tools={AI_TOOLS} />
       </Section>
     </Page>
   );

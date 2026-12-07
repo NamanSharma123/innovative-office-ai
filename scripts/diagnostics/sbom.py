@@ -1,7 +1,7 @@
 """A CycloneDX 1.6 component list built from the pinned lock files, using only the standard library.
 
 Usage: python -I scripts/diagnostics/sbom.py OUTPUT.json
-Covers declared Python runtime pins and npm production packages. It does NOT cover LibreOffice, the Python
+Covers declared Python runtime pins, npm production packages and the translation models. It does NOT cover LibreOffice, the Python
 interpreter, WebView2, native libraries inside wheels, or licenses (see docs/dependencies/python-inventory.md).
 It is not a substitute for the approved cyclonedx-bom tool, which is not installed.
 """
@@ -39,10 +39,29 @@ def npm_components(lock: Path) -> list[dict[str, object]]:
     return [found[key] for key in sorted(found)]
 
 
+def model_components() -> list[dict[str, object]]:
+    """The optional translation add-on: each pinned model file with its hash (docs/adr/0007-offline-translation.md)."""
+    sys.path.insert(0, str(ROOT / "apps/backend"))
+    from engine.translate import MODELS
+
+    releases = {"en-hi": "eng-hin opus+bt-2021-04-10", "hi-en": "hi-en opus-2019-12-18"}
+    return [
+        {
+            "type": "machine-learning-model", "name": f"opus-mt-{direction}", "version": releases[direction],
+            "scope": "optional", "licenses": [{"license": {"id": "CC-BY-4.0"}}],
+            "components": [
+                {"type": "file", "name": name, "hashes": [{"alg": "SHA-256", "content": digest}]}
+                for name, digest in files.items()
+            ],
+        }
+        for direction, files in MODELS.items()
+    ]
+
+
 def build() -> dict[str, object]:
     components = python_components(ROOT / "requirements/runtime.lock") + npm_components(
         ROOT / "apps/frontend/package-lock.json"
-    )
+    ) + model_components()
     return {
         "bomFormat": "CycloneDX", "specVersion": "1.6", "version": 1,
         "metadata": {"component": {"type": "application", "name": "innovative-office-ai", "version": "0.1.0"}},

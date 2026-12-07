@@ -100,8 +100,8 @@ A phase is complete only when every mandatory feature in it is Verified `PASS`.
 ## Phase 4
 | Feature | Implemented | Working | Verified | Evidence | Remaining Issues |
 |---|---|---|---|---|---|
-| Translation (Hindi and English, offline) | FAIL | NOT TESTED | NOT TESTED | DA (shown as planned) | No code; models and licences to choose and approve |
-| Offline AI: summarise, questions, writing, formula help, classify | FAIL | NOT TESTED | NOT TESTED | DA (shown as planned) | No code; same |
+| Translation (Hindi and English, offline) | PASS | PASS | PARTIAL | `reports/translate-ui/` (normal window, both directions), `reports/installed-app-m5/` (installed program, English to Hindi), `reports/m5-verify-alpha.log` (both directions packaged), `test_translate.py`, `translate.test.tsx` | Optional add-on. Quality is weak (ADR 0007) and not judged by a Hindi reader; clean machine NOT RUN; Intel OpenMP licence not reviewed |
+| Offline AI: summarise, questions, writing, formula help, classify | FAIL | NOT TESTED | NOT TESTED | DA (shown as not available) | No code; no language model evaluated yet |
 | Offline model packs with verification | PASS | PARTIAL | PARTIAL | DA3 (import, list, remove with a test key and scripted dialog), `test_offline_import.py` | The product has no trusted key, so it refuses all packs; no inference engine |
 
 ## Phase 5

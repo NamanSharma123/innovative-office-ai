@@ -31,7 +31,8 @@ logger = logging.getLogger("ioai.jobs")
 MAX_QUEUED = 32
 MAX_HISTORY = 200
 JOB_ID = re.compile(r"[0-9a-f]{32}")
-_WORKDIR = re.compile(r"job-[0-9a-f]{32}")
+# Work folders and staging folders of one job. A killed process can leave document content in either.
+_WORKDIR = re.compile(r"(?:job|pdf|ocr|translate)-[0-9a-f]{32}")
 
 
 class QueueFull(Exception):

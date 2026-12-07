@@ -72,6 +72,18 @@
   },
   {
    "type": "library",
+   "name": "ctranslate2",
+   "version": "4.9.2",
+   "purl": "pkg:pypi/ctranslate2@4.9.2",
+   "properties": [
+    {
+     "name": "ioai:allowed-sha256-count",
+     "value": "45"
+    }
+   ]
+  },
+  {
+   "type": "library",
    "name": "django",
    "version": "5.2.19",
    "purl": "pkg:pypi/django@5.2.19",
@@ -103,6 +115,18 @@
     {
      "name": "ioai:allowed-sha256-count",
      "value": "176"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "numpy",
+   "version": "2.5.5",
+   "purl": "pkg:pypi/numpy@2.5.5",
+   "properties": [
+    {
+     "name": "ioai:allowed-sha256-count",
+     "value": "66"
     }
    ]
   },
@@ -312,6 +336,18 @@
   },
   {
    "type": "library",
+   "name": "pyyaml",
+   "version": "6.0.4",
+   "purl": "pkg:pypi/pyyaml@6.0.4",
+   "properties": [
+    {
+     "name": "ioai:allowed-sha256-count",
+     "value": "75"
+    }
+   ]
+  },
+  {
+   "type": "library",
    "name": "qtpy",
    "version": "2.4.3",
    "purl": "pkg:pypi/qtpy@2.4.3",
@@ -319,6 +355,18 @@
     {
      "name": "ioai:allowed-sha256-count",
      "value": "2"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "sentencepiece",
+   "version": "0.2.3",
+   "purl": "pkg:pypi/sentencepiece@0.2.3",
+   "properties": [
+    {
+     "name": "ioai:allowed-sha256-count",
+     "value": "41"
     }
    ]
   },
@@ -372,6 +420,18 @@
   },
   {
    "type": "library",
+   "name": "@fontsource-variable/inter",
+   "version": "5.3.1",
+   "purl": "pkg:npm/%40fontsource-variable/inter@5.3.1"
+  },
+  {
+   "type": "library",
+   "name": "@fontsource-variable/manrope",
+   "version": "5.3.2",
+   "purl": "pkg:npm/%40fontsource-variable/manrope@5.3.2"
+  },
+  {
+   "type": "library",
    "name": "react-dom",
    "version": "19.3.1",
    "purl": "pkg:npm/react-dom@19.3.1"
@@ -389,16 +449,134 @@
    "purl": "pkg:npm/scheduler@0.28.0"
   },
   {
-   "type": "library",
-   "name": "@fontsource-variable/inter",
-   "version": "5.3.1",
-   "purl": "pkg:npm/%40fontsource-variable/inter@5.3.1"
+   "type": "machine-learning-model",
+   "name": "opus-mt-en-hi",
+   "version": "eng-hin opus+bt-2021-04-10",
+   "scope": "optional",
+   "licenses": [
+    {
+     "license": {
+      "id": "CC-BY-4.0"
+     }
+    }
+   ],
+   "components": [
+    {
+     "type": "file",
+     "name": "config.json",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "95dabd564e6abdb470e95f9106766647d8dc59e1bc2a1517d292c0cee5ca5812"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "model.bin",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "626a7a6373910c37d389b79154859c64711eff7a9d918041f10064101f71b304"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "shared_vocabulary.json",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "6a534c29b44f83ace556f3ec0f48109f98b19949994ed96b549d8c341f6b15fc"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "source.spm",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "fd4e951487aed00bae6a6c2ee4ef5d8d1db05fd098b19b608046c9334b58d24d"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "target.spm",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "f5529d3a72f8c1d5f7e357f1b6fd30e3cf58f6e1ba0401db135a118ac92f4a76"
+      }
+     ]
+    }
+   ]
   },
   {
-   "type": "library",
-   "name": "@fontsource-variable/manrope",
-   "version": "5.3.2",
-   "purl": "pkg:npm/%40fontsource-variable/manrope@5.3.2"
+   "type": "machine-learning-model",
+   "name": "opus-mt-hi-en",
+   "version": "hi-en opus-2019-12-18",
+   "scope": "optional",
+   "licenses": [
+    {
+     "license": {
+      "id": "CC-BY-4.0"
+     }
+    }
+   ],
+   "components": [
+    {
+     "type": "file",
+     "name": "config.json",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "95dabd564e6abdb470e95f9106766647d8dc59e1bc2a1517d292c0cee5ca5812"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "model.bin",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "b25d238347addc64430a7dcff4a5c64ccd6a6ee35756eaf7255a6694dc4fcc01"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "shared_vocabulary.json",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "4ff1d518ca23416b26d41d364d8a2335e17024b0fded9562a73d4b843038f4fa"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "source.spm",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "dd20c408ec4568361d32b41080e3f6fa5b82895135bd25c2747b2c145e42d07b"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "target.spm",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "5e29ae4dc88885934c6c9de3aa93755484485d8b4eb545ee5f46821621c11671"
+      }
+     ]
+    }
+   ]
   }
  ]
 }

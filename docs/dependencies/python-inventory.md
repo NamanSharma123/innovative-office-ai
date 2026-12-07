@@ -25,6 +25,7 @@ OSV query and PyPI declared license. Not a legal review; bundled native librarie
 | configargparse | 1.10.2 | benchmark | MIT License | none listed |  |
 | coverage | 7.17.5 | test | Apache-2.0 | none listed |  |
 | cryptography | 51.0.1 | runtime | Apache-2.0 OR BSD-3-Clause | none listed |  |
+| ctranslate2 | 4.9.2 | runtime | MIT | none listed |  |
 | cyclonedx-bom | 9.0.0 | security | Apache Software License | none listed |  |
 | cyclonedx-python-lib | 11.12.0 | security | Apache Software License | none listed |  |
 | defusedxml | 0.7.1 | security | Python Software Foundation License | none listed |  |
@@ -65,9 +66,10 @@ OSV query and PyPI declared license. Not a legal review; bundled native librarie
 | msgpack | 1.2.4 | security, benchmark | Apache-2.0 | none listed |  |
 | mypy | 2.4.1 | dev | MIT | none listed |  |
 | mypy-extensions | 1.2.0 | dev | MIT | none listed |  |
+| numpy | 2.5.5 | runtime | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 | none listed |  |
 | openpyxl | 3.1.5 | test | MIT License | none listed |  |
 | packageurl-python | 0.17.6 | security | MIT License | none listed |  |
-| packaging | 26.4 | runtime, test, security, packaging, benchmark | Apache-2.0 OR BSD-2-Clause | none listed | sys_platform == 'openbsd6' |
+| packaging | 26.4 | runtime, test, packaging, security, benchmark | Apache-2.0 OR BSD-2-Clause | none listed | sys_platform == 'openbsd6' |
 | pathspec | 1.1.1 | dev | Mozilla Public License 2.0 (MPL 2.0) | none listed |  |
 | pefile | 2024.8.26 | packaging | MIT | none listed | sys_platform == 'win32' |
 | pillow | 13.0.0 | runtime, test | MIT-CMU | none listed |  |
@@ -106,7 +108,7 @@ OSV query and PyPI declared license. Not a legal review; bundled native librarie
 | pywebview | 6.2.1 | runtime | BSD License | none listed |  |
 | pywin32 | 312 | benchmark | Python Software Foundation License | none listed | sys_platform == 'win32' |
 | pywin32-ctypes | 0.2.3 | packaging | BSD-3-Clause | none listed | sys_platform == 'win32' |
-| pyyaml | 6.0.4 | dev, security | MIT License | none listed |  |
+| pyyaml | 6.0.4 | runtime, dev, security | MIT License | none listed |  |
 | pyzmq | 27.3.0 | benchmark | BSD-3-Clause | none listed |  |
 | qtpy | 2.4.3 | runtime | MIT License | none listed | sys_platform == 'openbsd6' |
 | referencing | 0.37.0 | dev, security | MIT | none listed |  |
@@ -117,6 +119,7 @@ OSV query and PyPI declared license. Not a legal review; bundled native librarie
 | rich | 15.0.0 | security | MIT License | none listed |  |
 | rpds-py | 2026.9.1 | dev, security | MIT | none listed |  |
 | ruff | 0.17.6 | dev | MIT | none listed |  |
+| sentencepiece | 0.2.3 | runtime | Apache-2.0 | none listed |  |
 | setuptools | 84.2.1 | build, packaging | MIT | none listed |  |
 | simple-websocket | 1.1.0 | benchmark | MIT License | none listed |  |
 | six | 1.17.0 | security | MIT License | none listed |  |

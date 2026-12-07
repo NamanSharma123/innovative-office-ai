@@ -44,6 +44,9 @@ def main() -> None:
         files = [Path(str(dist.locate_file(f))) for f in dist.files or [] if wheel_license(str(f).replace("\\", "/"))
                  and not str(f).endswith((".py", ".pyc"))]
         count = copy_texts(files, OUT / "python" / name)
+        # A wheel without any text: a copy taken from the project's tagged source is kept by hand as UPSTREAM-*.
+        if not count and (upstream := len(list((OUT / "python" / name).glob("UPSTREAM-*")))):
+            count = f"{upstream} (from upstream source)"
         rows.append(f"| python | {name} | {dist.version} | {declared} | {count or 'MISSING'} |")
     lock = json.loads((ROOT / "apps/frontend/package-lock.json").read_text(encoding="utf-8"))
     for key, entry in lock["packages"].items():

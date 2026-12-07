@@ -15,6 +15,7 @@ const KIND_LABELS: Record<string, string> = {
   document_generate: 'Create a document from text',
   pdf_task: 'PDF task',
   ocr_task: 'Read text from a picture',
+  translate_task: 'Translation',
 };
 const STATE_LABELS: Record<Job['state'], string> = {
   queued: 'Waiting', running: 'Running', succeeded: 'Completed', failed: 'Failed', cancelled: 'Cancelled',

@@ -27,3 +27,8 @@ Sources: https://huggingface.co/ai4bharat/indictrans2-indic-en-dist-200M ,
 https://huggingface.co/ai4bharat/indictrans2-en-indic-dist-200M , https://huggingface.co/Helsinki-NLP/opus-mt-en-hi ,
 https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF/tree/main ,
 https://huggingface.co/bartowski/Qwen2.5-1.5B-Instruct-GGUF
+
+## Update 2026-12-07
+Translation was trialled and built with CTranslate2 and OPUS-MT: see `docs/adr/0007-offline-translation.md` for the
+verified licences, hashes, measurements and quality limits. IndicTrans2 was not downloaded or compared.
+The writing assistant and summaries have **not** been evaluated: no language-model runtime or model was downloaded.

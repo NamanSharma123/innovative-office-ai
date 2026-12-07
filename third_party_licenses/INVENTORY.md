@@ -8,9 +8,11 @@ Not a legal review. Excludes CPython, SQLite, OpenSSL, native libraries inside w
 | python | cffi | 2.1.1 | MIT-0 | 1 |
 | python | clr-loader | 0.3.1 | UNDECLARED | 1 |
 | python | cryptography | 51.0.1 | Apache-2.0 OR BSD-3-Clause | 3 |
+| python | ctranslate2 | 4.9.2 | MIT | 1 (from upstream source) |
 | python | django | 5.2.19 | BSD-3-Clause | 11 |
 | python | djangorestframework | 3.18.3 | BSD-3-Clause | 1 |
 | python | lxml | 6.1.3 | BSD-3-Clause | 2 |
+| python | numpy | 2.5.5 | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 | 20 |
 | python | packaging | 26.4 | Apache-2.0 OR BSD-2-Clause | 3 |
 | python | pillow | 13.0.0 | MIT-CMU | 1 |
 | python | prometheus-client | 0.26.0 | Apache-2.0 AND BSD-2-Clause | 2 |
@@ -28,7 +30,9 @@ Not a legal review. Excludes CPython, SQLite, OpenSSL, native libraries inside w
 | python | python-docx | 1.2.0 | MIT License | 1 |
 | python | pythonnet | 3.2.1 | MIT | 2 |
 | python | pywebview | 6.2.1 | BSD License | 1 |
+| python | pyyaml | 6.0.4 | MIT License | 1 |
 | python | qtpy | 2.4.3 | MIT License | not installed on this platform |
+| python | sentencepiece | 0.2.3 | Apache-2.0 | 1 (from upstream source) |
 | python | sqlparse | 0.6.1 | BSD License | 2 |
 | python | typing-extensions | 4.16.0 | PSF-2.0 | 1 |
 | python | tzdata | 2026.6 | Apache-2.0 | 2 |

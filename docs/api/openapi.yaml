@@ -838,6 +838,63 @@ paths:
               schema:
                 $ref: '#/components/schemas/Clean'
           description: ''
+  /api/v1/translate/:
+    get:
+      operationId: translate_retrieve
+      description: The directions whose model files are installed and exactly as published.
+      tags:
+      - translate
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TranslateState'
+          description: ''
+  /api/v1/translate/result/{job_id}/:
+    get:
+      operationId: translate_result_retrieve
+      description: The translation a finished job made. Gone after a restart.
+      parameters:
+      - in: path
+        name: job_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - translate
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TranslateText'
+          description: ''
+  /api/v1/translate/run/:
+    post:
+      operationId: translate_run_create
+      description: Starts a translation as a job.
+      tags:
+      - translate
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TranslateRunResult'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TranslateRunResult'
+          description: ''
 components:
   schemas:
     Category:
@@ -1589,6 +1646,35 @@ components:
         * `system` - system
         * `light` - light
         * `dark` - dark
+    TranslateRunResult:
+      type: object
+      properties:
+        job_id:
+          type: string
+      required:
+      - job_id
+    TranslateState:
+      type: object
+      properties:
+        directions:
+          type: array
+          items:
+            type: string
+        max_characters:
+          type: integer
+      required:
+      - directions
+      - max_characters
+    TranslateText:
+      type: object
+      properties:
+        text:
+          type: string
+        numbers_differ:
+          type: boolean
+      required:
+      - numbers_differ
+      - text
   securitySchemes:
     launchToken:
       type: http

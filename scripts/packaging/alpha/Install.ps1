@@ -68,6 +68,13 @@ try {
     $provisioned = Join-Path $Target 'app\_internal\provisioning.json'
     if ($settings) { Copy-Item -LiteralPath $Provision -Destination $provisioned }
     elseif ($kept) { [IO.File]::WriteAllBytes($provisioned, $kept) }
+    # The optional translation files stay through an upgrade.
+    if ($previous) {
+        $translation = Join-Path $previous 'app\_internal\translation-models'
+        if (Test-Path -LiteralPath $translation) {
+            Copy-Item -LiteralPath $translation -Destination (Join-Path $Target 'app\_internal\translation-models') -Recurse
+        }
+    }
     Set-Content -LiteralPath (Join-Path $Target '.ioai-installed') -Value 'Innovative Office AI internal alpha' -Encoding UTF8
     # PDF and picture files are read inside a Windows AppContainer. This lets that container, and no other
     # application, read the program files (jobs/appcontainer.py). Without it those tools stay switched off.

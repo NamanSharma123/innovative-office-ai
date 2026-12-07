@@ -28,6 +28,7 @@ const go = (route: RouteId) => () => {
 const SHORTCUTS: readonly [string, string, IconName, RouteId][] = [
   ['Merge, split or compress a PDF', 'PDF Studio', 'merge', 'pdf'],
   ['Read text from a picture or scan', 'Document OCR', 'scan', 'ocr'],
+  ['Translate English and Hindi', 'Translator', 'translate', 'translator'],
   ['Lock a file with a password', 'Secure Locker', 'lock', 'locker'],
   ['Write from a template', 'Templates', 'templates', 'templates'],
 ];

@@ -164,6 +164,17 @@ export const isOcrState: Guard<OcrState> = (value): value is OcrState =>
   isObject(value) && typeof value.enabled === 'boolean' && typeof value.test_only === 'boolean' &&
   Array.isArray(value.languages) && value.languages.every((item) => typeof item === 'string');
 
+export interface TranslateState { directions: string[]; max_characters: number }
+
+export const isTranslateState: Guard<TranslateState> = (value): value is TranslateState =>
+  isObject(value) && typeof value.max_characters === 'number' && Array.isArray(value.directions) &&
+  value.directions.every((item) => typeof item === 'string');
+
+export const isTranslation: Guard<{ text: string; numbers_differ: boolean }> = (
+  value,
+): value is { text: string; numbers_differ: boolean } =>
+  isObject(value) && typeof value.text === 'string' && typeof value.numbers_differ === 'boolean';
+
 export const isOcrRun: Guard<{ job_id: string }> = (value): value is { job_id: string } =>
   isObject(value) && typeof value.job_id === 'string';
 
@@ -363,6 +374,8 @@ export interface RequestOptions {
     operation?: string; angle?: number; every?: number; quality?: number;
     /** Text recognition: choices, and the recognised text being saved. */
     language?: string; columns?: boolean; format?: string; text?: string;
+    /** Translation. */
+    direction?: string;
     /** Locker: used once for one file, never stored. */
     password?: string;
     /** An installed model pack. */

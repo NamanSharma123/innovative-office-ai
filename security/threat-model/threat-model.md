@@ -161,3 +161,9 @@ This replaces the "not covered" and "`..._USER_FILES_ENABLED = False`" statement
 - **Locker:** AES-256-GCM in chunks, key from scrypt (N=2^17, r=8, p=1), password of at least 10 characters. Chunk order and truncation are authenticated; nothing is published unless every chunk verifies. The password crosses the authenticated loopback request once and is not stored or logged; it can remain in process memory and the page until overwritten. The original file stays in clear. Independent review NOT DONE.
 - **Signed licences and manifests:** Ed25519 with the purpose inside the signed bytes. No trusted key is compiled in, so everything is refused. Key custody, rotation and revocation are undecided. The latest-date and sequence values a caller must keep are not yet stored by the product.
 - **Packaged recognition:** Tesseract copied into the application folder is as trustworthy as the application's own files (a per-user install is writable by that user). Native advisory and licence review of its libraries NOT DONE.
+
+## Addendum 2026-12-07 (not approved): offline translation (ADR 0007)
+- **New inputs:** text typed or pasted by the user (authenticated request, at most 5000 characters) and the optional model files.
+- **Controls:** model files are loaded only when each matches a SHA-256 compiled into the application; translation runs in a job-object-limited process; text and results stay out of the database and logs; the worker's output is size and type checked.
+- **Not contained:** the translation process is not an AppContainer. A defect in CTranslate2 or SentencePiece reachable by typed text would run as the user. Whoever can modify the installed program can replace both the pins and the files.
+- **Integrity:** a wrong translation is a data-integrity risk (amounts, parties). Mitigation is the machine-draft notice and the number-difference warning; neither detects a wrong word.

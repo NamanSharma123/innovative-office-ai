@@ -139,6 +139,24 @@ try {
     Write-Check 'ocr_text_saved' ($read -match 'Installed check 4821') $read.Trim()
     Save-Shot 'installed-ocr'
 
+    # Translation: only when the optional add-on is installed beside this program.
+    if (Test-Path -LiteralPath (Join-Path (Split-Path $Exe) '_internal\translation-models')) {
+        $edit = [System.Windows.Automation.ControlType]::Edit
+        $value = [System.Windows.Automation.ValuePattern]::Pattern
+        Invoke-Named 'Translator' ([System.Windows.Automation.ControlType]::Hyperlink)
+        $source = Wait-For { Find-Named $script:window 'English text' $edit } 'the English box'
+        $source.GetCurrentPattern($value).SetValue('The office is closed on Sunday.')
+        Invoke-Named 'Translate'
+        $hindi = Wait-For {
+            $box = Find-Named $script:window 'Hindi translation' $edit
+            if ($box) { $found = $box.GetCurrentPattern($value).Current.Value; if ($found) { $found } }
+        } 'the Hindi translation' 120
+        Write-Check 'translation_shown' ($hindi -match '\p{IsDevanagari}') $hindi
+        Save-Shot 'installed-translator'
+    } else {
+        Write-Output 'NOT RUN translation: the add-on is not installed'
+    }
+
     foreach ($name in $before.Keys) {
         Write-Check "original_unchanged_$name" ((Get-FileHash (Join-Path $Work $name)).Hash -eq $before[$name])
     }
@@ -152,7 +170,7 @@ try {
     if (-not $process.WaitForExit(30000)) { $process.Kill(); Write-Check 'closed_cleanly' $false 'had to be ended' }
     else { Write-Check 'closed_cleanly' $true }
     $left = @(Get-ChildItem -LiteralPath (Join-Path $Work 'data\tmp') -Directory -ErrorAction SilentlyContinue |
-        Where-Object { $_.Name -match '^(job|pdf|ocr|probe)-' })
+        Where-Object { $_.Name -match '^(job|pdf|ocr|translate|probe)-' })
     Write-Check 'no_working_folders_left' ($left.Count -eq 0) ($left.Name -join ', ')
 }
 if ($script:failures) { exit 1 }

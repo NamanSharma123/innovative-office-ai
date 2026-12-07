@@ -28,8 +28,8 @@ Status: TODO, IN PROGRESS, BLOCKED, DONE. Plan and sequencing: `product-completi
 | M1 | Sprint C: recovery restore, macro text editing, start-up profile, controlled document workflows | DONE as code and development-mode evidence (`b8966af`); product use blocked on LibreOffice isolation |
 | M2 | Parser container for PDF and recognition; user files on | DONE on this computer, source and installed package (ADR 0006); independent review, clean machine NOT RUN |
 | M3 | Premium interface redesign | DONE on this computer; owner review of the look, screen-reader and true 1920x1080 at 100% checks NOT RUN |
-| M4 | LibreOffice and macro isolation | TODO |
-| M5 | Offline translation and assistant trial | TODO |
+| M4 | LibreOffice and macro isolation | BLOCKED on the owner: AppContainer cannot run LibreOffice (ADR 0002); the restricted-token design (ADR 0005) needs firewall rules on a test VM, packet capture and approval. Linked media is already refused by the validator (TEST-VAL-04) |
+| M5 | Offline translation and assistant trial | Translation DONE on this computer (ADR 0007); Hindi-reader review NOT RUN; writing assistant not evaluated |
 | M6 | Licensing enforcement, update installation, recognition quality | TODO |
 | M7 | Installer, OEM, platform preparation | TODO |
 | M8 | Integration, performance, release acceptance | TODO |

@@ -298,3 +298,13 @@ Owner instruction: independent P1-11 to P1-14 work while P1-10 external checks a
 - **Incident:** the installed-app check copied the screen, so one picture included a desktop notification and edges of other windows. It was deleted at once; the script now has the window draw only itself.
 - **Not done or blocked:** thumbnails of every PDF page and a branded splash screen are not built; LibreOffice isolation unchanged.
 - **Next:** LibreOffice and macro isolation (M4).
+
+## 2026-12-07: offline English-Hindi translation (M5, first part)
+- **Implemented:** Translator screen and API; CTranslate2 and SentencePiece with two pinned OPUS-MT models (CC BY 4.0) loaded only when every file matches its SHA-256; text kept out of the database and logs; optional add-on package with a checked installer; model entries in the SBOM; ADR 0007 and threat-model addendum. Job startup now also removes leftover PDF, recognition and translation staging folders.
+- **Actually works:** both directions in the normal window, and English to Hindi in the installed program (`reports/installed-app-m5/`).
+- **Verified:** 365 targeted tests (translation, jobs, security, contract); desktop audit 28 PASS, 3 expected NO (document actions blocked); browser tests 9/9; package verification 29/29; installed program 9/9. Package SHA-256 `94c77c299ddb8b57e1620f30978bb2a9ec89eb20b0f6b488981e795d9a9efe94`, add-on `ff899e8fb717ffd65cae563c7c55fde13d92e6c218e0f259f449f70c7338e0ec`.
+- **Found and fixed:** the packaged program could not translate (PyInstaller omitted SentencePiece's C++ runtime); NVIDIA cuDNN loader removed from the package; internal read-only AI review (not an independent assessment) found four low items, all fixed.
+- **Failed or blocked:** translation quality is weak, for example "contractor" became "lawyer"; writing assistant not evaluated; M4 (LibreOffice isolation) blocked on firewall rules on a test VM and owner approval.
+- **Next:** licensing enforcement and signed update installation (M6).
+- **Full check** `20261207T114745Z`: **PASS** (ruff, mypy, eslint, Vitest 70/70, build, secret scan; pytest 830 passed, 12 skipped, 16 xfailed; coverage 87.29%). Skipped and expected-fail tests are not passes.
+- **Storage:** removed about 1.6 GB of this task's own disposable files (trial environment, model download archives, test installs); the converted models are kept.

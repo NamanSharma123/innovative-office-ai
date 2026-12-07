@@ -225,7 +225,8 @@ def run_window(number: int, work: Path, report: Path) -> None:
         offline_round_trip(js, wait, go, work, check)
         for route, title in (("home", "Home"), ("ai", "AI Assistant"), ("translator", "Translator")):
             go(route, title)
-            stated = js("/planned|not available in this build|cannot run in this build/i.test(qa.text())")
+            wording = "planned|not available in this build|cannot run in this build|files are not installed"
+            stated = wait(lambda wording=wording: js(f"/{wording}/i.test(qa.text())"), f"{route} wording", 30)
             check(f"{route}_screen_states_not_available", stated, js("qa.text()")[:200])
 
     def session_two(js: Any, wait: Any, go: Any) -> None:

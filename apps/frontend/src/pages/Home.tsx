@@ -12,6 +12,7 @@ import { TEMPLATES, pickTemplate } from '../lib/templates';
 const QUICK: readonly { href: string; icon: IconName; name: string; summary: string }[] = [
   { href: '#/pdf', icon: 'pdf', name: 'Work with PDF files', summary: 'Merge, split, rotate, extract and compress' },
   { href: '#/ocr', icon: 'scan', name: 'Read text from a picture or scan', summary: 'English and Hindi, saved to Word or Excel' },
+  { href: '#/translator', icon: 'translate', name: 'Translate English and Hindi', summary: 'On this computer; check the result' },
   { href: '#/locker', icon: 'lock', name: 'Lock a file with a password', summary: 'An encrypted copy that others cannot read' },
 ];
 

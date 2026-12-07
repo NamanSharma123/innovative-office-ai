@@ -1,0 +1,172 @@
+/** Offline translation. Shows only what the local service really produced; says so when the files are missing. */
+import { useEffect, useState } from 'react';
+
+import {
+  ApiError, apiGet, apiPost, isJob, isOcrRun, isTranslateState, isTranslation, type Job, type TranslateState,
+} from '../lib/api';
+import { Notice } from './ui';
+
+const ENGLISH_TO_HINDI = { name: 'English to Hindi', from: 'English', to: 'Hindi', source: 'en', target: 'hi' };
+const DIRECTIONS: Record<string, typeof ENGLISH_TO_HINDI> = {
+  'en-hi': ENGLISH_TO_HINDI,
+  'hi-en': { name: 'Hindi to English', from: 'Hindi', to: 'English', source: 'hi', target: 'en' },
+};
+const FAILED = 'The text could not be translated.';
+export const TRANSLATE_ERRORS: Record<string, string> = {
+  translation_unavailable: 'The translation files are missing or have been changed.',
+  translation_failed: FAILED,
+  content_unavailable: 'The text was no longer waiting. Please try again.',
+  result_gone: 'The translation is no longer held. Translate again.',
+  out_of_memory: 'There was not enough free memory. Close other programs and try again.',
+};
+const FINISHED = ['succeeded', 'failed', 'cancelled'];
+
+const problemText = (error: unknown) =>
+  error instanceof ApiError ? TRANSLATE_ERRORS[error.reason ?? ''] ?? error.message : 'The request failed.';
+
+function Workbench({ directions, limit }: { directions: string[]; limit: number }) {
+  const [direction, setDirection] = useState(directions[0] ?? 'en-hi');
+  const [text, setText] = useState('');
+  const [result, setResult] = useState<string | null>(null);
+  const [numbersDiffer, setNumbersDiffer] = useState(false);
+  const [jobId, setJobId] = useState<string | null>(null);
+  const [job, setJob] = useState<Job | null>(null);
+  const [message, setMessage] = useState('');
+  const running = jobId !== null && (job === null || !FINISHED.includes(job.state));
+  const chosen = DIRECTIONS[direction] ?? ENGLISH_TO_HINDI;
+
+  useEffect(() => {
+    if (jobId === null) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const controller = new AbortController();
+    const poll = async () => {
+      try {
+        const { data } = await apiGet(`/api/v1/jobs/${jobId}/`, isJob, { signal: controller.signal });
+        setJob(data);
+        if (data.state === 'succeeded') {
+          const made = await apiGet(`/api/v1/translate/result/${jobId}/`, isTranslation, { signal: controller.signal });
+          setResult(made.data.text);
+          setNumbersDiffer(made.data.numbers_differ);
+          setMessage('Translated. Read it through before you use it.');
+        } else if (data.state === 'failed') {
+          setMessage(TRANSLATE_ERRORS[data.error_code] ?? FAILED);
+        } else if (data.state === 'cancelled') {
+          setMessage('Cancelled.');
+        }
+        if (FINISHED.includes(data.state)) return;
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        setMessage(problemText(error));
+      }
+      timer = setTimeout(() => void poll(), 400);
+    };
+    void poll();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [jobId]);
+
+  const clear = () => {
+    setResult(null);
+    setNumbersDiffer(false);
+    setJob(null);
+    setJobId(null);
+    setMessage('');
+  };
+
+  const run = async () => {
+    clear();
+    try {
+      const { data } = await apiPost('/api/v1/translate/run/', isOcrRun, { body: { direction, text } });
+      setJobId(data.job_id);
+    } catch (error) {
+      setMessage(problemText(error));
+    }
+  };
+
+  return (
+    <div className="space-y-3">
+      <fieldset className="flex flex-wrap gap-5">
+        <legend className="sr-only">Direction</legend>
+        {directions.map((id) => (
+          <label key={id} className="flex items-center gap-2 font-semibold">
+            <input type="radio" name="direction" checked={direction === id} disabled={running}
+              onChange={() => { setDirection(id); clear(); }} />
+            {DIRECTIONS[id]?.name ?? id}
+          </label>
+        ))}
+      </fieldset>
+      <div className="panel studio-split p-4">
+        <div className="min-w-0 space-y-2">
+          <label className="block">
+            <span className="font-semibold">{chosen.from} text</span>
+            <textarea className="field mt-1 min-h-72 w-full" lang={chosen.source} value={text} maxLength={limit}
+              onChange={(event) => { setText(event.target.value); clear(); }} />
+          </label>
+          <p className="status-note">{text.length} of {limit} characters</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="button" disabled={running || !text.trim()} onClick={() => void run()}>
+              Translate
+            </button>
+            {running && (
+              <button type="button" className="button-quiet"
+                onClick={() => void apiPost(`/api/v1/jobs/${jobId}/cancel/`, isJob).catch((error: unknown) => setMessage(problemText(error)))}>
+                Cancel
+              </button>
+            )}
+          </div>
+        </div>
+        <div className="min-w-0 space-y-2">
+          <label className="block">
+            <span className="font-semibold">{chosen.to} translation</span>
+            <textarea className="field mt-1 min-h-72 w-full" lang={chosen.target} value={result ?? ''}
+              readOnly={result === null} onChange={(event) => setResult(event.target.value)} />
+          </label>
+          {numbersDiffer && (
+            <div role="alert"><Notice>The numbers do not match the original. Check every figure and date.</Notice></div>
+          )}
+          <button type="button" className="button-quiet" disabled={!result}
+            onClick={() => void navigator.clipboard.writeText(result ?? '').then(
+              () => setMessage('Copied.'), () => setMessage('The text could not be copied.'))}>
+            Copy translation
+          </button>
+          {running && <progress className="job-progress" max={100} value={job?.progress ?? 0} aria-label="Progress" />}
+          <p role="status" className="status-note">{running ? 'Translating' : message}</p>
+        </div>
+      </div>
+      <Notice>
+        This is a machine draft. It can change the meaning, especially of names, legal and official words and amounts.
+        Have someone who reads both languages check anything important.
+      </Notice>
+      <p className="status-note">Translation models: OPUS-MT by the University of Helsinki (Helsinki-NLP), licence CC BY 4.0.</p>
+    </div>
+  );
+}
+
+export function TranslatorTool() {
+  const [state, setState] = useState<TranslateState | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    apiGet('/api/v1/translate/', isTranslateState, { signal: controller.signal, timeoutMs: 60_000 })
+      .then(({ data }) => setState(data))
+      .catch((error: unknown) => { if (!controller.signal.aborted) setProblem(problemText(error)); });
+    return () => controller.abort();
+  }, []);
+
+  if (problem) return <p className="status-note">Translation could not be reached. {problem}</p>;
+  if (state === null) return <p className="status-note">Checking the translation files</p>;
+  if (state.directions.length === 0) {
+    return (
+      <div className="empty-state">
+        <p className="font-semibold">Translation files are not installed</p>
+        <p className="mt-1 max-w-prose text-muted">
+          English and Hindi translation is an optional add-on. Install the translation pack supplied with the
+          application, then open this screen again. Nothing is downloaded.
+        </p>
+      </div>
+    );
+  }
+  return <Workbench directions={state.directions} limit={state.max_characters} />;
+}

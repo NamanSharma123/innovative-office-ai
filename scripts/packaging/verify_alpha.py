@@ -164,6 +164,25 @@ def main(archive: str) -> int:
         text = done.stdout.decode(errors="replace")
         check(name, expected in text, text[-400:] + done.stderr.decode(errors="replace"))
     contained_requests(exe, job, internal, work / "contained")
+    pack = Path(archive).resolve().parent / "InnovativeOfficeAI-translation-en-hi.zip"
+    if pack.is_file():
+        with zipfile.ZipFile(pack) as pack_zip:
+            pack_zip.extractall(work / "pack")  # noqa: S202 - our own build output
+        done = script(work / "pack" / "Install-Translation.ps1", "-Target", str(target))
+        check("translation pack installs", done.returncode == 0, done.stderr.decode(errors="replace"))
+        (work / "pack" / "translation-models" / "en-hi" / "config.json").write_text("damaged", encoding="utf-8")
+        done = script(work / "pack" / "Install-Translation.ps1", "-Target", str(target))
+        kept_files = (internal / "translation-models" / "en-hi" / "config.json").read_bytes() != b"damaged"
+        check("damaged pack is refused and changes nothing", done.returncode != 0 and kept_files)
+        for direction, text in (("en-hi", "The office is closed."), ("hi-en", "कार्यालय बंद है।")):
+            request = {"target": "engine.translate:translate", "workdir": str(job), "params": {
+                "models": str(internal / "translation-models"), "direction": direction, "text": text,
+                "staging": str(job)}}
+            done = run([exe, "--worker", "jobs.worker_main"], json.dumps(request).encode() + b"\n")
+            check(f"packaged worker translates {direction}", b'"sentences": 1' in done.stdout,
+                  done.stdout.decode(errors="replace") + done.stderr.decode(errors="replace"))
+    else:
+        print("NOT RUN translation pack checks: no pack beside the package")
 
     (package / "VERSION.txt").write_text("changed", encoding="utf-8")
     second = work / "second"
@@ -187,6 +206,9 @@ def main(archive: str) -> int:
                   str(defaults), "-LogFile", str(log))
     check("silent upgrade with provisioning", done.returncode == 0 and Path(exe).is_file()
           and (target / "app/_internal/provisioning.json").is_file(), done.stderr.decode(errors="replace"))
+    if pack.is_file():
+        kept = internal / "translation-models" / "en-hi" / "model.bin"
+        check("upgrade keeps the translation files", kept.is_file())
     check("upgrade keeps unknown files and application data",
           (Path(f"{target}.previous") / "user-note.txt").is_file() and (work / "data" / "db").is_dir())
     check("install log written", log.is_file() and "FAILED" in log.read_text("utf-8-sig")

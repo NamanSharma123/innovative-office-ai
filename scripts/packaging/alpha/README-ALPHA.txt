@@ -19,6 +19,11 @@ INSTALL (PowerShell, no administrator rights)
   Upgrade an installed copy:  ... -File .\Install.ps1 -Upgrade   (data is kept; the old copy returns if it fails)
   OEM defaults:  -Provision defaults.json   e.g. {"theme":"light","retention_hours":48,"low_disk_gb":5}
 
+TRANSLATION (optional add-on, supplied as a separate .zip)
+  Extract it, close the application, then:
+  powershell -ExecutionPolicy Bypass -File .\Install-Translation.ps1      (add -Target <folder> if you chose one)
+  The result is a machine draft: have a person check it.
+
 UNINSTALL
   powershell -ExecutionPolicy Bypass -File "<installation folder>\Uninstall.ps1"
   Documents and application data are kept.

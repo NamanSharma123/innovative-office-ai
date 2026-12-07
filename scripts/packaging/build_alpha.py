@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import zipfile
+from importlib.util import find_spec
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -24,6 +25,8 @@ EXCLUDED = (
     "config.settings.development", "config.settings.engineering", "config.settings.schema", "drf_spectacular",
     "pytest", "_pytest", "mypy", "mypy_django_plugin", "mypy_drf_plugin", "django_stubs_ext", "ruff", "coverage",
     "django.contrib.admin", "tkinter",
+    # Only CTranslate2's model converters import these; the product loads converted models.
+    "torch", "transformers",
 )
 
 
@@ -137,6 +140,38 @@ def check_no_developer_code(work: Path) -> None:
         raise SystemExit(f"developer code in the build: {found}")
 
 
+TRANSLATION_MODELS = Path(
+    os.environ.get("IOAI_TRANSLATION_MODELS", r"D:\InnovativeOfficeAI_Data\models\translation\ct2")
+)
+
+
+def translation_pack() -> None:
+    """The optional add-on, kept out of the application package (contract: optional model packs)."""
+    from engine.translate import MODELS, verified
+
+    if not all(verified(TRANSLATION_MODELS, name) for name in MODELS):
+        print("translation pack NOT BUILT: the pinned model files are not on this computer")
+        return
+    archive = BUILD / f"{APP}-translation-en-hi.zip"
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as target:
+        sums = []
+        for direction, files in MODELS.items():
+            for name in (*files, "LICENSE", "README.md"):
+                source = TRANSLATION_MODELS / direction / name
+                target.write(source, f"translation-models/{direction}/{name}")
+                sums.append(f"{sha256(source)}  {direction}/{name}")
+        # The installer checks the copy against this list before it replaces anything.
+        target.writestr("SHA256SUMS.txt", "".join(f"{line}\n" for line in sums))
+        target.write(HERE / "alpha" / "Install-Translation.ps1", "Install-Translation.ps1")
+        target.writestr("ATTRIBUTION.txt", (
+            "English-Hindi translation models: OPUS-MT, Language Technology Research Group at the University of\n"
+            "Helsinki (Helsinki-NLP). Licence: Creative Commons Attribution 4.0 International (CC BY 4.0), included\n"
+            "with each model. Source releases: Tatoeba-MT-models eng-hin opus+bt-2021-04-10 and OPUS-MT-models\n"
+            "hi-en opus-2019-12-18. Changed here only by conversion to the CTranslate2 int8 format.\n"
+        ))
+    print(f"translation pack {archive.stat().st_size / 1e6:.1f} MB, sha256 {sha256(archive)}")
+
+
 def main() -> int:
     ui = ROOT / "apps" / "frontend" / "dist"
     if not (ui / "index.html").is_file():
@@ -162,6 +197,8 @@ def main() -> int:
         "--collect-submodules", "django.db.backends.sqlite3",
         # PDFium is a data file beside its Python bindings.
         "--collect-all", "pypdfium2", "--collect-all", "pypdfium2_raw",
+        # The translation engine and tokenizer keep their native libraries beside their Python files.
+        "--collect-all", "ctranslate2", "--collect-all", "sentencepiece",
         "--paths", str(backend), "--paths", str(desktop),
         "--add-data", f"{ui}{os.pathsep}ui",
         # LibreOffice's own Python runs this file, so it must exist as source.
@@ -179,6 +216,12 @@ def main() -> int:
         shutil.rmtree(package)
     shutil.copytree(BUILD / "dist" / APP, package / "app")
     add_recognition(package / "app" / "_internal", package)
+    # The CTranslate2 wheel carries NVIDIA's cuDNN loader. The product runs on the CPU only, so it is not shipped.
+    for unused in (package / "app" / "_internal").rglob("cudnn*.dll"):
+        unused.unlink()
+    # PyInstaller leaves out the renamed C++ runtime that SentencePiece's loader needs: copy its folder whole.
+    libraries = Path(next(iter(find_spec("sentencepiece").submodule_search_locations))).parent / "sentencepiece.libs"
+    shutil.copytree(libraries, package / "app" / "_internal" / "sentencepiece.libs", dirs_exist_ok=True)
     for item in ("Install.ps1", "Uninstall.ps1", "README-ALPHA.txt"):
         shutil.copyfile(HERE / "alpha" / item, package / item)
     shutil.copytree(ROOT / "third_party_licenses", package / "third_party_licenses", dirs_exist_ok=True)
@@ -198,6 +241,7 @@ def main() -> int:
     size = sum(p.stat().st_size for p in package.rglob("*") if p.is_file())
     print(f"folder {size / 1e6:.1f} MB, zip {archive.stat().st_size / 1e6:.1f} MB, {len(files) + 1} files")
     print(f"zip sha256 {sha256(archive)}")
+    translation_pack()
     print(archive)
     return 0
 

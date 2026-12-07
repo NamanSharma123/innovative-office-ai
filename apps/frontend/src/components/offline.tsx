@@ -122,8 +122,8 @@ export function ModelPanel({ connected }: { connected: boolean }) {
   return (
     <div className="panel space-y-3 p-4">
       <p className="max-w-prose">
-        Translation, summaries and writing help <strong>cannot run in this build</strong>: no inference engine is
-        included. Signed model packs can be checked and stored.
+        Summaries and writing help <strong>cannot run in this build</strong>: no engine for them is included. Signed
+        model packs can be checked and stored. Translation has its own files and screen.
       </p>
       {state.models.length === 0 && <p className="text-muted">No model packs are installed.</p>}
       <ul className="space-y-2">

@@ -11,3 +11,8 @@ pypdfium2==5.15.2
 pillow==13.0.0
 # Signature verification and file encryption (approved 2026-12-04). Apache-2.0 OR BSD-3-Clause; bundles OpenSSL.
 cryptography==51.0.1
+# Offline English-Hindi translation (trial approved 2026-12; adopted 2026-12-07, ADR 0007). CTranslate2: MIT.
+# SentencePiece: Apache-2.0. NumPy (CTranslate2 needs it): BSD-3-Clause.
+ctranslate2==4.9.2
+sentencepiece==0.2.3
+numpy==2.5.5

@@ -214,9 +214,14 @@ def test_recovery_after_a_crash(make: Callable[..., JobManager], tmp_path: Path)
     ensure_private_directory(tmp_path / "tmp")
     leftover.mkdir()
     unrelated.mkdir()
+    staged = [tmp_path / "tmp" / f"{prefix}-{'a' * 32}" for prefix in ("pdf", "ocr", "translate")]
+    for folder in staged:
+        folder.mkdir()
+        (folder / "result.json").write_text("x", encoding="utf-8")
     (leftover / "document.tmp").write_text("x", encoding="utf-8")
     manager = make(start=False)
     assert manager.start() == 2
+    assert not any(folder.exists() for folder in staged)
     results = {job.pk[0]: (job.state, job.error_code) for job in Job.objects.all()}
     assert results == {
         "a": (JobState.FAILED, "interrupted"),
