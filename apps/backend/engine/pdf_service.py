@@ -12,19 +12,21 @@ from typing import Any
 
 from core.atomic import atomic_output
 from core.private_dirs import ensure_private_directory
-from engine.pdf import OUTPUT_SUFFIXES
+from engine.pdf import MAX_TOTAL_BYTES, OUTPUT_SUFFIXES
 from jobs.manager import JobManager
 from jobs.models import Job
+from jobs.parser_boundary import ParserBoundary, checked_result
 from jobs.process_runner import remove_workdir, run_process_job
 from jobs.registry import JobContext, JobFailed, JobKind, JobStopped
 
 PDF_KIND = "pdf_task"
 TIMEOUT_SECONDS = 180
 QUICK_TIMEOUT_SECONDS = 30
-# PDF and image files chosen by the user are untrusted input to native parsers running under the user's own rights.
-# They stay refused until the isolation gate that also holds back opening documents is met (threat model SR-08,
-# SR-10). A code constant: no setting, option, variable or request can enable it.
-PDF_USER_FILES_ENABLED = False
+# PDF files chosen by the user are untrusted input to native parsers. They are accepted ONLY when the parser container
+# (ADR 0006) has been verified on this computer in this run; otherwise they are refused (threat model SR-08, SR-10).
+# A code constant: no setting, option, variable or request can bypass the verification.
+PDF_USER_FILES_ENABLED = True
+_OUTPUT_NAMES = ("page.png", *sorted({f"result{suffix}" for suffix in OUTPUT_SUFFIXES.values()}))
 
 _WORKER = JobKind(
     name="pdf_worker", timeout_seconds=TIMEOUT_SECONDS, target="engine.pdf:run",
@@ -36,17 +38,36 @@ class PdfService:
     # True only in a developer subclass that takes nothing but its own generated fixtures; the screen says so.
     test_only = False
 
-    def __init__(self, temp_root: Path) -> None:
+    def __init__(self, temp_root: Path, boundary: ParserBoundary | None = None) -> None:
         self.temp_root = temp_root
-        # Only tests, with files they generate themselves, set this on an instance.
-        self.enabled = PDF_USER_FILES_ENABLED
+        self.boundary = boundary or ParserBoundary(temp_root)
+        # Only tests, with files they generate themselves, set `enabled` on an instance.
+        self._forced: bool | None = None
         self._quick_lock = threading.Lock()
+
+    @property
+    def enabled(self) -> bool:
+        if self._forced is not None:
+            return self._forced
+        return PDF_USER_FILES_ENABLED and self.boundary.verified(no_children=True)
+
+    @enabled.setter
+    def enabled(self, value: bool) -> None:
+        self._forced = value
 
     def _worker(
         self, job_id: str, params: dict[str, Any], stop: threading.Event, timeout: float,
         report: Callable[[int], None],
     ) -> dict[str, Any]:
-        return run_process_job(_WORKER, job_id, params, self.temp_root, stop, time.monotonic() + timeout, report)
+        deadline = time.monotonic() + timeout
+        if self.boundary.verified(no_children=True):
+            return checked_result(self.boundary.run(
+                _WORKER, job_id, params, stop, deadline, report, inputs={"inputs": MAX_TOTAL_BYTES},
+                outputs=_OUTPUT_NAMES, no_children=True,
+            ))
+        if self._forced:  # tests and developer fixtures only; the product never sets it
+            return run_process_job(_WORKER, job_id, params, self.temp_root, stop, deadline, report)
+        raise JobFailed("pdf_disabled")
 
     def _staging(self, job_id: str) -> Path:
         return ensure_private_directory(self.temp_root / f"pdf-{job_id}")

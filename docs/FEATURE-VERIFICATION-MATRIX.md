@@ -1,5 +1,5 @@
 # Feature verification matrix
-Audit date 2026-12-04, updated 2026-12-05 (PDF and OCR in a development test mode, Home messages), branch `develop`. One Windows 11 development machine. Update this file after every milestone.
+Audit date 2026-12-04, updated 2026-12-07 (PDF and recognition in the product behind the parser container; Sprint C), branch `develop`. One Windows 11 development machine. Update this file after every milestone.
 
 ## How to read it
 Three independent statuses. None is inferred from another.
@@ -22,32 +22,36 @@ A phase is complete only when every mandatory feature in it is Verified `PASS`.
 | OU2 | OCR audit after preprocessing, `reports/ocr-ui-20261205b/`; experiment `reports/ocr-experiments-20261205/` |
 | DA2 | Desktop audit 2026-12-05 including Locker, `reports/audit-20261205-locker/` |
 | DA3 | Desktop audit 2026-12-05 including licence and model import, `reports/audit-20261205-offline/` |
+| PP | PDF audit 2026-12-07 in the normal window, nothing forced, file dialogs scripted: `reports/pdf-product-20261207/` |
+| OP | Recognition audit 2026-12-07, same conditions: `reports/ocr-product-20261207/` |
+| IA | INSTALLED program driven from outside with real Windows dialogs, 2026-12-07: `scripts/qa/installed_app_check.ps1`, `reports/installed-app-20261207/` (8 checks) |
+| VA3 | Package verification 2026-12-07, `reports/verify-alpha-20261207.log` (24 checks) |
+| DD | Documents audit 2026-12-07, development mode with opening and network gates forced, `reports/documents-ui-20261207b/` (14 checks). Not evidence of Working in the product |
 | VA2 | Package verification 2026-12-05, `reports/verify-alpha-20261205e.log` (21 checks) |
 | VA | `scripts/packaging/verify_alpha.py` 12/12 on 2026-12-04, build machine only |
 
-## Summary (41 features)
+## Summary (42 features)
 | Status | PASS | PARTIAL | FAIL | BLOCKED | NOT TESTED |
 |---|---|---|---|---|---|
-| Implemented | 26 | 8 | 7 | 0 | 0 |
-| Working | 12 | 8 | 0 | 14 | 7 |
-| Verified | 5 | 25 | 0 | 2 | 9 |
+| Implemented | 27 | 9 | 6 | 0 | 0 |
+| Working | 17 | 4 | 0 | 14 | 7 |
+| Verified | 5 | 26 | 0 | 2 | 9 |
 
 | Phase | Features | Working PASS | Verified PASS | Gate |
 |---|---|---|---|---|
-| 1 | 17 | 9 | 4 | OPEN |
-| 2 | 8 | 1 | 0 | OPEN |
-| 3 | 6 | 1 | 1 | OPEN |
+| 1 | 18 | 10 | 4 | OPEN |
+| 2 | 8 | 2 | 0 | OPEN |
+| 3 | 6 | 4 | 1 | OPEN |
 | 4 | 3 | 0 | 0 | Not started |
 | 5 | 3 | 1 | 0 | OPEN |
 | 6 | 4 | 0 | 0 | Not started |
 
 ## Next priorities
-1. Isolation: the verification that lets PDF and text recognition take user files.
-2. Text recognition on real scans and photographs; bundle the Hindi language data in the package.
-3. Restricted-token launcher design and evaluation, and the LibreOffice profile template with security review. These do not by themselves unblock documents.
-4. Packaged-build check of PDF and text recognition.
-5. Offline signing and verification design, without production keys.
-6. External, needed to unblock create, open and save: firewall run on a test VM, second-account test, isolation probes, clean-VM proof, genuine Office files.
+1. Premium interface redesign of the working screens.
+2. LibreOffice isolation, which keeps create, open and save blocked in the product.
+3. Offline translation and assistant trial.
+4. Text recognition on real scans and photographs.
+5. External: firewall run on a test VM, second-account test, clean-VM proof, genuine Office files, independent security review.
 
 ## Phase 1
 | Feature | Implemented | Working | Verified | Evidence | Remaining Issues |
@@ -63,11 +67,12 @@ A phase is complete only when every mandatory feature in it is Verified `PASS`.
 | Spreadsheet: new document (XLSX) | PASS | BLOCKED | PARTIAL | DA, `test_document_editing.py`, `test_documents_api.py` | Same |
 | Presentation: new document (PPTX) | PASS | BLOCKED | PARTIAL | DA, `test_document_editing.py`, `test_documents_api.py` | Same |
 | New Word document from text | PASS | BLOCKED | PARTIAL | DA, `test_generate.py` | Same. Generation p50 10.8 s misses the 2 s target |
-| Opening existing documents, Save As, save-back, conflicts, recovery | PASS | BLOCKED | PARTIAL | DA (no open control), `test_workcopy*.py`, `test_documents_api.py` | Opening is switched off: isolation not verified; genuine Office files and end-to-end crash recovery NOT RUN |
+| Opening existing documents, Save As, save-back, conflicts, recovery | PASS | BLOCKED | PARTIAL | DA (no open control), `test_workcopy*.py`, `test_sprint_c.py`, `test_crash_recovery.py`; DD (development mode: open, save, Save As, conflict, restore after a crash) | Switched off in the product: LibreOffice isolation not verified; genuine Office files NOT RUN |
 | Security: loopback boundary, tokens, redacted logs, safe paths | PASS | PASS | PARTIAL | NW, `tests/security`, FC | Threat model not approved by the owner; second-account test NOT RUN; open review items PK2, PK3, PK5, PK6; ZAP and Gitleaks NOT RUN |
 | Security: hostile-document validation | PASS | BLOCKED | PARTIAL | `test_validator*.py` | Cannot be reached from the product while opening is off; Office-made hostile corpus NOT RUN |
 | Security: network protection gate | PASS | PASS | PARTIAL | DA (real refusal), `test_netguard.py` | Firewall install and capture NOT RUN; a linked video is still fetched (R-078) |
-| Security: file and process isolation (ADR 0005) | FAIL | BLOCKED | BLOCKED | `adr/0005-isolation-boundary.md` (experiment only) | Product launcher not written; VM probes NOT RUN |
+| Security: file and process isolation (ADR 0005) | FAIL | BLOCKED | BLOCKED | `adr/0005-isolation-boundary.md` (experiment only) | For LibreOffice and macros. Product launcher not written; VM probes NOT RUN |
+| Security: parser isolation for PDF and pictures (ADR 0006) | PASS | PASS | PARTIAL | TEST-ISO-01..11, PP, OP, IA, VA3 | One computer; UDP and listening sockets unverified; drives without access lists; independent review NOT DONE |
 | Performance baseline against budgets | PARTIAL | NOT TESTED | PARTIAL | `benchmarks/baseline.md` | Some budgets missed; reference and 4 GB machines NOT RUN |
 
 ## Phase 2
@@ -79,18 +84,18 @@ A phase is complete only when every mandatory feature in it is Verified `PASS`.
 | Spreadsheet features: formulas, sort, filter, charts, CSV | PARTIAL | BLOCKED | NOT TESTED | Provided by LibreOffice's window; one live formula in `test_document_editing.py` | Same |
 | Presentation features: slides, layouts, themes, presentation mode | PARTIAL | BLOCKED | NOT TESTED | Provided by LibreOffice's window | Same |
 | ODT, ODS, ODP workflows | PARTIAL | BLOCKED | NOT TESTED | Validator accepts them; no new-document path | Create and save-as to ODF not offered |
-| PDF tools: view, merge, split, extract, rotate, reorder, compress, images, text, metadata | PASS | PARTIAL | PARTIAL | PU (every operation, outputs read back, cancel, errors; 3 of 3 Hindi lines exact), `test_pdf.py`, `pdf.test.tsx`; DA (product: switched off) | **Development test mode only.** Product refuses user files until isolation is verified. Genuine third-party PDFs and the packaged build NOT TESTED |
+| PDF tools: view, merge, split, extract, rotate, reorder, compress, images, text, metadata | PASS | PASS | PARTIAL | PP (every operation in the normal window with ordinary files, 21 checks), IA (installed program: merge), `test_pdf.py`, TEST-ISO-01..11, `pdf.test.tsx` | Genuine third-party PDFs and a clean machine NOT RUN; independent review NOT DONE; parser container residuals in ADR 0006 |
 | Office to PDF conversion, previews, batch | FAIL | NOT TESTED | NOT TESTED | - | No code; opens user files (isolation gate) |
 
 ## Phase 3
 | Feature | Implemented | Working | Verified | Evidence | Remaining Issues |
 |---|---|---|---|---|---|
-| OCR: English printed text from PNG or JPEG | PASS | PARTIAL | PARTIAL | OU2 (character errors: clean 0.0%, degraded 2.7%), `test_ocr.py`, `test_ocr_service.py`, `ocr.test.tsx` | **Development test mode only.** Generated pages; real scans and photographs NOT TESTED |
-| OCR: Hindi | PASS | PARTIAL | PARTIAL | OU2 (clean 3.4%, degraded 15.8%; mixed clean 1.4%, degraded 29.5%) | **Development test mode only.** Poor on small or blurred pictures. Method chosen on the same kind of generated pages it is measured on. Package carries the language data (user files still refused) |
-| OCR to Word or Excel, PDF OCR | PASS | PARTIAL | PARTIAL | OU (edit, copy, DOCX, XLSX, TXT, 2-page scan, progress, cancel), `test_ocr_service.py` | **Development test mode only.** Columns are aligned from word positions: one clean grid with an empty cell only, no table reconstruction claimed. Clipboard write intercepted, not read back |
+| OCR: English printed text from PNG or JPEG | PASS | PASS | PARTIAL | OP (normal window; character errors clean 0.0%, degraded 2.7%), IA (installed program), `test_ocr_service.py`, TEST-ISO-* | Generated pages only; real scans and photographs NOT TESTED; clean machine NOT RUN |
+| OCR: Hindi | PASS | PASS | PARTIAL | OP (clean 3.4%, degraded 15.8%; mixed clean 1.4%, degraded 29.5%), VA3 (Hindi data loads in the packaged container) | Poor on small or blurred pictures; method chosen on the same kind of generated pages it is measured on; real scans NOT TESTED |
+| OCR to Word or Excel, PDF OCR | PASS | PASS | PARTIAL | OP (edit, copy, DOCX, XLSX, TXT, 2-page scan, progress, cancel), `test_ocr_service.py` | Columns are aligned from word positions: one clean grid only, no table reconstruction claimed; clipboard write intercepted, not read back |
 | Macros: detection, inventory, preservation | PASS | BLOCKED | PARTIAL | `test_validator_macros.py`, `test_macro_roundtrip.py`, `macros.test.tsx` | Needs opening; genuine VBA files NOT RUN |
 | Macros: Security Center (policy display) | PASS | PASS | PASS | DA, `test_macro_policy.py`, `macros.test.tsx` | Shows that execution is off |
-| Macros: editor, consent, trust settings, execution, compatibility | FAIL | BLOCKED | BLOCKED | `test_macro_compat.py` records that an unprotected macro can write, read and use the network | Isolation boundary first |
+| Macros: editor, consent, trust settings, execution, compatibility | PARTIAL | BLOCKED | BLOCKED | `test_sprint_c.py`, `macros.test.tsx`; DD (Basic text editing in development mode); `test_macro_compat.py` records that an unprotected macro can write, read and use the network | Text editing of Basic modules in ODF copies only; execution, consent and trust settings not built; isolation boundary first |
 
 ## Phase 4
 | Feature | Implemented | Working | Verified | Evidence | Remaining Issues |
@@ -109,7 +114,7 @@ A phase is complete only when every mandatory feature in it is Verified `PASS`.
 ## Phase 6
 | Feature | Implemented | Working | Verified | Evidence | Remaining Issues |
 |---|---|---|---|---|---|
-| Windows installer | PARTIAL | PARTIAL | PARTIAL | VA2 | Unsigned internal alpha with PDFium, Tesseract and language data (verify 21/21, build machine only). Native licences of Tesseract libraries NOT verified: not distributable. Clean VM NOT RUN |
-| OEM deployment (silent, preconfigured) | PARTIAL | PARTIAL | PARTIAL | VA2 (silent install, upgrade, log, default settings), `test_offline_import.py` | Build machine only; script installer, no MSI; no licence or key provisioning; clean VM NOT RUN |
+| Windows installer | PARTIAL | PARTIAL | PARTIAL | VA3, IA | Unsigned internal alpha (verify 24/24, build machine only). Native licences of Tesseract libraries NOT verified: not distributable. Clean VM NOT RUN |
+| OEM deployment (silent, preconfigured) | PARTIAL | PARTIAL | PARTIAL | VA3 (silent install, upgrade, log, default settings), `test_offline_import.py` | Build machine only; script installer, no MSI; no licence or key provisioning; clean VM NOT RUN |
 | Linux | FAIL | NOT TESTED | NOT TESTED | - | No native build or machine |
 | macOS | FAIL | NOT TESTED | NOT TESTED | - | No native build or machine |

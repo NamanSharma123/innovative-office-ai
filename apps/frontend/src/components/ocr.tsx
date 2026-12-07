@@ -13,6 +13,8 @@ export const OCR_ERRORS: Record<string, string> = {
   ocr_failed: 'The text could not be read from this file.',
   unsupported_image: 'Only PNG and JPEG pictures and PDF files can be read.',
   image_too_large: 'The picture or file is too large.',
+  input_too_large: 'The picture or file is too large.',
+  input_unreadable: 'The file could not be read.',
   result_gone: 'The text is no longer held. Read the file again.',
   not_a_test_fixture: 'Development test mode takes only its own test files. Nothing was read or saved.',
   damaged_pdf: 'This file is damaged and could not be read.',
@@ -234,22 +236,22 @@ export function OcrTool() {
   const [problem, setProblem] = useState<string | null>(null);
   useEffect(() => {
     const controller = new AbortController();
-    apiGet('/api/v1/ocr/', isOcrState, { signal: controller.signal })
+    apiGet('/api/v1/ocr/', isOcrState, { signal: controller.signal, timeoutMs: 90_000 })
       .then(({ data }) => setState(data))
       .catch((error: unknown) => { if (!controller.signal.aborted) setProblem(problemText(error)); });
     return () => controller.abort();
   }, []);
 
   if (problem) return <p className="status-note">Text recognition could not be reached. {problem}</p>;
-  if (state === null) return <p className="status-note">Checking text recognition</p>;
+  if (state === null) return <p className="status-note">Checking the protected area for text recognition</p>;
   if (!state.enabled) {
     return (
       <div className="empty-state">
         <p className="font-semibold">Reading text from pictures is switched off</p>
         <p className="mt-1 max-w-prose text-muted">
-          A picture or PDF from someone else could attack the program that reads it. Until the protection around that
-          program has been verified, this build does not accept your files. English and Hindi recognition with saving to
-          Word, Excel and text files is built and waits for that check.
+          A picture or PDF from someone else could attack the program that reads it, so it is only read inside a
+          protected area. That area did not pass its check on this computer, so your files are not accepted. Restart the
+          application; if this message stays, install it again.
         </p>
       </div>
     );

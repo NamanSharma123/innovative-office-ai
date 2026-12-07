@@ -35,6 +35,10 @@ def set_ocr_service(service: OcrService | None) -> None:
     _service = service
 
 
+def current_ocr_service() -> OcrService | None:
+    return _service
+
+
 class OcrStateSerializer(serializers.Serializer[Any]):
     enabled = serializers.BooleanField()
     test_only = serializers.BooleanField()

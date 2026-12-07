@@ -31,6 +31,10 @@ if sys.platform == "win32":
     _LIMIT_ACTIVE_PROCESS = 0x00000008
     _LIMIT_JOB_MEMORY = 0x00000200
     _KILL_ON_JOB_CLOSE = 0x00002000
+    _LIMIT_JOB_TIME = 0x00000004
+    _BASIC_UI_RESTRICTIONS = 4
+    # Other processes' window handles, clipboard, system settings, display, global atoms, desktops, log-off.
+    _UI_ALL = 0x000000FF
     _EXTENDED_LIMIT_INFORMATION = 9
     _BASIC_ACCOUNTING_INFORMATION = 1
     _CREATE_SUSPENDED = 0x00000004
@@ -71,7 +75,10 @@ if sys.platform == "win32":
 class ProcessGroup:
     """Every process started through the group, and its descendants, ends when the group closes."""
 
-    def __init__(self, memory_limit_bytes: int | None = None, process_limit: int | None = None) -> None:
+    def __init__(
+        self, memory_limit_bytes: int | None = None, process_limit: int | None = None,
+        cpu_seconds: float | None = None, restrict_ui: bool = False,
+    ) -> None:
         if sys.platform != "win32":
             raise UnsupportedPlatformError("supervised process groups are only implemented on Windows")
         kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -96,6 +103,10 @@ class ProcessGroup:
         if process_limit is not None:
             flags |= _LIMIT_ACTIVE_PROCESS
             limits.BasicLimitInformation.ActiveProcessLimit = process_limit
+        if cpu_seconds is not None:
+            flags |= _LIMIT_JOB_TIME
+            # Units of 100 nanoseconds of processor time for the whole job.
+            limits.BasicLimitInformation.PerJobUserTimeLimit = int(cpu_seconds * 10_000_000)
         limits.BasicLimitInformation.LimitFlags = flags
         if not kernel32.SetInformationJobObject(
             handle, _EXTENDED_LIMIT_INFORMATION, ctypes.byref(limits), ctypes.sizeof(limits)
@@ -103,6 +114,14 @@ class ProcessGroup:
             error = ctypes.get_last_error()
             kernel32.CloseHandle(handle)
             raise ctypes.WinError(error)
+        if restrict_ui:
+            restrictions = wintypes.DWORD(_UI_ALL)
+            if not kernel32.SetInformationJobObject(
+                handle, _BASIC_UI_RESTRICTIONS, ctypes.byref(restrictions), ctypes.sizeof(restrictions)
+            ):
+                error = ctypes.get_last_error()
+                kernel32.CloseHandle(handle)
+                raise ctypes.WinError(error)
         self._kernel32: Any = kernel32
         self._handle: Any = handle
         self._processes: list[subprocess.Popen[bytes]] = []
@@ -132,6 +151,13 @@ class ProcessGroup:
             raise
         self._processes.append(process)
         return process
+
+    def assign(self, process_handle: Any) -> None:
+        """For a process created suspended by a caller that needs its own creation attributes."""
+        if self._handle is None:
+            raise RuntimeError("the worker group is closed")
+        if sys.platform != "win32" or not self._kernel32.AssignProcessToJobObject(self._handle, process_handle):
+            raise OSError("the process could not be assigned to the worker group")
 
     def _active_processes(self) -> int | None:
         if sys.platform != "win32":

@@ -46,6 +46,8 @@ def main(argv: list[str] | None = None) -> int:
         return run_packaged_worker(arguments[1:])
     parser = argparse.ArgumentParser(prog="ioai_launcher")
     parser.add_argument("--check", action="store_true", help="start the local server, verify readiness and stop")
+    parser.add_argument("--isolation", action="store_true",
+                        help="with --check: also run the protected-area check for PDF and picture files")
     parser.add_argument("--data-dir", type=Path, help="application data directory")
     parser.add_argument("--ui-dir", type=Path, default=DEFAULT_UI_DIRECTORY, help="compiled UI directory")
     options = parser.parse_args(argv)
@@ -96,6 +98,11 @@ def main(argv: list[str] | None = None) -> int:
     report = {"ready": True, "host": "127.0.0.1", "port": session.port, "debug": settings.DEBUG,
               "ui_files": server.ui_file_count,
               "startup_seconds": round(server.startup_seconds or 0, 3)}
+    if options.isolation:
+        from engine import ocr_views, pdf_views
+
+        pdf, ocr = pdf_views.current_pdf_service(), ocr_views.current_ocr_service()
+        report["parser_isolation"] = {"pdf": bool(pdf and pdf.enabled), "ocr": bool(ocr and ocr.enabled)}
     report["clean_shutdown"] = server.stop()
     print(json.dumps(report))
     return EXIT_OK if report["clean_shutdown"] else EXIT_SHUTDOWN_FAILED

@@ -1,0 +1,157 @@
+# Drives an INSTALLED Innovative Office AI from outside with Windows UI Automation: real window, real Windows file
+# dialogs, no hooks inside the program. Developer tool; never packaged.
+#
+#   powershell -ExecutionPolicy Bypass -File scripts\qa\installed_app_check.ps1 -Exe <installed exe> -Work <folder>
+#
+# <folder> must hold one.pdf, two.pdf and scan.png (made by the caller) and receives data\ and the outputs.
+param(
+    [Parameter(Mandatory)][string]$Exe,
+    [Parameter(Mandatory)][string]$Work
+)
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing, System.Windows.Forms
+Add-Type @'
+using System; using System.Runtime.InteropServices;
+public static class Win {
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "SendMessageW")]
+  public static extern IntPtr SetText(IntPtr h, int message, IntPtr w, string text);
+  [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, int message, IntPtr w, IntPtr l);
+  delegate bool Child(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, Child each, IntPtr l);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, System.Text.StringBuilder name, int size);
+  [DllImport("user32.dll")] static extern IntPtr GetParent(IntPtr h);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  static string ClassOf(IntPtr h) { var name = new System.Text.StringBuilder(256); GetClassName(h, name, 256); return name.ToString(); }
+  // The edit part of the only visible combo box that holds one: the "File name" box of the Open and Save dialogs.
+  public static IntPtr FileNameBox(IntPtr dialog) {
+    IntPtr found = IntPtr.Zero;
+    EnumChildWindows(dialog, (h, l) => {
+      if (ClassOf(h) == "Edit" && IsWindowVisible(h) && ClassOf(GetParent(h)) == "ComboBox") { found = h; return false; }
+      return true;
+    }, IntPtr.Zero);
+    return found;
+  }
+}
+'@
+[Win]::SetProcessDPIAware() | Out-Null
+$script:failures = 0
+$ae = [System.Windows.Automation.AutomationElement]
+$tree = [System.Windows.Automation.TreeScope]
+
+function Write-Check($name, $passed, $detail = '') {
+    if (-not $passed) { $script:failures++ }
+    Write-Output ("{0} {1} {2}" -f $(if ($passed) { 'PASS' } else { 'FAIL' }), $name, $detail)
+}
+function Wait-For([scriptblock]$probe, $what, $seconds = 60) {
+    $end = (Get-Date).AddSeconds($seconds)
+    while ((Get-Date) -lt $end) {
+        $found = & $probe
+        if ($found) { return $found }
+        Start-Sleep -Milliseconds 250
+    }
+    throw "timed out waiting for $what"
+}
+function Find-Named($root, $name, $type) {
+    $conditions = New-Object System.Windows.Automation.AndCondition(
+        (New-Object System.Windows.Automation.PropertyCondition($ae::NameProperty, $name)),
+        (New-Object System.Windows.Automation.PropertyCondition($ae::ControlTypeProperty, $type)))
+    $root.FindFirst($tree::Descendants, $conditions)
+}
+function Invoke-Named($name, $type = [System.Windows.Automation.ControlType]::Button) {
+    $element = Wait-For { $e = Find-Named $script:window $name $type; if ($e -and $e.Current.IsEnabled) { $e } } "'$name'"
+    $element.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+}
+# The Windows dialog that the last click opened: type the full path and confirm.
+function Complete-Dialog($path) {
+    $dialog = Wait-For {
+        $script:window.FindFirst($tree::Descendants,
+            (New-Object System.Windows.Automation.PropertyCondition($ae::ClassNameProperty, '#32770')))
+    } 'the file dialog'
+    $handle = [IntPtr]$dialog.Current.NativeWindowHandle
+    $box = Wait-For { $found = [Win]::FileNameBox($handle); if ($found -ne [IntPtr]::Zero) { $found } } 'the file name box'
+    Start-Sleep -Milliseconds 300
+    # Select everything and replace it: unlike WM_SETTEXT this tells the Save dialog that the name changed.
+    [Win]::PostMessage($box, 0x00B1, [IntPtr]0, [IntPtr](-1)) | Out-Null   # EM_SETSEL
+    [Win]::SetText($box, 0x00C2, [IntPtr]1, $path) | Out-Null   # EM_REPLACESEL
+    Start-Sleep -Milliseconds 300
+    [Win]::PostMessage($handle, 0x0111, [IntPtr]1, [IntPtr]::Zero) | Out-Null   # WM_COMMAND, IDOK
+}
+function Save-Shot($name) {
+    [Win]::SetForegroundWindow([IntPtr]$script:window.Current.NativeWindowHandle) | Out-Null
+    Start-Sleep -Milliseconds 500
+    $r = $script:window.Current.BoundingRectangle
+    # Only the part above the taskbar, so a picture never includes anything but the application.
+    $area = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+    $height = [Math]::Min($r.Y + $r.Height, $area.Bottom) - $r.Y
+    $bitmap = New-Object System.Drawing.Bitmap([int]$r.Width, [int]$height)
+    $g = [System.Drawing.Graphics]::FromImage($bitmap)
+    $g.CopyFromScreen([int]$r.X, [int]$r.Y, 0, 0, $bitmap.Size)
+    $bitmap.Save((Join-Path $Work "$name.png"), [System.Drawing.Imaging.ImageFormat]::Png)
+    $g.Dispose(); $bitmap.Dispose()
+}
+
+$before = @{}
+foreach ($name in 'one.pdf', 'two.pdf', 'scan.png') { $before[$name] = (Get-FileHash (Join-Path $Work $name)).Hash }
+$env:IOAI_DATA_DIR = Join-Path $Work 'data'
+# The dialogs start in the profile's Documents folder. Point that inside the work folder, so that nothing this script
+# does can write into the real user's files.
+New-Item -ItemType Directory -Force (Join-Path $Work 'profile\Documents') | Out-Null
+$env:USERPROFILE = Join-Path $Work 'profile'
+$process = Start-Process -FilePath $Exe -PassThru
+try {
+    $script:window = Wait-For {
+        $ae::RootElement.FindFirst($tree::Children,
+            (New-Object System.Windows.Automation.AndCondition(
+                (New-Object System.Windows.Automation.PropertyCondition($ae::ProcessIdProperty, $process.Id)),
+                (New-Object System.Windows.Automation.PropertyCondition(
+                    $ae::ControlTypeProperty, [System.Windows.Automation.ControlType]::Window)))))
+    } 'the application window'
+    Write-Check 'window_opens' $true $script:window.Current.Name
+    Invoke-Named 'Tools' ([System.Windows.Automation.ControlType]::Hyperlink)
+
+    # PDF: merge two files chosen in the real dialog, saved through the real dialog.
+    Invoke-Named 'Add a PDF file'
+    Complete-Dialog (Join-Path $Work 'one.pdf')
+    Wait-For { Find-Named $script:window 'Remove one.pdf' ([System.Windows.Automation.ControlType]::Button) } 'first file' | Out-Null
+    Invoke-Named 'Add a PDF file'
+    Complete-Dialog (Join-Path $Work 'two.pdf')
+    Wait-For { Find-Named $script:window 'Remove two.pdf' ([System.Windows.Automation.ControlType]::Button) } 'second file' | Out-Null
+    $merged = Join-Path $Work 'merged.pdf'
+    Invoke-Named 'Merge'
+    Complete-Dialog $merged
+    Wait-For { Test-Path -LiteralPath $merged } 'merged.pdf' 120 | Out-Null
+    Write-Check 'pdf_merge_saved' $true "$((Get-Item $merged).Length) bytes"
+    Start-Sleep -Seconds 2
+    Save-Shot 'installed-pdf'
+
+    # Recognition: picture chosen in the real dialog, text saved through the real dialog.
+    Invoke-Named 'Choose a picture'
+    Complete-Dialog (Join-Path $Work 'scan.png')
+    Invoke-Named 'Read text'
+    $text = Join-Path $Work 'scan.txt'
+    Invoke-Named 'Save as text file'
+    Complete-Dialog $text
+    Wait-For { Test-Path -LiteralPath $text } 'scan.txt' | Out-Null
+    $read = Get-Content -LiteralPath $text -Raw -Encoding UTF8
+    Write-Check 'ocr_text_saved' ($read -match 'Installed check 4821') $read.Trim()
+    Save-Shot 'installed-ocr'
+
+    foreach ($name in $before.Keys) {
+        Write-Check "original_unchanged_$name" ((Get-FileHash (Join-Path $Work $name)).Hash -eq $before[$name])
+    }
+} catch {
+    Write-Check 'run_completed' $false $_.Exception.Message
+    if ($script:window) { Save-Shot 'installed-failure' }
+} finally {
+    if ($script:window) {
+        $script:window.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close()
+    }
+    if (-not $process.WaitForExit(30000)) { $process.Kill(); Write-Check 'closed_cleanly' $false 'had to be ended' }
+    else { Write-Check 'closed_cleanly' $true }
+    $left = @(Get-ChildItem -LiteralPath (Join-Path $Work 'data\tmp') -Directory -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -match '^(job|pdf|ocr|probe)-' })
+    Write-Check 'no_working_folders_left' ($left.Count -eq 0) ($left.Name -join ', ')
+}
+if ($script:failures) { exit 1 }

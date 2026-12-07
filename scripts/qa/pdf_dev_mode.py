@@ -3,6 +3,7 @@
     $env:PYTHONPATH = "apps\\backend;apps\\desktop"
     .venv\\Scripts\\python.exe scripts\\qa\\pdf_dev_mode.py manual <folder>   # you click; choose files from the folder
     .venv\\Scripts\\python.exe scripts\\qa\\pdf_dev_mode.py audit <report folder>   # runs every operation by itself
+    .venv\\Scripts\\python.exe scripts\\qa\\pdf_dev_mode.py product <report folder>  # the same, nothing forced
 
 In the audit the two operating system dialogs are replaced by a script that names the files; everything else (window,
 page, API, jobs, worker processes) is the application. Outputs are read back here, not trusted from the screen.
@@ -26,7 +27,8 @@ ROOT = Path(__file__).resolve().parents[2]
 UI = ROOT / "apps" / "frontend" / "dist"
 
 
-def audit(out: Path) -> int:
+def audit(out: Path, product: bool = False) -> int:
+    """With `product`, nothing is replaced or forced: the application's own gate and protected area take the files."""
     import pdf_fixtures
     import pypdf
     import pypdfium2
@@ -40,7 +42,8 @@ def audit(out: Path) -> int:
     files = pdf_fixtures.build(work / "fixtures")
     stranger = pdf_fixtures.text_pdf(work / "stranger.pdf", [200], "Not a fixture")
     originals = {path: pdf_fixtures.digest(path.read_bytes()) for path in files.values()}
-    pdf_fixtures.install(files)
+    if not product:
+        pdf_fixtures.install(files)
     saved = work / "saved"
     saved.mkdir()
     results: dict[str, dict[str, Any]] = {}
@@ -65,7 +68,8 @@ def audit(out: Path) -> int:
         document_views.set_save_picker(save)
         js("location.hash = '#/tools'; true")
         wait(lambda: js("!!qa.field('Task')"), "PDF workbench")
-        check("test_mode_is_labelled", js("qa.text().includes('Development test mode')"))
+        labelled = js("qa.text().includes('Development test mode')")
+        check("product_mode_has_no_test_label" if product else "test_mode_is_labelled", labelled != product)
         status = "document.querySelector('main [role=status]').textContent"
 
         def start(task: str, inputs: list[Path], add: str) -> None:
@@ -93,8 +97,11 @@ def audit(out: Path) -> int:
         start("pages", [files["report"]], "Choose a PDF file")
         image = "document.querySelector('img[alt^=\"Page \"]')"
         wait(lambda: js(f"{image}?.naturalWidth > 0"), "page 1 preview", 60)
+        # The details are a second job and can arrive after the picture.
+        wait(lambda: js("qa.text().includes('Synthetic Report')"), "document details", 60)
         text = js("qa.text()")
-        check("view_properties_and_page_1", "4 pages" in text and "Synthetic Report" in text, text[-400:])
+        shown = text[max(0, text.find("report.pdf") - 100):]
+        check("view_properties_and_page_1", "4 pages" in text and "Synthetic Report" in text, shown[:600])
         first = js(f"{image}.src")
         js("qa.click('Next page'); true")
         wait(lambda: js(f"{image}?.alt.startsWith('Page 2 ') && {image}.naturalWidth > 0"), "page 2 preview", 60)
@@ -185,12 +192,19 @@ def audit(out: Path) -> int:
         for name, source, words in (
             ("damaged_file_message", files["damaged"], "damaged"),
             ("password_file_message", files["locked"], "password protected"),
-            ("other_file_refused", stranger, "only its own test files"),
+            *([] if product else [("other_file_refused", stranger, "only its own test files")]),
         ):
             target = saved / f"{name}.txt"
             start("text", [source], "Choose a PDF file")
             message = run("Extract text", target)
             check(name, words in message and not target.exists(), message)
+
+        if product:
+            target = saved / "own-file.txt"
+            start("text", [stranger], "Choose a PDF file")
+            message = run("Extract text", target)
+            check("a_file_that_is_not_a_fixture_is_processed",
+                  target.is_file() and "Not a fixture" in target.read_text(encoding="utf-8-sig"), message)
 
         existing = saved / "report.txt"
         before_bytes = existing.read_bytes()
@@ -259,5 +273,7 @@ if __name__ == "__main__":
     if isinstance(sys.stdout, io.TextIOWrapper):
         sys.stdout.reconfigure(encoding="utf-8")
     django.setup()
-    run = {"audit": audit, "manual": manual}[sys.argv[1]]
-    sys.exit(run(Path(sys.argv[2]).resolve()))
+    folder = Path(sys.argv[2]).resolve()
+    if sys.argv[1] == "manual":
+        sys.exit(manual(folder))
+    sys.exit(audit(folder, product={"audit": False, "product": True}[sys.argv[1]]))

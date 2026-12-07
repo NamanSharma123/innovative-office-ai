@@ -301,22 +301,22 @@ export function PdfTools() {
   const [problem, setProblem] = useState<string | null>(null);
   useEffect(() => {
     const controller = new AbortController();
-    apiGet('/api/v1/pdf/', isPdfState, { signal: controller.signal })
+    apiGet('/api/v1/pdf/', isPdfState, { signal: controller.signal, timeoutMs: 90_000 })
       .then(({ data }) => setState(data))
       .catch((error: unknown) => { if (!controller.signal.aborted) setProblem(pdfProblem(error)); });
     return () => controller.abort();
   }, []);
 
   if (problem) return <p className="status-note">PDF tools could not be reached. {problem}</p>;
-  if (state === null) return <p className="status-note">Checking PDF tools</p>;
+  if (state === null) return <p className="status-note">Checking the protected area for PDF tools</p>;
   if (!state.enabled) {
     return (
       <div className="empty-state">
         <p className="font-semibold">PDF tools are switched off</p>
         <p className="mt-1 max-w-prose text-muted">
-          A PDF or picture from someone else could attack the program that reads it. Until the protection around that
-          program has been verified, this build does not accept your files. Merge, split, page, picture, text and
-          compression tools are built and wait for that check.
+          A PDF or picture from someone else could attack the program that reads it, so it is only read inside a
+          protected area. That area did not pass its check on this computer, so your files are not accepted. Restart the
+          application; if this message stays, install it again.
         </p>
       </div>
     );

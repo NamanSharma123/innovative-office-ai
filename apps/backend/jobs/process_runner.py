@@ -116,8 +116,13 @@ def run_worker(
     stop: threading.Event,
     deadline: float,
     report: Callable[[int], None],
+    contain: tuple[Any, bool] | None = None,
 ) -> dict[str, Any]:
-    """Runs one command that speaks the worker protocol, inside its own limited process group."""
+    """Runs one command that speaks the worker protocol, inside its own limited process group.
+
+    `contain` is (container identity, refuse child processes): the worker then starts inside that AppContainer, with
+    processor-time and user-interface limits as well. If that cannot be done, nothing is started.
+    """
     if sys.platform != "win32":
         raise JobFailed("unsupported_platform")
     from ioai_launcher.process_group import ProcessGroup
@@ -125,18 +130,34 @@ def run_worker(
     group = None
     reader = None
     writer = None
-    process = None
+    process: Any = None
     lines: queue.Queue[bytes | None] = queue.Queue(maxsize=100)
     try:
-        group = ProcessGroup(memory_limit_bytes=memory_limit_bytes, process_limit=process_limit)
-        process = group.spawn(command, stdin=-1, stdout=-1, stderr=-3, cwd=str(workdir), env=environment)
+        if contain is None:
+            group = ProcessGroup(memory_limit_bytes=memory_limit_bytes, process_limit=process_limit)
+            process = group.spawn(command, stdin=-1, stdout=-1, stderr=-3, cwd=str(workdir), env=environment)
+        else:
+            from jobs import appcontainer
+
+            identity, no_children = contain
+            group = ProcessGroup(
+                memory_limit_bytes=memory_limit_bytes, process_limit=process_limit,
+                cpu_seconds=max(1.0, deadline - time.monotonic()), restrict_ui=True,
+            )
+            process = appcontainer.spawn(
+                identity, group, command, environment, workdir, no_children=no_children
+            )
         assert process.stdin is not None and process.stdout is not None  # noqa: S101 - pipes were requested
         payload = json.dumps(request).encode() + b"\n"
         writer = threading.Thread(target=_send_request, args=(process.stdin, payload), daemon=True)
         writer.start()
         reader = threading.Thread(target=_read_lines, args=(process.stdout, lines), daemon=True)
         reader.start()
-        return _supervise(process, lines, stop, deadline, report)
+        result = _supervise(process, lines, stop, deadline, report)
+        if contain is not None and not group.close():
+            # Something may still be running and writing, so nothing it produced is used.
+            raise JobFailed("worker_protocol")
+        return result
     except OSError as error:
         raise JobFailed("worker_unavailable") from error
     finally:
@@ -152,6 +173,8 @@ def run_worker(
                 if stream is not None and not (user is not None and user.is_alive()):
                     with contextlib.suppress(OSError):
                         stream.close()
+            if contain is not None:
+                process.close()
 
 
 def _send_request(stream: IO[bytes], payload: bytes) -> None:

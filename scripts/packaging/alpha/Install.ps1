@@ -69,6 +69,11 @@ try {
     if ($settings) { Copy-Item -LiteralPath $Provision -Destination $provisioned }
     elseif ($kept) { [IO.File]::WriteAllBytes($provisioned, $kept) }
     Set-Content -LiteralPath (Join-Path $Target '.ioai-installed') -Value 'Innovative Office AI internal alpha' -Encoding UTF8
+    # PDF and picture files are read inside a Windows AppContainer. This lets that container, and no other
+    # application, read the program files (jobs/appcontainer.py). Without it those tools stay switched off.
+    $capability = 'S-1-15-3-1024-3019482889-4126715446-4253205427-584495007-1531325484-2129632339-93308156-4039700826'
+    & (Join-Path $env:SystemRoot 'System32\icacls.exe') (Join-Path $Target 'app') /grant "*$($capability):(OI)(CI)(RX)" | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'The protected area for reading files could not be set up.' }
 } catch {
     if (Test-Path -LiteralPath $Target) { Remove-Item -LiteralPath $Target -Recurse -Force }
     if ($previous) { Move-Item -LiteralPath $previous -Destination $Target }

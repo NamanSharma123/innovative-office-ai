@@ -2,6 +2,7 @@
 
     $env:PYTHONPATH = "apps\\backend;apps\\desktop"
     .venv\\Scripts\\python.exe scripts\\qa\\ocr_dev_mode.py audit <report folder> <language data folder>
+    .venv\\Scripts\\python.exe scripts\\qa\\ocr_dev_mode.py product <report folder> <language data folder>
     .venv\\Scripts\\python.exe scripts\\qa\\ocr_dev_mode.py manual <work folder> <language data folder>
 
 The accuracy figures are for generated, typeset pages (clean, and degraded by a script). They say nothing about
@@ -110,7 +111,8 @@ def build(folder: Path) -> dict[str, Path]:
     return files
 
 
-def audit(out: Path, language_data: Path) -> int:
+def audit(out: Path, language_data: Path, product: bool = False) -> int:
+    """With `product`, nothing is replaced or forced; the language files are put where an installation keeps them."""
     import openpyxl
     import pdf_fixtures
     from desktop_audit import PAGE
@@ -122,7 +124,10 @@ def audit(out: Path, language_data: Path) -> int:
     work = Path(tempfile.mkdtemp(prefix="ioai-ocr-audit-"))
     files = build(work / "fixtures")
     originals = {path: pdf_fixtures.digest(path.read_bytes()) for path in files.values()}
-    pdf_fixtures.install(files, language_data)
+    if product:
+        shutil.copytree(language_data, work / "data" / "language-data")
+    else:
+        pdf_fixtures.install(files, language_data)
     saved = work / "saved"
     saved.mkdir()
     results: dict[str, dict[str, Any]] = {}
@@ -244,9 +249,13 @@ def audit(out: Path, language_data: Path) -> int:
         stranger = work / "stranger.png"
         stranger.write_bytes(files["table"].read_bytes() + b"x")
         chosen.append(stranger)
-        click("Choose a picture")
-        refused = wait(lambda: js("qa.text().includes('only its own test files')"), "refusal", 60)
-        check("other_file_refused", bool(refused))
+        if product:
+            choose(stranger)
+            check("a_file_that_is_not_a_fixture_is_accepted", True)
+        else:
+            click("Choose a picture")
+            refused = wait(lambda: js("qa.text().includes('only its own test files')"), "refusal", 60)
+            check("other_file_refused", bool(refused))
 
     error: list[str] = []
 
@@ -312,5 +321,7 @@ if __name__ == "__main__":
     if isinstance(sys.stdout, io.TextIOWrapper):
         sys.stdout.reconfigure(encoding="utf-8")
     django.setup()
-    run = {"audit": audit, "manual": manual}[sys.argv[1]]
-    sys.exit(run(Path(sys.argv[2]).resolve(), Path(sys.argv[3]).resolve()))
+    folder, languages = Path(sys.argv[2]).resolve(), Path(sys.argv[3]).resolve()
+    if sys.argv[1] == "manual":
+        sys.exit(manual(folder, languages))
+    sys.exit(audit(folder, languages, product={"audit": False, "product": True}[sys.argv[1]]))

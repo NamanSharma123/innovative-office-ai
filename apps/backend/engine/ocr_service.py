@@ -15,6 +15,7 @@ from core.private_dirs import ensure_private_directory
 from engine import ocr
 from jobs.manager import JobManager
 from jobs.models import Job
+from jobs.parser_boundary import ParserBoundary, checked_result
 from jobs.process_runner import remove_workdir, run_process_job
 from jobs.registry import JobContext, JobFailed, JobKind, JobStopped
 
@@ -22,9 +23,11 @@ OCR_KIND = "ocr_task"
 TIMEOUT_SECONDS = 600
 QUICK_TIMEOUT_SECONDS = 30
 KEPT_RESULTS = 5
-# The same reason as engine.pdf_service.PDF_USER_FILES_ENABLED: untrusted input to native parsers that run under the
-# user's rights. A code constant: no setting, option, variable or request can enable it.
-OCR_USER_FILES_ENABLED = False
+# As engine.pdf_service.PDF_USER_FILES_ENABLED: pictures and scans are accepted only when the parser container has been
+# verified on this computer. Recognition needs one child process (Tesseract), which stays inside the same container.
+OCR_USER_FILES_ENABLED = True
+_OUTPUT_NAMES = ("page.png", "result.json")
+_LANGUAGE_BYTES = 64 * 1024 * 1024
 
 _WORKER = JobKind(
     name="ocr_worker", timeout_seconds=TIMEOUT_SECONDS, target="engine.ocr:recognize",
@@ -36,18 +39,42 @@ _PREVIEW = JobKind(
 )
 
 
+def _checked_text(data: bytes) -> dict[str, Any]:
+    """The worker's text file is untrusted: its size, names and kinds are checked before it is kept."""
+    try:
+        found = json.loads(data)
+        text, truncated, pages = found["text"], found["truncated"], found["pages"]
+    except (ValueError, KeyError, TypeError, RecursionError) as error:
+        raise JobFailed("ocr_failed") from error
+    if not isinstance(text, str) or len(text) > ocr.MAX_TEXT or type(truncated) is not bool or type(pages) is not int:
+        raise JobFailed("ocr_failed")
+    return {"text": text, "truncated": truncated, "pages": pages}
+
+
 class OcrService:
     # True only in a developer subclass that takes nothing but its own generated fixtures; the screen says so.
     test_only = False
 
-    def __init__(self, temp_root: Path, language_dir: Path) -> None:
+    def __init__(self, temp_root: Path, language_dir: Path, boundary: ParserBoundary | None = None) -> None:
         self.temp_root = temp_root
         self.language_dir = language_dir
-        self.enabled = OCR_USER_FILES_ENABLED
+        self.boundary = boundary or ParserBoundary(temp_root)
+        # Only tests, with files they generate themselves, set `enabled` on an instance.
+        self._forced: bool | None = None
         # Recognised text is document content: kept in memory only, never in the database or a log.
         self._results: OrderedDict[str, dict[str, Any]] = OrderedDict()
         self._results_lock = threading.Lock()
         self._quick_lock = threading.Lock()
+
+    @property
+    def enabled(self) -> bool:
+        if self._forced is not None:
+            return self._forced
+        return OCR_USER_FILES_ENABLED and self.boundary.verified(no_children=False)
+
+    @enabled.setter
+    def enabled(self, value: bool) -> None:
+        self._forced = value
 
     def languages(self) -> list[str]:
         return ocr.available_choices(ocr.find_tesseract(), self.language_dir)
@@ -56,7 +83,29 @@ class OcrService:
         self, kind: JobKind, job_id: str, params: dict[str, Any], stop: threading.Event, timeout: float,
         report: Callable[[int], None],
     ) -> dict[str, Any]:
-        return run_process_job(kind, job_id, params, self.temp_root, stop, time.monotonic() + timeout, report)
+        deadline = time.monotonic() + timeout
+        if not self.boundary.verified(no_children=False):
+            if self._forced:  # tests and developer fixtures only; the product never sets it
+                return run_process_job(kind, job_id, params, self.temp_root, stop, deadline, report)
+            raise JobFailed("ocr_disabled")
+        sent = dict(params)
+        folders = None
+        if "language_dir" in params:
+            # The container cannot read the application's folders: the parent hands over the checked Tesseract folder
+            # and copies of the language files (each still checked against its pinned hash inside the worker).
+            program = ocr.find_tesseract()
+            if program is None:
+                raise JobFailed("ocr_unavailable")
+            sent["program"] = str(program)
+            files = [
+                path for name in ocr.APP_LANGUAGE_DATA
+                if (path := self.language_dir / f"{name}.traineddata").is_file()
+            ]
+            folders = {"language_dir": (files, _LANGUAGE_BYTES)}
+        return checked_result(self.boundary.run(
+            kind, job_id, sent, stop, deadline, report, inputs={"image": ocr.MAX_PDF_BYTES},
+            outputs=_OUTPUT_NAMES, no_children=False, folders=folders,
+        ))
 
     def _staging(self, job_id: str) -> Path:
         return ensure_private_directory(self.temp_root / f"ocr-{job_id}")
@@ -92,7 +141,7 @@ class OcrService:
                 params = {**context.params, "staging": str(staging), "language_dir": str(self.language_dir)}
                 summary = self._worker(_WORKER, context.job_id, params, context.stop, TIMEOUT_SECONDS, context.progress)
                 context.check()
-                result = json.loads((staging / "result.json").read_text(encoding="utf-8"))
+                result = _checked_text((staging / "result.json").read_bytes())
             except OSError as error:
                 raise JobFailed("ocr_failed") from error
             finally:

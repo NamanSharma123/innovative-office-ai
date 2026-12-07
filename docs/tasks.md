@@ -21,3 +21,16 @@ Status: TODO, IN PROGRESS, BLOCKED, DONE. Plan and sequencing: `product-completi
 | P1-13 | SAST, SCA, secret scan, SBOM, authenticated local API scan | P1-11 | V2-AUDIT, V3-TEST | Reports saved; unavailable tools NOT RUN | IN PROGRESS: SBOM (own script), Ruff security rules, secret pattern scan, route sweep, internal review. pip-audit PASS, Bandit 0 High, CycloneDX runtime SBOM; npm audit FAIL (dev-only cross-spawn, update needs approval); ZAP and Gitleaks NOT RUN |
 | P1-14 | Offline clean-VM install/launch proof with network capture incl. child processes | P1-11, clean VM | V2-OFFLINE, V3-TEST | Evidence shows zero external runtime connections | IN PROGRESS: unsigned internal alpha built and installed/uninstalled on the build machine; clean-VM offline proof NOT RUN |
 | P1-15 | Phase 1 gate audit (`/phase-gate`), README, release notes | P1-12–14 | all | Every gate PASS, FAIL or NOT RUN with evidence | TODO |
+
+## Product completion directive, 2026-12-07
+| ID | Task | Status |
+|---|---|---|
+| M1 | Sprint C: recovery restore, macro text editing, start-up profile, controlled document workflows | DONE as code and development-mode evidence (`b8966af`); product use blocked on LibreOffice isolation |
+| M2 | Parser container for PDF and recognition; user files on | DONE on this computer, source and installed package (ADR 0006); independent review, clean machine NOT RUN |
+| M3 | Premium interface redesign | IN PROGRESS |
+| M4 | LibreOffice and macro isolation | TODO |
+| M5 | Offline translation and assistant trial | TODO |
+| M6 | Licensing enforcement, update installation, recognition quality | TODO |
+| M7 | Installer, OEM, platform preparation | TODO |
+| M8 | Integration, performance, release acceptance | TODO |
+

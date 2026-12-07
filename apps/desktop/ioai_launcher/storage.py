@@ -22,6 +22,7 @@ from ioai_launcher.profile_dirs import try_lock
 from jobs import database, views
 from jobs.kinds import database_backup_kind
 from jobs.manager import JobManager, default_process_workers
+from jobs.parser_boundary import ParserBoundary
 
 logger = logging.getLogger("ioai.storage")
 
@@ -67,11 +68,13 @@ class Storage:
         workcopies = ensure_private_directory(self.data_directory / "workcopies")
         service = EngineService(self.engine, profiles, folders["tmp"], workcopy_root=workcopies)
         service.workcopies.prune_clean(app_settings.load(self.data_directory).retention_hours * 3600)
-        pdf = PdfService(folders["tmp"])
+        # One boundary, so the container is verified at most once for each kind of parser.
+        boundary = ParserBoundary(folders["tmp"])
+        pdf = PdfService(folders["tmp"], boundary)
         # Language data shipped in a packaged build, or added to the data folder. Each file is checked against a pinned
         # hash before use.
         languages = (application_folder() or self.data_directory) / "language-data"
-        ocr = OcrService(folders["tmp"], languages)
+        ocr = OcrService(folders["tmp"], languages, boundary)
         manager = JobManager(
             [
                 database_backup_kind(path, folders["backups"]), service.create_kind(),

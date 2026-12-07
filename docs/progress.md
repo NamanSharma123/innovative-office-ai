@@ -270,3 +270,22 @@ Owner instruction: independent P1-11 to P1-14 work while P1-10 external checks a
 - **Tests:** full check `20261205T110655Z`: ruff, mypy, eslint, Vitest, build, secret scan PASS; pytest **FAIL** 787 passed, 1 failed (`test_text_contrast`, disabled "Import update" 4.37:1), 12 skipped, 16 xfailed; coverage 88%. After the fix: Vitest 63, browser tests 9 passed; full check **not rerun**. Package rebuilt: verify 21/21 (`reports/verify-alpha-20261205e.log`), zip SHA-256 `e3c5018c024a551377beef8ee27bb4b26d7b5462caa0d00ada787f1e93dbbca0`.
 - **Not done:** Sprint C (Save As, recovery, macro editing, startup profile) had no work; translation and assistant engines (approval needed); update installation; Locker inside the packaged window; native licence/advisory review; OCR accuracy work.
 - **Blocked:** AppContainer launcher not built; gates closed; VM, second account, clean VM NOT RUN.
+
+## 2026-12-07: Sprint C (commit `b8966af`)
+- **Implemented:** restore of recovered work; Basic macro text editing for ODF copies (ADDENDUM-002); LibreOffice profile template; controlled document workflows.
+- **Actually works:** only in the development mode with the opening and network gates forced (`scripts/qa/documents_dev_mode.py`, 14/14, `reports/documents-ui-20261207b/`). The product still blocks documents.
+- **Verified:** nothing newly accepted. Root cause found for missing crash recovery: `--norestore` disabled AutoRecovery.
+- **Tests:** `test_sprint_c.py`, `test_crash_recovery.py`, `test_editor_security.py` (one assertion changed: a killed editor's data is now preserved, not deleted). Engine start about 1.8 s to 0.7 s with the template.
+- **Blocked:** LibreOffice isolation; ADDENDUM-002 wording awaits the owner's confirmation.
+
+## 2026-12-07: PDF and text recognition in the product behind a parser container (ADR 0006)
+- **Implemented:** AppContainer plus job object for PDF, picture and recognition parsers with an on-machine self-check that fails closed; limits on memory, processes, processor time, disk and output; installer grant; `--check --isolation`.
+- **Actually works:** user files in the normal window from source (PDF 21 checks, recognition 20) and in the INSTALLED package through real Windows dialogs (`installed_app_check.ps1`, 8 checks).
+- **Verified:** matrix Working PASS; Verified stays PARTIAL (one computer; no independent review; real scans and third-party PDFs NOT RUN).
+- **Fixed on the way:** library warnings corrupted the worker protocol; PDFium failed to start in the packaged container because the worker closed its start-up output handle; internal review findings (TEST-ISO-09..11).
+- **Tests:** `test_pdf.py`, `test_ocr_service.py`, `test_parser_boundary.py`; package verification 24/24. The old tests that required PDF and recognition to be always off now require refusal whenever the self-check fails.
+- **Failed or blocked:** UDP egress unverified (needs capture); drives without access lists; native advisory and licence review; LibreOffice isolation unchanged.
+- **Note for the developer computer:** one capability has read access to the development Python, `site-packages` and `apps/backend`.
+- **Incident:** a first version of the installed-app check let the Save dialog use its default name and wrote `Documents\Untitled.pdf` (two blank test pages). Nothing was replaced; the file was verified and removed, and the script now redirects the profile folder.
+- **Next:** interface redesign.
+- **Full check** `20261207T083439Z`: **PASS** (ruff, mypy, eslint, Vitest, build, secret scan; pytest 823 passed, 12 skipped, 16 xfailed; coverage 87.18%). The run before it failed on coverage (83.92%, no test failed) because nothing can be recorded inside the container; the parser operation tests now run both contained and in the plain limited worker. Threshold unchanged.

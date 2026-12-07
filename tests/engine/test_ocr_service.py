@@ -12,7 +12,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFont
 from test_pdf import Client, client
 
 from core import document_views
-from engine import ocr, ocr_service, ocr_views
+from engine import ocr, ocr_views
 from engine.ocr_service import OcrService
 from engine.text_documents import write_docx, write_txt, write_xlsx
 from jobs.process_runner import run_process_job
@@ -132,10 +132,16 @@ def test_saved_text_is_text_only(tmp_path: Path) -> None:
     assert (tmp_path / "a.txt").read_text(encoding="utf-8-sig") == "=1+1\t<b>&\nनमस्ते दुनिया"
 
 
+class UnverifiedBoundary:
+    def verified(self, *, no_children: bool) -> bool:
+        return False
+
+
 def test_the_product_refuses_user_pictures(tmp_path: Path) -> None:
     """TEST-OCR-10"""
     service = OcrService(tmp_path, tmp_path)
-    assert ocr_service.OCR_USER_FILES_ENABLED is False and not service.enabled and not service.test_only
+    service.boundary = UnverifiedBoundary()  # type: ignore[assignment]
+    assert not service.enabled and not service.test_only
     with pytest.raises(JobFailed) as caught:
         service.look(tmp_path / "any.png", 1)
     assert caught.value.code == "ocr_disabled"
@@ -173,6 +179,9 @@ __all__ = ["client"]
 def test_the_api_refuses_before_any_dialog(client: Client) -> None:
     """TEST-OCR-13"""
     asked: list[str] = []
+    service = ocr_views._service
+    assert service is not None
+    service.boundary = UnverifiedBoundary()  # type: ignore[assignment]
     document_views.set_image_picker(lambda: asked.append("dialog"))
     status, state = client.call("GET", "/api/v1/ocr/")
     assert status == 200 and state["enabled"] is False and state["test_only"] is False
@@ -186,10 +195,14 @@ def test_the_api_refuses_before_any_dialog(client: Client) -> None:
 
 
 @needs_tesseract
-def test_the_whole_flow_over_http(client: Client) -> None:
+@pytest.mark.parametrize("where", ["container", "plain-worker"])
+def test_the_whole_flow_over_http(client: Client, where: str) -> None:
     """TEST-OCR-14: an instance turned on by the test, on a picture the test made."""
     service = ocr_views._service
     assert service is not None
+    if where == "plain-worker":
+        # Line coverage cannot be recorded inside the container, so the same flow also runs without it.
+        service.boundary = UnverifiedBoundary()  # type: ignore[assignment]
     service.enabled = True
     source = table(client.folder / "table.png")
     document_views.set_image_picker(lambda: str(source))

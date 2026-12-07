@@ -12,11 +12,29 @@ from pathlib import Path
 from typing import IO, Any
 
 
+def _keep_open(descriptor: int) -> None:
+    """Stops the handle behind `descriptor` from being closed when the descriptor is pointed elsewhere.
+
+    The process was started with that handle as its standard output. Closing it makes PDFium fail to start in a packaged
+    program inside the parser container (Windows error 1114, found and reproduced on 2026-12-07; ADR 0006).
+    """
+    if sys.platform != "win32":
+        return
+    import ctypes
+    import msvcrt
+
+    protect_from_close = 2
+    set_information = ctypes.WinDLL("kernel32", use_last_error=True).SetHandleInformation
+    set_information.argtypes = (ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint32)
+    set_information(msvcrt.get_osfhandle(descriptor), protect_from_close, protect_from_close)
+
+
 def main() -> int:
     request = json.loads(sys.stdin.readline())
     # Keep a private handle for the protocol so that library output cannot corrupt it.
     channel: IO[str] = os.fdopen(os.dup(sys.stdout.fileno()), "w", encoding="utf-8", newline="\n")
     null = os.open(os.devnull, os.O_WRONLY)
+    _keep_open(sys.stdout.fileno())
     os.dup2(null, sys.stdout.fileno())
 
     def send(message: dict[str, Any]) -> None:

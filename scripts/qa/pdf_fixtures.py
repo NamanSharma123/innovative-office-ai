@@ -162,10 +162,10 @@ def install(files: dict[str, Path], language_data: Path | None = None) -> None:
 
     accepted = frozenset(digest(path.read_bytes()) for path in files.values())
 
-    def pdf(temp_root: Path) -> PdfService:
+    def pdf(temp_root: Path, boundary: Any = None) -> PdfService:
         return FixturePdfService(temp_root, accepted)
 
-    def ocr(temp_root: Path, language_dir: Path) -> OcrService:
+    def ocr(temp_root: Path, language_dir: Path, boundary: Any = None) -> OcrService:
         return FixtureOcrService(temp_root, language_data or language_dir, accepted)
 
     vars(storage)["PdfService"] = pdf

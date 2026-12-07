@@ -21,7 +21,7 @@ import pytest
 from PIL import Image
 
 from core import document_views, runtime
-from engine import pdf_service, pdf_views
+from engine import pdf_views
 from engine.pdf import parse_pages
 from engine.pdf_service import PDF_KIND, PdfService
 from ioai_launcher.server import LocalServer
@@ -30,6 +30,25 @@ from jobs.process_runner import run_process_job
 from jobs.registry import JobFailed, JobKind, JobStopped
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+class UnverifiedBoundary:
+    """A computer on which the protected area does not pass its own check."""
+
+    def verified(self, *, no_children: bool) -> bool:
+        return False
+
+
+_PLAIN: list[bool] = []
+
+
+@pytest.fixture(params=["container", "plain-worker"])
+def where(request: pytest.FixtureRequest) -> Iterator[None]:
+    """The operation tests run twice: inside the parser container, as the product does, and in the plain limited
+    worker, where line coverage of the parser code can be recorded (nothing can be recorded from inside)."""
+    _PLAIN[:] = [True] if request.param == "plain-worker" else []
+    yield
+    _PLAIN.clear()
 
 
 def make_pdf(path: Path, widths: list[int], text: str = "") -> Path:
@@ -71,6 +90,9 @@ def work(operation: str, inputs: list[Path], tmp_path: Path, **options: Any) -> 
     temp = tmp_path / "temp"
     temp.mkdir(exist_ok=True)
     service = PdfService(temp)
+    if _PLAIN:
+        service.boundary = UnverifiedBoundary()  # type: ignore[assignment]
+        service.enabled = True
     params = {"operation": operation, "inputs": [str(p) for p in inputs], "staging": str(staging), "options": options}
     result = service._worker("0" * 32, params, threading.Event(), 60, lambda _: None)
     assert not list(temp.iterdir()), "the worker folder was left behind"
@@ -91,6 +113,7 @@ def test_page_lists() -> None:
             parse_pages(bad, 3)
 
 
+@pytest.mark.usefixtures("where")
 def test_merge_pages_rotate_split_and_properties(tmp_path: Path) -> None:
     first = make_pdf(tmp_path / "पहला.pdf", [100, 110])
     second = make_pdf(tmp_path / "second.pdf", [120])
@@ -120,6 +143,7 @@ def test_merge_pages_rotate_split_and_properties(tmp_path: Path) -> None:
     assert [hashlib.sha256(p.read_bytes()).digest() for p in (first, second)] == originals
 
 
+@pytest.mark.usefixtures("where")
 def test_text_pictures_and_compression(tmp_path: Path) -> None:
     source = make_pdf(tmp_path / "text.pdf", [300], text="Synthetic invoice 2026")
     _, staging = work("text", [source], tmp_path)
@@ -150,6 +174,7 @@ def test_text_pictures_and_compression(tmp_path: Path) -> None:
             assert extracted.size == (300, 200)
 
 
+@pytest.mark.usefixtures("where")
 def test_unusable_input_is_refused_with_a_fixed_code(tmp_path: Path) -> None:
     good = make_pdf(tmp_path / "good.pdf", [100])
     other = tmp_path / "other.pdf"
@@ -179,6 +204,7 @@ def test_unusable_input_is_refused_with_a_fixed_code(tmp_path: Path) -> None:
     assert failure("merge", [good] * 21, tmp_path) == "input_count"
 
 
+@pytest.mark.usefixtures("where")
 def test_resource_limits(tmp_path: Path) -> None:
     """Declared sizes beyond the limits are refused; a stopped job ends its worker; memory is capped."""
     huge = tmp_path / "huge.png"
@@ -252,10 +278,13 @@ def client(tmp_path: Path) -> Iterator[Client]:
 
 
 def test_the_product_refuses_user_files_before_any_dialog(client: Client) -> None:
+    """Fail closed: no verified protected area, no dialog, no parser."""
     asked: list[str] = []
     document_views.set_file_picker(lambda: asked.append("open") or None)  # type: ignore[func-returns-value]
     document_views.set_save_picker(lambda _: asked.append("save") or None)  # type: ignore[func-returns-value]
-    assert pdf_service.PDF_USER_FILES_ENABLED is False
+    service = pdf_views.current_pdf_service()
+    assert service is not None
+    service.boundary = UnverifiedBoundary()  # type: ignore[assignment]
     assert client.call("GET", "/api/v1/pdf/") == (200, {"enabled": False, "test_only": False})
     for path, body in (
         ("/api/v1/pdf/pick/", {"kind": "pdf"}),
@@ -265,19 +294,16 @@ def test_the_product_refuses_user_files_before_any_dialog(client: Client) -> Non
         status, reply = client.call("POST", path, body)
         assert (status, reply["reason"]) == (403, "pdf_disabled"), path
     assert asked == []
-    service = pdf_views.current_pdf_service()
-    assert service is not None
     with pytest.raises(JobFailed):
         service.look(client.folder / "any.pdf")
 
 
-def test_nothing_in_the_product_turns_pdf_input_on() -> None:
+def test_nothing_in_the_product_forces_parser_input_on() -> None:
+    """Only tests and development fixtures may bypass the protected-area check."""
     sources = [*(ROOT / "apps" / "backend").rglob("*.py"), *(ROOT / "apps" / "desktop").rglob("*.py")]
     text = "\n".join(path.read_text(encoding="utf-8") for path in sources)
-    assert "PDF_USER_FILES_ENABLED = True" not in text
-    assert "OCR_USER_FILES_ENABLED = True" not in text
-    # One assignment in each of the two services, from its closed constant.
-    assert text.count(".enabled = ") == 2
+    assert ".enabled = True" not in text
+    assert "._forced = True" not in text
 
 
 def test_the_whole_flow_over_http(client: Client) -> None:

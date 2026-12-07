@@ -51,6 +51,47 @@ def native_requests(job: Path, internal: Path) -> list[tuple[str, dict[str, obje
     ]
 
 
+def contained_requests(exe: str, job: Path, internal: Path, temp: Path) -> None:
+    """The installed program as the worker INSIDE the container, doing real work on files made here."""
+    import threading
+    import time
+    import uuid
+
+    root = Path(__file__).resolve().parents[2]
+    sys.path[:0] = [str(root / "apps" / "backend"), str(root / "apps" / "desktop")]
+    from core.private_dirs import ensure_private_directory
+    from jobs import parser_boundary
+    from jobs.registry import JobKind
+
+    parser_boundary._command = lambda: [exe, "--worker", "jobs.worker_main"]
+    boundary = parser_boundary.ParserBoundary(ensure_private_directory(temp))
+    cases = (
+        ("contained packaged PDF preview", "engine.pdf:run", True,
+         {"operation": "preview", "inputs": [str(job / "in.pdf")], "options": {"page": 1}}, "inputs"),
+        ("contained packaged recognition", "engine.ocr:recognize", False,
+         {"image": str(job / "in.png"), "language": "hin+eng", "program": str(internal / "tesseract")}, "image"),
+    )
+    for name, target, no_children, params, key in cases:
+        staging = ensure_private_directory(temp / uuid.uuid4().hex)
+        folders = None
+        if not no_children:
+            folders = {"language_dir": (list((internal / "language-data").glob("*.traineddata")), 64 * 1024 * 1024)}
+        kind = JobKind(name="verify", timeout_seconds=120, target=target, process_limit=4)
+        try:
+            boundary.run(
+                kind, uuid.uuid4().hex, {**params, "staging": str(staging)}, threading.Event(),
+                time.monotonic() + 120, lambda _: None, inputs={key: 32 * 1024 * 1024},
+                outputs=("page.png", "result.json"), no_children=no_children, folders=folders,
+            )
+            if no_children:
+                check(name, (staging / "page.png").read_bytes().startswith(bytes([0x89]) + b"PNG"), "no picture")
+            else:
+                text = json.loads((staging / "result.json").read_bytes())["text"]
+                check(name, "Packaged check" in text, text)
+        except Exception as error:
+            check(name, False, f"{type(error).__name__} {getattr(error, 'code', error)}")
+
+
 def main(archive: str) -> int:
     system = Path(os.environ["SYSTEMROOT"])
     powershell = str(system / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe")
@@ -86,6 +127,12 @@ def main(archive: str) -> int:
           done.returncode == 0 and report.get("ready") is True and report.get("debug") is False
           and report.get("ui_files", 0) > 0 and report.get("clean_shutdown") is True,
           output + done.stderr.decode(errors="replace"))
+    done = run([exe, "--check", "--isolation"])
+    output = done.stdout.decode(errors="replace").strip()
+    report = json.loads(output) if output.startswith("{") else {}
+    check("installed program passes its own protected-area check",
+          report.get("parser_isolation") == {"pdf": True, "ocr": True},
+          output + done.stderr.decode(errors="replace"))
     done = run([exe, "--check"], IOAI_DATA_DIR="relative")
     check("unsafe data folder refused", done.returncode == 3 and b"data_directory_unavailable" in done.stdout,
           done.stdout.decode(errors="replace") + done.stderr.decode(errors="replace"))
@@ -111,11 +158,12 @@ def main(archive: str) -> int:
           and (internal / "tesseract" / "tessdata" / "eng.traineddata").is_file()
           and (internal / "language-data" / "hin.traineddata").is_file())
     # Synthetic inputs made here, run through the PACKAGED worker: shows the shipped native libraries load and work.
-    # It does not show that the product accepts user files; it does not.
+    # These run outside the container; the protected-area check above covers the container.
     for name, request, expected in native_requests(job, internal):
         done = run([exe, "--worker", "jobs.worker_main"], json.dumps(request).encode() + b"\n")
         text = done.stdout.decode(errors="replace")
         check(name, expected in text, text[-400:] + done.stderr.decode(errors="replace"))
+    contained_requests(exe, job, internal, work / "contained")
 
     (package / "VERSION.txt").write_text("changed", encoding="utf-8")
     second = work / "second"
