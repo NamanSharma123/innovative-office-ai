@@ -87,8 +87,8 @@ test('home lists every required tool without offering actions that do not exist'
   expect(within(main).getAllByText(/None of them can be used in this build yet/)).toHaveLength(2);
   // The three document tiles state their real reason instead of the general one.
   expect(within(main).getAllByText('Not available in this build')).toHaveLength(names.length - 3);
-  await waitFor(() => expect(within(main).getAllByText('Needs LibreOffice, which was not found.')).toHaveLength(3));
-  expect(await within(main).findByText(/LibreOffice was not found/)).toBeTruthy();
+  await waitFor(() => expect(within(main).getAllByText('Needs the editor component, which is not installed.')).toHaveLength(3));
+  expect(await within(main).findByText(/The editor component is not installed/)).toBeTruthy();
   await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Local service ready'));
   // The only button opens the command palette: nothing offers an action that does not exist.
   expect(within(main).queryAllByRole('button').map((button) => button.textContent)).toEqual(

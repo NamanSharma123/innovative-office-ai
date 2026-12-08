@@ -6,7 +6,8 @@
   PREPARED FOR APPROVAL. Nothing here has been run with -Apply by the development assistant. Installing rules is a
   system-level change and needs the owner's explicit approval, and a test VM first (docs/testing/firewall-network-isolation.md).
 
-  For each program in the given LibreOffice program folder (every .exe and .bin) it creates two program-specific
+  For each program in the given LibreOffice program folder and below (every .exe and .bin) it creates two
+  program-specific
   rules: outbound BLOCK and inbound BLOCK, on all profiles, any protocol (TCP, UDP, IPv4, IPv6). It changes nothing
   else: no other program, no port rule, no profile setting, no default policy. Every rule belongs to one display
   group, and Remove deletes only rules of that group.
@@ -48,7 +49,8 @@ function Get-EngineProgram([string]$Folder) {
     $item = Get-Item -LiteralPath $Folder -ErrorAction SilentlyContinue
     if ($null -eq $item -or -not $item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return $null }
     if (-not (Test-Path -LiteralPath (Join-Path $item.FullName 'soffice.exe'))) { return $null }
-    return @(Get-ChildItem -LiteralPath $item.FullName -File |
+    # Subfolders too: LibreOffice's own Python interpreter is one level down.
+    return @(Get-ChildItem -LiteralPath $item.FullName -File -Recurse |
         Where-Object { $_.Extension -in '.exe', '.bin' } | Sort-Object Name | ForEach-Object { $_.FullName })
 }
 

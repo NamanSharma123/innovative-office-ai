@@ -3,7 +3,24 @@
 ## Files
 - Licence `*.ioailicense`; update or model pack: a folder holding `*.ioaimanifest` and its content in `files/`.
 - Signed envelope: Ed25519 over `innovative-office-ai:{license|update|model-pack}:v1` plus the payload (`core/signed.py`).
-- Features checked: model packs need `translation` (translation models) or `ai` (assistant). Nothing else is limited.
+- Features are checked as described under Editions.
+
+## Editions (owner decision D4, 2026-12-08)
+The **signed `features` list decides**; the table in `core/editions.py` is only the starting policy used when
+licences are issued, so a licence can grant more or less without a new build.
+
+| Edition | Features |
+|---|---|
+| standard | `office`, `templates`, `pdf_basic` (merge, split, pages, rotate), `ocr_basic` (pictures, text output) |
+| professional | standard + `pdf_advanced`, `ocr_advanced`, `ai`, `translation`, `locker`, `macros` |
+| enterprise (OEM) | professional + `deployment`, `oem`, `policies`, `licence_admin` |
+| evaluation | the same as enterprise, issued with test keys |
+
+- **A build without a trusted key is an internal evaluation build and limits nothing.** Every build today is one.
+- Never limited, with or without a licence and after expiry: existing documents, recovery data, unlocking locker
+  files, security setup and repair, updates and licence import. Security protections are the same in every edition.
+- `deployment`, `oem`, `policies` and `licence_admin` are names only: no feature behind them is enforced or built
+  beyond the script installer's silent options and OEM defaults.
 
 ## Trusted public keys
 The application reads `trusted-keys.json` (`{"key-id": "<base64 of the 32-byte public key>"}`) from its own bundled

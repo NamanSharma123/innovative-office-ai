@@ -193,9 +193,10 @@ def test_the_required_programs_are_every_executable_in_the_folder(tmp_path: Path
     """TEST-NET-10: child processes and helpers are covered, not only soffice.exe."""
     for name in ("soffice.exe", "soffice.bin", "python.exe", "unopkg.exe", "readme.txt", "x.dll"):
         (tmp_path / name).write_bytes(b"x")
-    (tmp_path / "sub").mkdir()
+    (tmp_path / "python-core" / "bin").mkdir(parents=True)
+    (tmp_path / "python-core" / "bin" / "pythonw.exe").write_bytes(b"x")
     names = {Path(p).name for p in required_programs(tmp_path)}
-    assert names == {"soffice.exe", "soffice.bin", "python.exe", "unopkg.exe"}
+    assert names == {"soffice.exe", "soffice.bin", "python.exe", "unopkg.exe", "pythonw.exe"}
     assert required_programs(tmp_path / "absent") == []
 
 

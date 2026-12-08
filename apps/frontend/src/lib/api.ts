@@ -7,6 +7,8 @@ import type { NetworkTiming } from './timing';
 
 export type ApiPath = `/api/v1/${string}`;
 
+export const NOT_LICENSED = 'Your licence does not include this. See Settings, Licensing and updates.';
+
 export class ApiError extends Error {
   constructor(
     readonly code: string,
@@ -174,6 +176,71 @@ export const isTranslation: Guard<{ text: string; numbers_differ: boolean }> = (
   value,
 ): value is { text: string; numbers_differ: boolean } =>
   isObject(value) && typeof value.text === 'string' && typeof value.numbers_differ === 'boolean';
+
+export interface AssistantState {
+  problem: string | null;
+  model: string;
+  model_licence: string;
+  runtime: string;
+  available_memory_bytes: number;
+  total_memory_bytes: number;
+  recommended_memory_bytes: number;
+  threads: number;
+  busy: boolean;
+  max_characters: number;
+}
+
+export const isAssistantState: Guard<AssistantState> = (value): value is AssistantState =>
+  isObject(value) && (value.problem === null || typeof value.problem === 'string') && typeof value.model === 'string' &&
+  ['available_memory_bytes', 'total_memory_bytes', 'recommended_memory_bytes', 'max_characters'].every(
+    (key) => typeof value[key] === 'number');
+
+export interface AssistantOutput {
+  state: 'loading' | 'writing' | 'done' | 'stopped' | 'failed';
+  text: string;
+  conversation: string;
+  document_shortened: boolean;
+  first_text_ms: number | null;
+  total_ms: number | null;
+  saved: boolean;
+}
+
+export const isAssistantOutput: Guard<AssistantOutput> = (value): value is AssistantOutput =>
+  isObject(value) && ['loading', 'writing', 'done', 'stopped', 'failed'].includes(value.state as string) &&
+  typeof value.text === 'string' && typeof value.document_shortened === 'boolean';
+
+export const isAssistantRun: Guard<{ job_id: string; conversation: string }> = (
+  value,
+): value is { job_id: string; conversation: string } =>
+  isObject(value) && typeof value.job_id === 'string' && /^[0-9a-f]{32}$/.test(value.job_id) &&
+  typeof value.conversation === 'string' && /^[0-9a-f]{32}$/.test(value.conversation);
+
+export interface Attachment { id: string; name: string; characters: number; truncated: boolean }
+
+export const isAttachResult: Guard<{ selected: boolean; attachment: Attachment | null }> = (
+  value,
+): value is { selected: boolean; attachment: Attachment | null } =>
+  isObject(value) && typeof value.selected === 'boolean' && (value.attachment === null ||
+    (isObject(value.attachment) && typeof value.attachment.id === 'string' && typeof value.attachment.name === 'string' &&
+      typeof value.attachment.characters === 'number' && typeof value.attachment.truncated === 'boolean'));
+
+export interface ConversationSummary { id: string; title: string; updated: number }
+
+export const isConversationList: Guard<ConversationSummary[]> = (value): value is ConversationSummary[] =>
+  Array.isArray(value) && value.every((item: unknown) =>
+    isObject(item) && typeof item.id === 'string' && /^[0-9a-f]{32}$/.test(item.id) && typeof item.title === 'string');
+
+export interface ConversationTurn { task: string; user: string; assistant: string; attachment: string; stopped: boolean }
+
+export const isConversation: Guard<{ id: string; turns: ConversationTurn[] }> = (
+  value,
+): value is { id: string; turns: ConversationTurn[] } =>
+  isObject(value) && Array.isArray(value.turns) && value.turns.every((turn: unknown) =>
+    isObject(turn) && typeof turn.user === 'string' && typeof turn.assistant === 'string' &&
+    typeof turn.task === 'string' && typeof turn.attachment === 'string' && typeof turn.stopped === 'boolean');
+
+export const isCleanup: Guard<{ removed: number }> = (value): value is { removed: number } =>
+  isObject(value) && typeof value.removed === 'number';
 
 export const isOcrRun: Guard<{ job_id: string }> = (value): value is { job_id: string } =>
   isObject(value) && typeof value.job_id === 'string';
@@ -390,6 +457,8 @@ export interface RequestOptions {
     language?: string; columns?: boolean; format?: string; text?: string;
     /** Translation. */
     direction?: string;
+    /** Writing assistant: choices and opaque identifiers. */
+    task?: string; conversation?: string; attachment?: string; regenerate?: boolean;
     /** Editor protection setup. */
     action?: 'install' | 'remove';
     /** Locker: used once for one file, never stored. */
@@ -460,8 +529,9 @@ async function request<T>(
     };
     if (!response.ok) {
       const code = isObject(body) && typeof body.code === 'string' ? body.code : 'http_error';
-      const message = isObject(body) && typeof body.message === 'string' ? body.message : 'The request failed.';
       const reason = isObject(body) && typeof body.reason === 'string' ? body.reason : null;
+      const message = reason === 'not_licensed' ? NOT_LICENSED
+        : isObject(body) && typeof body.message === 'string' ? body.message : 'The request failed.';
       const reasons = isObject(body) && isStringArray(body.reasons) ? body.reasons : [];
       throw new ApiError(code, message, response.status, network.requestId, network, reason, reasons);
     }

@@ -79,9 +79,9 @@ export function createBlockedReason(engine: EngineState): string {
     case 'available':
       return `Blocked for security. Network protection: ${PROTECTION_TEXT[engine.network_protection].toLowerCase()}.`;
     case 'missing':
-      return 'Needs LibreOffice, which was not found.';
+      return 'Needs the editor component, which is not installed.';
     case 'untrusted':
-      return 'Blocked for security: LibreOffice is in a folder others can change.';
+      return 'Blocked for security: the editor component is in a folder others can change.';
     case 'unsupported':
       return 'Needs a supported LibreOffice version.';
     case 'checking':
@@ -96,9 +96,11 @@ export function engineDescription(engine: EngineState): string {
     case 'available':
       return `LibreOffice ${engine.version ?? ''} found. Documents open in its own window.`.replace('  ', ' ');
     case 'missing':
-      return 'LibreOffice was not found on this computer. Install LibreOffice, then open Innovative Office AI again.';
+      return 'The editor component is not installed. An administrator installs it with Install-Engine.ps1 from the '
+        + 'engine package; then open Innovative Office AI again.';
     case 'untrusted':
-      return 'LibreOffice is installed in a folder that other accounts can change, so it is not used. Install it in Program Files.';
+      return 'The editor component is in a folder that other accounts can change, so it is not used. Install it again '
+        + 'with the engine package.';
     case 'unsupported':
       return `LibreOffice ${engine.version ?? '(unknown version)'} is not a supported version. This build was tested with LibreOffice 26.8.3.`;
     case 'checking':

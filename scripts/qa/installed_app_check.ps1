@@ -157,14 +157,22 @@ try {
         Write-Output 'NOT RUN translation: the add-on is not installed'
     }
 
-    # Editor protection: the packaged program reads the real firewall state. Nothing is clicked, so nothing is elevated.
+    # Editor: the packaged program uses only the product's own copy of LibreOffice and reads the real firewall state.
+    # Nothing is clicked, so nothing is elevated.
     Invoke-Named 'Writer' ([System.Windows.Automation.ControlType]::Hyperlink)
-    $state = Wait-For {
-        foreach ($name in 'Set up protection', 'Repair protection', 'Remove protection') {
-            if (Find-Named $script:window $name ([System.Windows.Automation.ControlType]::Button)) { return $name }
-        }
-    } 'the editor protection panel' 120
-    Write-Check 'protection_panel_shown' $true "offers '$state'"
+    $files = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion').ProgramFilesDir
+    if (Test-Path -LiteralPath (Join-Path $files 'Innovative Office AI\LibreOffice\program\soffice.exe')) {
+        $state = Wait-For {
+            foreach ($name in 'Set up protection', 'Repair protection', 'Remove protection') {
+                if (Find-Named $script:window $name ([System.Windows.Automation.ControlType]::Button)) { return $name }
+            }
+        } 'the editor protection panel' 120
+        Write-Check 'protection_panel_shown' $true "offers '$state'"
+    } else {
+        Wait-For { Find-Named $script:window 'Needs the editor component, which is not installed.' ([System.Windows.Automation.ControlType]::Text) } 'the missing editor message' 120 | Out-Null
+        Write-Check 'missing_editor_component_reported' $true
+        Write-Output 'NOT RUN protection_panel_shown: the editor component is not installed on this computer'
+    }
     Save-Shot 'installed-writer'
 
     foreach ($name in $before.Keys) {

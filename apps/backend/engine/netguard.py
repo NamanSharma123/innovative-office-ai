@@ -96,11 +96,16 @@ Fetcher = Callable[[], dict[str, object]]
 
 
 def required_programs(program_directory: Path) -> list[str]:
-    """Every LibreOffice program. Any of them could be started by the engine or by the user."""
+    """Every LibreOffice program, subfolders included (its Python interpreter is one of those).
+
+    Any of them could be started by the engine or by the user.
+    """
     try:
+        if not program_directory.is_dir():
+            return []
         return sorted(
-            str(entry) for entry in program_directory.iterdir()
-            if entry.is_file() and entry.suffix.lower() in _PROGRAM_SUFFIXES
+            str(entry) for entry in program_directory.rglob("*")
+            if entry.suffix.lower() in _PROGRAM_SUFFIXES and entry.is_file()
         )
     except OSError:
         return []

@@ -1,9 +1,10 @@
-# Installs (or repairs), removes or checks the firewall rules that keep LibreOffice off the network.
+# Installs (or repairs), removes or checks the firewall rules that keep the product's editor component off the network.
 # Used by Install.ps1 and Uninstall.ps1; an administrator can also run it by itself.
 #   -Action   Install | Remove | Status
 #   -LogFile  append what happened to this file
 # Install and Remove change Windows Firewall. If this PowerShell is not elevated, Windows asks for permission first.
-# Exit code 0 on success; 1223 if permission was refused; otherwise the code of the firewall script.
+# Exit code 0 on success; 11 if the editor component is not installed; 1223 if permission was refused; otherwise the
+# code of the firewall script.
 param(
     [Parameter(Mandatory = $true)][ValidateSet('Install', 'Remove', 'Status')][string]$Action,
     [string]$LogFile
@@ -14,21 +15,16 @@ function Write-Log([string]$Text) {
     if ($LogFile) { Add-Content -LiteralPath $LogFile -Value "$(Get-Date -Format o) $Text" -Encoding UTF8 }
 }
 
-# The same places, in the same order, as the application looks (engine/detect.py): the machine registry, never a
-# variable a user can change.
+# The one place the installed application looks (engine/detect.py): the product's own copy of LibreOffice under
+# Program Files, read from the machine registry and never from a variable a user can change. A LibreOffice that the
+# user installed separately is not touched.
 $machine = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry64')
-function Read-Machine([string]$Key, [string]$Name) {
-    $opened = $machine.OpenSubKey($Key)
-    if ($opened) { [string]$opened.GetValue($Name) }
-}
-$candidates = @(Read-Machine 'SOFTWARE\LibreOffice\UNO\InstallPath' '')
-$files = Read-Machine 'SOFTWARE\Microsoft\Windows\CurrentVersion' 'ProgramFilesDir'
-if ($files) { $candidates += Join-Path $files 'LibreOffice\program' }
-$program = $candidates | Where-Object { $_ -and (Test-Path -LiteralPath (Join-Path $_ 'soffice.exe')) } |
-    Select-Object -First 1
-if (-not $program) {
+$key = $machine.OpenSubKey('SOFTWARE\Microsoft\Windows\CurrentVersion')
+$files = if ($key) { [string]$key.GetValue('ProgramFilesDir') }
+$program = if ($files) { Join-Path $files 'Innovative Office AI\LibreOffice\program' }
+if (-not $program -or -not (Test-Path -LiteralPath (Join-Path $program 'soffice.exe'))) {
     if ($Action -ne 'Remove') {
-        Write-Log 'Editor protection: LibreOffice was not found. Nothing was changed.'
+        Write-Log 'Editor protection: the editor component is not installed. Install the engine package first. Nothing was changed.'
         exit 11
     }
     $program = [Environment]::SystemDirectory   # Remove ignores it

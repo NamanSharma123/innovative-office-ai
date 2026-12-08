@@ -1426,6 +1426,12 @@ components:
           type: string
         keys_configured:
           type: boolean
+        editions:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
         license:
           $ref: '#/components/schemas/LicenseState'
         models:
@@ -1441,6 +1447,7 @@ components:
           type: string
           nullable: true
       required:
+      - editions
       - installation_id
       - keys_configured
       - license

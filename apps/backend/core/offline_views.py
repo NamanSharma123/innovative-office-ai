@@ -11,7 +11,7 @@ from rest_framework.generics import GenericAPIView
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from core import __version__, document_views, offline, signed, update_install
+from core import __version__, document_views, editions, offline, update_install
 from core.errors import error_response, reason_response
 from core.logging_config import log_event
 from core.signed import SignedError
@@ -42,6 +42,7 @@ class ModelSerializer(serializers.Serializer[Any]):
 class OfflineStateSerializer(serializers.Serializer[Any]):
     installation_id = serializers.CharField()
     keys_configured = serializers.BooleanField()
+    editions = serializers.DictField(child=serializers.ListField(child=serializers.CharField()))
     license = LicenseStateSerializer()
     models = ModelSerializer(many=True)
     staged_update = serializers.CharField(allow_null=True)
@@ -86,7 +87,8 @@ def state(data: Path) -> dict[str, Any]:
     available = psutil.virtual_memory().available // (1024 * 1024)
     return {
         "installation_id": offline.installation_id(data),
-        "keys_configured": bool(signed.TRUSTED_KEYS),
+        "keys_configured": editions.enforced(),
+        "editions": {name: list(features) for name, features in editions.EDITIONS.items()},
         "license": {
             "state": reason or "valid",
             "customer": result.customer if result else None,

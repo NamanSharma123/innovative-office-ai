@@ -167,7 +167,10 @@ def main(archive: str) -> int:
     # Read-only: the packaged protection script runs and reports. Nothing here installs a rule.
     done = script(target / "Set-EditorProtection.ps1", "-Action", "Status")
     report = done.stdout.decode(errors="replace")
-    check("packaged protection script reports the state", done.returncode in (0, 12) and "STATE:" in report,
+    reported = done.returncode in (0, 12) and "STATE:" in report
+    # Without the engine package on this computer the script must say so and stop.
+    absent = done.returncode == 11 and "not installed" in report
+    check("packaged protection script reports the state", reported or absent,
           report + done.stderr.decode(errors="replace"))
     pack = Path(archive).resolve().parent / "InnovativeOfficeAI-translation-en-hi.zip"
     if pack.is_file():

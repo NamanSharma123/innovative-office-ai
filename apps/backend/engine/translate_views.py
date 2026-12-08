@@ -7,6 +7,7 @@ from rest_framework.generics import GenericAPIView
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from core import editions
 from core.errors import error_response, reason_response
 from engine.pdf_views import validated
 from engine.translate import MAX_TEXT, MODELS
@@ -61,6 +62,9 @@ class TranslateRunView(GenericAPIView[Any]):
         data = validated(TranslateRunSerializer, request)
         if data is None or not data["text"].strip():
             return error_response(request._request, 400)
+        refused = editions.refusal(request, "translation")
+        if refused is not None:
+            return refused
         manager = job_views.current_manager()
         if _service is None or manager is None:
             return error_response(request._request, 503)

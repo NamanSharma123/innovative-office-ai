@@ -10,7 +10,7 @@ from rest_framework.generics import GenericAPIView
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from core import document_views
+from core import document_views, editions
 from core.atomic import atomic_output
 from core.document_access import GRANTS, AccessError, validate_output_path
 from core.errors import error_response, reason_response
@@ -167,6 +167,9 @@ class OcrRunView(GenericAPIView[Any]):
         data = validated(OcrRunSerializer, request)
         if data is None:
             return error_response(request._request, 400)
+        refused = editions.refusal(request, "ocr_basic")
+        if refused is not None:
+            return refused
         service = _ready(request)
         if not isinstance(service, OcrService):
             return service
@@ -175,6 +178,10 @@ class OcrRunView(GenericAPIView[Any]):
         path = resolve_document(request, data["document"], SOURCE_SUFFIXES)
         if not isinstance(path, Path):
             return path
+        # Whole PDF documents are part of the advanced recognition tools.
+        refused = editions.refusal(request, "ocr_advanced") if path.suffix.lower() == ".pdf" else None
+        if refused is not None:
+            return refused
         manager = job_views.current_manager()
         if manager is None:
             return error_response(request._request, 503)
@@ -209,6 +216,9 @@ class OcrSaveView(GenericAPIView[Any]):
         data = validated(OcrSaveSerializer, request)
         if data is None:
             return error_response(request._request, 400)
+        refused = editions.refusal(request, "ocr_basic" if data["format"] == "txt" else "ocr_advanced")
+        if refused is not None:
+            return refused
         service = _ready(request)
         if not isinstance(service, OcrService):
             return service

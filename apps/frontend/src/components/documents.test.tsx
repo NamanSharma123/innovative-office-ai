@@ -39,7 +39,7 @@ afterEach(() => {
 });
 
 test.each([
-  [{ state: 'missing', version: null, opening_enabled: false, network_protection: 'unknown' }, 'LibreOffice was not found'],
+  [{ state: 'missing', version: null, opening_enabled: false, network_protection: 'unknown' }, 'The editor component is not installed'],
   [{ state: 'untrusted', version: '26.8.3.1', opening_enabled: false, network_protection: 'unknown' }, 'other accounts can change'],
   [{ state: 'unsupported', version: '7.6.4.1', opening_enabled: true, network_protection: 'unknown' }, 'LibreOffice 7.6.4.1 is not a supported version'],
 ])('without a supported engine (%o) no document action is offered', async (engine, text) => {

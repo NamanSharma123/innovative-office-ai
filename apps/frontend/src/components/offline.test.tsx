@@ -9,7 +9,7 @@ afterEach(() => {
 });
 
 const state = (changes: Partial<OfflineState>): OfflineState => ({
-  installation_id: 'a'.repeat(32), keys_configured: false, models: [], staged_update: null,
+  installation_id: 'a'.repeat(32), keys_configured: false, editions: {}, models: [], staged_update: null,
   update_can_install: false, update_scheduled: null,
   license: { state: 'none', customer: null, edition: null, expires: null, features: [] }, ...changes,
 });

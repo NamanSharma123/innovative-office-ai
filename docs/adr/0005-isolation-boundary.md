@@ -1,5 +1,5 @@
 # ADR 0005: Isolation boundary for LibreOffice (and the gate for macro execution)
-Status: **Proposed. Experiment only; nothing here is in the product.** 2026-12-02. **Needs owner approval before any of it becomes product code** (significant architecture change). It does not change `OPENING_USER_FILES_ENABLED`, `ISOLATION_BOUNDARY_VERIFIED` or any macro setting.
+Status: **Accepted for implementation and controlled testing (owner, 2026-12-08); not verified as a boundary.** First written 2026-12-02 as an experiment. See "Implementation of 2026-12-08" at the end. The approval does not change `OPENING_USER_FILES_ENABLED`, `ISOLATION_BOUNDARY_VERIFIED` or any macro setting.
 
 **2026-12-04: the owner approved developing and evaluating the restricted-token design. It is not approved as a production sandbox.**
 
@@ -156,3 +156,47 @@ Nothing below is approved until you record it. Three separate decisions; each ca
 
 **Not part of this request:** approving the threat model.
 
+
+## Owner decisions (2026-12-08)
+D1 (test the firewall rules in an isolated Windows test VM), D2 (a dedicated, product-managed LibreOffice) and D3
+(build the file and process isolation launcher; keep opening and macros off until their acceptance passes) were
+**approved**. The approval authorises implementation and controlled testing. It waives no acceptance criterion, accepts
+no residual risk and does not approve the threat model.
+
+## Implementation of 2026-12-08
+| Part | Where | State |
+|---|---|---|
+| Restricted launcher | `apps/backend/engine/isolation.py` | Used by the product for **headless** creation and generation. No unrestricted fallback: a failure fails the job |
+| Visible editor window | `engine/editor.py` | **Not restricted yet** |
+| Dedicated LibreOffice | `scripts/packaging/build_engine_pack.py`, `engine/Install-Engine.ps1`, `engine/detect.py` | Package built; installed and used from a test folder without administrator rights. Never installed in Program Files |
+| Firewall rules for that copy | `IoaiEngineFirewall.ps1` (now includes nested programs: 32 programs, 64 rules) | **Never applied** |
+| VM acceptance | `scripts/security/firewall/Test-EditorProtection.ps1` | Written, syntax-checked, **never run** |
+
+What the launcher does: restricted token (restricting SIDs `Users`, `Everyone`, `Restricted`, logon session and one
+random identifier per launch); only the job folder is granted to that identifier; `soffice.bin` is started directly in a
+job object (memory limit, one process, UI restrictions) on a desktop of its own; the UNO client stays unrestricted with
+a folder of its own; the profile template is made only by a separate run that creates a blank document.
+
+Measured on the development machine (`tests/engine/test_isolation.py`, LibreOffice 26.8.3, synthetic files):
+- TEST-EISO-01/02: Writer, Sheets and Slides are created, saved and reloaded; a macro in the restricted engine cannot
+  read or write a user-private folder outside the job or start a program. The unrestricted control can do all three.
+- TEST-EISO-03: each launch gets a new identifier and the other access entries are unchanged.
+- TEST-EISO-04: the restricted process is not on the user's desktop and its input is not accepted.
+
+A security review of this change found two high and four medium issues (engine on the user's desktop without UI limits;
+engine-written profile files reaching the unrestricted editor; permission removal over a tree the engine controls; the
+client's folder inside the engine's; overstated comments; no probe of `soffice.bin` itself in the VM kit). All six are
+addressed in the code above.
+
+### Remaining risks and untested items
+- Files readable by `Users` or `Everyone` stay readable, including many folders on a second drive.
+- The token does not restrict the network; that rests entirely on the unapplied firewall rules, and SMB, name lookups
+  and loopback are outside program rules.
+- Asking another program of the session to act (COM, WMI, task scheduler) has **no negative test**.
+- Shared named objects of the logon session remain reachable. Kernel flaws are out of scope.
+- A document produced by the restricted engine is later opened by the unrestricted editor, and the package check reads
+  it in the backend process.
+- Desktop and UI-limit behaviour, and the whole design, have run on one machine only.
+- Linux and macOS: nothing designed or tested.
+
+Gates: `OPENING_USER_FILES_ENABLED` and `ISOLATION_BOUNDARY_VERIFIED` remain **False**.

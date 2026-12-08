@@ -7,7 +7,7 @@ REQUIREMENTS (not included)
   Windows 10/11 x64
   Microsoft Edge WebView2 Runtime
   .NET Framework 4.7.2 or later
-  LibreOffice 26.8.3 x64 installed in Program Files
+  For creating documents: the editor component (separate .zip, see EDITOR COMPONENT)
 
 INSTALL (PowerShell, no administrator rights)
   1. Compare the SHA-256 of the .zip with the value given to you separately.
@@ -18,6 +18,12 @@ INSTALL (PowerShell, no administrator rights)
   Silent options: -NoShortcut -LogFile <file>
   Upgrade an installed copy:  ... -File .\Install.ps1 -Upgrade   (data is kept; the old copy returns if it fails)
   OEM defaults:  -Provision defaults.json   e.g. {"theme":"light","retention_hours":48,"low_disk_gb":5}
+
+EDITOR COMPONENT (needed for Writer, Sheets and Slides; supplied as a separate .zip; needs an administrator)
+  The product's own copy of LibreOffice 26.8.3, kept in Program Files\Innovative Office AI\LibreOffice. A LibreOffice
+  you installed yourself is not used and not changed. On a test computer, extract the .zip and run:
+  powershell -ExecutionPolicy Bypass -File .\Install-Engine.ps1 -Action Install
+  This also adds the firewall rules below. -Action Status only reads; -Action Remove takes the copy and rules away.
 
 TRANSLATION (optional add-on, supplied as a separate .zip)
   Extract it, close the application, then:
@@ -31,8 +37,9 @@ If an upgrade was interrupted and the program no longer starts, run Install.ps1 
 package again (with the same -Target). It first puts the previous copy back.
 
 EDITOR PROTECTION (needed before documents can be created; test computers first)
-  Adds Windows Firewall rules that stop the LibreOffice programs in Program Files using the network, also when
-  LibreOffice is used without this application. Nothing else is changed. Needs an administrator.
+  Windows Firewall rules that stop the editor component's programs using the network. They name only the product's
+  own copy; other programs, including a LibreOffice you installed yourself, are not affected. Needs an administrator.
+  The editor component installer adds them. To add or repair them again:
   Either:  ... -File .\Install.ps1 -EditorProtection
   or:      in the application, Writer > Set up protection
   or:      powershell -ExecutionPolicy Bypass -File "<installation folder>\Set-EditorProtection.ps1" -Action Install
@@ -61,5 +68,6 @@ KNOWN LIMITATIONS
   - Opening existing or recent files is turned off.
   - Macros cannot be run.
   - A linked video in PPTX/ODP is fetched by LibreOffice despite its hardened settings.
-  - No process sandbox. No cross-account test, packet capture or clean-computer test has been run.
+  - Documents are created by a restricted process, but the visible editor window is not restricted yet. No
+    cross-account test, packet capture or clean-computer test has been run.
   - Script installer only: no MSI, repair or downgrade protection. English only. Windows only.

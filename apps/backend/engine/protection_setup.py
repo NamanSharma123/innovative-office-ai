@@ -30,7 +30,7 @@ from jobs.registry import JobContext, JobFailed, JobKind
 
 SETUP_KIND = "protection_setup"
 ACTIONS = {"install": "Install", "remove": "Remove"}
-SCRIPT_SHA256 = "cfaeb6dbea5763d5bd9992ff6723450273984b55797d39052ed611c8a8b8b2de"
+SCRIPT_SHA256 = "a0a7e3b7cdebdba216ac7328ca63164fef8d25297125a8d0610174289b96781c"
 TIMEOUT_SECONDS = 600
 # Exit codes of the script, and the Windows error for a refused consent prompt.
 _FAILURES = {11: "protection_folder_invalid", 12: "protection_not_verified", 14: "protection_command_failed"}

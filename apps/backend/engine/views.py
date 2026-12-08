@@ -11,7 +11,7 @@ from rest_framework.generics import GenericAPIView
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from core import document_views
+from core import document_views, editions
 from core.document_access import AccessError, validate_output_path
 from core.errors import error_response, reason_response, rejection_response
 from core.logging_config import log_event
@@ -164,6 +164,9 @@ class DocumentCreateView(GenericAPIView[Any]):
         data = _validated(CreateSerializer, request)
         if data is None:
             return error_response(request._request, 400)
+        refused = editions.refusal(request, "office")
+        if refused is not None:
+            return refused
         target = _ask_target(request, EXTENSIONS[data["type"]])
         if not isinstance(target, Path):
             return target
@@ -193,6 +196,9 @@ class GenerateDocumentView(GenericAPIView[Any]):
         raw: Any = request.data
         if data is None or not all(isinstance(raw.get(key), str) for key in ("title", "body")):
             return error_response(request._request, 400)
+        refused = editions.refusal(request, "templates")
+        if refused is not None:
+            return refused
         try:
             content = normalize_content(raw["title"], raw["body"])
         except ContentRefused:
@@ -548,6 +554,9 @@ class SessionModulesView(GenericAPIView[Any]):
         raw: Any = request.data
         if data is None or not isinstance(raw.get("source"), str):
             return error_response(request._request, 400)
+        refused = editions.refusal(request, "macros")
+        if refused is not None:
+            return refused
         if _service is None:
             return error_response(request._request, 503)
         try:

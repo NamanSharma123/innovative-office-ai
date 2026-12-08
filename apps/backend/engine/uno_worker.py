@@ -59,14 +59,13 @@ def run(params, send):
 
     factory, filter_name, service = FILTERS[params["type"]]
     started = time.monotonic()
-    process = subprocess.Popen(  # noqa: S603 - argument list built by the parent from the detected installation
-        [
-            params["soffice"], "-env:UserInstallation=" + params["profile_url"], "--headless", "--invisible",
-            "--nologo", "--nodefault", "--norestore", "--nolockcheck",
-            "--accept=pipe,name=" + params["pipe"] + ";urp;",
-        ],
-        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-    )
+    process = None
+    # With "attach" the parent has already started LibreOffice, restricted, and this only connects to it.
+    if not params.get("attach"):
+        process = subprocess.Popen(  # noqa: S603 - argument list built by the parent from the detected installation
+            [params["soffice"], *engine_arguments(params["profile_url"], params["pipe"])],
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
     desktop = None
     try:
         send({"progress": 10})
@@ -77,7 +76,7 @@ def run(params, send):
                 context = resolver.resolve("uno:pipe,name=" + params["pipe"] + ";urp;StarOffice.ComponentContext")
                 break
             except Exception:
-                if process.poll() is not None:
+                if process is not None and process.poll() is not None:
                     raise Failure("engine_stopped") from None
                 if time.monotonic() - started > CONNECT_SECONDS:
                     raise Failure("engine_not_ready") from None
@@ -115,10 +114,18 @@ def run(params, send):
             # The bridge may drop while the engine shuts down.
             with contextlib.suppress(Exception):
                 desktop.terminate()
-        try:
-            process.wait(timeout=30)
-        except subprocess.TimeoutExpired:
-            process.kill()
+        if process is not None:
+            try:
+                process.wait(timeout=30)
+            except subprocess.TimeoutExpired:
+                process.kill()
+
+
+def engine_arguments(profile_url: str, pipe: str) -> list[str]:
+    return [
+        "-env:UserInstallation=" + profile_url, "--headless", "--invisible", "--nologo", "--nodefault", "--norestore",
+        "--nolockcheck", "--accept=pipe,name=" + pipe + ";urp;",
+    ]
 
 
 def insert_content(document, content):

@@ -1,6 +1,8 @@
-"""Finds an installed LibreOffice and checks that its version is one this build was tested with.
+"""Finds the LibreOffice to use and checks that its version is one this build was tested with.
 
-Only the machine-wide registry key and Program Files are consulted: never PATH or the working directory.
+The packaged product uses only its own copy (`Program Files/Innovative Office AI/LibreOffice`), so that its firewall
+rules and settings touch no LibreOffice the user installed. Run from source, a system installation is used if there is
+no product copy. Only the machine-wide registry and Program Files are consulted: never PATH or the working directory.
 """
 
 import sys
@@ -14,6 +16,8 @@ from core.trusted_path import is_protected_program
 TESTED_RELEASES = frozenset({(26, 8, 3)})
 _PROGRAM_FILES_KEY = r"SOFTWARE\Microsoft\Windows\CurrentVersion"
 _REGISTRY_KEY = r"SOFTWARE\LibreOffice\UNO\InstallPath"
+# Where the engine package installs the product's own copy, below Program Files.
+PRODUCT_ENGINE = ("Innovative Office AI", "LibreOffice", "program")
 
 
 @dataclass(frozen=True)
@@ -41,20 +45,24 @@ def installation_candidates() -> list[Path]:
         return []
     import winreg
 
-    candidates: list[Path] = []
     access = winreg.KEY_READ | winreg.KEY_WOW64_64KEY
+    # The machine registry, not the PROGRAMFILES variable, which the current user controls.
+    program_files: Path | None = None
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, _PROGRAM_FILES_KEY, 0, access) as key:
+            program_files = Path(str(winreg.QueryValueEx(key, "ProgramFilesDir")[0]))
+    except OSError:
+        pass
+    candidates = [program_files.joinpath(*PRODUCT_ENGINE)] if program_files else []
+    if getattr(sys, "frozen", False):
+        return candidates
     try:
         with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, _REGISTRY_KEY, 0, access) as key:
             candidates.append(Path(str(winreg.QueryValue(key, None))))
     except OSError:
         pass
-    # The machine registry, not the PROGRAMFILES variable, which the current user controls.
-    try:
-        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, _PROGRAM_FILES_KEY, 0, access) as key:
-            program_files = str(winreg.QueryValueEx(key, "ProgramFilesDir")[0])
-        candidates.append(Path(program_files) / "LibreOffice" / "program")
-    except OSError:
-        pass
+    if program_files:
+        candidates.append(program_files / "LibreOffice" / "program")
     return candidates
 
 
