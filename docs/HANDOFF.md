@@ -1,22 +1,22 @@
 # Handoff: features and security blockers
-As of 2026-12-07, code at commit `798ef19`, branch `develop`. Everything below comes from one Windows 11 development computer. The per-feature record is [FEATURE-VERIFICATION-MATRIX.md](FEATURE-VERIFICATION-MATRIX.md); where this page and the matrix differ, the matrix wins.
+As of 2026-12-08, branch `feature/office-protection`. Everything below comes from one Windows 11 development computer. The per-feature record is [FEATURE-VERIFICATION-MATRIX.md](FEATURE-VERIFICATION-MATRIX.md); where this page and the matrix differ, the matrix wins.
 
 ## Position
 | | PASS | PARTIAL | FAIL (no code) | BLOCKED | NOT TESTED |
 |---|---|---|---|---|---|
-| Implemented | 28 | 9 | 5 | 0 | 0 |
-| Working | 18 | 4 | 0 | 14 | 6 |
-| Verified | 5 | 27 | 0 | 2 | 8 |
+| Implemented | 29 | 9 | 5 | 0 | 0 |
+| Working | 18 | 5 | 0 | 14 | 6 |
+| Verified | 5 | 28 | 0 | 2 | 8 |
 
-42 features. **No phase gate is closed.** The threat model is **not approved**.
+43 features. **No phase gate is closed.** The threat model is **not approved**.
 
-Last full check (`798ef19`): ruff, mypy, eslint, 70 interface tests, build and secret scan passed; Python 830 passed, 12 skipped, 16 expected failures; coverage 87.29%. Skipped and expected failures are not passes ([testing/skip-xfail-register.md](testing/skip-xfail-register.md)).
+Last full check (2026-12-08): ruff, mypy, eslint, build and secret scan passed; Python 856 passed, 12 skipped, 16 expected failures; coverage 86.93%. One browser-side test timed out in that run and all 74 passed on rerun; it needs about 4 of its 5 seconds on the development computer. Skipped and expected failures are not passes ([testing/skip-xfail-register.md](testing/skip-xfail-register.md)).
 
 ## Security blockers
 | # | Blocker | What it stops | Action needed | Who |
 |---|---|---|---|---|
 | B1 | LibreOffice has no verified isolation. AppContainer cannot run it (ADR 0002); the restricted-token design (ADR 0005) exists as an experiment only | Create, open, edit, save, macros | Approve ADR 0005; build the launcher; run its probes on a test VM | Owner, developer |
-| B2 | Network enforcement for LibreOffice never installed or captured. **A linked video is fetched by LibreOffice** when opened inside it (the application's validator refuses such files) | Same | Install the firewall rules on a test VM and capture traffic: [testing/firewall-network-isolation.md](testing/firewall-network-isolation.md), [testing/external-content-capture.md](testing/external-content-capture.md) | Owner approval, tester |
+| B2 | Network enforcement for LibreOffice never installed or captured. The product and installer can now set it up (2026-12-08), but that has never run with administrator rights. **A linked video is fetched by LibreOffice** when opened inside it (the application's validator refuses such files) | Same | Decide ADR 0005 D1-D3, then run section 4a on a test VM and capture traffic: [testing/firewall-network-isolation.md](testing/firewall-network-isolation.md), [testing/external-content-capture.md](testing/external-content-capture.md) | Owner approval, tester |
 | B3 | Second Windows account test not run | Phase 1 | [testing/cross-user-verification.md](testing/cross-user-verification.md) | Tester |
 | B4 | Offline clean-VM install and capture not run | Any "offline" claim, Phase 1 | [testing/offline-clean-vm.md](testing/offline-clean-vm.md) | Tester |
 | B5 | No independent security review or VAPT | Release | Engage a reviewer | Owner |
@@ -32,6 +32,8 @@ Parser container limits (UDP egress, drives without access lists) are in [adr/00
 - Install firewall rules and extra accounts only on a test machine, with the owner's approval.
 
 ## Work that can proceed now
+Decisions wanted (details in [adr/0005-isolation-boundary.md](adr/0005-isolation-boundary.md)): **D1** approve the rules run on a test VM; **D2** use a private LibreOffice copy, so the rules do not affect the user's own LibreOffice (recommended); **D3** allow the restricted-token launcher to be built as switched-off product code.
+
 1. Licensing enforcement and signed update installation, with throwaway test keys.
 2. Writing assistant: choose a runtime and model; check licence, size and memory before downloading.
 3. Recognition on real scans and photographs; a Hindi reader's review of translation.

@@ -27,14 +27,15 @@ PROFILES = [
 
 def rule(path: str, **changes: str) -> dict[str, str]:
     base = {"name": "r", "enabled": "True", "direction": "Outbound", "action": "Block", "profile": "Any",
-            "program": path, "policy_store": "Local", "status": "OK (The rule was parsed successfully)",
+            "program": path, "policy_store": "Local", "primary_status": "OK",
+            "package": "", "local_user": "Any", "remote_user": "Any", "remote_machine": "Any",
             "local_address": "Any", "remote_address": "Any", "protocol": "Any", "local_port": "Any",
             "remote_port": "Any", "interface_type": "Any", "service": "Any", "authentication": "NotRequired"}
     return base | changes
 
 
 def data(rules: list[dict[str, str]], profiles: list[dict[str, str]] | None = None) -> dict[str, Any]:
-    return {"rules": rules, "profiles": PROFILES if profiles is None else profiles}
+    return {"rules": rules, "profiles": PROFILES if profiles is None else profiles, "other_firewalls": 0}
 
 
 def test_every_program_blocked_is_protected() -> None:
@@ -68,7 +69,13 @@ def test_no_rules_means_missing() -> None:
     ("limited to one interface type", {"interface_type": "Wireless"}),
     ("limited to a service", {"service": "dnscache"}),
     ("requires authentication", {"authentication": "Required"}),
-    ("a rule that failed to load", {"status": "The rule could not be parsed"}),
+    ("a rule that failed to load", {"primary_status": "Error"}),
+    ("a rule that is not in force", {"primary_status": "Inactive"}),
+    ("no answer about whether it is in force", {"primary_status": ""}),
+    ("limited to one user", {"local_user": "O:LSD:(A;;CC;;;S-1-5-21-1-2-3-1005)"}),
+    ("limited to one remote user", {"remote_user": "O:LSD:(A;;CC;;;S-1-5-21-1-2-3-1005)"}),
+    ("limited to one remote computer", {"remote_machine": "O:LSD:(A;;CC;;;S-1-5-21-1-2-3-1005)"}),
+    ("limited to one app package", {"package": "S-1-15-2-1"}),
 ])
 def test_a_rule_that_does_not_really_block_is_ineffective(label: str, change: dict[str, str]) -> None:
     """TEST-NET-04: a present but wrong rule is not protection."""
@@ -107,7 +114,7 @@ def test_paths_are_compared_after_resolution(tmp_path: Path) -> None:
 
 def test_a_single_object_from_powershell_json_is_understood() -> None:
     """TEST-NET-06: ConvertTo-Json writes one-element arrays as plain objects."""
-    one = {"rules": rule(PROGRAMS[0]), "profiles": PROFILES}
+    one = {"rules": rule(PROGRAMS[0]), "profiles": PROFILES, "other_firewalls": 0}
     assert evaluate(one, PROGRAMS[:1]).protected
 
 
@@ -273,3 +280,33 @@ def test_corrupted_rule_data_is_never_protection_and_never_an_exception(corrupte
     result = evaluate(corrupted, PROGRAMS)
     assert not result.protected and result.state in {"missing", "ineffective", "unknown"}
     assert result.problems
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows Firewall")
+def test_the_query_reports_real_rules_in_the_words_the_check_expects(monkeypatch: pytest.MonkeyPatch) -> None:
+    """TEST-NET-20: runs the product's own query on rules that exist on every Windows, changing nothing.
+
+    Until 2026-12-08 the check expected a status word that Windows never returns, so it could not succeed.
+    """
+    monkeypatch.setattr(netguard, "DISPLAY_GROUP", "Core Networking")
+    found = netguard.fetch_windows_rules()
+    rules = netguard._as_list(found["rules"])
+    if not rules:
+        pytest.skip("NOT RUN: no 'Core Networking' rules (another display language)")
+    # These are allow rules, which Windows reports as Inactive while outbound traffic is allowed by default. Enforced
+    # block rules report OK (seen on the development computer); the test machine run must confirm it for ours.
+    assert {r["primary_status"] for r in rules} <= {"OK", "Inactive", "Degraded", "Error", "Unknown"}
+    assert {r["direction"] for r in rules} == {"Outbound"}
+    assert any(r["local_user"] in ("Any", "") and r["remote_machine"] in ("Any", "") for r in rules)
+
+
+@pytest.mark.parametrize("answer", [1, 2, None, "0"])
+def test_another_firewall_product_or_no_answer_about_it_is_not_protection(answer: object) -> None:
+    """TEST-NET-21: only a plain zero lets Windows' own rules count."""
+    found = data([rule(p) for p in PROGRAMS])
+    if answer is None:
+        del found["other_firewalls"]
+    else:
+        found["other_firewalls"] = answer
+    result = evaluate(found, PROGRAMS)
+    assert result.state == "ineffective"

@@ -216,13 +216,19 @@ def main() -> int:
         shutil.rmtree(package)
     shutil.copytree(BUILD / "dist" / APP, package / "app")
     add_recognition(package / "app" / "_internal", package)
+    # The editor-protection setup runs exactly this script (its hash is checked by the application).
+    (package / "app" / "_internal" / "security").mkdir()
+    shutil.copyfile(
+        ROOT / "scripts" / "security" / "firewall" / "IoaiEngineFirewall.ps1",
+        package / "app" / "_internal" / "security" / "IoaiEngineFirewall.ps1",
+    )
     # The CTranslate2 wheel carries NVIDIA's cuDNN loader. The product runs on the CPU only, so it is not shipped.
     for unused in (package / "app" / "_internal").rglob("cudnn*.dll"):
         unused.unlink()
     # PyInstaller leaves out the renamed C++ runtime that SentencePiece's loader needs: copy its folder whole.
     libraries = Path(next(iter(find_spec("sentencepiece").submodule_search_locations))).parent / "sentencepiece.libs"
     shutil.copytree(libraries, package / "app" / "_internal" / "sentencepiece.libs", dirs_exist_ok=True)
-    for item in ("Install.ps1", "Uninstall.ps1", "README-ALPHA.txt"):
+    for item in ("Install.ps1", "Uninstall.ps1", "Set-EditorProtection.ps1", "README-ALPHA.txt"):
         shutil.copyfile(HERE / "alpha" / item, package / item)
     shutil.copytree(ROOT / "third_party_licenses", package / "third_party_licenses", dirs_exist_ok=True)
     shutil.copyfile(ROOT / "security" / "sbom" / "innovative-office-ai.cdx.json", package / "sbom.cdx.json")

@@ -316,3 +316,13 @@ Owner instruction: independent P1-11 to P1-14 work while P1-10 external checks a
 - **Tests:** full check not rerun (documents and ignore rules only).
 - **Not done:** Gitleaks (not installed); setup from a fresh clone or clean computer; legal review; no remote added, nothing pushed.
 - **Next:** owner decisions in the report, then push.
+
+## 2026-12-08: editor protection setup and repair (branch `feature/office-protection`)
+- **Root cause of the blocked editors:** (1) no firewall rules were ever installed and neither product nor installer could install them; (2) the check read the wrong Windows status field, so correctly installed rules would also have been refused (the test data had been invented, not taken from Windows); (3) the per-rule query could exceed its time limit.
+- **Implemented:** corrected check (also refuses when another firewall product is registered); setup, repair and removal from the Writer, Sheets and Slides screens with a consent step, Windows administrator prompt and fresh check afterwards; installer switches `-EditorProtection` and `-RemoveEditorProtection`; hash-pinned setup script; VM procedure; ADR 0005 decisions D1-D3.
+- **Actually works:** in the normal window and the installed program: real check (about 2 s, "not installed"), diagnostics, consent step, cancel. PDF merge, recognition and English-to-Hindi translation in the installed program. **Writer, Sheets and Slides are still blocked.**
+- **Verified:** ruff, mypy, eslint, build, secret scan; pytest 856 passed, 12 skipped, 16 xfailed, coverage 86.93%; browser-side tests 74/74 on rerun; package verification 30/30; installed program 10/10; desktop audit with 3 expected NO. Skipped and expected failures are not passes.
+- **Failed:** in the full check, 1 browser-side test ("every section is reachable") hit its 5 s limit. It takes 4.1-4.6 s alone both before and after this change, so the limit is nearly reached on this computer. Limit not changed.
+- **NOT RUN:** rule installation, repair, removal, enforcement and packet capture (no privileged change on this computer). Internal read-only AI review only, not an independent assessment.
+- **Package** SHA-256 `1d10dd28ba4cba03e788de64438e3fc47b4a4798d5dc1d884d5394b2d9869e04`; translation add-on `91fc8bad12f3d372d6842c2619625273217652e2520daab0efdad4499d713412`.
+- **Next:** owner decisions D1-D3; meanwhile licensing enforcement and signed update installation.

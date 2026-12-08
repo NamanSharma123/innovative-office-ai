@@ -215,6 +215,20 @@ export const isEngine: Guard<Engine> = (value): value is Engine =>
   (value.version === null || typeof value.version === 'string') && typeof value.opening_enabled === 'boolean' &&
   NETWORK_PROTECTION.includes(value.network_protection as string);
 
+export interface Protection {
+  network_protection: NetworkProtection;
+  problems: string[];
+  programs: number;
+  rule_group: string;
+  setup_available: boolean;
+}
+
+export const isProtection: Guard<Protection> = (value): value is Protection =>
+  isObject(value) && NETWORK_PROTECTION.includes(value.network_protection as string) &&
+  Array.isArray(value.problems) && value.problems.every((item) => typeof item === 'string') &&
+  typeof value.programs === 'number' && typeof value.rule_group === 'string' &&
+  typeof value.setup_available === 'boolean';
+
 export interface RecentDocument {
   id: number;
   name: string;
@@ -376,6 +390,8 @@ export interface RequestOptions {
     language?: string; columns?: boolean; format?: string; text?: string;
     /** Translation. */
     direction?: string;
+    /** Editor protection setup. */
+    action?: 'install' | 'remove';
     /** Locker: used once for one file, never stored. */
     password?: string;
     /** An installed model pack. */

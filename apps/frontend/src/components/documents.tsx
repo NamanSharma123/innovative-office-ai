@@ -8,19 +8,22 @@ import {
 import { REASON_TEXT } from '../lib/reasons';
 import type { DocumentType } from '../lib/catalog';
 import { PageArt } from './icons';
+import { PROTECTION_WHY, ProtectionSetup } from './protection';
 import { EmptyState, Notice } from './ui';
 
 // The request waits while the user is in the Windows file dialog.
 export const DIALOG_TIMEOUT_MS = 15 * 60 * 1000;
 export const JOB_POLL_MS = 500;
 // The service reads the Windows firewall before answering, which takes several seconds (measured p95 about 7 s;
-// the service gives up after 20 s). A shorter wait showed "could not be checked" for a working installation.
-export const ENGINE_TIMEOUT_MS = 30_000;
+// the service gives up after 60 s). A shorter wait showed "could not be checked" for a working installation.
+export const ENGINE_TIMEOUT_MS = 75_000;
 
 export type EngineState = Engine | { state: 'checking' } | { state: 'unknown' };
 
 const EngineContext = createContext<EngineState>({ state: 'checking' });
 export const useEngine = () => useContext(EngineContext);
+// Asks the service again, after protection was set up or removed.
+const EngineRefresh = createContext<() => void>(() => undefined);
 
 export const OPENING_OFF = 'Opening existing files is turned off in this build while its security checks are finished.';
 
@@ -46,10 +49,12 @@ export const PROTECTION_TEXT: Record<NetworkProtection, string> = {
 
 /** Why documents cannot be created or opened, and what to do. Shown instead of buttons that would fail. */
 export const PROTECTION_NEEDED =
-  'LibreOffice may only start when network protection for it is verified on this computer, so that documents cannot contact the network. Ask your administrator to install it, then open Innovative Office AI again.';
+  `${PROTECTION_WHY} Open Writer, Sheets or Slides to set it up.`;
 
 export function EngineProvider({ connected, children }: { connected: boolean; children: ReactNode }) {
   const [engine, setEngine] = useState<EngineState>({ state: 'checking' });
+  const [attempt, setAttempt] = useState(0);
+  const refresh = useCallback(() => setAttempt((value) => value + 1), []);
   useEffect(() => {
     if (!connected) return;
     const controller = new AbortController();
@@ -60,8 +65,12 @@ export function EngineProvider({ connected, children }: { connected: boolean; ch
       },
     );
     return () => controller.abort();
-  }, [connected]);
-  return <EngineContext.Provider value={engine}>{children}</EngineContext.Provider>;
+  }, [connected, attempt]);
+  return (
+    <EngineRefresh.Provider value={refresh}>
+      <EngineContext.Provider value={engine}>{children}</EngineContext.Provider>
+    </EngineRefresh.Provider>
+  );
 }
 
 /** Why a document cannot be made here: the real restriction, never a general "not available". */
@@ -207,9 +216,16 @@ export function FeedbackMessage({ feedback }: { feedback: Feedback }) {
 export function DocumentTiles({ types, actions }: { types: readonly DocumentType[]; actions: DocumentActions }) {
   const engine = useEngine();
   const available = useEditorReady();
+  const refresh = useContext(EngineRefresh);
+  const blocked = engine.state === 'available' && !available;
   return (
     <>
-    {engine.state === 'available' && !available && <div role="status" className="mb-3"><Notice>{PROTECTION_NEEDED}</Notice></div>}
+    {blocked && types.length > 1 && (
+      <div role="status" className="mb-3">
+        <Notice>{PROTECTION_WHY} <a className="link" href="#/writer">Set up protection</a></Notice>
+      </div>
+    )}
+    {blocked && types.length === 1 && <div className="mb-3"><ProtectionSetup onChanged={refresh} /></div>}
     <ul className={`grid gap-3 ${types.length > 1 ? 'lg:grid-cols-3' : 'max-w-xl'}`}>
       {types.map((type) => (
         <li key={type.id} className="document-tile" data-type={type.id}>

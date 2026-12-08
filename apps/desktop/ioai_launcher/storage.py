@@ -10,13 +10,14 @@ import psutil
 from core import app_settings
 from core.logging_config import log_event
 from core.private_dirs import ensure_private_directory
-from engine import ocr_views, pdf_views, translate_views
+from engine import ocr_views, pdf_views, protection_views, translate_views
 from engine import views as engine_views
 from engine.detect import Engine, detect
 from engine.editor import remove_unused_profiles
 from engine.ocr import application_folder
 from engine.ocr_service import OcrService
 from engine.pdf_service import PdfService
+from engine.protection_setup import ProtectionSetup
 from engine.service import EngineService
 from engine.translate_service import TranslateService
 from ioai_launcher.profile_dirs import try_lock
@@ -81,11 +82,12 @@ class Storage:
         if models is None or not (models / "translation-models").is_dir():
             models = self.data_directory
         translator = TranslateService(folders["tmp"], models / "translation-models")
+        protection = ProtectionSetup(self.engine, service.network_guard)
         manager = JobManager(
             [
                 database_backup_kind(path, folders["backups"]), service.create_kind(),
                 service.generate_kind(), pdf.job_kind(), ocr.job_kind(),
-                translator.job_kind(),
+                translator.job_kind(), protection.job_kind(),
             ],
             folders["tmp"],
             process_workers=default_process_workers(psutil.virtual_memory().total),
@@ -97,6 +99,7 @@ class Storage:
         pdf_views.set_pdf_service(pdf)
         ocr_views.set_ocr_service(ocr)
         translate_views.set_translate_service(translator)
+        protection_views.set_protection_setup(protection)
         log_event(logger, f"engine_{self.engine.state}")
         return manager
 
@@ -108,6 +111,7 @@ class Storage:
         pdf_views.set_pdf_service(None)
         ocr_views.set_ocr_service(None)
         translate_views.set_translate_service(None)
+        protection_views.set_protection_setup(None)
         if self.manager is not None:
             clean = self.manager.stop(timeout)
             self.manager = None

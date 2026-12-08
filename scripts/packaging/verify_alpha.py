@@ -164,6 +164,11 @@ def main(archive: str) -> int:
         text = done.stdout.decode(errors="replace")
         check(name, expected in text, text[-400:] + done.stderr.decode(errors="replace"))
     contained_requests(exe, job, internal, work / "contained")
+    # Read-only: the packaged protection script runs and reports. Nothing here installs a rule.
+    done = script(target / "Set-EditorProtection.ps1", "-Action", "Status")
+    report = done.stdout.decode(errors="replace")
+    check("packaged protection script reports the state", done.returncode in (0, 12) and "STATE:" in report,
+          report + done.stderr.decode(errors="replace"))
     pack = Path(archive).resolve().parent / "InnovativeOfficeAI-translation-en-hi.zip"
     if pack.is_file():
         with zipfile.ZipFile(pack) as pack_zip:

@@ -157,6 +157,16 @@ try {
         Write-Output 'NOT RUN translation: the add-on is not installed'
     }
 
+    # Editor protection: the packaged program reads the real firewall state. Nothing is clicked, so nothing is elevated.
+    Invoke-Named 'Writer' ([System.Windows.Automation.ControlType]::Hyperlink)
+    $state = Wait-For {
+        foreach ($name in 'Set up protection', 'Repair protection', 'Remove protection') {
+            if (Find-Named $script:window $name ([System.Windows.Automation.ControlType]::Button)) { return $name }
+        }
+    } 'the editor protection panel' 120
+    Write-Check 'protection_panel_shown' $true "offers '$state'"
+    Save-Shot 'installed-writer'
+
     foreach ($name in $before.Keys) {
         Write-Check "original_unchanged_$name" ((Get-FileHash (Join-Path $Work $name)).Hash -eq $before[$name])
     }

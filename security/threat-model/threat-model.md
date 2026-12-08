@@ -167,3 +167,12 @@ This replaces the "not covered" and "`..._USER_FILES_ENABLED = False`" statement
 - **Controls:** model files are loaded only when each matches a SHA-256 compiled into the application; translation runs in a job-object-limited process; text and results stay out of the database and logs; the worker's output is size and type checked.
 - **Not contained:** the translation process is not an AppContainer. A defect in CTranslate2 or SentencePiece reachable by typed text would run as the user. Whoever can modify the installed program can replace both the pins and the files.
 - **Integrity:** a wrong translation is a data-integrity risk (amounts, parties). Mitigation is the machine-draft notice and the number-difference warning; neither detects a wrong word.
+
+## Addendum 2026-12-08 (not approved): editor-protection setup
+- **New privilege boundary:** the unelevated application (or installer) asks Windows to run one PowerShell as administrator to add or remove the product's firewall rules.
+- **Controls:** Windows consent prompt; fixed action list; script checked against a pinned SHA-256 and passed in memory; system module path only; LibreOffice folder taken from the application's own detection (installer: the Program Files folder Windows names), never from the request; success only if the unelevated check then reports `protected`.
+- **Residual:** the application and installer files of a per-user install can be changed by that user or by malware running as them, which could then ask for elevation with other content; the prompt shows PowerShell, not this product. A signed, machine-wide installation with a signed helper is needed before release.
+- **Residual:** the rules also restrict the user's own use of the shared LibreOffice (ADR 0005 D2).
+- **Check corrected:** the verification required a status value Windows never returns, so it could not succeed. Corrected against real rule properties; first run against the product's own rules is still NOT RUN.
+- **Only the application's own check decides "protected".** The setup script's own status output is looser and is not used for that decision by the application.
+- **Third-party firewalls:** a registered, switched-on product makes the check report `ineffective`. Not exercised with a real product.

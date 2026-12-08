@@ -1,17 +1,20 @@
 # Installs the UNSIGNED internal alpha for the current user. No administrator rights; no registry changes,
-# file associations, services or firewall rules. Runs without any prompt.
+# file associations or services. Without -EditorProtection no firewall rule is added and there is no prompt.
 #   -Target     folder to install into (must not exist, unless -Upgrade)
 #   -Upgrade    replace an installed copy in -Target; the old copy is restored if anything fails
 #   -Provision  JSON with default settings for this installation (theme, retention_hours, low_disk_gb)
 #   -NoShortcut no Start menu entry
 #   -LogFile    append what happened to this file
-# Exit code 0 on success, 1 on any failure.
+#   -EditorProtection  also add the firewall rules that keep LibreOffice off the network (needed to create documents).
+#                      Windows asks for administrator permission unless this PowerShell is already elevated.
+# Exit code 0 on success, 1 on any failure, 3 if the program was installed but editor protection was not.
 param(
     [string]$Target = (Join-Path $env:LOCALAPPDATA 'Programs\InnovativeOfficeAI-alpha'),
     [switch]$NoShortcut,
     [switch]$Upgrade,
     [string]$Provision,
-    [string]$LogFile
+    [string]$LogFile,
+    [switch]$EditorProtection
 )
 $ErrorActionPreference = 'Stop'
 $source = $PSScriptRoot
@@ -89,7 +92,7 @@ try {
 if ($previous) {
     # Only what a package contains; anything else the user put there stays, and the folder with it.
     foreach ($name in 'app', 'third_party_licenses', 'sbom.cdx.json', 'VERSION.txt', 'SHA256SUMS.txt', 'README-ALPHA.txt',
-        'Install.ps1', '.ioai-installed', 'Uninstall.ps1') {
+        'Install.ps1', '.ioai-installed', 'Uninstall.ps1', 'Set-EditorProtection.ps1', 'Install-Translation.ps1') {
         $path = Join-Path $previous $name
         if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force }
     }
@@ -104,3 +107,10 @@ if (-not $NoShortcut) {
     $shortcut.Save()
 }
 Write-Log "Installed to $Target"
+if ($EditorProtection) {
+    & (Join-Path $Target 'Set-EditorProtection.ps1') -Action Install -LogFile $LogFile
+    if ($LASTEXITCODE -ne 0) {
+        Write-Log 'The program is installed, but editor protection is not. Set it up from the Writer screen.'
+        exit 3
+    }
+}

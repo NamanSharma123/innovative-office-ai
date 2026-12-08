@@ -18,6 +18,7 @@ from engine.ocr_views import (
     OcrTextView,
 )
 from engine.pdf_views import PdfLookView, PdfPickView, PdfRunView, PdfStateView
+from engine.protection_views import ProtectionCheckView, ProtectionSetupView, ProtectionView
 from engine.translate_views import TranslateRunView, TranslateStateView, TranslateTextView
 from engine.views import (
     DocumentCreateView,
@@ -90,6 +91,9 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("api/v1/offline/models/remove/", ModelRemoveView.as_view(), name="offline-model-remove"),
     path("api/v1/macros/policy/", MacroPolicyView.as_view(), name="macros-policy"),
     path("api/v1/engine/", EngineView.as_view(), name="engine"),
+    path("api/v1/protection/", ProtectionView.as_view(), name="protection"),
+    path("api/v1/protection/check/", ProtectionCheckView.as_view(), name="protection-check"),
+    path("api/v1/protection/setup/", ProtectionSetupView.as_view(), name="protection-setup"),
     path("api/v1/settings/", SettingsView.as_view(), name="settings"),
     path("api/v1/system/storage/", StorageView.as_view(), name="system-storage"),
     path("api/v1/system/storage/clean/", StorageCleanView.as_view(), name="system-storage-clean"),

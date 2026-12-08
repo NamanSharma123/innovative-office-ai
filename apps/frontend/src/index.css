@@ -141,6 +141,17 @@
   .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 0.75rem; }
   .empty-state { padding: 1.25rem; border: 1px dashed var(--line); border-radius: 0.75rem; }
   .status-note { font-size: 0.8125rem; color: var(--muted); }
+  /* Editor protection setup */
+  .setup { display: grid; gap: 0.875rem; padding: 1.25rem; max-width: 46rem; }
+  .setup-head { display: flex; gap: 1rem; align-items: flex-start; }
+  .setup-mark { display: grid; place-items: center; flex-shrink: 0; width: 3rem; height: 3rem; border-radius: 0.75rem; background: var(--raised); color: var(--warn); }
+  .setup-mark[data-good='true'] { color: var(--accent); }
+  .setup-status:empty { display: none; }
+  .setup-confirm { display: grid; gap: 0.625rem; padding: 0.875rem 1rem; border: 1px solid var(--warn); border-radius: 0.625rem; }
+  .setup-confirm ul { list-style: disc; padding-left: 1.25rem; }
+  .setup-details > summary { cursor: pointer; font-weight: 600; }
+  .setup-details > dl { margin-block: 0.5rem; }
+  .link { color: var(--accent); font-weight: 600; text-decoration: underline; }
   .notice { display: flex; gap: 0.75rem; align-items: flex-start; padding: 0.75rem 0.875rem; border-radius: 0.625rem; background: var(--raised); }
   .notice > svg { flex-shrink: 0; margin-top: 0.1rem; color: var(--warn); }
   .field { width: 100%; padding: 0.45rem 0.7rem; border: 1px solid var(--line); border-radius: 0.5rem; background: var(--ground); color: var(--ink); }

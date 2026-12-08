@@ -732,6 +732,65 @@ paths:
               schema:
                 $ref: '#/components/schemas/PdfRunResult'
           description: ''
+  /api/v1/protection/:
+    get:
+      operationId: protection_retrieve
+      description: The last answer of the read-only firewall check (at most 30 seconds
+        old).
+      tags:
+      - protection
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Protection'
+          description: ''
+  /api/v1/protection/check/:
+    post:
+      operationId: protection_check_create
+      description: Reads the firewall again now. Changes nothing.
+      tags:
+      - protection
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Protection'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Protection'
+          description: ''
+  /api/v1/protection/setup/:
+    post:
+      operationId: protection_setup_create
+      description: Installs or removes the product's rules, as a job. Windows asks
+        for administrator consent.
+      tags:
+      - protection
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProtectionJob'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProtectionJob'
+          description: ''
   /api/v1/settings/:
     get:
       operationId: settings_retrieve
@@ -1446,6 +1505,34 @@ components:
       required:
       - id
       - name
+    Protection:
+      type: object
+      properties:
+        network_protection:
+          $ref: '#/components/schemas/NetworkProtectionEnum'
+        problems:
+          type: array
+          items:
+            type: string
+        programs:
+          type: integer
+        rule_group:
+          type: string
+        setup_available:
+          type: boolean
+      required:
+      - network_protection
+      - problems
+      - programs
+      - rule_group
+      - setup_available
+    ProtectionJob:
+      type: object
+      properties:
+        job_id:
+          type: string
+      required:
+      - job_id
     Recent:
       type: object
       properties:

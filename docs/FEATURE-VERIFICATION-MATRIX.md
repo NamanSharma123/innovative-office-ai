@@ -1,5 +1,5 @@
 # Feature verification matrix
-Audit date 2026-12-04, updated 2026-12-07 (PDF and recognition in the product behind the parser container; Sprint C; interface redesign), branch `develop`. One Windows 11 development machine. Update this file after every milestone.
+Audit date 2026-12-04, updated 2026-12-07 (PDF and recognition in the product behind the parser container; Sprint C; interface redesign; translation) and 2026-12-08 (editor protection setup), branch `feature/office-protection`. One Windows 11 development machine. Update this file after every milestone.
 
 ## How to read it
 Three independent statuses. None is inferred from another.
@@ -30,17 +30,20 @@ A phase is complete only when every mandatory feature in it is Verified `PASS`.
 | VA2 | Package verification 2026-12-05, `reports/verify-alpha-20261205e.log` (21 checks) |
 | VA | `scripts/packaging/verify_alpha.py` 12/12 on 2026-12-04, build machine only |
 | UI3 | Redesigned interface, 2026-12-07: desktop audit `reports/m3-desktop-audit/`, PDF 21 and recognition 20 checks in the normal window (`reports/m3-pdf-product.log`, `m3-ocr-product.log`), installed program 8 checks (`reports/installed-app-m3/`), package verification 24 checks (`reports/m3-verify-alpha.log`), 270 window pictures in `D:\InnovativeOfficeAI_Data\screenshots\after-20261207\` |
+| PS | Protection setup, 2026-12-08, `reports/p0-setup-ui/`: panel in the normal window, desktop audit, package verification 30 checks, installed program 10 checks (PDF merge, recognition, translation, protection panel), full check `reports/checks/20261208T064112Z/` and frontend rerun |
 
-## Summary (42 features)
+## Summary (43 features)
+42 earlier rows plus "editor protection setup and repair", added 2026-12-08.
+
 | Status | PASS | PARTIAL | FAIL | BLOCKED | NOT TESTED |
 |---|---|---|---|---|---|
-| Implemented | 28 | 9 | 5 | 0 | 0 |
-| Working | 18 | 4 | 0 | 14 | 6 |
-| Verified | 5 | 27 | 0 | 2 | 8 |
+| Implemented | 29 | 9 | 5 | 0 | 0 |
+| Working | 18 | 5 | 0 | 14 | 6 |
+| Verified | 5 | 28 | 0 | 2 | 8 |
 
 | Phase | Features | Working PASS | Verified PASS | Gate |
 |---|---|---|---|---|
-| 1 | 18 | 10 | 4 | OPEN |
+| 1 | 19 | 10 | 4 | OPEN |
 | 2 | 8 | 2 | 0 | OPEN |
 | 3 | 6 | 4 | 1 | OPEN |
 | 4 | 3 | 1 | 0 | OPEN |
@@ -70,7 +73,8 @@ A phase is complete only when every mandatory feature in it is Verified `PASS`.
 | Opening existing documents, Save As, save-back, conflicts, recovery | PASS | BLOCKED | PARTIAL | DA (no open control), `test_workcopy*.py`, `test_sprint_c.py`, `test_crash_recovery.py`; DD (development mode: open, save, Save As, conflict, restore after a crash) | Switched off in the product: LibreOffice isolation not verified; genuine Office files NOT RUN |
 | Security: loopback boundary, tokens, redacted logs, safe paths | PASS | PASS | PARTIAL | NW, `tests/security`, FC | Threat model not approved by the owner; second-account test NOT RUN; open review items PK2, PK3, PK5, PK6; ZAP and Gitleaks NOT RUN |
 | Security: hostile-document validation | PASS | BLOCKED | PARTIAL | `test_validator*.py` | Cannot be reached from the product while opening is off; Office-made hostile corpus NOT RUN |
-| Security: network protection gate | PASS | PASS | PARTIAL | DA (real refusal), `test_netguard.py` | Firewall install and capture NOT RUN; a linked video is still fetched (R-078) |
+| Security: network protection gate | PASS | PASS | PARTIAL | DA (real refusal), PS, `test_netguard.py` | Never run against installed rules; firewall install and capture NOT RUN; a linked video is still fetched (R-078) |
+| Security: editor protection setup and repair | PASS | PARTIAL | PARTIAL | PS (check, diagnostics, consent step and cancel in the window; installed program shows the panel), `test_protection_setup.py`, `protection.test.tsx` | Install, repair and removal with administrator consent NOT RUN anywhere: test VM first |
 | Security: file and process isolation (ADR 0005) | FAIL | BLOCKED | BLOCKED | `adr/0005-isolation-boundary.md` (experiment only) | For LibreOffice and macros. Product launcher not written; VM probes NOT RUN |
 | Security: parser isolation for PDF and pictures (ADR 0006) | PASS | PASS | PARTIAL | TEST-ISO-01..11, PP, OP, IA, VA3 | One computer; UDP and listening sockets unverified; drives without access lists; independent review NOT DONE |
 | Performance baseline against budgets | PARTIAL | NOT TESTED | PARTIAL | `benchmarks/baseline.md` | Some budgets missed; reference and 4 GB machines NOT RUN |

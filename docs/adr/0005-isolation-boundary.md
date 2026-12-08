@@ -129,3 +129,30 @@ Same experiment, evidence `reports/appcontainer-20261205b/`.
   separate, not evaluated.
 - Still open: product launcher, installer grants, packaged executable, memory/time/cleanup tests under the container,
   UDP/DNS/SMB, second account, clean VM, independent review. All gates stay closed.
+
+## Decision requested from the owner (2026-12-08)
+Nothing below is approved until you record it. Three separate decisions; each can be answered alone.
+
+### D1. Network rules: approve the test-VM run
+**Design (built, never applied):** program-specific block rules for the 29 LibreOffice programs (ADR 0004), set up from the Writer screen or `Install.ps1 -EditorProtection` with the Windows administrator prompt, verified by a read-only check, removable. Procedure: `../testing/firewall-network-isolation.md`, sections 4a to 10.
+**Effect if the rules pass:** new blank documents and templates open in the editor window. Opening existing files stays off (`OPENING_USER_FILES_ENABLED`), macros stay off.
+**Remaining risks:** SMB, name lookups and loopback are not covered by program rules; the rules also affect the user's own use of that LibreOffice; same-user malware and administrators are out of scope.
+**To answer:** approve running it on a test VM, yes or no.
+
+### D2. A private LibreOffice copy
+**Problem:** the rules today name the LibreOffice in Program Files, which the user may also use for other work.
+**Proposal:** ship a product-owned copy in a machine-wide, administrator-writable folder; rules then name only that copy and affect nothing else.
+**Cost:** about 1 GB installed size (not measured), MPL-2.0 notices and source offer, a machine-wide installer, and security updates become our duty.
+**Alternative:** keep using the shared installation and state the side effect (current).
+**Recommendation:** private copy, before any release.
+
+### D3. File and process boundary for opening existing files and macros
+**Design:** restricted token plus job object around LibreOffice, one granted folder per document holding a private working copy, an unrestricted broker that copies in and out and drives UNO, with the D1 rules for the network. Approval of 2026-12-04 covered developing and evaluating it, not production use.
+**What it would protect:** files whose access list names only the user; other processes of the user.
+**What it would not:** files readable by `Users` or `Everyone` (including many folders on a second drive: confirmed); the network; kernel flaws. Process starting from a macro and the visible editor's dialogs, saving, clipboard and printing are untested.
+**Alternatives:** a separate low-privilege account (stronger separation, needs administrator setup, untested); Windows Sandbox or a VM (strong, not on Home editions); AppContainer (rejected: LibreOffice cannot run in it).
+**Mandatory acceptance before either gate opens:** `../testing/isolation-verification.md` ISO-01 to ISO-06 on a clean VM with capture; D1 passed; validator tested on genuine Office files and fuzzed (ADR 0003 G1 to G8); independent review; your written approval.
+**To answer:** may the restricted-token launcher be built as product code, switched off until the acceptance above passes? Yes or no.
+
+**Not part of this request:** approving the threat model.
+

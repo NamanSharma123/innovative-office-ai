@@ -24,9 +24,19 @@ TRANSLATION (optional add-on, supplied as a separate .zip)
   powershell -ExecutionPolicy Bypass -File .\Install-Translation.ps1      (add -Target <folder> if you chose one)
   The result is a machine draft: have a person check it.
 
+EDITOR PROTECTION (needed before documents can be created; test computers first)
+  Adds Windows Firewall rules that stop the LibreOffice programs in Program Files using the network, also when
+  LibreOffice is used without this application. Nothing else is changed. Needs an administrator.
+  Either:  ... -File .\Install.ps1 -EditorProtection
+  or:      in the application, Writer > Set up protection
+  or:      powershell -ExecutionPolicy Bypass -File "<installation folder>\Set-EditorProtection.ps1" -Action Install
+           (-Action Status only reads; -Action Remove takes the rules away; run Install again to repair)
+
 UNINSTALL
   powershell -ExecutionPolicy Bypass -File "<installation folder>\Uninstall.ps1"
   Documents and application data are kept.
+  Add -RemoveEditorProtection to remove the firewall rules too (Windows asks unless already elevated). Without
+  it they stay, because another copy on the computer may rely on them.
 
 DATA LOCATION
   %LOCALAPPDATA%\InnovativeOfficeAI
@@ -40,9 +50,8 @@ DIAGNOSTICS
   Logs:                          <data location>\logs  (no document text; review before sharing)
 
 KNOWN LIMITATIONS
-  - Creating documents needs verified network protection (firewall rules installed by an administrator).
-    Without it the application starts and explains why documents cannot be created. Rule installation has
-    only been prepared for a test virtual machine and has never been applied or verified.
+  - Creating documents needs the editor protection above. It has never been applied or verified on a real
+    or virtual test computer, and the rules do not cover SMB, name lookups or this computer's own addresses.
   - Opening existing or recent files is turned off.
   - Macros cannot be run.
   - A linked video in PPTX/ODP is fetched by LibreOffice despite its hardened settings.

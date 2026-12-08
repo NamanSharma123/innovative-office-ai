@@ -27,6 +27,24 @@ Elevated PowerShell on the VM:
 Take snapshot `rules-installed`. In the **standard user** session: `... -Action Status ...` → exit 0; application `GET /api/v1/engine/` → `protected`.
 Check scope: `Get-NetFirewallRule -DisplayGroup 'Innovative Office AI - engine network isolation' | Measure-Object` is 58; no rule outside that group was added (compare `Get-NetFirewallRule` count before and after, minus 58).
 
+## 4a. The product's own setup paths (added 2026-12-08; mandatory)
+Until 2026-12-08 the product's check expected a status value that Windows never returns, so it could never report `protected`. **This section is the first real confirmation of the fix.** Restore `ready-no-rules` before each row and install the alpha package from approved media.
+
+| # | Action | Expected |
+|---|---|---|
+| 1 | Standard user: Writer screen > **Set up protection** > Continue; give an administrator password at the Windows prompt | Prompt names Windows PowerShell; screen ends with "Protection was set up and checked"; New Writer, Sheets and Slides buttons appear |
+| 2 | Same, but refuse the prompt | "Administrator permission was not given. Nothing was changed."; 0 rules |
+| 3 | **Check again** with rules present; time it | `protected` in under 60 s; record the seconds on this VM and on a slow one |
+| 4 | Disable one rule, Check again, then **Repair protection** | `ineffective`, then `protected`; 58 rules |
+| 5 | **Remove protection** | 0 rules; screen returns to "not set up" |
+| 6 | `Install.ps1 -EditorProtection` (not elevated, then elevated, then silent with `-LogFile`) | Exit 0 and `protected`; refusing the prompt gives exit 3 with the program installed |
+| 7 | `Uninstall.ps1` without the switch, not elevated | No prompt; rules kept; message with the removal command |
+| 8 | `Uninstall.ps1 -RemoveEditorProtection` (not elevated, then elevated) | 0 rules of the group; no other rule changed. A plain uninstall, even elevated, keeps them |
+| 9 | Export all rules before row 1 and after row 8 (`netsh advfirewall export`) and compare | Identical apart from none of the group's rules |
+| 10 | While protected: browser, Windows Update check, Git over HTTPS, VPN if available | All work as before |
+| 12 | Install a third-party firewall that registers with Windows Security, with the rules present | Check reports `ineffective`; capture confirms whether the rules are still enforced |
+| 11 | While protected: create, type Hindi and English, save, close, reopen a DOCX, XLSX and PPTX in the editor window | Record each; this is the first end-to-end editor test in the product |
+
 ## 5. Protected runs (capture each)
 | # | Action | Expected |
 |---|---|---|

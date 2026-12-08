@@ -65,7 +65,7 @@ function Show-Status([string[]]$Programs) {
             $filter = $_ | Get-NetFirewallApplicationFilter
             $address = $_ | Get-NetFirewallAddressFilter
             $port = $_ | Get-NetFirewallPortFilter
-            $filter.Program -ieq $program -and $_.Enabled -eq 'True' -and $_.Direction -eq 'Outbound' -and $_.Action -eq 'Block' `
+            $filter.Program -ieq $program -and $_.Enabled -eq 'True' -and "$($_.PrimaryStatus)" -eq 'OK' -and $_.Direction -eq 'Outbound' -and $_.Action -eq 'Block' `
                 -and "$($address.RemoteAddress)" -eq 'Any' -and "$($port.Protocol)" -eq 'Any' -and "$($port.RemotePort)" -eq 'Any'
         })
         if ($match.Count -gt 0) { $covered++ } else { Write-Host "NOT COVERED: $program" }
@@ -81,7 +81,8 @@ function Show-Status([string[]]$Programs) {
 }
 
 $programs = Get-EngineProgram $ProgramDir
-if ($null -eq $programs -or $programs.Count -eq 0) {
+# Remove deletes this group's rules whatever happened to LibreOffice since they were made.
+if ($Action -ne 'Remove' -and ($null -eq $programs -or $programs.Count -eq 0)) {
     [Console]::Error.WriteLine('ProgramDir must be an absolute, local, non-link folder that contains soffice.exe.')
     exit 11
 }

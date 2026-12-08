@@ -25,7 +25,8 @@ from pathlib import Path
 
 DISPLAY_GROUP = "Innovative Office AI - engine network isolation"
 CACHE_SECONDS = 30.0
-POWERSHELL_TIMEOUT_SECONDS = 20
+# Six lookups for each rule: 29 rules took about 7 s on the development computer, more when it is busy.
+POWERSHELL_TIMEOUT_SECONDS = 60
 
 # soffice.bin is the process that makes the requests; the others can be started by it or by the user.
 _PROGRAM_SUFFIXES = (".exe", ".bin")
@@ -35,7 +36,9 @@ $ErrorActionPreference = 'Stop'
 $group = $env:IOAI_FIREWALL_GROUP
 # ActiveStore is the EFFECTIVE policy (local rules merged with Group Policy), not only the local store (review H6).
 $store = 'ActiveStore'
-$rules = @(Get-NetFirewallRule -DisplayGroup $group -PolicyStore $store -ErrorAction SilentlyContinue)
+# Only outbound rules are judged, and skipping the inbound ones halves the time this takes.
+$rules = @(Get-NetFirewallRule -DisplayGroup $group -PolicyStore $store -ErrorAction SilentlyContinue |
+    Where-Object { $_.Direction -eq 'Outbound' })
 $out = @()
 foreach ($rule in $rules) {
     $app = $rule | Get-NetFirewallApplicationFilter
@@ -47,7 +50,11 @@ foreach ($rule in $rules) {
     $out += [pscustomobject]@{
         name = [string]$rule.Name; enabled = [string]$rule.Enabled; direction = [string]$rule.Direction
         action = [string]$rule.Action; profile = [string]$rule.Profile; program = [string]$app.Program
-        policy_store = [string]$rule.PolicyStoreSourceType; status = [string]$rule.Status
+        policy_store = [string]$rule.PolicyStoreSourceType
+        # PrimaryStatus says whether the rule is in force. Status is a sentence about how it was read.
+        primary_status = [string]$rule.PrimaryStatus
+        package = [string]$app.Package; local_user = [string]$security.LocalUser
+        remote_user = [string]$security.RemoteUser; remote_machine = [string]$security.RemoteMachine
         local_address = ($address.LocalAddress -join ',')
         remote_address = ($address.RemoteAddress -join ',')
         protocol = [string]$port.Protocol
@@ -62,7 +69,11 @@ $profiles = @(Get-NetFirewallProfile -PolicyStore $store | ForEach-Object {
         name = [string]$_.Name; enabled = [string]$_.Enabled; allow_local_rules = [string]$_.AllowLocalFirewallRules
     }
 })
-[pscustomobject]@{ rules = $out; profiles = $profiles } | ConvertTo-Json -Compress -Depth 4
+# A third-party firewall that registers itself takes over enforcement while these settings still read "on".
+# Bit 0x1000 of productState means that product is switched on.
+$others = @(Get-CimInstance -Namespace root/SecurityCenter2 -ClassName FirewallProduct |
+    Where-Object { ([int]$_.productState -band 0x1000) -ne 0 }).Count
+[pscustomobject]@{ rules = $out; profiles = $profiles; other_firewalls = $others } | ConvertTo-Json -Compress -Depth 4
 """
 
 # Every filter of a rule must be unrestricted, or the rule does not cover all traffic of the program.
@@ -95,7 +106,7 @@ def required_programs(program_directory: Path) -> list[str]:
         return []
 
 
-def _system_directory() -> str:
+def system_directory() -> str:
     """The Windows directory from the operating system, not from an inheritable environment variable (review L2)."""
     if sys.platform == "win32":
         import ctypes
@@ -116,7 +127,7 @@ def canonical(path: str) -> str:
 
 def fetch_windows_rules() -> dict[str, object]:
     """Read-only. Fixed argument list, no shell, the group name passed through the environment."""
-    system_root = _system_directory()
+    system_root = system_directory()
     shell = Path(system_root) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
     environment = {
         "SYSTEMROOT": system_root, "PATH": str(Path(system_root) / "System32"), "IOAI_FIREWALL_GROUP": DISPLAY_GROUP,
@@ -152,6 +163,9 @@ def evaluate(data: dict[str, object], programs: Iterable[str]) -> NetworkProtect
     profiles = _as_list(data.get("profiles"))
     if not profiles or any(str(profile.get("enabled")).lower() not in ("true", "1") for profile in profiles):
         problems.append("a firewall profile is off")
+    # Absent or unreadable counts as present: the answer must be a plain zero.
+    if data.get("other_firewalls") != 0:
+        problems.append("another firewall product is in charge, or this could not be ruled out")
     if any(str(profile.get("allow_local_rules", "")).lower() == "false" for profile in profiles):
         # Group Policy may ignore local rules altogether. Local rules then do nothing, whatever they say.
         problems.append("policy ignores local firewall rules")
@@ -162,7 +176,11 @@ def evaluate(data: dict[str, object], programs: Iterable[str]) -> NetworkProtect
         good = (
             unrestricted
             and str(rule.get("authentication", "")).lower() in ("notrequired", "")
-            and str(rule.get("status", "OK")).upper().startswith("OK")
+            and str(rule.get("primary_status", "")).upper() == "OK"
+            # A rule limited to one user, computer or app package leaves everyone else uncovered.
+            and all(str(rule.get(key, "")).lower() in ("any", "") for key in ("local_user", "remote_user",
+                                                                             "remote_machine"))
+            and not str(rule.get("package", ""))
             and str(rule.get("enabled")).lower() in ("true", "1")
             and str(rule.get("direction")).lower() == "outbound"
             and str(rule.get("action")).lower() == "block"

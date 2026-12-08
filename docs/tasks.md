@@ -34,3 +34,4 @@ Status: TODO, IN PROGRESS, BLOCKED, DONE. Plan and sequencing: `product-completi
 | M7 | Installer, OEM, platform preparation | TODO |
 | M8 | Integration, performance, release acceptance | TODO |
 
+| P0-NET | Editor protection: fix the check, setup and repair in product and installer | Code DONE and verified without elevation (2026-12-08); BLOCKED on the owner: run on a test VM (ADR 0005 D1) |
