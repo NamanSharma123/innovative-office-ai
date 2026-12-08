@@ -4,13 +4,13 @@ As of 2026-12-08, branch `feature/office-protection`. Everything below comes fro
 ## Position
 | | PASS | PARTIAL | FAIL (no code) | BLOCKED | NOT TESTED |
 |---|---|---|---|---|---|
-| Implemented | 29 | 9 | 5 | 0 | 0 |
-| Working | 18 | 5 | 0 | 14 | 6 |
+| Implemented | 30 | 8 | 5 | 0 | 0 |
+| Working | 18 | 6 | 0 | 14 | 5 |
 | Verified | 5 | 28 | 0 | 2 | 8 |
 
 43 features. **No phase gate is closed.** The threat model is **not approved**.
 
-Last full check (2026-12-08): ruff, mypy, eslint, build and secret scan passed; Python 856 passed, 12 skipped, 16 expected failures; coverage 86.93%. One browser-side test timed out in that run and all 74 passed on rerun; it needs about 4 of its 5 seconds on the development computer. Skipped and expected failures are not passes ([testing/skip-xfail-register.md](testing/skip-xfail-register.md)).
+Last full check (2026-12-08, `20261208T081644Z`): all steps passed; Python 863 passed, 12 skipped, 16 xfailed, coverage 86.70%; interface tests 75 passed. One interface test needs about 4 of its 5 seconds on the development computer and has timed out once. Skipped and expected failures are not passes ([testing/skip-xfail-register.md](testing/skip-xfail-register.md)).
 
 ## Security blockers
 | # | Blocker | What it stops | Action needed | Who |
@@ -34,7 +34,7 @@ Parser container limits (UDP egress, drives without access lists) are in [adr/00
 ## Work that can proceed now
 Decisions wanted (details in [adr/0005-isolation-boundary.md](adr/0005-isolation-boundary.md)): **D1** approve the rules run on a test VM; **D2** use a private LibreOffice copy, so the rules do not affect the user's own LibreOffice (recommended); **D3** allow the restricted-token launcher to be built as switched-off product code.
 
-1. Licensing enforcement and signed update installation, with throwaway test keys.
+1. Licensing: the owner decides which features each edition includes; update installation is built (2026-12-08).
 2. Writing assistant: choose a runtime and model; check licence, size and memory before downloading.
 3. Recognition on real scans and photographs; a Hindi reader's review of translation.
 4. Installer and OEM work (script installer today, no MSI), performance measurements.

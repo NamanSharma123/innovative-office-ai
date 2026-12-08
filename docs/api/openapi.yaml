@@ -652,6 +652,26 @@ paths:
               schema:
                 $ref: '#/components/schemas/Remove'
           description: ''
+  /api/v1/offline/update/install/:
+    post:
+      operationId: offline_update_install_create
+      tags:
+      - offline
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Scheduled'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Scheduled'
+          description: ''
   /api/v1/pdf/:
     get:
       operationId: pdf_retrieve
@@ -1415,12 +1435,19 @@ components:
         staged_update:
           type: string
           nullable: true
+        update_can_install:
+          type: boolean
+        update_scheduled:
+          type: string
+          nullable: true
       required:
       - installation_id
       - keys_configured
       - license
       - models
       - staged_update
+      - update_can_install
+      - update_scheduled
     OpenResult:
       type: object
       properties:
@@ -1574,6 +1601,13 @@ components:
           maxLength: 61
       required:
       - id
+    Scheduled:
+      type: object
+      properties:
+        version:
+          type: string
+      required:
+      - version
     Session:
       type: object
       properties:

@@ -326,3 +326,11 @@ Owner instruction: independent P1-11 to P1-14 work while P1-10 external checks a
 - **NOT RUN:** rule installation, repair, removal, enforcement and packet capture (no privileged change on this computer). Internal read-only AI review only, not an independent assessment.
 - **Package** SHA-256 `1d10dd28ba4cba03e788de64438e3fc47b4a4798d5dc1d884d5394b2d9869e04`; translation add-on `91fc8bad12f3d372d6842c2619625273217652e2520daab0efdad4499d713412`.
 - **Next:** owner decisions D1-D3; meanwhile licensing enforcement and signed update installation.
+
+## 2026-12-08 (2): installing signed offline updates
+- **Implemented:** "Install when I close the application" for a verified update; re-verification just before use; recovery of an interrupted upgrade; builds can include public keys given in PEM form (`--trusted-keys`).
+- **Actually works:** in the installed program with a throwaway key: import, schedule, nothing replaced while open, replaced after closing, starts again (`reports/m6-update/`).
+- **Verified:** full check `20261208T081644Z` PASS (pytest 863 passed, 12 skipped, 16 xfailed, coverage 86.70%; interface tests 75 passed); package verification 30/30; installed program 10/10. Skipped and expected-fail tests are not passes.
+- **Found and fixed:** internal read-only AI review (not independent): no critical or high; five medium (recovery could delete a user's files after a half-finished cleanup; cleanup failure blocked later upgrades; failed rollback; elevated updater; build would accept a private key) and several low, all fixed except the process-id wait and manual downgrade, which are recorded in the threat model.
+- **Failed or blocked:** no production key or code signing (owner); which features each edition needs a licence for is undecided; clean machine NOT RUN.
+- **Package** SHA-256 `958a526340c41143379e2e5f69f0d07060a4ee2178c642bffa8fbc49604bd175` (no trusted key); translation add-on `d8413479ee2efa1fa133e933aa09281276a97220322f968b63157e3cbec6f603`.

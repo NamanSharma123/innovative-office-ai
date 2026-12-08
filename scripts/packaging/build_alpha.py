@@ -7,7 +7,10 @@ Tesseract is installed in Program Files; the folder of extra language data holds
 Output: build/alpha/InnovativeOfficeAI-<version>-alpha-win64/ and the same as a .zip, with SHA256SUMS.txt inside.
 """
 
+import argparse
+import base64
 import hashlib
+import json
 import os
 import shutil
 import subprocess
@@ -172,7 +175,31 @@ def translation_pack() -> None:
     print(f"translation pack {archive.stat().st_size / 1e6:.1f} MB, sha256 {sha256(archive)}")
 
 
+def trusted_keys(source: Path) -> bytes:
+    """Public keys to trust for licences, updates and model packs. Anything else in the file stops the build."""
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+    from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat, load_pem_public_key
+
+    keys = json.loads(source.read_bytes())
+    if not isinstance(keys, dict) or not keys:
+        raise SystemExit("the key file must be {\"key id\": \"Ed25519 public key in PEM form\"}")
+    raw = {}
+    for name, value in keys.items():
+        # PEM says what it holds. A bare 32-byte value could as easily be the private key.
+        if not isinstance(value, str) or not value.startswith("-----BEGIN PUBLIC KEY-----"):
+            raise SystemExit(f"{name} is not a PEM public key")
+        public = load_pem_public_key(value.encode())
+        if not isinstance(public, Ed25519PublicKey):
+            raise SystemExit(f"{name} is not an Ed25519 key")
+        raw[name] = base64.b64encode(public.public_bytes(Encoding.Raw, PublicFormat.Raw)).decode()
+    return json.dumps(raw, indent=1).encode()
+
+
 def main() -> int:
+    options = argparse.ArgumentParser(description=__doc__)
+    options.add_argument("--trusted-keys", type=Path, help="public keys to include; without it nothing can be imported")
+    chosen = options.parse_args().trusted_keys
+    keys = trusted_keys(chosen.resolve()) if chosen else None
     ui = ROOT / "apps" / "frontend" / "dist"
     if not (ui / "index.html").is_file():
         raise SystemExit("build the frontend first")
@@ -222,6 +249,9 @@ def main() -> int:
         ROOT / "scripts" / "security" / "firewall" / "IoaiEngineFirewall.ps1",
         package / "app" / "_internal" / "security" / "IoaiEngineFirewall.ps1",
     )
+    if keys:
+        (package / "app" / "_internal" / "trusted-keys.json").write_bytes(keys)
+        print("includes trusted public keys: " + ", ".join(json.loads(keys)))
     # The CTranslate2 wheel carries NVIDIA's cuDNN loader. The product runs on the CPU only, so it is not shipped.
     for unused in (package / "app" / "_internal").rglob("cudnn*.dll"):
         unused.unlink()

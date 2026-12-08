@@ -10,6 +10,8 @@ export interface OfflineState {
   models: { id: string; name: string; task: string; languages: string[]; ram_mb: number; license: string;
     version: string; enough_memory: boolean }[];
   staged_update: string | null;
+  update_can_install: boolean;
+  update_scheduled: string | null;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
@@ -19,6 +21,8 @@ const isState = (value: unknown): value is OfflineState =>
   Array.isArray(value.models);
 const isImported = (value: unknown): value is { imported: boolean } =>
   isRecord(value) && typeof value.imported === 'boolean';
+const isScheduled = (value: unknown): value is { version: string } =>
+  isRecord(value) && typeof value.version === 'string';
 const isRemoved = (value: unknown): value is { id: string } => isRecord(value) && typeof value.id === 'string';
 
 export const OFFLINE_ERRORS: Record<string, string> = {
@@ -38,6 +42,12 @@ export const OFFLINE_ERRORS: Record<string, string> = {
   package_too_large: 'The package is larger than this application accepts.',
   unsupported_type: 'Choose a file of the expected type, stored on this computer.',
   import_failed: 'The file could not be read or stored.',
+  no_update: 'There is no kept update to install.',
+  not_installable: 'This update does not contain a program package. Nothing was changed.',
+  not_installed_copy: 'Updates can only be installed into a copy set up by the installer.',
+  install_failed: 'The update could not be prepared. Nothing was changed.',
+  elevated: 'Close the application, start it normally (not as administrator) and install the update again.',
+  update_scheduled: 'An update is already waiting to install. Close the application first.',
 };
 
 const LICENCE_STATE: Record<string, string> = { none: 'No licence imported', valid: 'Valid' };
@@ -83,7 +93,7 @@ function useOffline(connected: boolean) {
 const NO_KEY = 'This build has no trusted signing key, so no licence, update or model pack can be accepted.';
 
 export function LicencePanel({ connected }: { connected: boolean }) {
-  const { state, message, busy, importFile } = useOffline(connected);
+  const { state, message, busy, act, importFile } = useOffline(connected);
   if (!state) return <p className="text-muted">{message || 'Needs a connection to the local service.'}</p>;
   const { license } = state;
   return (
@@ -95,7 +105,9 @@ export function LicencePanel({ connected }: { connected: boolean }) {
           ['Expires', license.state === 'valid' && (license.expires ?? 'Never')],
           ['Includes', license.features.join(', ')],
           ['Installation ID', state.installation_id],
-          ['Verified update', state.staged_update && `${state.staged_update} (not installed)`],
+          ['Verified update', state.staged_update && (state.update_scheduled
+            ? `${state.staged_update} (installs when you close the application)`
+            : `${state.staged_update} (not installed)`)],
         ] as const).filter(([, value]) => value).map(([name, value]) => (
           <div key={name}><dt>{name}</dt><dd className="break-all">{value}</dd></div>
         ))}
@@ -105,9 +117,17 @@ export function LicencePanel({ connected }: { connected: boolean }) {
         <button type="button" className="button" disabled={busy || !state.keys_configured}
           onClick={() => void importFile('license', 'Licence accepted.')}>Import licence</button>
         <button type="button" className="button-quiet" disabled={busy || !state.keys_configured}
-          onClick={() => void importFile('update', 'Update verified and kept. Installing it is not available yet.')}>
+          onClick={() => void importFile('update', 'Update verified and kept.')}>
           Import update
         </button>
+        {state.staged_update && state.update_can_install && !state.update_scheduled && (
+          <button type="button" className="button-quiet" disabled={busy}
+            onClick={() => void act(async () => {
+              await apiPost('/api/v1/offline/update/install/', isScheduled,
+                { body: { confirm: true }, timeoutMs: DIALOG_MS });
+              return 'Ready. Close the application to install the update, then start it again.';
+            })}>Install when I close the application</button>
+        )}
       </div>
       <p role="status" className="status-note">{busy ? 'Working' : message}</p>
     </div>

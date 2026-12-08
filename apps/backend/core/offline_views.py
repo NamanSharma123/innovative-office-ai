@@ -11,10 +11,11 @@ from rest_framework.generics import GenericAPIView
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from core import __version__, document_views, offline, signed
+from core import __version__, document_views, offline, signed, update_install
 from core.errors import error_response, reason_response
 from core.logging_config import log_event
 from core.signed import SignedError
+from core.updates import version_tuple
 
 logger = logging.getLogger("ioai.offline")
 
@@ -44,6 +45,8 @@ class OfflineStateSerializer(serializers.Serializer[Any]):
     license = LicenseStateSerializer()
     models = ModelSerializer(many=True)
     staged_update = serializers.CharField(allow_null=True)
+    update_can_install = serializers.BooleanField()
+    update_scheduled = serializers.CharField(allow_null=True)
 
 
 class ImportSerializer(serializers.Serializer[Any]):
@@ -54,12 +57,28 @@ class ImportResultSerializer(serializers.Serializer[Any]):
     imported = serializers.BooleanField()
 
 
+class InstallUpdateSerializer(serializers.Serializer[Any]):
+    confirm = serializers.BooleanField()
+
+
+class ScheduledSerializer(serializers.Serializer[Any]):
+    version = serializers.CharField()
+
+
 class RemoveSerializer(serializers.Serializer[Any]):
     id = serializers.CharField(max_length=61)
 
 
 def _data() -> Path:
     return Path(settings.IOAI_DATA_DIR)
+
+
+def _newer(version: str | None) -> str | None:
+    """A kept update is only offered while it is newer than this program, for example not after installing it."""
+    try:
+        return version if version and version_tuple(version) > version_tuple(__version__) else None
+    except SignedError:
+        return None
 
 
 def state(data: Path) -> dict[str, Any]:
@@ -79,7 +98,9 @@ def state(data: Path) -> dict[str, Any]:
         "models": [
             {**model, "enough_memory": model["ram_mb"] <= available} for model in offline.installed_models(data)
         ],
-        "staged_update": offline.staged_update(data),
+        "staged_update": _newer(offline.staged_update(data)),
+        "update_can_install": update_install.installed_root() is not None,
+        "update_scheduled": update_install.scheduled(),
     }
 
 
@@ -101,6 +122,9 @@ class OfflineImportView(GenericAPIView[Any]):
         if not payload.is_valid():
             return error_response(request._request, 400)
         kind = payload.validated_data["kind"]
+        # A new import would delete the unpacked files that the waiting installer is going to use.
+        if kind == "update" and update_install.scheduled():
+            return reason_response(request._request, 422, "update_scheduled")
         picker = document_views.signed_picker()
         if picker is None:
             return error_response(request._request, 503)
@@ -129,6 +153,29 @@ class OfflineImportView(GenericAPIView[Any]):
             document_views.dialog_lock.release()
         log_event(logger, "offline_imported")
         return Response({"imported": True})
+
+
+class UpdateInstallView(GenericAPIView[Any]):
+    serializer_class = ScheduledSerializer
+
+    def post(self, request: Request) -> Any:
+        payload = InstallUpdateSerializer(data=request.data)
+        if not payload.is_valid() or not payload.validated_data["confirm"]:
+            return error_response(request._request, 400)
+        # One at a time with imports, which replace the files this reads.
+        if not document_views.dialog_lock.acquire(blocking=False):
+            return error_response(request._request, 429)
+        try:
+            version = update_install.schedule(_data(), __version__)
+        except SignedError as error:
+            log_event(logger, "update_install_refused", logging.WARNING, error_code=error.code)
+            return reason_response(request._request, 422, error.code)
+        except OSError:
+            return reason_response(request._request, 500, "install_failed")
+        finally:
+            document_views.dialog_lock.release()
+        log_event(logger, "update_scheduled")
+        return Response({"version": version})
 
 
 class ModelRemoveView(GenericAPIView[Any]):

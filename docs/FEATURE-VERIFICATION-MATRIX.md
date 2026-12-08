@@ -31,14 +31,15 @@ A phase is complete only when every mandatory feature in it is Verified `PASS`.
 | VA | `scripts/packaging/verify_alpha.py` 12/12 on 2026-12-04, build machine only |
 | UI3 | Redesigned interface, 2026-12-07: desktop audit `reports/m3-desktop-audit/`, PDF 21 and recognition 20 checks in the normal window (`reports/m3-pdf-product.log`, `m3-ocr-product.log`), installed program 8 checks (`reports/installed-app-m3/`), package verification 24 checks (`reports/m3-verify-alpha.log`), 270 window pictures in `D:\InnovativeOfficeAI_Data\screenshots\after-20261207\` |
 | PS | Protection setup, 2026-12-08, `reports/p0-setup-ui/`: panel in the normal window, desktop audit, package verification 30 checks, installed program 10 checks (PDF merge, recognition, translation, protection panel), full check `reports/checks/20261208T064112Z/` and frontend rerun |
+| UP | Offline update, 2026-12-08: `scripts/qa/installed_update_check.py`, `reports/m6-update/` (9 checks), full check `reports/checks/20261208T081644Z/` |
 
 ## Summary (43 features)
 42 earlier rows plus "editor protection setup and repair", added 2026-12-08.
 
 | Status | PASS | PARTIAL | FAIL | BLOCKED | NOT TESTED |
 |---|---|---|---|---|---|
-| Implemented | 29 | 9 | 5 | 0 | 0 |
-| Working | 18 | 5 | 0 | 14 | 6 |
+| Implemented | 30 | 8 | 5 | 0 | 0 |
+| Working | 18 | 6 | 0 | 14 | 5 |
 | Verified | 5 | 28 | 0 | 2 | 8 |
 
 | Phase | Features | Working PASS | Verified PASS | Gate |
@@ -113,7 +114,7 @@ A phase is complete only when every mandatory feature in it is Verified `PASS`.
 |---|---|---|---|---|---|
 | Offline licensing | PASS | PARTIAL | PARTIAL | DA3 (refusal without a key; import with a test key), `test_offline_import.py`, `test_signed_and_locker.py`, `offline.test.tsx` | No production key; only model packs need a licence feature; see `docs/offline-licensing.md` |
 | Encryption (Locker) | PASS | PASS | PARTIAL | DA2 (real window: lock, wrong password, unlock; dialogs scripted), `test_signed_and_locker.py` | Independent cryptography review NOT DONE; one file at a time up to 200 MB; file name visible; no recovery of a forgotten password |
-| Signed offline updates | PARTIAL | NOT TESTED | PARTIAL | `test_offline_import.py` (verify, keep, rollback refused) | Import screen exists; installing an update is not implemented; not run in the window |
+| Signed offline updates | PASS | PARTIAL | PARTIAL | UP (installed program: import, schedule, close, replaced, starts again), `test_offline_import.py`, TEST-UPD-01..07 | The product has no trusted key, so it refuses all updates; run with a throwaway key only; same version re-installed as "0.2.0"; unpacked files unprotected while waiting; clean machine NOT RUN |
 
 ## Phase 6
 | Feature | Implemented | Working | Verified | Evidence | Remaining Issues |

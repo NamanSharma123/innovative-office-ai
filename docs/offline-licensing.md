@@ -13,7 +13,8 @@ It protects only as well as the program folder is protected: with a per-user ins
 ## Production provisioning (to be done by the company, not on a development machine)
 1. On an offline, company-controlled computer or hardware token, generate an Ed25519 key pair with a key id that
    names the year and purpose. The private key never leaves that custody and is never copied into this repository.
-2. Export only the public key into `trusted-keys.json` and add it to the release build after review.
+2. Export only the public key, in PEM form (`-----BEGIN PUBLIC KEY-----`), into a file `{"key-id": "<PEM>"}` and build
+   with `build_alpha.py --trusted-keys <file>`. The build refuses anything that is not a PEM Ed25519 public key.
 3. Sign licences with the customer's installation ID (shown in Settings).
 
 ## Rotation and revocation
@@ -22,5 +23,8 @@ in a later release. A compromised key is removed immediately, and licences signe
 There is no online revocation.
 
 ## Limits
-Clock and rollback checks use values stored on the customer's computer. Updates are verified and kept, not installed.
+Clock and rollback checks use values stored on the customer's computer. An update is a signed package holding one file, the release zip. The installed program verifies it again, unpacks it
+and installs it after being closed, using the installer of the current copy; an elevated program refuses. The unpacked
+files are not protected by the signature while they wait. Running `Install.ps1 -Upgrade` by hand installs whatever
+version the user chooses, older ones included.
 Model packs are verified and stored; no inference engine is included.

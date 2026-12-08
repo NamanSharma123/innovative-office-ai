@@ -176,3 +176,8 @@ This replaces the "not covered" and "`..._USER_FILES_ENABLED = False`" statement
 - **Check corrected:** the verification required a status value Windows never returns, so it could not succeed. Corrected against real rule properties; first run against the product's own rules is still NOT RUN.
 - **Only the application's own check decides "protected".** The setup script's own status output is looser and is not used for that decision by the application.
 - **Third-party firewalls:** a registered, switched-on product makes the check report `ineffective`. Not exercised with a real product.
+
+## Addendum 2026-12-08 (2): installing offline updates (not approved)
+Boundary: a signed package chosen by the user replaces program files after the application closes.
+Controls: Ed25519 signature, rising sequence and version, file hash, all checked again just before use; the installer of the current copy runs, not one from the package; no installation from an elevated program; no new import while one waits; recovery and cleanup delete only package-owned names. Tests TEST-UPD-01..07 and `scripts/qa/installed_update_check.py`.
+Residual: unpacked files can be changed by the same user before the application closes; the wait is on a process id; a manual installer run may downgrade; no production key or code signing exists. Internal AI review (five medium findings fixed), not an independent assessment.

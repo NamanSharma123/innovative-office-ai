@@ -24,6 +24,12 @@ TRANSLATION (optional add-on, supplied as a separate .zip)
   powershell -ExecutionPolicy Bypass -File .\Install-Translation.ps1      (add -Target <folder> if you chose one)
   The result is a machine draft: have a person check it.
 
+UPDATES AND REPAIR
+A signed update is imported in Settings and installs after you close the application. Updates are only accepted
+by a build that was made with the company's public key; this internal alpha has none.
+If an upgrade was interrupted and the program no longer starts, run Install.ps1 -Upgrade from the downloaded
+package again (with the same -Target). It first puts the previous copy back.
+
 EDITOR PROTECTION (needed before documents can be created; test computers first)
   Adds Windows Firewall rules that stop the LibreOffice programs in Program Files using the network, also when
   LibreOffice is used without this application. Nothing else is changed. Needs an administrator.

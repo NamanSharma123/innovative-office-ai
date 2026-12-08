@@ -10,6 +10,7 @@ afterEach(() => {
 
 const state = (changes: Partial<OfflineState>): OfflineState => ({
   installation_id: 'a'.repeat(32), keys_configured: false, models: [], staged_update: null,
+  update_can_install: false, update_scheduled: null,
   license: { state: 'none', customer: null, edition: null, expires: null, features: [] }, ...changes,
 });
 
@@ -30,6 +31,17 @@ describe('Licence and models', () => {
       license: { state: 'expired', customer: null, edition: null, expires: null, features: [] } }));
     render(<LicencePanel connected />);
     expect(await screen.findByText('The licence has expired.')).toBeTruthy();
+  });
+
+  it('offers installation only where it can happen', async () => {
+    answer(state({ keys_configured: true, staged_update: '0.2.0' }));
+    render(<LicencePanel connected />);
+    expect(await screen.findByText('0.2.0 (not installed)')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Install when I close the application' })).toBeNull();
+    cleanup();
+    answer(state({ keys_configured: true, staged_update: '0.2.0', update_can_install: true }));
+    render(<LicencePanel connected />);
+    expect(await screen.findByRole('button', { name: 'Install when I close the application' })).toBeTruthy();
   });
 
   it('never claims a model can run', async () => {

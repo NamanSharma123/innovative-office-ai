@@ -30,7 +30,7 @@ Status: TODO, IN PROGRESS, BLOCKED, DONE. Plan and sequencing: `product-completi
 | M3 | Premium interface redesign | DONE on this computer; owner review of the look, screen-reader and true 1920x1080 at 100% checks NOT RUN |
 | M4 | LibreOffice and macro isolation | BLOCKED on the owner: AppContainer cannot run LibreOffice (ADR 0002); the restricted-token design (ADR 0005) needs firewall rules on a test VM, packet capture and approval. Linked media is already refused by the validator (TEST-VAL-04) |
 | M5 | Offline translation and assistant trial | Translation DONE on this computer (ADR 0007); Hindi-reader review NOT RUN; writing assistant not evaluated |
-| M6 | Licensing enforcement, update installation, recognition quality | TODO |
+| M6 | Licensing enforcement, update installation, recognition quality | IN PROGRESS: update installation DONE with a throwaway key (2026-12-08); entitlements need the owner; recognition on real scans TODO |
 | M7 | Installer, OEM, platform preparation | TODO |
 | M8 | Integration, performance, release acceptance | TODO |
 
