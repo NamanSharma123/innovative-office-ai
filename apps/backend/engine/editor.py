@@ -16,6 +16,7 @@ import subprocess
 import threading
 import time
 from pathlib import Path
+from typing import Any
 
 import psutil
 
@@ -34,6 +35,7 @@ _BLOCKED_ENVIRONMENT = ("PYTHON", "URE_", "UNO_", "SAL_", "WEBVIEW2_")
 
 # Editors started by this process, kept until they have exited so that they are reaped and cleaned up.
 _editors: list[tuple[subprocess.Popen[bytes], Path]] = []
+_restricted: list[tuple[Any, Path]] = []
 # Creating a profile, starting LibreOffice on it and cleaning up old profiles must not interleave: a profile that
 # no process names yet looks unused, and deleting it would make LibreOffice build a default, unhardened one (L1).
 _launch_lock = threading.Lock()
@@ -174,6 +176,7 @@ def remove_unused_profiles(root: Path) -> int:
 def _idle_profiles(root: Path) -> list[Path]:
     """Profiles this module named that no running LibreOffice refers to. Never links."""
     started = {profile.name for process, profile in _editors if process.poll() is None}
+    started |= {profile.name for editor, profile in _restricted if editor.poll() is None}
     return [
         entry for entry in root.iterdir()
         if _PROFILE_NAME.fullmatch(entry.name) and not entry.is_symlink() and not entry.is_junction()
@@ -236,5 +239,53 @@ def launch_editor(
     deadline = time.monotonic() + START_CHECK_SECONDS
     while time.monotonic() < deadline:
         if process.poll() is not None:
+            raise JobFailed("editor_not_started")
+        time.sleep(0.05)
+
+
+# The memory the visible editor may use. A document can ask for more; the job ends the process instead of the machine.
+EDITOR_MEMORY_LIMIT = 3 * 1024 * 1024 * 1024
+_WORKING_FOLDER = re.compile(r"session-[0-9a-f]{32}")
+
+
+def launch_restricted_editor(
+    engine: Engine, profiles_root: Path, document: Path, input_filter: str | None = None
+) -> None:
+    """Opens a working copy in LibreOffice's own window, started with a restricted token (ADR 0005, D3).
+
+    `document` must be the editable copy inside a session folder (`session-<id>/working/<name>`): the editor is
+    granted that one folder and its own profile, and nothing else, so it can neither read the user's original nor
+    write anywhere the user did not choose to save back. There is no fall-back to an unrestricted editor: if the
+    restricted start fails the document is not opened. Like `launch_editor` it is not tied to this application's
+    lifetime, so unsaved work survives closing the application.
+    """
+    from engine import isolation
+
+    if engine.state != "available" or engine.program is None:
+        raise JobFailed("engine_unavailable")
+    working = document.parent
+    if working.name != "working" or not _WORKING_FOLDER.fullmatch(working.parent.name):
+        # Only a private working copy is ever opened by the restricted launcher.
+        raise JobFailed("editor_not_started")
+    with _launch_lock:
+        _editors[:] = [(process, profile) for process, profile in _editors if process.poll() is None]
+        _restricted[:] = [(editor, profile) for editor, profile in _restricted if editor.poll() is None]
+        if profiles_root.is_dir():
+            _remove_unused(profiles_root)
+        profile = profiles_root / f"editor-{secrets.token_hex(16)}"
+        try:
+            profile.mkdir()
+            seed(profiles_root.with_name("engine-template"), engine.version, profile)
+            write_hardened_profile(profile)
+            command = editor_command(engine, profile, document, input_filter)[1:]
+            editor = isolation.start_visible_editor(engine.program, command, profile, working, EDITOR_MEMORY_LIMIT)
+        except (OSError, isolation.IsolationError) as error:
+            raise JobFailed("editor_not_started") from error
+        _restricted.append((editor, profile))
+    deadline = time.monotonic() + START_CHECK_SECONDS
+    while time.monotonic() < deadline:
+        code = editor.poll()
+        # 81 is LibreOffice asking to be started again on a new profile: the profile is seeded, so it should not occur.
+        if code is not None:
             raise JobFailed("editor_not_started")
         time.sleep(0.05)

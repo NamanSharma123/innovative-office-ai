@@ -355,3 +355,9 @@ Owner instruction: independent P1-11 to P1-14 work while P1-10 external checks a
 - **Verified:** TEST-FORM-01..06 (35 tests: exact forms, the model's former failures now exact, injection, invalid input, API through the real server), interface test, route sweep covers the new route; ruff, mypy, eslint, build, schema; interface 82/82; unit/contract/security/engine-subset 404 passed, 1 NOT RUN.
 - **Not done:** forms beyond these functions (lookups, percentages, dates) still go to the model, which remains unreliable for them. The builder has not been run in the real window; it is not integrated into Sheets (blocked).
 - **Commit** follows. Smaller-model trial: ADR 0008 addendum 2; owner decision needed on a second add-on.
+
+## 2026-12-09 (3): visible editor isolation (D3) - partly built, blocked
+- **Implemented:** `ProcessGroup(keep_running)`, `isolation.start_visible_editor`, `editor.launch_restricted_editor` (working-copy-only, no fall-back); tests `tests/engine/test_editor_restricted.py`. Not called by the product.
+- **What actually works:** the token granted to profile + working folder reaches nothing else (probe with control, TEST-VEIS-02). **The restricted visible LibreOffice window does not start** ("internal error"); reproduced under the restricted token and under an AppContainer; works only with the user's own SID as restricting SID, which removes the boundary (rejected).
+- **Verified:** ruff, mypy, 22 tests pass + 1 strict xfail (TEST-VEIS-01), `reports/d3-visible-editor-20261209.log`. The ADR 0005 addendum has the measurements, the unconfirmed hypothesis and the untried options.
+- **Blocked:** a restricted visible editor; needs the owner's decision on an attribute-only grant on four user folders, or another launcher design. Gates stay False; the editor is still unrestricted behind the network gate.

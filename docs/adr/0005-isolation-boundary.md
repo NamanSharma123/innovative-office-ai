@@ -200,3 +200,30 @@ addressed in the code above.
 - Linux and macOS: nothing designed or tested.
 
 Gates: `OPENING_USER_FILES_ENABLED` and `ISOLATION_BOUNDARY_VERIFIED` remain **False**.
+
+## Addendum 2026-12-09: the visible editor under the restricted token (D3) - NOT YET WORKING
+What was built (code, tested): `ProcessGroup(keep_running=True)` (limits stay, no kill on close, so unsaved work survives
+closing the application); `isolation.start_visible_editor` (restricted token, default desktop, no UI restrictions, job
+memory limit and one-process limit, identifier granted on exactly the profile and the session's `working/` folder);
+`editor.launch_restricted_editor` (opens only `session-<id>/working/<name>`, never falls back to an unrestricted
+editor). Nothing calls it from the product yet.
+
+Verified (`reports/d3-visible-editor-20261209.log`): TEST-VEIS-02 - with the same token and the same two grants, a probe
+cannot read the original, the session manifest or another session's copy, cannot write beside the original or in the
+session root, and can write in the working folder; the unrestricted control reaches all of them. TEST-VEIS-03 - a file
+outside a session's `working/` is refused before anything starts.
+
+**Blocker, measured:** LibreOffice's window (soffice.bin, not headless) stops at start with "The application cannot be
+started. An internal error occurred." under (a) the restricted token, with and without the process limit, a seeded and an
+unseeded profile, extra environment variables, and with extra restricting SIDs (Authenticated Users, Interactive, Local,
+Administrators); and (b) a per-launch AppContainer with the product's capability. The same command starts when the
+user's own SID is added as a restricting SID - which gives the process every user-only file and removes the boundary, so
+it is **not** used. The instance pipe is not the cause (creating pipes with five descriptors succeeds under the token).
+A probe under the token shows `SHGetFolderPath` is refused (E_ACCESSDENIED) for AppData, Local AppData, Documents and
+Desktop; this is the leading hypothesis but is **not confirmed**: granting the token access to those folders would change
+the user's own profile permissions and was not done. Not tried: a per-user fixed SID with attribute-only access on those
+four folders (needs the owner's decision), redirecting the known folders, a different low-privilege launcher.
+
+TEST-VEIS-01 (window appears, token restricted, editor outlives the launcher) is a strict expected failure naming this
+blocker. The visible editor therefore still runs unrestricted, opened only on files the application made or on private
+working copies, behind the network gate; `OPENING_USER_FILES_ENABLED` and `ISOLATION_BOUNDARY_VERIFIED` remain **False**.

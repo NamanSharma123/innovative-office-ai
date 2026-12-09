@@ -266,7 +266,7 @@ class RestrictedProcess:
 
 def spawn(
     group: ProcessGroup, command: Sequence[str], environment: Mapping[str, str], cwd: Path, identifier: str,
-    desktop: str | None = None,
+    desktop: str | None = None, visible: bool = False,
 ) -> RestrictedProcess:
     """`command[0]` is the program's full path. Nothing is inherited; the process joins `group` before it runs."""
     if isinstance(command, str | bytes) or not Path(command[0]).is_absolute():
@@ -286,7 +286,7 @@ def spawn(
     try:
         _check(advapi32.CreateProcessAsUserW(
             token, command[0], line, None, None, False,
-            _CREATE_SUSPENDED | _CREATE_UNICODE_ENVIRONMENT | _CREATE_NO_WINDOW, block, str(cwd),
+            _CREATE_SUSPENDED | _CREATE_UNICODE_ENVIRONMENT | (0 if visible else _CREATE_NO_WINDOW), block, str(cwd),
             ctypes.byref(startup), ctypes.byref(info),
         ))
     finally:
@@ -397,6 +397,48 @@ def supervised_engine(
             done.set()
             watcher.join(timeout=10)
             engine.close()
+
+
+class VisibleEditor:
+    """A restricted LibreOffice window on the user's own desktop. See `start_visible_editor`."""
+
+    def __init__(self, process: RestrictedProcess, identifier: str) -> None:
+        self.process, self.identifier = process, identifier
+
+    @property
+    def pid(self) -> int:
+        return self.process.pid
+
+    def poll(self) -> int | None:
+        return self.process.poll()
+
+
+def start_visible_editor(
+    program: Path, arguments: Sequence[str], profile: Path, working: Path, memory_limit_bytes: int,
+) -> VisibleEditor:
+    """soffice.bin with a window, restricted to the profile folder and the one working-copy folder (ADR 0005, D3).
+
+    Differences from the invisible engine, each deliberate: it is on the user's desktop (a person must use it), its job
+    has no UI restrictions (the clipboard is needed to edit), and the job does not kill it when this application
+    exits (closing the application must not discard unsaved work). What stays: the restricted token with one
+    identifier granted on exactly two folders, no inherited environment, no child process (limit of one), and the
+    memory limit. It cannot read the original document, the manifest of the session, or other sessions' folders.
+    """
+    from ioai_launcher.process_group import ProcessGroup
+
+    for folder in (profile, working):
+        if folder.is_symlink() or folder.is_junction() or not folder.is_dir():
+            raise IsolationError("not a folder of this application")
+    identifier = launch_identifier()
+    _add_access(profile, identifier)
+    _add_access(working, identifier)
+    command = [str(program / "soffice.bin"), *arguments]
+    group = ProcessGroup(memory_limit_bytes=memory_limit_bytes, process_limit=1, keep_running=True)
+    try:
+        process = spawn(group, command, engine_environment(program, profile), profile, identifier, None, visible=True)
+    finally:
+        group.close()  # only releases the handle: the editor keeps running inside its job
+    return VisibleEditor(process, identifier)
 
 
 def engine_environment(program: Path, temporary: Path) -> dict[str, str]:
