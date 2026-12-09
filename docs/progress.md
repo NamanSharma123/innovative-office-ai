@@ -381,3 +381,10 @@ Owner instruction: independent P1-11 to P1-14 work while P1-10 external checks a
 - Executed: test_editor_restricted.py 3 pass; test_created_document_isolated.py 1 pass; engine API/workcopy/security/window group 77 pass, 1 flaky failure in a batch run (test_sprint_c seeded-profile PermissionError reading a profile file), passes alone and on the previous code - cause not found, recorded; frontend 85 pass; ruff and mypy clean.
 - NOT RUN: interactive typing/save/reopen/PDF in the window; installed application; clean VM network gates; Hindi input.
 - Next: interactive editor acceptance script (UI automation of the real window), then enable gates only after the VM package results.
+
+## Interactive acceptance of the restricted editor (2026-12-10)
+- Implemented: `tests/engine/ui_input.py` (SendInput with a focus check before every key), `test_editor_interactive.py` (opt-in, IOAI_INTERACTIVE_TESTS=1).
+- Executed (2 pass, 21 s): Writer - typed English and Hindi, bold, new paragraph, Ctrl+S answered the "non-standard format" question; the saved copy read back with python-docx has both paragraphs and bold; original unchanged. Sheets - typed 10, 20 and =SUM(H1:I1), saved; sheet XML holds the formula and value 30; original unchanged.
+- Finding: LibreOffice 26.8 asks "Non-standard file format" in a window with no title and the focus on "Do not show again"; two Tab keys and Enter choose the Office format. A product decision (not made) is whether to suppress the question in the hardened profile.
+- NOT RUN: Slides, tables/images/charts/sort/filter, reopen and PDF export from the window, installed app, VM network acceptance.
+- Matrix counts after recount (47 rows): Implemented PASS 34 / PARTIAL 9 / FAIL 4; Working PASS 18 / PARTIAL 9 / BLOCKED 16 / NOT TESTED 4; Verified PASS 5 / PARTIAL 31 / BLOCKED 2 / NOT TESTED 8 / FAIL 1.
