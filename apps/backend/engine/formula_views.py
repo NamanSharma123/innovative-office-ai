@@ -25,6 +25,7 @@ class FormulaRequestSerializer(serializers.Serializer[Any]):
     last_row = serializers.IntegerField(min_value=1, max_value=formulas.MAX_ROW)
     conditions = ConditionSerializer(many=True, required=False)
     sample = serializers.CharField(max_length=200_000, required=False, trim_whitespace=False, allow_blank=True)
+    separator = serializers.ChoiceField(choices=list(formulas.SEPARATORS), required=False)
 
 
 class FormulaResultSerializer(serializers.Serializer[Any]):
@@ -48,6 +49,7 @@ class FormulaBuildView(GenericAPIView[Any]):
             tuple(
                 formulas.Condition(c["column"].upper(), c["operator"], c["value"]) for c in data.get("conditions", [])
             ),
+            data.get("separator", ","),
         )
         try:
             formula, explanation = formulas.build(spec), formulas.explain(spec)

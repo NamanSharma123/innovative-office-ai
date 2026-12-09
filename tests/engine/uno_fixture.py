@@ -352,6 +352,28 @@ def run_basic(desktop, params):
     return {"outcomes": outcomes, "cells": values, "extra": extra, "sentinel": sentinel}
 
 
+def calc_formulas(desktop, params):
+    """Loads a workbook, recalculates, and reads the cells asked for. Also sets formulas through the API (which takes
+    the semicolon form) and reads those. Reports value, text and error code, so a wrong formula cannot pass silently."""
+    document = _load(desktop, params["path"], False)
+    document.calculateAll()
+    sheet = document.Sheets.getByIndex(0)
+
+    def read(reference):
+        cell = sheet.getCellRangeByName(reference)
+        return {"ref": reference, "formula": cell.getFormula(), "value": cell.getValue(), "text": cell.getString(),
+                "error": cell.getError()}
+
+    workbook = [read(reference) for reference in params.get("cells", [])]
+    api = []
+    for reference, formula in params.get("api", []):
+        sheet.getCellRangeByName(reference).setFormula(formula)
+        document.calculateAll()
+        api.append(read(reference))
+    document.close(True)
+    return {"workbook": workbook, "api": api}
+
+
 def edit_and_wait(desktop, params):
     """Visible window: edit the document WITHOUT saving, then wait so that AutoRecovery can write its copy."""
     document = _load(desktop, params["path"], params.get("visible", False))
@@ -433,6 +455,7 @@ def main() -> int:
                 "make_macro_formats": make_macro_formats,
                 "run_basic": run_basic,
                 "make_corpus": make_corpus,
+                "calc_formulas": calc_formulas,
             }
             result = actions[request["action"]](desktop, request)
         print(json.dumps({"result": result}), flush=True)

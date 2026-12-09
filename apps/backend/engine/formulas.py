@@ -1,4 +1,5 @@
-"""Exact spreadsheet formulas for the common summing, counting and averaging questions. No model is involved.
+"""Exact spreadsheet formulas for the common summing, counting, averaging and share-of-total questions. No model is
+involved.
 
 The formula is assembled from checked parts (a function, column letters, row numbers, comparison operators and quoted
 text), so what a person types can never become part of the formula's structure. The result on sample rows is worked out
@@ -16,8 +17,12 @@ MAX_SAMPLE_ROWS = 2_000
 
 FUNCTIONS = {
     "sum": "adds up", "average": "averages", "count": "counts", "min": "finds the smallest of",
-    "max": "finds the largest of",
+    "max": "finds the largest of", "counta": "counts the filled cells of",
+    "share": "works out the share of the total of",
 }
+# The character between a function's arguments. Excel and LibreOffice use a comma in English settings and a semicolon in
+# settings whose decimal mark is a comma (for example German or French). Function names stay English in both forms.
+SEPARATORS = (",", ";")
 OPERATORS = {"=": "is", "<>": "is not", ">": "is greater than", ">=": "is at least", "<": "is less than",
              "<=": "is at most"}
 _COLUMN = re.compile(r"[A-Z]{1,3}")
@@ -46,6 +51,7 @@ class Spec:
     first_row: int
     last_row: int
     conditions: tuple[Condition, ...] = ()
+    separator: str = ","
 
 
 def _column_number(letters: str) -> int:
@@ -58,6 +64,10 @@ def _column_number(letters: str) -> int:
 def check(spec: Spec) -> None:
     if spec.function not in FUNCTIONS:
         raise FormulaError("unknown_function")
+    if spec.separator not in SEPARATORS:
+        raise FormulaError("bad_separator")
+    if spec.function == "share" and not spec.conditions:
+        raise FormulaError("share_needs_condition")
     columns = [spec.column, *(condition.column for condition in spec.conditions)]
     if not all(_COLUMN.fullmatch(column) for column in columns) or any(_column_number(c) > 16_384 for c in columns):
         raise FormulaError("bad_column")
@@ -85,36 +95,52 @@ def _criterion(condition: Condition) -> str:
 
 def build(spec: Spec) -> str:
     check(spec)
+    comma = spec.separator
     target = _range(spec.column, spec)
-    name = spec.function.upper()
+    pairs = comma.join(f"{_range(c.column, spec)}{comma}{_criterion(c)}" for c in spec.conditions)
+    if spec.function == "share":
+        # The part that meets the conditions, divided by the total of the same column.
+        if len(spec.conditions) == 1:
+            only = spec.conditions[0]
+            part = f"SUMIF({_range(only.column, spec)}{comma}{_criterion(only)}{comma}{target})"
+        else:
+            part = f"SUMIFS({target}{comma}{pairs})"
+        return f"={part}/SUM({target})"
+    name = {"counta": "COUNTA"}.get(spec.function, spec.function.upper())
     if not spec.conditions:
         return f"={name}({target})"
     if spec.function in ("min", "max"):
         # MINIFS and MAXIFS exist in current Excel and LibreOffice.
-        name += "IFS"
-        pairs = ",".join(f"{_range(c.column, spec)},{_criterion(c)}" for c in spec.conditions)
-        return f"={name}({target},{pairs})"
+        return f"={name}IFS({target}{comma}{pairs})"
+    if spec.function in ("count", "counta"):
+        # With conditions both count the rows that meet them.
+        if len(spec.conditions) == 1:
+            only = spec.conditions[0]
+            return f"=COUNTIF({_range(only.column, spec)}{comma}{_criterion(only)})"
+        return f"=COUNTIFS({pairs})"
     if len(spec.conditions) == 1:
         only = spec.conditions[0]
-        if spec.function == "count":
-            return f"=COUNTIF({_range(only.column, spec)},{_criterion(only)})"
-        return f"={name}IF({_range(only.column, spec)},{_criterion(only)},{target})"
-    pairs = ",".join(f"{_range(c.column, spec)},{_criterion(c)}" for c in spec.conditions)
-    if spec.function == "count":
-        return f"=COUNTIFS({pairs})"
-    return f"={name}IFS({target},{pairs})"
+        return f"={name}IF({_range(only.column, spec)}{comma}{_criterion(only)}{comma}{target})"
+    return f"={name}IFS({target}{comma}{pairs})"
 
 
 def explain(spec: Spec) -> str:
     check(spec)
     what = f"{FUNCTIONS[spec.function]} the values in column {spec.column}, rows {spec.first_row} to {spec.last_row}"
-    if spec.function == "count":
-        what = f"counts the rows {spec.first_row} to {spec.last_row} with a number in column {spec.column}"
+    if spec.function in ("count", "counta"):
+        kind = "with a number" if spec.function == "count" else "that are not empty"
+        what = f"counts the rows {spec.first_row} to {spec.last_row} {kind} in column {spec.column}"
         if spec.conditions:
             what = f"counts the rows {spec.first_row} to {spec.last_row}"
+    if spec.function == "share":
+        what = (
+            f"works out what share of the total of column {spec.column}, rows {spec.first_row} to {spec.last_row}, is"
+        )
     if not spec.conditions:
         return f"This {what}."
     rules = " and ".join(f'column {c.column} {OPERATORS[c.operator]} "{c.value.strip()}"' for c in spec.conditions)
+    if spec.function == "share":
+        return f"This {what} in the rows where {rules}. Format the cell as a percentage to read it as one."
     return f"This {what}, only where {rules}."
 
 
@@ -177,6 +203,15 @@ def evaluate(spec: Spec, sample: dict[str, list[str]]) -> Decimal | None:
     numbers = [value for index in chosen if (value := _number(cells[index])) is not None]
     if spec.function == "count":
         return Decimal(len(numbers)) if not spec.conditions else Decimal(len(chosen))
+    if spec.function == "counta":
+        return Decimal(len(chosen) if spec.conditions else sum(1 for index in chosen if cells[index].strip()))
+    if spec.function == "share":
+        everything = [
+            value for index in range(min(count, spec.last_row - spec.first_row + 1))
+            if (value := _number(cells[index])) is not None
+        ]
+        total = sum(everything, Decimal(0))
+        return sum(numbers, Decimal(0)) / total if total else None
     if not numbers:
         return None
     return {"sum": sum(numbers, Decimal(0)), "average": sum(numbers, Decimal(0)) / len(numbers),

@@ -95,3 +95,18 @@ def test_the_api_builds_checks_and_refuses(client: Client) -> None:  # noqa: F81
                 {**body, "conditions": [{"column": "C", "operator": "=", "value": "x"}] * 4},
                 {**body, "sample": "x" + chr(10) + ("x" + chr(10)) * 2_001}):
         assert client.call("POST", "/api/v1/formulas/build/", bad)[0] == 400
+
+
+def test_counta_share_and_separator_rules() -> None:
+    """TEST-FORM-10: COUNTA, the share-of-total form, the semicolon separator and their refusals."""
+    paid = (Condition("C", "=", "Paid"),)
+    assert formulas.build(Spec("counta", "C", 2, 6)) == "=COUNTA(C2:C6)"
+    assert formulas.build(Spec("share", "B", 2, 6, paid)) == '=SUMIF(C2:C6,"Paid",B2:B6)/SUM(B2:B6)'
+    assert formulas.build(Spec("sum", "B", 2, 6, (), ";")) == "=SUM(B2:B6)"
+    assert ";" in formulas.build(Spec("sum", "B", 2, 6, paid, ";"))
+    for bad, code in (
+        (Spec("share", "B", 2, 6), "share_needs_condition"), (Spec("sum", "B", 2, 6, (), "|"), "bad_separator"),
+    ):
+        with pytest.raises(formulas.FormulaError) as raised:
+            formulas.check(bad)
+        assert code in repr(raised.value.args)

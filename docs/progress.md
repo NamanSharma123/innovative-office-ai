@@ -368,3 +368,9 @@ Owner instruction: independent P1-11 to P1-14 work while P1-10 external checks a
 - **Verified:** TEST-ROUTE-01..07, TEST-MAN-01..04, TEST-AI-16..18, 85 interface tests, ruff, mypy, schema regenerated; `reports/lite-verify-alpha-20261209.log`: every check PASS except two NOT RUN (installed Standard and Lite answers: 1.47 GB available is below the admission budgets, which is the check working).
 - **Not verified / blocked:** real Lite inference inside the container and installed window; Lite container peak; Lite under an 8 GB workload with a browser; no production key; library notices; Hindi reader. Procedure for a larger computer: `docs/collaborator-ai-acceptance.md`.
 - **VM package:** `docs/testing/collaborator-vm-package.md` and `scripts/qa/vm/Test-VmReadiness.ps1` (read-only; on this computer it correctly says NOT READY with six reasons).
+
+## Formula builder: COUNTA, share-of-total, separator, real-engine cross-check (2026-12-09)
+- Implemented: COUNTA, share-of-total (SUMIF/SUMIFS ÷ SUM), `separator` option (comma or semicolon) in engine/formulas.py and formula_views.py.
+- Verified (executed): tests/engine/test_formulas.py (36 pass); tests/engine/test_formulas_engine.py TEST-FORM-07..09 (3 pass) calculate 17 formula forms in the real LibreOffice, from an Excel-grammar xlsx and through the API semicolon grammar, and agree with the builder's own sample result. A hostile text value stays text.
+- Finding: Excel files store MINIFS/MAXIFS with the `_xlfn.` prefix; without it LibreOffice reads #NAME?. Typed in the program they need no prefix. The test writer adds it.
+- NOT RUN: Excel itself (not available); frontend builder options for the new functions/separator; installed-window check of the builder.
