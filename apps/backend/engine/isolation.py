@@ -23,7 +23,8 @@ import secrets
 import subprocess
 import sys
 import threading
-from collections.abc import Generator, Mapping, Sequence
+import time
+from collections.abc import Callable, Generator, Mapping, Sequence
 from contextlib import contextmanager
 from ctypes import wintypes
 from pathlib import Path
@@ -43,10 +44,18 @@ _CREATE_UNICODE_ENVIRONMENT = 0x00000400
 _CREATE_NO_WINDOW = 0x08000000
 _FILE_OBJECT, _DACL = 1, 0x00000004
 _PROTECTED_DACL, _UNPROTECTED_DACL, _SE_DACL_PROTECTED = 0x80000000, 0x20000000, 0x1000
-_GRANT, _INHERIT_ALL = 1, 3
+_GRANT, _REVOKE, _INHERIT_ALL, _NO_INHERIT = 1, 4, 3, 0
 _MODIFY = 0x001301BF
+# LibreOffice lists the folder that holds its profile before it starts (measured 2026-12-09: with the profile folder
+# alone granted it stops with "An internal error occurred"; list, traverse and read-attributes on the parent is enough).
+_FOLDER_LISTING = 0x00000001 | 0x00000020 | 0x00000080 | 0x00100000 | 0x00020000  # list, traverse, attrs, sync, acl
+# One identifier of this product, the same on every launch, so the one entry it holds can be found. No account holds
+# it, so it grants nothing to any person or other program; only the visible editor's token carries it.
+PRODUCT_EDITOR_SID = "S-1-5-21-1841375924-2630484113-1119386542-31337"
 # LibreOffice ends with this on a new profile and expects to be started again.
 RESTART_EXIT_CODE = 81
+MAX_RESTARTS = 2
+RESTART_WATCH_SECONDS = 20.0
 # Users, Everyone, Restricted: what Windows and the program files need in order to load at all.
 _BASE_RESTRICTING = ("S-1-5-32-545", "S-1-1-0", "S-1-5-12")
 
@@ -147,8 +156,12 @@ class _ExplicitAccess(ctypes.Structure):
                 ("trustee", _Trustee)]
 
 
-def _add_access(folder: Path, identifier: str) -> None:
-    """Adds one inheritable "modify" entry. Other entries and inheritance stay as they are."""
+def _add_access(
+    folder: Path, identifier: str, rights: int = _MODIFY, inheritance: int = _INHERIT_ALL, mode: int = _GRANT,
+) -> None:
+    """Adds (or, with `_REVOKE`, removes) one entry. Other entries and inheritance stay as they are.
+
+    The default is an inheritable "modify" entry."""
     kernel32, advapi32 = _libraries()
     pointer = ctypes.POINTER(ctypes.c_void_p)
     advapi32.GetNamedSecurityInfoW.argtypes = [
@@ -169,7 +182,7 @@ def _add_access(folder: Path, identifier: str) -> None:
             str(folder), _FILE_OBJECT, _DACL, None, None, ctypes.byref(dacl), None, ctypes.byref(descriptor)
         ) or not dacl:
             raise IsolationError("the folder permission could not be read")
-        entry = _ExplicitAccess(_MODIFY, _GRANT, _INHERIT_ALL, _Trustee(None, 0, 0, 0, sid))
+        entry = _ExplicitAccess(rights, mode, inheritance, _Trustee(None, 0, 0, 0, sid))
         if advapi32.SetEntriesInAclW(1, ctypes.byref(entry), dacl, ctypes.byref(merged)):
             raise IsolationError("the folder permission could not be built")
         control, revision = wintypes.WORD(), wintypes.DWORD()
@@ -199,7 +212,7 @@ def grant(folder: Path) -> str:
     return identifier
 
 
-def _restricted_token(kernel32: Any, advapi32: Any, identifier: str) -> Any:
+def _restricted_token(kernel32: Any, advapi32: Any, identifier: str, extra: Sequence[str] = ()) -> Any:
     base, token = wintypes.HANDLE(), wintypes.HANDLE()
     _check(advapi32.OpenProcessToken(kernel32.GetCurrentProcess(), _TOKEN_ACCESS, ctypes.byref(base)))
     sids: list[ctypes.c_void_p] = []
@@ -207,7 +220,7 @@ def _restricted_token(kernel32: Any, advapi32: Any, identifier: str) -> Any:
         # TOKEN_GROUPS starts with a count, aligned to a pointer; TOKEN_USER starts with the entry itself.
         logon = _token_sid(kernel32, advapi32, base, _TOKEN_LOGON_SID, ctypes.sizeof(ctypes.c_void_p))
         user = _token_sid(kernel32, advapi32, base, _TOKEN_USER, 0)
-        for text in (*_BASE_RESTRICTING, logon, identifier):
+        for text in (*_BASE_RESTRICTING, logon, identifier, *extra):
             sid = ctypes.c_void_p()
             _check(advapi32.ConvertStringSidToSidW(text, ctypes.byref(sid)))
             sids.append(sid)
@@ -266,7 +279,7 @@ class RestrictedProcess:
 
 def spawn(
     group: ProcessGroup, command: Sequence[str], environment: Mapping[str, str], cwd: Path, identifier: str,
-    desktop: str | None = None, visible: bool = False,
+    desktop: str | None = None, visible: bool = False, extra: Sequence[str] = (),
 ) -> RestrictedProcess:
     """`command[0]` is the program's full path. Nothing is inherited; the process joins `group` before it runs."""
     if isinstance(command, str | bytes) or not Path(command[0]).is_absolute():
@@ -275,7 +288,7 @@ def spawn(
     # An elevated program's restricted token would keep high integrity and administrator membership.
     if sys.platform == "win32" and ctypes.windll.shell32.IsUserAnAdmin():
         raise IsolationError("the application is running as administrator")
-    token = _restricted_token(kernel32, advapi32, identifier)
+    token = _restricted_token(kernel32, advapi32, identifier, extra)
     startup, info = _StartupInfo(), _ProcessInformation()
     startup.cb = ctypes.sizeof(startup)
     startup.desktop = desktop
@@ -400,21 +413,51 @@ def supervised_engine(
 
 
 class VisibleEditor:
-    """A restricted LibreOffice window on the user's own desktop. See `start_visible_editor`."""
+    """A restricted LibreOffice window on the user's own desktop. See `start_visible_editor`.
 
-    def __init__(self, process: RestrictedProcess, identifier: str) -> None:
+    LibreOffice ends its first start on a new profile with exit code 81 and expects to be started again (measured
+    2026-12-09, also on a seeded profile). A short watcher does that, with the same token rules, at most twice.
+    """
+
+    def __init__(self, process: RestrictedProcess, identifier: str, start: Callable[[], RestrictedProcess]) -> None:
         self.process, self.identifier = process, identifier
+        self._start, self._restarts = start, MAX_RESTARTS
+        self._lock = threading.Lock()
+        threading.Thread(target=self._watch, daemon=True).start()
+
+    def _watch(self) -> None:
+        deadline = time.monotonic() + RESTART_WATCH_SECONDS
+        while time.monotonic() < deadline:
+            with self._lock:
+                code = self.process.poll()
+                if code is not None and code != RESTART_EXIT_CODE:
+                    return
+                if code == RESTART_EXIT_CODE:
+                    if not self._restarts:
+                        return
+                    self._restarts -= 1
+                    self.process.close()
+                    try:
+                        self.process = self._start()
+                    except (OSError, IsolationError):
+                        return
+                    deadline = time.monotonic() + RESTART_WATCH_SECONDS
+            time.sleep(0.1)
 
     @property
     def pid(self) -> int:
         return self.process.pid
 
     def poll(self) -> int | None:
-        return self.process.poll()
+        with self._lock:
+            code = self.process.poll()
+            # While a restart is still possible the first exit is not the end of the editor.
+            return None if code == RESTART_EXIT_CODE and self._restarts else code
 
 
 def start_visible_editor(
     program: Path, arguments: Sequence[str], profile: Path, working: Path, memory_limit_bytes: int,
+    executable: str = "soffice.bin", process_limit: int = 1,
 ) -> VisibleEditor:
     """soffice.bin with a window, restricted to the profile folder and the one working-copy folder (ADR 0005, D3).
 
@@ -429,16 +472,27 @@ def start_visible_editor(
     for folder in (profile, working):
         if folder.is_symlink() or folder.is_junction() or not folder.is_dir():
             raise IsolationError("not a folder of this application")
+    parent = profile.parent
+    if parent.is_symlink() or parent.is_junction() or not parent.is_dir():
+        raise IsolationError("not a folder of this application")
     identifier = launch_identifier()
+    # The parent may be listed, not entered: the entry is not inherited, so the other profiles stay closed.
+    _add_access(parent, PRODUCT_EDITOR_SID, _FOLDER_LISTING, _NO_INHERIT)
     _add_access(profile, identifier)
     _add_access(working, identifier)
-    command = [str(program / "soffice.bin"), *arguments]
-    group = ProcessGroup(memory_limit_bytes=memory_limit_bytes, process_limit=1, keep_running=True)
-    try:
-        process = spawn(group, command, engine_environment(program, profile), profile, identifier, None, visible=True)
-    finally:
-        group.close()  # only releases the handle: the editor keeps running inside its job
-    return VisibleEditor(process, identifier)
+    command = [str(program / executable), *arguments]
+    environment = engine_environment(program, profile)
+
+    def start() -> RestrictedProcess:
+        group = ProcessGroup(memory_limit_bytes=memory_limit_bytes, process_limit=process_limit, keep_running=True)
+        try:
+            return spawn(
+                group, command, environment, profile, identifier, None, visible=True, extra=(PRODUCT_EDITOR_SID,)
+            )
+        finally:
+            group.close()  # only releases the handle: the editor keeps running inside its job
+
+    return VisibleEditor(start(), identifier, start)
 
 
 def engine_environment(program: Path, temporary: Path) -> dict[str, str]:

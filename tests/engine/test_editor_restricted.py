@@ -61,15 +61,6 @@ def working_copy(tmp_path: Path) -> tuple[WorkCopies, str, Path]:
     return copies, session, source
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "BLOCKER (D3, measured 2026-12-09): LibreOffice's window starts under the restricted token and under an "
-        "AppContainer but stops with 'The application cannot be started. An internal error occurred.' It starts "
-        "when the user's own SID is a restricting SID, which removes the boundary. SHGetFolderPath for AppData, "
-        "Documents and Desktop is refused under the restricted token (probe). See ADR 0005 addendum."
-    ),
-)
 def test_the_restricted_visible_editor_opens_a_working_copy_and_outlives_its_group(tmp_path: Path) -> None:
     """TEST-VEIS-01: a window is shown, its token is restricted, and it is still running after the launcher let go."""
     copies, session, source = working_copy(tmp_path)
@@ -114,6 +105,8 @@ read("read_other_session", sys.argv[4])
 write("write_original_folder", sys.argv[5])
 write("write_working", sys.argv[6])
 write("write_session_root", sys.argv[7])
+read("read_sibling_file", sys.argv[8])
+write("write_parent", sys.argv[9])
 open(sys.argv[1], "w").write(json.dumps(out))
 """
 
@@ -134,7 +127,9 @@ def test_the_visible_launcher_reaches_only_the_profile_and_the_working_folder(tm
     arguments = [
         str(profile / "out.json"), str(source), str(session_root / "manifest.json"), str(other_copies.copy_path(other)),
         str(source.parent / "planted.txt"), str(working / "planted.txt"), str(session_root / "planted.txt"),
+        str(tmp_path / "sibling.txt"), str(tmp_path / "planted-in-parent.txt"),
     ]
+    (tmp_path / "sibling.txt").write_text("another folder's file", encoding="utf-8")
     environment = isolation.engine_environment(ENGINE.program, profile)
     environment["PYTHONHOME"] = str(python.parent.parent)
     command = [str(python), "-B", str(profile / "probe.py"), *arguments]
@@ -142,13 +137,20 @@ def test_the_visible_launcher_reaches_only_the_profile_and_the_working_folder(tm
     identifier = isolation.launch_identifier()
     isolation._add_access(profile, identifier)  # noqa: SLF001 - the same two grants as start_visible_editor
     isolation._add_access(working, identifier)  # noqa: SLF001
+    # And the one entry the editor needs on the folder that holds its profile: listing only, not inherited.
+    isolation._add_access(  # noqa: SLF001
+        profile.parent, isolation.PRODUCT_EDITOR_SID, isolation._FOLDER_LISTING, isolation._NO_INHERIT  # noqa: SLF001
+    )
     with ProcessGroup(process_limit=1) as group:
-        process = isolation.spawn(group, command, environment, profile, identifier, None, visible=True)
+        process = isolation.spawn(
+            group, command, environment, profile, identifier, None, visible=True, extra=(isolation.PRODUCT_EDITOR_SID,)
+        )
         assert process.wait(60) == 0
     result = json.loads((profile / "out.json").read_text(encoding="utf-8"))
     assert result == {
         "read_original": False, "read_manifest": False, "read_other_session": False,
         "write_original_folder": False, "write_working": True, "write_session_root": False,
+        "read_sibling_file": False, "write_parent": False,
     }, result
 
     # Control: the same probe, not restricted, reaches everything, so the test would notice if it proved nothing.

@@ -284,8 +284,7 @@ def launch_restricted_editor(
         _restricted.append((editor, profile))
     deadline = time.monotonic() + START_CHECK_SECONDS
     while time.monotonic() < deadline:
-        code = editor.poll()
-        # 81 is LibreOffice asking to be started again on a new profile: the profile is seeded, so it should not occur.
-        if code is not None:
+        # `poll` does not report the exit code 81 (LibreOffice asking to be started again) while a restart is left.
+        if editor.poll() is not None:
             raise JobFailed("editor_not_started")
         time.sleep(0.05)

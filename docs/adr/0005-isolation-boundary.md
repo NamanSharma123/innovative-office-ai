@@ -227,3 +227,34 @@ four folders (needs the owner's decision), redirecting the known folders, a diff
 TEST-VEIS-01 (window appears, token restricted, editor outlives the launcher) is a strict expected failure naming this
 blocker. The visible editor therefore still runs unrestricted, opened only on files the application made or on private
 working copies, behind the network gate; `OPENING_USER_FILES_ENABLED` and `ISOLATION_BOUNDARY_VERIFIED` remain **False**.
+
+## Addendum 2026-12-10: the visible editor under the restricted token WORKS (D3) - root cause found
+**Result (executed, `tests/engine/test_editor_restricted.py`, 3 pass; screenshot of the real window checked by eye):** LibreOffice
+Writer opens a private working copy under the restricted token on the user's desktop, with "Macros disabled" shown, its token is
+restricted, and it is still running after the launcher released its job. TEST-VEIS-01 is no longer an expected failure.
+
+**The 2026-12-09 hypothesis was wrong.** Shell known folders (AppData, Documents, Desktop) are refused under the token, but
+that is not what stopped the window. Measured causes, in order found:
+1. LibreOffice **lists the folder that holds its profile** before it starts. With only the profile folder granted it stops
+   with "An internal error occurred" (default or private desktop, headless or not). The headless engine worked because it
+   is granted the folder that *contains* its profile. List + traverse + read-attributes + synchronise + read-permissions on
+   the parent, **not inherited**, is enough (`write` alone is not; `list` alone is). Entry: `PRODUCT_EDITOR_SID`, a fixed
+   product identifier no account holds, carried only by the visible editor's token, on `profiles/` only.
+2. LibreOffice ends its first start on a new profile with **exit code 81** and expects to be started again (also on the
+   seeded profile). The headless engine restarted it; the visible launcher did not, so the window never appeared.
+   `VisibleEditor` now restarts it (same rules, at most twice, watched for 20 s).
+
+**Experiments that were NOT needed and were undone:** an attribute-only entry on AppData\Roaming, AppData\Local and three folders
+below (approved by the owner); it fixed 7 of 9 shell-folder refusals and changed nothing about the start. It was removed; the
+DACLs are back to the saved originals (`reports/d3-known-folder-acl-before-20261209.txt`, `...-after-revoke-20261209.txt`).
+Documents and Desktop (inside OneDrive on the development computer) were never touched. No ACL on the user's profile remains
+changed. A `Default` desktop / window-station entry was also tried in memory and was not needed.
+
+**Boundary evidence (TEST-VEIS-02, same token, same grants, plus the new parent entry):** cannot read the original, the
+session manifest, another session's copy or a sibling file in the profiles folder; cannot write beside the original, in the
+session root or in the parent; can write in its working folder; the unrestricted control reaches all of them.
+
+**Still not verified (NOT RUN / open):** interactive keyboard and mouse use (typing, formatting, tables, images, Hindi input),
+save and reopen from the window, PDF export from the window, DOCX/XLSX/PPTX/ODF corpus in the window, behaviour when
+closing, crash recovery in the window, network gates (D1) on a clean VM. `OPENING_USER_FILES_ENABLED` and
+`ISOLATION_BOUNDARY_VERIFIED` remain **False** until those acceptance items pass.
