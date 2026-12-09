@@ -6,10 +6,13 @@ import { Icon, Orbit, type IconName } from '../components/icons';
 import { useOpenPalette } from '../components/palette';
 import { RecoveryNotice } from '../components/sessions';
 import { Section, ToolGrid, useHeading } from '../components/ui';
+import { requestTask, type TaskId } from '../lib/assistantTasks';
 import { AI_TOOLS, DOCUMENT_TOOLS, DOCUMENT_TYPES } from '../lib/catalog';
 import { TEMPLATES, pickTemplate } from '../lib/templates';
 
-const QUICK: readonly { href: string; icon: IconName; name: string; summary: string }[] = [
+const QUICK: readonly { href: string; icon: IconName; name: string; summary: string; task?: TaskId }[] = [
+  { href: '#/ai', task: 'write', icon: 'spark', name: 'Draft a letter or notice', summary: 'The assistant writes a draft for you to check' },
+  { href: '#/ai', task: 'ask', icon: 'chat', name: 'Ask about a document', summary: 'Answers come from the file you attach; check them' },
   { href: '#/pdf', icon: 'pdf', name: 'Work with PDF files', summary: 'Merge, split, rotate, extract and compress' },
   { href: '#/ocr', icon: 'scan', name: 'Read text from a picture or scan', summary: 'English and Hindi, saved to Word or Excel' },
   { href: '#/translator', icon: 'translate', name: 'Translate English and Hindi', summary: 'On this computer; check the result' },
@@ -55,7 +58,8 @@ export default function Home({ connected }: { connected: boolean }) {
         <Section title="Quick actions">
           <div className="panel overflow-hidden">
             {QUICK.map((item) => (
-              <a key={item.href} href={item.href} className="action-row">
+              <a key={item.name} href={item.href} className="action-row"
+                onClick={() => { if (item.task) requestTask(item.task); }}>
                 <span className="page-mark"><Icon name={item.icon} className="size-5" /></span>
                 <span>
                   <span className="block font-semibold">{item.name}</span>

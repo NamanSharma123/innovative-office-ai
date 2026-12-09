@@ -30,6 +30,14 @@ TRANSLATION (optional add-on, supplied as a separate .zip)
   powershell -ExecutionPolicy Bypass -File .\Install-Translation.ps1      (add -Target <folder> if you chose one)
   The result is a machine draft: have a person check it.
 
+WRITING ASSISTANT (optional add-on, supplied as a separate .zip, about 1.3 GB)
+  Extract it, close the application, then:
+  powershell -ExecutionPolicy Bypass -File .\Install-Assistant.ps1       (add -Target <folder> if you chose one)
+  Needs the Microsoft Visual C++ Redistributable (x64), 8 GB of memory and about 2 GB of it free.
+  It runs on this computer with no network. The model is loaded for each answer, so an answer starts after
+  several seconds. It is a small model: it makes mistakes, spreadsheet formulas are often wrong, and its
+  Hindi is limited. Check everything before you use it. Uninstalling the application removes it.
+
 UPDATES AND REPAIR
 A signed update is imported in Settings and installs after you close the application. Updates are only accepted
 by a build that was made with the company's public key; this internal alpha has none.

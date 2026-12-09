@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import zipfile
+from collections.abc import Callable
 from pathlib import Path
 
 failures = 0
@@ -63,11 +64,14 @@ def contained_requests(exe: str, job: Path, internal: Path, temp: Path) -> None:
     from jobs import parser_boundary
     from jobs.registry import JobKind
 
+    (job / "note.txt").write_text("Packaged check of a document", encoding="utf-8")
     parser_boundary._command = lambda: [exe, "--worker", "jobs.worker_main"]
     boundary = parser_boundary.ParserBoundary(ensure_private_directory(temp))
     cases = (
         ("contained packaged PDF preview", "engine.pdf:run", True,
          {"operation": "preview", "inputs": [str(job / "in.pdf")], "options": {"page": 1}}, "inputs"),
+        ("contained packaged document text reading", "engine.extract:run", True,
+         {"inputs": [str(job / "note.txt")]}, "inputs"),
         ("contained packaged recognition", "engine.ocr:recognize", False,
          {"image": str(job / "in.png"), "language": "hin+eng", "program": str(internal / "tesseract")}, "image"),
     )
@@ -83,13 +87,66 @@ def contained_requests(exe: str, job: Path, internal: Path, temp: Path) -> None:
                 time.monotonic() + 120, lambda _: None, inputs={key: 32 * 1024 * 1024},
                 outputs=("page.png", "result.json"), no_children=no_children, folders=folders,
             )
-            if no_children:
+            if target == "engine.pdf:run":
                 check(name, (staging / "page.png").read_bytes().startswith(bytes([0x89]) + b"PNG"), "no picture")
             else:
                 text = json.loads((staging / "result.json").read_bytes())["text"]
                 check(name, "Packaged check" in text, text)
         except Exception as error:
             check(name, False, f"{type(error).__name__} {getattr(error, 'code', error)}")
+
+
+def assistant_checks(
+    pack: Path, work: Path, target: Path, script: Callable[..., subprocess.CompletedProcess[bytes]]
+) -> None:
+    """Installs the AI add-on, then one real answer and one real document read using the installed files."""
+    import threading
+    import time
+
+    import django
+
+    # The service's job model needs Django configured; the schema settings use no database file.
+    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.schema")
+    django.setup()
+    from engine import assistant
+    from engine.assistant_history import History
+    from engine.assistant_service import AssistantService
+
+    folder = target / "app" / "_internal" / "assistant-models"
+    with zipfile.ZipFile(pack) as pack_zip:
+        pack_zip.extractall(work / "ai")  # noqa: S202 - our own build output
+    installer = work / "ai" / "Install-Assistant.ps1"
+    done = script(installer, "-Target", str(target))
+    check("assistant add-on installs", done.returncode == 0 and assistant.installed(folder) == "ready",
+          done.stdout.decode(errors="replace") + done.stderr.decode(errors="replace"))
+    planted = work / "ai" / "assistant-models" / "runtime" / "version.dll"
+    planted.write_bytes(b"not listed")
+    done = script(installer, "-Target", str(target))
+    check("add-on with an unlisted library is refused",
+          done.returncode != 0 and not (folder / "runtime" / "version.dll").exists()
+          and not Path(f"{folder}.new").exists(), str(done.returncode))
+    planted.unlink()
+    (work / "ai" / "assistant-models" / "LICENSE-llama.cpp.txt").write_text("damaged", encoding="utf-8")
+    done = script(installer, "-Target", str(target))
+    check("damaged add-on is refused and changes nothing",
+          done.returncode != 0 and assistant.installed(folder) == "ready"
+          and (folder / "LICENSE-llama.cpp.txt").read_text(encoding="utf-8") != "damaged", str(done.returncode))
+    # The extracted copy is 1.3 GB and no longer needed.
+    shutil.rmtree(work / "ai", ignore_errors=True)
+
+    temp = work / "ai-temp"
+    service = AssistantService(temp, folder, History(work / "ai-history"))
+    pieces: list[str] = []
+    try:
+        if service.problem() is not None:
+            raise RuntimeError(service.problem())
+        prompt, _ = assistant.build_prompt("chat", "en", "What is the capital of India? Answer in one sentence.")
+        service._contained(folder, prompt, ["--ctx-size", "2048", "--predict", "40", "--temp", "0.1"],
+                           threading.Event(), time.monotonic() + 300, pieces.append)
+        check("installed assistant files answer inside the container", "Delhi" in "".join(pieces), "".join(pieces))
+    except Exception as error:
+        check("installed assistant files answer inside the container", False,
+              f"{type(error).__name__} {getattr(error, 'code', error)}")
 
 
 def main(archive: str) -> int:
@@ -192,6 +249,12 @@ def main(archive: str) -> int:
     else:
         print("NOT RUN translation pack checks: no pack beside the package")
 
+    ai = Path(archive).resolve().parent / "InnovativeOfficeAI-assistant-qwen3.5-2b.zip"
+    if ai.is_file():
+        assistant_checks(ai, work, target, script)
+    else:
+        print("NOT RUN assistant add-on checks: no add-on beside the package")
+
     (package / "VERSION.txt").write_text("changed", encoding="utf-8")
     second = work / "second"
     done = script(package / "Install.ps1", "-Target", str(second), "-NoShortcut")
@@ -217,6 +280,9 @@ def main(archive: str) -> int:
     if pack.is_file():
         kept = internal / "translation-models" / "en-hi" / "model.bin"
         check("upgrade keeps the translation files", kept.is_file())
+    if ai.is_file():
+        check("upgrade keeps the writing assistant", (internal / "assistant-models" / "runtime").is_dir()
+              and (internal / "assistant-models" / "qwen3.5-2b-q4_k_m.gguf").is_file())
     check("upgrade keeps unknown files and application data",
           (Path(f"{target}.previous") / "user-note.txt").is_file() and (work / "data" / "db").is_dir())
     check("install log written", log.is_file() and "FAILED" in log.read_text("utf-8-sig")

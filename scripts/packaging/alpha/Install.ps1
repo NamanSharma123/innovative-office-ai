@@ -35,7 +35,7 @@ $marker = '.ioai-installed'
 $markerText = 'Innovative Office AI internal alpha'
 # What a package puts into the installed folder. Nothing else is ever deleted.
 $owned = @('app', 'third_party_licenses', 'sbom.cdx.json', 'VERSION.txt', 'SHA256SUMS.txt', 'README-ALPHA.txt',
-    'Install.ps1', 'Uninstall.ps1', 'Set-EditorProtection.ps1', 'Install-Translation.ps1', $marker)
+    'Install.ps1', 'Uninstall.ps1', 'Set-EditorProtection.ps1', 'Install-Translation.ps1', 'Install-Assistant.ps1', $marker)
 function Test-Installed([string]$Folder) {
     $file = Join-Path $Folder $marker
     (Test-Path -LiteralPath $file) -and ((Get-Content -LiteralPath $file -Raw) -like "$markerText*")
@@ -140,7 +140,15 @@ try {
     if ($previous) { Move-Item -LiteralPath $previous -Destination $Target }
     throw
 }
-if ($previous) { Remove-OldCopy $previous }
+# The optional writing assistant is large, so it is moved, and only once the new copy is complete.
+if ($previous) {
+    $assistant = Join-Path $previous 'app\_internal\assistant-models'
+    if (Test-Path -LiteralPath $assistant) {
+        try { Move-Item -LiteralPath $assistant -Destination (Join-Path $Target 'app\_internal\assistant-models') }
+        catch { Write-Log 'The writing assistant could not be carried over. Add it again with Install-Assistant.ps1.' }
+    }
+    Remove-OldCopy $previous
+}
 if (-not $NoShortcut) {
     $link = Join-Path ([Environment]::GetFolderPath('Programs')) 'Innovative Office AI (alpha).lnk'
     $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($link)

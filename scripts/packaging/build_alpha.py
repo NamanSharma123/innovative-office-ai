@@ -175,6 +175,37 @@ def translation_pack() -> None:
     print(f"translation pack {archive.stat().st_size / 1e6:.1f} MB, sha256 {sha256(archive)}")
 
 
+ASSISTANT_MODELS = Path(os.environ.get("IOAI_ASSISTANT_DIR", r"D:\InnovativeOfficeAI_Data\models\assistant"))
+
+
+def assistant_pack() -> None:
+    """The optional writing assistant add-on: model, runtime and their licences. Never part of the application."""
+    from engine import assistant
+
+    if assistant.installed(ASSISTANT_MODELS) != "ready":
+        print("assistant pack NOT BUILT: the pinned model and runtime files are not on this computer")
+        return
+    notices = ("LICENSE-Qwen3.5-2B.txt", "LICENSE-llama.cpp.txt", "runtime/LICENSE-LLVM-OpenMP", "SOURCES.txt")
+    archive = BUILD / f"{APP}-assistant-qwen3.5-2b.zip"
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as target:
+        sums = []
+        for name in (*assistant.FILES, *notices):
+            source = ASSISTANT_MODELS / name
+            # The model barely compresses, so it is stored as it is.
+            target.write(source, f"assistant-models/{name}",
+                         compress_type=zipfile.ZIP_STORED if name == assistant.MODEL_FILE else None)
+            sums.append(f"{sha256(source)}  {name}")
+        target.writestr("SHA256SUMS.txt", "".join(f"{line}\n" for line in sums))
+        target.write(HERE / "alpha" / "Install-Assistant.ps1", "Install-Assistant.ps1")
+        target.writestr("ATTRIBUTION.txt", (
+            "Model: Qwen3.5-2B by the Qwen team, Apache-2.0; Q4_K_M GGUF conversion published by Unsloth.\n"
+            "Runtime: llama.cpp (ggml-org) release b13056, MIT; LLVM OpenMP, Apache-2.0 with LLVM exceptions.\n"
+            "Licence texts are in assistant-models. DISTRIBUTION BLOCKED until reviewed: notices of the libraries\n"
+            "compiled into the llama.cpp release have NOT been collected or verified.\n"
+        ))
+    print(f"assistant pack {archive.stat().st_size / 1e6:.1f} MB, sha256 {sha256(archive)}")
+
+
 def trusted_keys(source: Path) -> bytes:
     """Public keys to trust for licences, updates and model packs. Anything else in the file stops the build."""
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
@@ -278,6 +309,7 @@ def main() -> int:
     print(f"folder {size / 1e6:.1f} MB, zip {archive.stat().st_size / 1e6:.1f} MB, {len(files) + 1} files")
     print(f"zip sha256 {sha256(archive)}")
     translation_pack()
+    assistant_pack()
     print(archive)
     return 0
 

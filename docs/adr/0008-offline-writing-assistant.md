@@ -1,0 +1,78 @@
+# ADR 0008: Offline writing assistant
+Status: **Implemented.** 2026-12-08. Owner approval of this date: download and controlled evaluation of Qwen3.5-2B GGUF
+(about 1.28 GB) and llama.cpp. Quality has **not** been judged by a Hindi reader or a domain expert.
+
+## Decision
+One model, Qwen3.5-2B quantised to Q4_K_M, run by the llama.cpp CPU program `llama-completion.exe`. Both are a
+**separate optional add-on** (`InnovativeOfficeAI-assistant-qwen3.5-2b.zip`, `Install-Assistant.ps1`). The product has
+no downloader. There is no model selector, because there is one model.
+
+## Sources, licences, integrity
+| Part | Source and pin | Licence |
+|---|---|---|
+| Weights | `huggingface.co/unsloth/Qwen3.5-2B-GGUF`, revision `f6d5376be1edb4d416d56da11e5397a961aca8ae`, file `Qwen3.5-2B-Q4_K_M.gguf`, 1,280,835,840 bytes, SHA-256 `aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223` | Apache-2.0 (text taken from `Qwen/Qwen3.5-2B`, commit `15852e8c16360a2fea060d615a32b45270f8a8fc`) |
+| Runtime | `github.com/ggml-org/llama.cpp` release `b13056`, `llama-b13056-bin-win-cpu-x64.zip`, SHA-256 `9cbd45d376128061f586b3c84b964ea85161a956607d4d6297f94b2780451a09` (equal to the digest GitHub publishes for the asset) | MIT |
+| OpenMP library in the runtime | same archive | Apache-2.0 with LLVM exceptions |
+
+- `scripts/dev/fetch_assistant.py` is the only download path (developer tool). It refuses any size or hash mismatch and
+  extracts only the files the product runs; the release's server and RPC programs are not kept.
+- `engine/assistant.py` pins the SHA-256 of every file. A changed file, or an unlisted `.dll`/`.exe` in the runtime
+  folder, makes the assistant refuse to run.
+- The weights are data in GGUF form. No code from the model repository is downloaded or run.
+- The GGUF is a third party's conversion. **Distribution is blocked** until legal review, and until the notices of the
+  libraries compiled into the llama.cpp release are collected. Training-data rights were not assessed.
+- The runtime needs the Microsoft Visual C++ Redistributable (x64). The installer checks for it; it is not bundled.
+  Behaviour on a clean computer is **NOT RUN**.
+
+## Design
+- The program is started for one answer and ends with it, so the model is loaded for each answer and released after.
+  There is no resident model server: an AppContainer refuses inbound loopback connections, and keeping the container
+  was preferred over a faster start.
+- It runs in the parser container of ADR 0006: no network capability, no child processes, read access to its own folder,
+  write access to one temporary folder, a job object (4 GiB, one process, processor time, no clipboard or desktop). If
+  the container cannot be verified on the computer, the assistant does not run.
+- The model can only produce text. It has no tool, command, file or network interface, and no part of the application
+  acts on what it writes. A person copies the answer or saves it to a **new** file under a name they choose. No existing
+  document is changed, so nothing is applied without the user.
+- Control words of the chat format are stripped from typed text, documents and earlier turns. A document is placed
+  between quotes the application writes, with the instruction not to obey it. **This reduces, and does not remove,
+  prompt injection:** a document can still make an answer wrong or misleading.
+- Attached documents are read as text inside the container (`engine/extract.py`), bounded in size, with XML document
+  types refused. The text is held in memory only. The original is never written.
+- Conversations are saved encrypted with Windows data protection for the signed-in account. Any program running as that
+  user can decrypt them; this is not protection against malware in the user's own session. Questions and answers are
+  not written to logs or the job database.
+- The text being worked on is written to `prompt.txt` in a private temporary folder for the length of one answer. The
+  folder is removed afterwards, and at the next start if the application was killed.
+- One answer at a time, at most 4 threads, context up to 8192 tokens, answers up to 1024 tokens. It refuses to start
+  with less than 800 MB of free memory.
+
+## Measured (one computer: 7.7 GB memory, CPU only)
+`reports/ai-eval-20261208/` (`results.json`, `answers.md`), `scripts/qa/assistant_eval.py`.
+
+| Measure | Result |
+|---|---|
+| Model load | about 2.7 to 5.3 s (runtime's own figure) |
+| First text in the application | about 4 to 9 s |
+| Whole answer, representative tasks | about 9 to 34 s |
+| Generation speed | about 11 to 17 tokens a second; little gain beyond 4 threads |
+| Peak memory of the runtime | about 1.8 to 1.9 GB |
+| Free memory on this computer during answers | fell to about 0.45 to 1.0 GB |
+| Stop | ended in about 0.2 s; no process left after 2 s |
+
+## Quality limits found
+- **Formulas are unreliable:** 4 of 8 correct on the cases used while writing the instructions, 3 of 6 on cases held
+  back, each calculated by LibreOffice. Seen: wrong criteria range, functions that do not exist (`AVG`), a second
+  condition ignored. The screen says to check the formula.
+- **English:** short summaries and questions about a supplied document were correct on the cases tried, including saying
+  that a document does not give an answer. Drafts can contain invented or meaningless sentences, and "improve" can keep
+  poor phrasing.
+- **Hindi:** summaries and a lookup were understandable and the facts matched; drafts and general answers have awkward
+  wording and spelling errors. **Not reviewed by a Hindi reader.**
+- No legal, financial or professional accuracy was evaluated. None is claimed.
+- A long document is shortened to what fits, and the screen says so.
+
+## If better quality is needed
+A larger model of the same family would probably answer better but needs more memory than an 8 GB computer can spare;
+it would need a 16 GB minimum and its own evaluation. For formulas, a guided builder without a model would be more
+dependable than any small model. Neither was built or downloaded; both need an owner decision.

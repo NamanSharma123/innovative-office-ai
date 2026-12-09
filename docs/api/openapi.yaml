@@ -4,6 +4,167 @@ info:
   version: 0.1.0
   description: Authenticated loopback API. Errors use the Error schema.
 paths:
+  /api/v1/assistant/:
+    get:
+      operationId: assistant_retrieve
+      description: Whether the assistant can answer on this computer, and what it
+        needs.
+      tags:
+      - assistant
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssistantState'
+          description: ''
+  /api/v1/assistant/attach/:
+    post:
+      operationId: assistant_attach_create
+      description: Shows the file dialog and reads the text of the chosen document
+        inside the parser container.
+      tags:
+      - assistant
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttachResult'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachResult'
+          description: ''
+  /api/v1/assistant/conversations/:
+    get:
+      operationId: assistant_conversations_list
+      description: Saved conversations, newest first.
+      tags:
+      - assistant
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Conversation'
+          description: ''
+  /api/v1/assistant/conversations/{conversation}/:
+    get:
+      operationId: assistant_conversations_retrieve
+      parameters:
+      - in: path
+        name: conversation
+        schema:
+          type: string
+        required: true
+      tags:
+      - assistant
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationDetail'
+          description: ''
+  /api/v1/assistant/conversations/delete/:
+    post:
+      operationId: assistant_conversations_delete_create
+      description: Deletes one saved conversation, or all of them when none is named.
+      tags:
+      - assistant
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Removed'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Removed'
+          description: ''
+  /api/v1/assistant/export/:
+    post:
+      operationId: assistant_export_create
+      description: Saves an answer to a new file the person names. Nothing existing
+        is ever replaced.
+      tags:
+      - assistant
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExportResult'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportResult'
+          description: ''
+  /api/v1/assistant/output/{job_id}/:
+    get:
+      operationId: assistant_output_retrieve
+      description: What the answer holds so far. Gone after a restart; saved conversations
+        keep it.
+      parameters:
+      - in: path
+        name: job_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - assistant
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssistantOutput'
+          description: ''
+  /api/v1/assistant/run/:
+    post:
+      operationId: assistant_run_create
+      description: Starts one answer as a job.
+      tags:
+      - assistant
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssistantRunResult'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssistantRunResult'
+          description: ''
   /api/v1/documents/create/:
     post:
       operationId: documents_create_create
@@ -976,6 +1137,120 @@ paths:
           description: ''
 components:
   schemas:
+    AssistantOutput:
+      type: object
+      properties:
+        state:
+          $ref: '#/components/schemas/AssistantOutputStateEnum'
+        text:
+          type: string
+        conversation:
+          type: string
+        document_shortened:
+          type: boolean
+        first_text_ms:
+          type: integer
+          nullable: true
+        total_ms:
+          type: integer
+          nullable: true
+        saved:
+          type: boolean
+      required:
+      - conversation
+      - document_shortened
+      - first_text_ms
+      - saved
+      - state
+      - text
+      - total_ms
+    AssistantOutputStateEnum:
+      enum:
+      - loading
+      - writing
+      - done
+      - stopped
+      - failed
+      type: string
+      description: |-
+        * `loading` - loading
+        * `writing` - writing
+        * `done` - done
+        * `stopped` - stopped
+        * `failed` - failed
+    AssistantRunResult:
+      type: object
+      properties:
+        job_id:
+          type: string
+        conversation:
+          type: string
+      required:
+      - conversation
+      - job_id
+    AssistantState:
+      type: object
+      properties:
+        problem:
+          type: string
+          nullable: true
+        model:
+          type: string
+        model_licence:
+          type: string
+        runtime:
+          type: string
+        available_memory_bytes:
+          type: integer
+        total_memory_bytes:
+          type: integer
+        recommended_memory_bytes:
+          type: integer
+        threads:
+          type: integer
+        busy:
+          type: boolean
+        max_characters:
+          type: integer
+      required:
+      - available_memory_bytes
+      - busy
+      - max_characters
+      - model
+      - model_licence
+      - problem
+      - recommended_memory_bytes
+      - runtime
+      - threads
+      - total_memory_bytes
+    AttachResult:
+      type: object
+      properties:
+        selected:
+          type: boolean
+        attachment:
+          allOf:
+          - $ref: '#/components/schemas/Attachment'
+          nullable: true
+      required:
+      - attachment
+      - selected
+    Attachment:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        characters:
+          type: integer
+        truncated:
+          type: boolean
+      required:
+      - characters
+      - id
+      - name
+      - truncated
     Category:
       type: object
       properties:
@@ -999,6 +1274,32 @@ components:
           type: boolean
       required:
       - confirm
+    Conversation:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        updated:
+          type: number
+          format: double
+      required:
+      - id
+      - title
+      - updated
+    ConversationDetail:
+      type: object
+      properties:
+        id:
+          type: string
+        turns:
+          type: array
+          items:
+            $ref: '#/components/schemas/Turn'
+      required:
+      - id
+      - turns
     CreateResult:
       type: object
       properties:
@@ -1052,6 +1353,17 @@ components:
       - code
       - message
       - request_id
+    ExportResult:
+      type: object
+      properties:
+        saved:
+          type: boolean
+        name:
+          type: string
+          nullable: true
+      required:
+      - name
+      - saved
     Forget:
       type: object
       properties:
@@ -1608,6 +1920,13 @@ components:
           maxLength: 61
       required:
       - id
+    Removed:
+      type: object
+      properties:
+        removed:
+          type: integer
+      required:
+      - removed
     Scheduled:
       type: object
       properties:
@@ -1803,6 +2122,28 @@ components:
       required:
       - numbers_differ
       - text
+    Turn:
+      type: object
+      properties:
+        task:
+          type: string
+        language:
+          type: string
+        user:
+          type: string
+        assistant:
+          type: string
+        attachment:
+          type: string
+        stopped:
+          type: boolean
+      required:
+      - assistant
+      - attachment
+      - language
+      - stopped
+      - task
+      - user
   securitySchemes:
     launchToken:
       type: http

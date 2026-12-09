@@ -1,6 +1,10 @@
 /** Original 24px line icons drawn for this product; inline so nothing is fetched. */
 
 const PATHS = {
+  copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
+  close: 'M6 6l12 12M18 6 6 18',
+  attach: 'M8 12.5l6-6a3 3 0 0 1 4.2 4.2l-7.4 7.4a5 5 0 0 1-7-7l7-7',
+  stop: 'M7 7h10v10H7z',
   home: 'M4 11 12 4l8 7M6 10v10h12V10M10 20v-6h4v6',
   recent: 'M12 7v5l3 2M4 12a8 8 0 1 0 2.5-5.8M4 4v4h4',
   templates: 'M4 4h7v7H4zM13 4h7v4h-7zM13 11h7v9h-7zM4 14h7v6H4z',

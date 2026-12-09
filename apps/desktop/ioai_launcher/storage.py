@@ -1,6 +1,7 @@
 """Opens the application's private storage and job service for one running instance."""
 
 import logging
+import os
 import tempfile
 from pathlib import Path
 from typing import IO
@@ -10,8 +11,10 @@ import psutil
 from core import app_settings
 from core.logging_config import log_event
 from core.private_dirs import ensure_private_directory
-from engine import ocr_views, pdf_views, protection_views, translate_views
+from engine import assistant_views, ocr_views, pdf_views, protection_views, translate_views
 from engine import views as engine_views
+from engine.assistant_history import History
+from engine.assistant_service import AssistantService
 from engine.detect import Engine, detect
 from engine.editor import remove_unused_profiles
 from engine.ocr import application_folder
@@ -27,6 +30,17 @@ from jobs.manager import JobManager, default_process_workers
 from jobs.parser_boundary import ParserBoundary
 
 logger = logging.getLogger("ioai.storage")
+
+
+def assistant_folder(data_directory: Path) -> Path:
+    """The optional AI add-on: beside the program, else in the data folder. Its files are checked against pinned
+    hashes wherever they are. A source run may point at a developer's copy.
+    """
+    program = application_folder()
+    if program is not None and (program / "assistant-models").is_dir():
+        return program / "assistant-models"
+    developer = os.environ.get("IOAI_ASSISTANT_DIR") if program is None else None
+    return Path(developer) if developer else data_directory / "assistant-models"
 
 
 class InstanceRunning(RuntimeError):
@@ -83,11 +97,15 @@ class Storage:
             models = self.data_directory
         translator = TranslateService(folders["tmp"], models / "translation-models")
         protection = ProtectionSetup(self.engine, service.network_guard)
+        assistant = AssistantService(
+            folders["tmp"], assistant_folder(self.data_directory),
+            History(self.data_directory / "assistant-history"), boundary,
+        )
         manager = JobManager(
             [
                 database_backup_kind(path, folders["backups"]), service.create_kind(),
                 service.generate_kind(), pdf.job_kind(), ocr.job_kind(),
-                translator.job_kind(), protection.job_kind(),
+                translator.job_kind(), protection.job_kind(), assistant.job_kind(),
             ],
             folders["tmp"],
             process_workers=default_process_workers(psutil.virtual_memory().total),
@@ -99,6 +117,7 @@ class Storage:
         pdf_views.set_pdf_service(pdf)
         ocr_views.set_ocr_service(ocr)
         translate_views.set_translate_service(translator)
+        assistant_views.set_assistant_service(assistant)
         protection_views.set_protection_setup(protection)
         log_event(logger, f"engine_{self.engine.state}")
         return manager
@@ -111,6 +130,7 @@ class Storage:
         pdf_views.set_pdf_service(None)
         ocr_views.set_ocr_service(None)
         translate_views.set_translate_service(None)
+        assistant_views.set_assistant_service(None)
         protection_views.set_protection_setup(None)
         if self.manager is not None:
             clean = self.manager.stop(timeout)

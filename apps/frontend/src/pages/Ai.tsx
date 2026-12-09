@@ -1,16 +1,17 @@
+import { AssistantTool } from '../components/assistant';
 import { ModelPanel } from '../components/offline';
-import { Page, Section, ToolGrid } from '../components/ui';
-import { AI_TOOLS } from '../lib/catalog';
+import { useHeading } from '../components/ui';
 
 export default function Ai({ connected }: { connected: boolean }) {
+  const heading = useHeading('AI Assistant');
   return (
-    <Page title="AI Assistant" icon="ai" intro="AI features are designed to run on this computer, with results you review before using.">
-      <Section title="Models and languages">
+    <div className="ai-page">
+      <h1 ref={heading} tabIndex={-1} className="sr-only">AI Assistant</h1>
+      <AssistantTool connected={connected} />
+      <details className="ai-packs">
+        <summary>Signed model packs</summary>
         <ModelPanel connected={connected} />
-      </Section>
-      <Section title="What is planned">
-        <ToolGrid tools={AI_TOOLS} />
-      </Section>
-    </Page>
+      </details>
+    </div>
   );
 }

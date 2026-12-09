@@ -233,7 +233,7 @@ export default function Settings({ connection }: { connection: Connection }) {
           </Section>
           <Section title="AI and models">
             <p className="panel p-4">
-              Translation uses its own optional files; the <a className="underline" href="#/translator">Translator</a> screen says whether they are installed. No writing assistant is included. Model packs are managed on the <a className="underline" href="#/ai">AI Assistant</a> screen.
+              Translation uses its own optional files; the <a className="underline" href="#/translator">Translator</a> screen says whether they are installed. The writing assistant is a second optional add-on; its screen says whether it is installed. Signed model packs are managed on the <a className="underline" href="#/ai">AI Assistant</a> screen.
             </p>
           </Section>
           <Section title="Privacy and security">

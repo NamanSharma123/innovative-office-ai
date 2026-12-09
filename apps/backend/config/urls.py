@@ -8,6 +8,16 @@ from core.document_views import DocumentPickView
 from core.locker_views import LockerPickView, LockerRunView
 from core.offline_views import ModelRemoveView, OfflineImportView, OfflineStateView, UpdateInstallView
 from core.views import HealthView, SystemResourcesView, metrics_exposition
+from engine.assistant_views import (
+    AssistantAttachView,
+    AssistantExportView,
+    AssistantOutputView,
+    AssistantRunView,
+    AssistantStateView,
+    ConversationDeleteView,
+    ConversationDetailView,
+    ConversationListView,
+)
 from engine.maintenance_views import SettingsView, StorageCleanView, StorageView
 from engine.ocr_views import (
     OcrLookView,
@@ -81,6 +91,21 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("api/v1/ocr/run/", OcrRunView.as_view(), name="ocr-run"),
     path("api/v1/ocr/result/<slug:job_id>/", OcrTextView.as_view(), name="ocr-result"),
     path("api/v1/ocr/save/", OcrSaveView.as_view(), name="ocr-save"),
+    path("api/v1/assistant/", AssistantStateView.as_view(), name="assistant"),
+    path("api/v1/assistant/run/", AssistantRunView.as_view(), name="assistant-run"),
+    path("api/v1/assistant/output/<slug:job_id>/", AssistantOutputView.as_view(), name="assistant-output"),
+    path("api/v1/assistant/attach/", AssistantAttachView.as_view(), name="assistant-attach"),
+    path("api/v1/assistant/export/", AssistantExportView.as_view(), name="assistant-export"),
+    path("api/v1/assistant/conversations/", ConversationListView.as_view(), name="assistant-conversations"),
+    # Before the identifier route, which would otherwise take "delete".
+    path(
+        "api/v1/assistant/conversations/delete/", ConversationDeleteView.as_view(),
+        name="assistant-conversations-delete",
+    ),
+    path(
+        "api/v1/assistant/conversations/<slug:conversation>/", ConversationDetailView.as_view(),
+        name="assistant-conversation",
+    ),
     path("api/v1/translate/", TranslateStateView.as_view(), name="translate"),
     path("api/v1/translate/run/", TranslateRunView.as_view(), name="translate-run"),
     path("api/v1/translate/result/<slug:job_id>/", TranslateTextView.as_view(), name="translate-result"),

@@ -35,7 +35,8 @@ if (@(Get-NetFirewallRule -DisplayGroup $group -ErrorAction SilentlyContinue).Co
 }
 # Remove only what the package contains, then the folder if nothing else is left in it.
 foreach ($name in 'app', 'third_party_licenses', 'sbom.cdx.json', 'VERSION.txt', 'SHA256SUMS.txt', 'README-ALPHA.txt',
-    'Install.ps1', '.ioai-installed', 'Uninstall.ps1', 'Set-EditorProtection.ps1', 'Install-Translation.ps1') {
+    'Install.ps1', '.ioai-installed', 'Uninstall.ps1', 'Set-EditorProtection.ps1', 'Install-Translation.ps1',
+    'Install-Assistant.ps1') {
     $path = Join-Path $target $name
     if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force }
 }

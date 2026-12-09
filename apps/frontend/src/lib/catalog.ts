@@ -1,4 +1,4 @@
-/** Product tools required by the contract (C-UI) that are not implemented yet. PDF, text recognition, translation and Locker have their own screens. */
+/** Product tools required by the contract (C-UI) that are not implemented yet. PDF, text recognition, translation, the writing assistant and Locker have their own screens. */
 import type { IconName } from '../components/icons';
 
 export interface Tool {
@@ -29,6 +29,4 @@ export const DOCUMENT_TOOLS: readonly Tool[] = [
 
 export const AI_TOOLS: readonly Tool[] = [
   { id: 'voice', name: 'Voice Reader and Typing', summary: 'Listen to a document or dictate text', icon: 'voice' },
-  { id: 'generator', name: 'Generator', summary: 'Draft letters, reports and slides for you to review', icon: 'spark' },
-  { id: 'assistant', name: 'Assistant', summary: 'Ask questions about your documents', icon: 'chat' },
 ];

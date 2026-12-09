@@ -24,4 +24,6 @@ $env:npm_config_cache = Join-Path $devRoot 'cache\npm'
 $env:PYINSTALLER_CONFIG_DIR = Join-Path $devRoot 'cache\pyinstaller'
 $env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $devRoot 'cache\playwright'
 $env:IOAI_DATA_DIR = Join-Path $devRoot 'runtime'
+# One copy of the assistant model, shared by source runs and tests (scripts\dev\fetch_assistant.py).
+$env:IOAI_ASSISTANT_DIR = Join-Path $devRoot 'models\assistant'
 Write-Output "development storage: $devRoot"

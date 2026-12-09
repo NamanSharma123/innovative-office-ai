@@ -38,9 +38,9 @@ A phase is complete only when every mandatory feature in it is Verified `PASS`.
 
 | Status | PASS | PARTIAL | FAIL | BLOCKED | NOT TESTED |
 |---|---|---|---|---|---|
-| Implemented | 30 | 8 | 5 | 0 | 0 |
-| Working | 18 | 6 | 0 | 14 | 5 |
-| Verified | 5 | 28 | 0 | 2 | 8 |
+| Implemented | 31 | 8 | 4 | 0 | 0 |
+| Working | 18 | 7 | 0 | 14 | 4 |
+| Verified | 5 | 29 | 0 | 2 | 7 |
 
 | Phase | Features | Working PASS | Verified PASS | Gate |
 |---|---|---|---|---|
@@ -53,7 +53,7 @@ A phase is complete only when every mandatory feature in it is Verified `PASS`.
 
 ## Next priorities
 1. LibreOffice isolation, which keeps create, open and save blocked in the product.
-2. Writing assistant trial; a Hindi reader's review of the translation.
+2. Writing assistant: run the installed-window test with enough free memory; a Hindi reader's review of it and of the translation.
 3. Text recognition on real scans and photographs.
 4. External: firewall run on a test VM, second-account test, clean-VM proof, genuine Office files, independent security review.
 
@@ -106,7 +106,7 @@ A phase is complete only when every mandatory feature in it is Verified `PASS`.
 | Feature | Implemented | Working | Verified | Evidence | Remaining Issues |
 |---|---|---|---|---|---|
 | Translation (Hindi and English, offline) | PASS | PASS | PARTIAL | `reports/translate-ui/` (normal window, both directions), `reports/installed-app-m5/` (installed program, English to Hindi), `reports/m5-verify-alpha.log` (both directions packaged), `test_translate.py`, `translate.test.tsx` | Optional add-on. Quality is weak (ADR 0007) and not judged by a Hindi reader; clean machine NOT RUN; Intel OpenMP licence not reviewed |
-| Offline AI: summarise, questions, writing, formula help, classify | FAIL | NOT TESTED | NOT TESTED | DA (shown as not available) | No code; no language model evaluated yet |
+| Offline AI: summarise, questions, writing, formula help (Qwen3.5-2B, optional add-on) | PASS | PARTIAL | PARTIAL | `reports/ai-eval-20261208/` (real model in the container: 11 tasks, speed, memory, stop), `reports/ai-verify-alpha.log` (installed add-on answers in the container), `test_assistant.py` (TEST-AI-01..15), `assistant.test.tsx`; installed window: `reports/ai-installed/assistant-refused-low-memory.png` | Installed window answer test NOT RUN: only about 745 MB was free, below the 800 MB floor, so the screen refused as designed. Formulas wrong in half the cases (4/8, 3/6). Hindi not judged by a reader. Classify not built. Model is loaded per answer. Not integrated into Writer/Sheets/Slides (they are blocked); links lead to the assistant. Add-on distribution blocked on legal review (ADR 0008) |
 | Offline model packs with verification | PASS | PARTIAL | PARTIAL | DA3 (import, list, remove with a test key and scripted dialog), `test_offline_import.py` | The product has no trusted key, so it refuses all packs; no inference engine |
 
 ## Phase 5
