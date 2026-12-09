@@ -94,3 +94,25 @@ dependable than any small model. Neither was built or downloaded; both need an o
   connections, and a pipe-based resident process would keep 1.3 GB or more in memory between answers, which
   conflicts with the memory goal.
 - Next: evaluate a smaller model (Qwen3.5-0.8B) for a real Lite mode.
+
+## Addendum 2026-12-09 (2): smaller model trial, Qwen3.5-0.8B Q4_K_M
+Downloaded for evaluation only into a separate folder on D: (not packaged, not pinned in the product):
+`unsloth/Qwen3.5-0.8B-GGUF`, revision `6ab461498e2023f6e3c1baea90a8f0fe38ab64d0`, 532,517,120 bytes, SHA-256
+`bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517` (equal to the repository's published value);
+licence shown on the repository: apache-2.0 (the licence file itself was not read or stored).
+Same prompts, same runtime, 4 threads (`reports/model-compare-20261209/`, `scripts/qa/model_compare.py`; run outside
+the container, so this measures the model only):
+
+| | 0.8B | 2B |
+|---|---|---|
+| Peak memory | 0.86 to 0.87 GB | 1.90 to 1.92 GB |
+| Time per answer (9 cases) | 2.3 to 5.6 s | 7.0 to 25.1 s |
+| Summaries and questions about a document, English and Hindi | facts matched the 2B's and the document; absent answer reported | same |
+| English drafting and rewriting | acceptable, less polished; added an unrequested sentence | better |
+| Hindi drafting | echoed the request with a stray "[सुधार]" | usable wording |
+| Hindi general question | incoherent | weak but readable |
+
+Reading: 0.8B meets the 0.8 to 1.3 GB Lite target and is about three times faster, and is adequate for reading tasks
+(summarise, ask a document). It is not adequate for drafting, and especially not for Hindi. Nine cases, read by an AI,
+not a Hindi reader: not a quality proof. Using it would need a second optional add-on, its own pins and licence
+notices, and a rule that Lite routes only reading tasks to it. **Owner decision needed**; not built.
