@@ -11,6 +11,7 @@ import {
 } from '../lib/api';
 import { TASKS, takeRequestedTask, task as taskById, type TaskId } from '../lib/assistantTasks';
 import { formatSize } from '../lib/format';
+import { FormulaBuilder } from './formulas';
 import { Icon } from './icons';
 import { Markdown } from './markdown';
 
@@ -359,6 +360,7 @@ function Workspace({ state, refreshState }: { state: AssistantState; refreshStat
 
         <div className="ai-composer">
           <p role="status" className="status-note ai-message">{message}</p>
+          {taskId === 'formula' && <FormulaBuilder onCopy={copy} />}
           <fieldset className="ai-tasks">
             <legend className="sr-only">Task</legend>
             {TASKS.map((item) => (

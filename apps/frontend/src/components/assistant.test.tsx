@@ -106,3 +106,28 @@ test('says which mode memory allows, and sends a mode only when one was chosen',
   await waitFor(() => expect(sent.filter((item) => item.path === '/api/v1/assistant/run/')).toHaveLength(2));
   expect(sent.filter((item) => item.path === '/api/v1/assistant/run/')[1]?.body).toMatchObject({ mode: 'lite' });
 });
+
+test('the formula builder shows the exact formula and the result it calculated, without the model', async () => {
+  const sent: unknown[] = [];
+  vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
+    const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+    if (path === '/api/v1/assistant/') return reply(STATE);
+    if (path === '/api/v1/assistant/conversations/') return reply([]);
+    if (path === '/api/v1/formulas/build/') {
+      sent.push(JSON.parse(init?.body as string));
+      return reply({ formula: '=SUMIF(C2:C50,"Pending",B2:B50)', explanation: 'This adds up the values.', result: '6600', sample_rows: 5 });
+    }
+    return reply({});
+  }));
+  const user = userEvent.setup();
+  render(<AssistantTool connected />);
+  await user.click(await screen.findByRole('radio', { name: 'Formula' }));
+  await user.click(screen.getByText('Build a formula exactly (no AI)'));
+  await user.click(screen.getByRole('button', { name: 'Add a condition' }));
+  await user.type(screen.getByPlaceholderText('Pending, or 1000'), 'Pending');
+  await user.click(screen.getByRole('button', { name: 'Build formula' }));
+  expect((await screen.findByText('=SUMIF(C2:C50,"Pending",B2:B50)')).tagName).toBe('CODE');
+  expect(screen.getByText('6600')).toBeTruthy();
+  expect(sent[0]).toMatchObject({ function: 'sum', column: 'B', first_row: 2, last_row: 50,
+    conditions: [{ column: 'C', operator: '=', value: 'Pending' }] });
+});

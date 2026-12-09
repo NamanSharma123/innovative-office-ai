@@ -475,6 +475,28 @@ paths:
               schema:
                 $ref: '#/components/schemas/Engine'
           description: ''
+  /api/v1/formulas/build/:
+    post:
+      operationId: formulas_build_create
+      description: Builds one formula from the parts given, and works out its result
+        on pasted sample rows if any.
+      tags:
+      - formulas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FormulaResult'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FormulaResult'
+          description: ''
   /api/v1/generate/document/:
     post:
       operationId: generate_document_create
@@ -1379,6 +1401,23 @@ components:
           minimum: 1
         confirm:
           type: boolean
+    FormulaResult:
+      type: object
+      properties:
+        formula:
+          type: string
+        explanation:
+          type: string
+        result:
+          type: string
+          nullable: true
+        sample_rows:
+          type: integer
+      required:
+      - explanation
+      - formula
+      - result
+      - sample_rows
     Health:
       type: object
       properties:

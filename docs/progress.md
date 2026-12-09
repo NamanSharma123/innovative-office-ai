@@ -349,3 +349,9 @@ Owner instruction: independent P1-11 to P1-14 work while P1-10 external checks a
 - **Measured:** `reports/ai-modes-20261209/`. Peak 1.86-1.90 GB in every mode (weights dominate); modes do not change memory or speed meaningfully; model processes ended and memory recovered. A Lite target of 0.8-1.3 GB is **missed** with this model.
 - **Verified:** ruff, mypy (a pre-existing uno_worker report silenced by an override), eslint, typecheck, interface tests 81/81, unit/contract/security/assistant tests pass; real-model test is NOT RUN when memory is short (1.1-2.0 GB free). Installed-window answer test still NOT RUN.
 - **Resources found:** about 1.2-1.9 GB free; large users are Chrome, VS Code, WebView2 and Memory Compression, none project-owned. No project process was stopped.
+
+## 2026-12-09 (2): exact formula builder (no AI)
+- **Implemented:** `engine/formulas.py` builds SUM, AVERAGE, COUNT, MIN, MAX and their IF/IFS forms from validated parts (no free text in the structure; quotes doubled) and calculates the result on pasted sample rows with its own evaluator (no `eval`); `POST /api/v1/formulas/build/`; "Build a formula exactly (no AI)" panel under the assistant's Formula task. Results are labelled as rule-made, not AI.
+- **Verified:** TEST-FORM-01..06 (35 tests: exact forms, the model's former failures now exact, injection, invalid input, API through the real server), interface test, route sweep covers the new route; ruff, mypy, eslint, build, schema; interface 82/82; unit/contract/security/engine-subset 404 passed, 1 NOT RUN.
+- **Not done:** forms beyond these functions (lookups, percentages, dates) still go to the model, which remains unreliable for them. The builder has not been run in the real window; it is not integrated into Sheets (blocked).
+- **Commit** follows. Smaller-model trial: ADR 0008 addendum 2; owner decision needed on a second add-on.

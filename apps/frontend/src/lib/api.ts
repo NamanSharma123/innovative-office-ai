@@ -461,6 +461,9 @@ export interface RequestOptions {
     direction?: string;
     /** Writing assistant: choices and opaque identifiers. */
     task?: string; conversation?: string; attachment?: string; regenerate?: boolean;
+    /** Exact formula builder. */
+    function?: string; column?: string; first_row?: number; last_row?: number; sample?: string;
+    conditions?: { column: string; operator: string; value: string }[];
     /** Editor protection setup. */
     action?: 'install' | 'remove';
     /** Locker: used once for one file, never stored. */
@@ -551,3 +554,9 @@ async function request<T>(
     signal?.removeEventListener('abort', cancel);
   }
 }
+
+export interface FormulaResult { formula: string; explanation: string; result: string | null; sample_rows: number }
+
+export const isFormulaResult: Guard<FormulaResult> = (value): value is FormulaResult =>
+  isObject(value) && typeof value.formula === 'string' && typeof value.explanation === 'string' &&
+  (value.result === null || typeof value.result === 'string') && typeof value.sample_rows === 'number';

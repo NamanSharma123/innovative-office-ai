@@ -18,6 +18,7 @@ from engine.assistant_views import (
     ConversationDetailView,
     ConversationListView,
 )
+from engine.formula_views import FormulaBuildView
 from engine.maintenance_views import SettingsView, StorageCleanView, StorageView
 from engine.ocr_views import (
     OcrLookView,
@@ -91,6 +92,7 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("api/v1/ocr/run/", OcrRunView.as_view(), name="ocr-run"),
     path("api/v1/ocr/result/<slug:job_id>/", OcrTextView.as_view(), name="ocr-result"),
     path("api/v1/ocr/save/", OcrSaveView.as_view(), name="ocr-save"),
+    path("api/v1/formulas/build/", FormulaBuildView.as_view(), name="formula-build"),
     path("api/v1/assistant/", AssistantStateView.as_view(), name="assistant"),
     path("api/v1/assistant/run/", AssistantRunView.as_view(), name="assistant-run"),
     path("api/v1/assistant/output/<slug:job_id>/", AssistantOutputView.as_view(), name="assistant-output"),
