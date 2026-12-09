@@ -1,5 +1,5 @@
 # ADR 0005: Isolation boundary for LibreOffice (and the gate for macro execution)
-Status: **Proposed. Experiment only; nothing here is in the product.** 2026-12-02. **Needs owner approval before any of it becomes product code** (significant architecture change). It does not change `OPENING_USER_FILES_ENABLED`, `ISOLATION_BOUNDARY_VERIFIED` or any macro setting.
+Status: **Accepted for implementation and controlled testing (owner, 2026-12-08); not verified as a boundary.** First written 2026-12-02 as an experiment. See "Implementation of 2026-12-08" at the end. The approval does not change `OPENING_USER_FILES_ENABLED`, `ISOLATION_BOUNDARY_VERIFIED` or any macro setting.
 
 **2026-12-04: the owner approved developing and evaluating the restricted-token design. It is not approved as a production sandbox.**
 
@@ -129,3 +129,132 @@ Same experiment, evidence `reports/appcontainer-20261205b/`.
   separate, not evaluated.
 - Still open: product launcher, installer grants, packaged executable, memory/time/cleanup tests under the container,
   UDP/DNS/SMB, second account, clean VM, independent review. All gates stay closed.
+
+## Decision requested from the owner (2026-12-08)
+Nothing below is approved until you record it. Three separate decisions; each can be answered alone.
+
+### D1. Network rules: approve the test-VM run
+**Design (built, never applied):** program-specific block rules for the 29 LibreOffice programs (ADR 0004), set up from the Writer screen or `Install.ps1 -EditorProtection` with the Windows administrator prompt, verified by a read-only check, removable. Procedure: `../testing/firewall-network-isolation.md`, sections 4a to 10.
+**Effect if the rules pass:** new blank documents and templates open in the editor window. Opening existing files stays off (`OPENING_USER_FILES_ENABLED`), macros stay off.
+**Remaining risks:** SMB, name lookups and loopback are not covered by program rules; the rules also affect the user's own use of that LibreOffice; same-user malware and administrators are out of scope.
+**To answer:** approve running it on a test VM, yes or no.
+
+### D2. A private LibreOffice copy
+**Problem:** the rules today name the LibreOffice in Program Files, which the user may also use for other work.
+**Proposal:** ship a product-owned copy in a machine-wide, administrator-writable folder; rules then name only that copy and affect nothing else.
+**Cost:** about 1 GB installed size (not measured), MPL-2.0 notices and source offer, a machine-wide installer, and security updates become our duty.
+**Alternative:** keep using the shared installation and state the side effect (current).
+**Recommendation:** private copy, before any release.
+
+### D3. File and process boundary for opening existing files and macros
+**Design:** restricted token plus job object around LibreOffice, one granted folder per document holding a private working copy, an unrestricted broker that copies in and out and drives UNO, with the D1 rules for the network. Approval of 2026-12-04 covered developing and evaluating it, not production use.
+**What it would protect:** files whose access list names only the user; other processes of the user.
+**What it would not:** files readable by `Users` or `Everyone` (including many folders on a second drive: confirmed); the network; kernel flaws. Process starting from a macro and the visible editor's dialogs, saving, clipboard and printing are untested.
+**Alternatives:** a separate low-privilege account (stronger separation, needs administrator setup, untested); Windows Sandbox or a VM (strong, not on Home editions); AppContainer (rejected: LibreOffice cannot run in it).
+**Mandatory acceptance before either gate opens:** `../testing/isolation-verification.md` ISO-01 to ISO-06 on a clean VM with capture; D1 passed; validator tested on genuine Office files and fuzzed (ADR 0003 G1 to G8); independent review; your written approval.
+**To answer:** may the restricted-token launcher be built as product code, switched off until the acceptance above passes? Yes or no.
+
+**Not part of this request:** approving the threat model.
+
+
+## Owner decisions (2026-12-08)
+D1 (test the firewall rules in an isolated Windows test VM), D2 (a dedicated, product-managed LibreOffice) and D3
+(build the file and process isolation launcher; keep opening and macros off until their acceptance passes) were
+**approved**. The approval authorises implementation and controlled testing. It waives no acceptance criterion, accepts
+no residual risk and does not approve the threat model.
+
+## Implementation of 2026-12-08
+| Part | Where | State |
+|---|---|---|
+| Restricted launcher | `apps/backend/engine/isolation.py` | Used by the product for **headless** creation and generation. No unrestricted fallback: a failure fails the job |
+| Visible editor window | `engine/editor.py` | **Not restricted yet** |
+| Dedicated LibreOffice | `scripts/packaging/build_engine_pack.py`, `engine/Install-Engine.ps1`, `engine/detect.py` | Package built; installed and used from a test folder without administrator rights. Never installed in Program Files |
+| Firewall rules for that copy | `IoaiEngineFirewall.ps1` (now includes nested programs: 32 programs, 64 rules) | **Never applied** |
+| VM acceptance | `scripts/security/firewall/Test-EditorProtection.ps1` | Written, syntax-checked, **never run** |
+
+What the launcher does: restricted token (restricting SIDs `Users`, `Everyone`, `Restricted`, logon session and one
+random identifier per launch); only the job folder is granted to that identifier; `soffice.bin` is started directly in a
+job object (memory limit, one process, UI restrictions) on a desktop of its own; the UNO client stays unrestricted with
+a folder of its own; the profile template is made only by a separate run that creates a blank document.
+
+Measured on the development machine (`tests/engine/test_isolation.py`, LibreOffice 26.8.3, synthetic files):
+- TEST-EISO-01/02: Writer, Sheets and Slides are created, saved and reloaded; a macro in the restricted engine cannot
+  read or write a user-private folder outside the job or start a program. The unrestricted control can do all three.
+- TEST-EISO-03: each launch gets a new identifier and the other access entries are unchanged.
+- TEST-EISO-04: the restricted process is not on the user's desktop and its input is not accepted.
+
+A security review of this change found two high and four medium issues (engine on the user's desktop without UI limits;
+engine-written profile files reaching the unrestricted editor; permission removal over a tree the engine controls; the
+client's folder inside the engine's; overstated comments; no probe of `soffice.bin` itself in the VM kit). All six are
+addressed in the code above.
+
+### Remaining risks and untested items
+- Files readable by `Users` or `Everyone` stay readable, including many folders on a second drive.
+- The token does not restrict the network; that rests entirely on the unapplied firewall rules, and SMB, name lookups
+  and loopback are outside program rules.
+- Asking another program of the session to act (COM, WMI, task scheduler) has **no negative test**.
+- Shared named objects of the logon session remain reachable. Kernel flaws are out of scope.
+- A document produced by the restricted engine is later opened by the unrestricted editor, and the package check reads
+  it in the backend process.
+- Desktop and UI-limit behaviour, and the whole design, have run on one machine only.
+- Linux and macOS: nothing designed or tested.
+
+Gates: `OPENING_USER_FILES_ENABLED` and `ISOLATION_BOUNDARY_VERIFIED` remain **False**.
+
+## Addendum 2026-12-09: the visible editor under the restricted token (D3) - NOT YET WORKING
+What was built (code, tested): `ProcessGroup(keep_running=True)` (limits stay, no kill on close, so unsaved work survives
+closing the application); `isolation.start_visible_editor` (restricted token, default desktop, no UI restrictions, job
+memory limit and one-process limit, identifier granted on exactly the profile and the session's `working/` folder);
+`editor.launch_restricted_editor` (opens only `session-<id>/working/<name>`, never falls back to an unrestricted
+editor). Nothing calls it from the product yet.
+
+Verified (`reports/d3-visible-editor-20261209.log`): TEST-VEIS-02 - with the same token and the same two grants, a probe
+cannot read the original, the session manifest or another session's copy, cannot write beside the original or in the
+session root, and can write in the working folder; the unrestricted control reaches all of them. TEST-VEIS-03 - a file
+outside a session's `working/` is refused before anything starts.
+
+**Blocker, measured:** LibreOffice's window (soffice.bin, not headless) stops at start with "The application cannot be
+started. An internal error occurred." under (a) the restricted token, with and without the process limit, a seeded and an
+unseeded profile, extra environment variables, and with extra restricting SIDs (Authenticated Users, Interactive, Local,
+Administrators); and (b) a per-launch AppContainer with the product's capability. The same command starts when the
+user's own SID is added as a restricting SID - which gives the process every user-only file and removes the boundary, so
+it is **not** used. The instance pipe is not the cause (creating pipes with five descriptors succeeds under the token).
+A probe under the token shows `SHGetFolderPath` is refused (E_ACCESSDENIED) for AppData, Local AppData, Documents and
+Desktop; this is the leading hypothesis but is **not confirmed**: granting the token access to those folders would change
+the user's own profile permissions and was not done. Not tried: a per-user fixed SID with attribute-only access on those
+four folders (needs the owner's decision), redirecting the known folders, a different low-privilege launcher.
+
+TEST-VEIS-01 (window appears, token restricted, editor outlives the launcher) is a strict expected failure naming this
+blocker. The visible editor therefore still runs unrestricted, opened only on files the application made or on private
+working copies, behind the network gate; `OPENING_USER_FILES_ENABLED` and `ISOLATION_BOUNDARY_VERIFIED` remain **False**.
+
+## Addendum 2026-12-10: the visible editor under the restricted token WORKS (D3) - root cause found
+**Result (executed, `tests/engine/test_editor_restricted.py`, 3 pass; screenshot of the real window checked by eye):** LibreOffice
+Writer opens a private working copy under the restricted token on the user's desktop, with "Macros disabled" shown, its token is
+restricted, and it is still running after the launcher released its job. TEST-VEIS-01 is no longer an expected failure.
+
+**The 2026-12-09 hypothesis was wrong.** Shell known folders (AppData, Documents, Desktop) are refused under the token, but
+that is not what stopped the window. Measured causes, in order found:
+1. LibreOffice **lists the folder that holds its profile** before it starts. With only the profile folder granted it stops
+   with "An internal error occurred" (default or private desktop, headless or not). The headless engine worked because it
+   is granted the folder that *contains* its profile. List + traverse + read-attributes + synchronise + read-permissions on
+   the parent, **not inherited**, is enough (`write` alone is not; `list` alone is). Entry: `PRODUCT_EDITOR_SID`, a fixed
+   product identifier no account holds, carried only by the visible editor's token, on `profiles/` only.
+2. LibreOffice ends its first start on a new profile with **exit code 81** and expects to be started again (also on the
+   seeded profile). The headless engine restarted it; the visible launcher did not, so the window never appeared.
+   `VisibleEditor` now restarts it (same rules, at most twice, watched for 20 s).
+
+**Experiments that were NOT needed and were undone:** an attribute-only entry on AppData\Roaming, AppData\Local and three folders
+below (approved by the owner); it fixed 7 of 9 shell-folder refusals and changed nothing about the start. It was removed; the
+DACLs are back to the saved originals (`reports/d3-known-folder-acl-before-20261209.txt`, `...-after-revoke-20261209.txt`).
+Documents and Desktop (inside OneDrive on the development computer) were never touched. No ACL on the user's profile remains
+changed. A `Default` desktop / window-station entry was also tried in memory and was not needed.
+
+**Boundary evidence (TEST-VEIS-02, same token, same grants, plus the new parent entry):** cannot read the original, the
+session manifest, another session's copy or a sibling file in the profiles folder; cannot write beside the original, in the
+session root or in the parent; can write in its working folder; the unrestricted control reaches all of them.
+
+**Still not verified (NOT RUN / open):** interactive keyboard and mouse use (typing, formatting, tables, images, Hindi input),
+save and reopen from the window, PDF export from the window, DOCX/XLSX/PPTX/ODF corpus in the window, behaviour when
+closing, crash recovery in the window, network gates (D1) on a clean VM. `OPENING_USER_FILES_ENABLED` and
+`ISOLATION_BOUNDARY_VERIFIED` remain **False** until those acceptance items pass.

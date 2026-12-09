@@ -106,7 +106,8 @@ def test_stopping_an_engine_leaves_no_process(tmp_path: Path, how: str) -> None:
     def watch(value: int) -> None:
         if value == 10:
             deadline = time.monotonic() + 30
-            while len(engine_processes(workdir)) < 2 and time.monotonic() < deadline:
+            # One process: the restricted launcher starts soffice.bin directly.
+            while not engine_processes(workdir) and time.monotonic() < deadline:
                 time.sleep(0.05)
             seen.extend(engine_processes(workdir))
             if how == "cancel":

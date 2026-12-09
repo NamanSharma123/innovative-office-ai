@@ -81,21 +81,25 @@ test('home lists every required tool without offering actions that do not exist'
   render(<App />);
   const main = screen.getByRole('main');
   const names = ['Writer', 'Sheets', 'Slides', 'Voice Reader and Typing',
-    'Generator', 'Image Extractor', 'Assistant', 'Draw', 'Batch'];
+    'Image Extractor', 'Draw', 'Batch'];
   for (const name of names) expect(within(main).getByRole('heading', { level: 3, name })).toBeTruthy();
   // One visible note per group of planned tools; every unavailable item still says so to screen readers.
   expect(within(main).getAllByText(/None of them can be used in this build yet/)).toHaveLength(2);
   // The three document tiles state their real reason instead of the general one.
   expect(within(main).getAllByText('Not available in this build')).toHaveLength(names.length - 3);
-  await waitFor(() => expect(within(main).getAllByText('Needs LibreOffice, which was not found.')).toHaveLength(3));
-  expect(await within(main).findByText(/LibreOffice was not found/)).toBeTruthy();
+  await waitFor(() => expect(within(main).getAllByText('Needs the editor component, which is not installed.')).toHaveLength(3));
+  expect(await within(main).findByText(/The editor component is not installed/)).toBeTruthy();
   await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Local service ready'));
   // The only button opens the command palette: nothing offers an action that does not exist.
   expect(within(main).queryAllByRole('button').map((button) => button.textContent)).toEqual(
     ['What do you want to do?Ctrl K']);
+  // The assistant is built, so drafting and asking are links to it and are no longer listed as planned.
+  for (const name of [/Draft a letter or notice/, /Ask about a document/]) {
+    expect(within(main).getByRole('link', { name })).toBeTruthy();
+  }
   // Links lead to screens that exist and say themselves whether they can take files.
   expect(within(main).queryAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(
-    ['#/pdf', '#/ocr', '#/translator', '#/locker', '#/templates', '#/templates', '#/templates', '#/templates']);
+    ['#/ai', '#/ai', '#/pdf', '#/ocr', '#/translator', '#/locker', '#/templates', '#/templates', '#/templates', '#/templates']);
 });
 
 test('every section is reachable, marks itself current, and receives focus', async () => {

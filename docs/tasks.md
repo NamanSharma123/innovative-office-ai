@@ -29,8 +29,21 @@ Status: TODO, IN PROGRESS, BLOCKED, DONE. Plan and sequencing: `product-completi
 | M2 | Parser container for PDF and recognition; user files on | DONE on this computer, source and installed package (ADR 0006); independent review, clean machine NOT RUN |
 | M3 | Premium interface redesign | DONE on this computer; owner review of the look, screen-reader and true 1920x1080 at 100% checks NOT RUN |
 | M4 | LibreOffice and macro isolation | BLOCKED on the owner: AppContainer cannot run LibreOffice (ADR 0002); the restricted-token design (ADR 0005) needs firewall rules on a test VM, packet capture and approval. Linked media is already refused by the validator (TEST-VAL-04) |
-| M5 | Offline translation and assistant trial | Translation DONE on this computer (ADR 0007); Hindi-reader review NOT RUN; writing assistant not evaluated |
-| M6 | Licensing enforcement, update installation, recognition quality | TODO |
+| M5 | Offline translation and assistant trial | Translation DONE on this computer (ADR 0007); Hindi-reader review NOT RUN. Writing assistant built, packaged and measured (ADR 0008); installed-window answer test NOT RUN (low free memory); formulas unreliable |
+| M6 | Licensing enforcement, update installation, recognition quality | IN PROGRESS: update installation DONE with a throwaway key (2026-12-08); entitlements need the owner; recognition on real scans TODO |
 | M7 | Installer, OEM, platform preparation | TODO |
 | M8 | Integration, performance, release acceptance | TODO |
 
+| P0-NET | Editor protection: fix the check, setup and repair in product and installer | Code DONE and verified without elevation (2026-12-08); BLOCKED on the owner: run on a test VM (ADR 0005 D1) |
+
+## Final integration directive, 2026-12-09
+| ID | Task | Status |
+|---|---|---|
+| F1 | Visible editor isolation (D3) | PARTIAL: restricted visible launcher and working-copy-only gate built, folder boundary verified (TEST-VEIS-02/03); the restricted LibreOffice window does not start (blocker, ADR 0005 addendum); not wired into the product |
+| F2 | Lite add-on (Qwen3.5-0.8B) and automatic routing | DONE as code and packaging (pack built, installs, integrity refusals verified, 108 interface/unit tests); real Lite inference in container/window NOT RUN (memory); notices and legal review open |
+| F3 | Formula builder in the installed window; more functions; Sheets integration | TODO (builder is in the UI and tested through the interface tests; not yet run in the real window) |
+| F4 | Collaborator VM/firewall package (D1) | DONE as documents and a read-only readiness script; nothing run on a VM |
+| F5 | Memory budget across LibreOffice, PDF, OCR, translation, jobs; hardware tiers from measurements | TODO |
+| F6 | Writer/Sheets/Slides enablement, Macro Manager, AI in editors | BLOCKED on F1 |
+| F7 | Licensing/updates/installer finishing, third-party notices, Linux/macOS preparation, premium UI screenshots | TODO |
+| F8 | Full regression (`scripts/check.ps1`) at an integration checkpoint | TODO |

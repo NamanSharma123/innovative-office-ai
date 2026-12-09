@@ -9,7 +9,7 @@ from rest_framework.generics import GenericAPIView
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from core import document_views, locker
+from core import document_views, editions, locker
 from core.document_access import ALLOWED_SUFFIXES, GRANTS, AccessError, validate_output_path
 from core.errors import error_response, reason_response
 from core.logging_config import log_event
@@ -78,6 +78,10 @@ class LockerRunView(GenericAPIView[Any]):
         data = _data(LockerRunSerializer, request)
         if data is None:
             return error_response(request._request, 400)
+        # Unlocking gives people their own files back, so it never needs a licence.
+        refused = editions.refusal(request, "locker") if data["operation"] == "lock" else None
+        if refused is not None:
+            return refused
         saver = document_views.save_picker()
         if saver is None:
             return error_response(request._request, 503)

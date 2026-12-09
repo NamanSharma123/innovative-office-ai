@@ -15,6 +15,7 @@ The mechanism is one display group of program-specific Windows Firewall block ru
 The check is repeated at the moment of every launch. It proves the rules and policy are in place. **It does not prove traffic is blocked** (a rule can exist and still not apply); the capture on the VM does.
 
 ## 2. Install (standalone installer, administrator once)
+Since 2026-12-08 `<LibreOffice program folder>` is the product's own copy, `Program Files\Innovative Office AI\LibreOffice\program`, installed by `Install-Engine.ps1` from the engine package, which also adds the rules. There is no MSI yet; the points below describe what one must do.
 1. A custom action of the MSI runs, elevated, after LibreOffice is present:
    `powershell.exe -NoProfile -ExecutionPolicy Bypass -File "<install>\tools\IoaiEngineFirewall.ps1" -Action Install -ProgramDir "<LibreOffice program folder>" -Apply`
 2. Exit code 0 means the rules were created and their properties verified. Any other code fails the install step with the printed reason (the installer must show it and must not continue silently).
@@ -23,7 +24,7 @@ The check is repeated at the moment of every launch. It proves the rules and pol
 5. Verify from a standard user session: `... -Action Status -ProgramDir "<folder>"` exits 0; the application shows `protected` in Settings.
 
 ## 3. Silent deployment
-Same command, from a deployment tool running as SYSTEM or an administrator, with the exit codes above as the result. `-Action Plan` (read-only) prints the 58 rules (29 programs, two directions) that Install would create. `-Action Status` is read-only and works without elevation.
+Same command, from a deployment tool running as SYSTEM or an administrator, with the exit codes above as the result. `-Action Plan` (read-only) prints the 64 rules (32 programs, two directions, for the product's own copy) that Install would create. `-Action Status` is read-only and works without elevation.
 
 ## 4. Upgrade, repair and LibreOffice updates
 - **Application upgrade:** run Install again. It creates the new rules first, then removes the old ones by name, and undoes its own changes if a command fails (exit 14). It is idempotent.

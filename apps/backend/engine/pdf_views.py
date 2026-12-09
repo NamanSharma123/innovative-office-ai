@@ -10,7 +10,7 @@ from rest_framework.generics import GenericAPIView
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from core import document_views
+from core import document_views, editions
 from core.document_access import GRANTS, AccessError, validate_output_path
 from core.errors import error_response, reason_response
 from core.logging_config import log_event
@@ -170,6 +170,10 @@ class PdfRunView(GenericAPIView[Any]):
         data = validated(PdfRunSerializer, request)
         if data is None:
             return error_response(request._request, 400)
+        basic = data["operation"] in editions.PDF_BASIC_OPERATIONS
+        refused = editions.refusal(request, "pdf_basic" if basic else "pdf_advanced")
+        if refused is not None:
+            return refused
         service = _ready(request)
         if not isinstance(service, PdfService):
             return service

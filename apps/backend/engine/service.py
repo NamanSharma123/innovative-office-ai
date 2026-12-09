@@ -5,6 +5,7 @@ import hashlib
 import logging
 import secrets
 import shutil
+import sys
 import threading
 import time
 from collections.abc import Callable
@@ -17,7 +18,7 @@ from core.logging_config import log_event
 from core.private_dirs import ensure_private_directory
 from engine.adapter import EXTENSIONS, create_blank_document
 from engine.detect import Engine
-from engine.editor import launch_editor
+from engine.editor import launch_editor, launch_restricted_editor
 from engine.netguard import NetworkGuard, NetworkProtection
 from engine.validator import Result
 from engine.workcopy import SessionError, SessionRejected, Summary, WorkCopies
@@ -72,6 +73,7 @@ class EngineService:
     def __init__(
         self, engine: Engine, editor_profiles: Path, temp_root: Path, launcher: EditorLauncher = launch_editor,
         network_guard: NetworkGuard | None = None, workcopy_root: Path | None = None,
+        restricted_launcher: EditorLauncher | None = None,
     ) -> None:
         self.engine = engine
         # Recovery data lives here, never in the temporary folder that is emptied at start.
@@ -81,6 +83,7 @@ class EngineService:
         self.profile_template = editor_profiles.with_name("engine-template")
         self.temp_root = temp_root
         self._launcher = launcher
+        self._restricted_override = restricted_launcher
         # Text waiting to be written into a document. Held in memory only, so it never reaches the job database.
         self._contents: dict[str, dict[str, object]] = {}
         self._contents_lock = threading.Lock()
@@ -185,12 +188,54 @@ class EngineService:
         path = validate_document_path(str(document))
         if expected_sha256 is not None and file_digest(path) != expected_sha256:
             raise AccessError("file_changed")
+        launcher = self._restricted_launcher() if self._in_working_copy(path) else self._launcher
         if input_filter is None:
-            self._launcher(self.engine, self.editor_profiles, path)
+            launcher(self.engine, self.editor_profiles, path)
         else:
-            self._launcher(self.engine, self.editor_profiles, path, input_filter)
+            launcher(self.engine, self.editor_profiles, path, input_filter)
         # Recent lists the user's own file, never the private working copy.
         recent.record_opened(recorded or path)
+
+    @property
+    def _isolated(self) -> bool:
+        """With the product's own launcher on Windows a document is edited in the restricted editor, on its private
+        working copy (ADR 0005, D3). A launcher a test has put in its place stands in for both."""
+        return self._restricted_override is None and self._launcher is launch_editor and sys.platform == "win32"
+
+    def _restricted_launcher(self) -> EditorLauncher:
+        if self._restricted_override is not None:
+            return self._restricted_override
+        return launch_restricted_editor if self._isolated else self._launcher
+
+    def _in_working_copy(self, path: Path) -> bool:
+        return path.parent.name == "working" and path.parent.parent.parent == self.workcopies.root
+
+    def _launch_created(self, target: Path, written: str) -> None:
+        """The document this application just made, in the restricted editor, on a private working copy.
+
+        The user's file is not edited in place: "Save to the original" in the application writes it back. Not
+        available (a test's launcher, or a platform without the restricted launcher): as before.
+        """
+        if not self._isolated:
+            self._launch(target, expected_sha256=written)
+            return
+        if not self.network_protection().protected:
+            raise AccessError("network_protection_missing")
+        if file_digest(validate_document_path(str(target))) != written:
+            raise AccessError("file_changed")
+        try:
+            session = self.workcopies.open(target)
+        except (SessionRejected, SessionError):
+            raise JobFailed("editor_not_started") from None
+        try:
+            self._launch(
+                self.workcopies.copy_path(session), expected_sha256=self.workcopies.copy_sha256(session),
+                input_filter=INPUT_FILTERS[target.suffix.lower()], recorded=target,
+            )
+        except (AccessError, JobFailed):
+            with contextlib.suppress(SessionError):
+                self.workcopies.discard(session, confirm=True)
+            raise
 
     def open_recent(self, recent_id: int) -> tuple[str, str]:
         if not self.opening_enabled:
@@ -271,7 +316,7 @@ class EngineService:
         # The file now exists. A problem opening the editor must not report the creation as failed.
         try:
             # The one file that may be opened while opening is disabled: the document this application made just now.
-            self._launch(target, expected_sha256=written)
+            self._launch_created(target, written)
             result["editor_started"] = True
         except (JobFailed, AccessError):
             log_event(logger, "editor_not_started", logging.ERROR)

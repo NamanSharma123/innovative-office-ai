@@ -1,5 +1,5 @@
 # Feature verification matrix
-Audit date 2026-12-04, updated 2026-12-07 (PDF and recognition in the product behind the parser container; Sprint C; interface redesign), branch `develop`. One Windows 11 development machine. Update this file after every milestone.
+Audit date 2026-12-04, updated 2026-12-07 (PDF and recognition in the product behind the parser container; Sprint C; interface redesign; translation) and 2026-12-08 (editor protection setup), branch `feature/office-protection`. One Windows 11 development machine. Update this file after every milestone.
 
 ## How to read it
 Three independent statuses. None is inferred from another.
@@ -30,17 +30,21 @@ A phase is complete only when every mandatory feature in it is Verified `PASS`.
 | VA2 | Package verification 2026-12-05, `reports/verify-alpha-20261205e.log` (21 checks) |
 | VA | `scripts/packaging/verify_alpha.py` 12/12 on 2026-12-04, build machine only |
 | UI3 | Redesigned interface, 2026-12-07: desktop audit `reports/m3-desktop-audit/`, PDF 21 and recognition 20 checks in the normal window (`reports/m3-pdf-product.log`, `m3-ocr-product.log`), installed program 8 checks (`reports/installed-app-m3/`), package verification 24 checks (`reports/m3-verify-alpha.log`), 270 window pictures in `D:\InnovativeOfficeAI_Data\screenshots\after-20261207\` |
+| PS | Protection setup, 2026-12-08, `reports/p0-setup-ui/`: panel in the normal window, desktop audit, package verification 30 checks, installed program 10 checks (PDF merge, recognition, translation, protection panel), full check `reports/checks/20261208T064112Z/` and frontend rerun |
+| UP | Offline update, 2026-12-08: `scripts/qa/installed_update_check.py`, `reports/m6-update/` (9 checks), full check `reports/checks/20261208T081644Z/` |
 
-## Summary (42 features)
+## Summary (43 features)
+42 earlier rows plus "editor protection setup and repair", added 2026-12-08.
+
 | Status | PASS | PARTIAL | FAIL | BLOCKED | NOT TESTED |
 |---|---|---|---|---|---|
-| Implemented | 28 | 9 | 5 | 0 | 0 |
-| Working | 18 | 4 | 0 | 14 | 6 |
-| Verified | 5 | 27 | 0 | 2 | 8 |
+| Implemented | 31 | 8 | 4 | 0 | 0 |
+| Working | 18 | 7 | 0 | 14 | 4 |
+| Verified | 5 | 29 | 0 | 2 | 7 |
 
 | Phase | Features | Working PASS | Verified PASS | Gate |
 |---|---|---|---|---|
-| 1 | 18 | 10 | 4 | OPEN |
+| 1 | 19 | 10 | 4 | OPEN |
 | 2 | 8 | 2 | 0 | OPEN |
 | 3 | 6 | 4 | 1 | OPEN |
 | 4 | 3 | 1 | 0 | OPEN |
@@ -49,7 +53,7 @@ A phase is complete only when every mandatory feature in it is Verified `PASS`.
 
 ## Next priorities
 1. LibreOffice isolation, which keeps create, open and save blocked in the product.
-2. Writing assistant trial; a Hindi reader's review of the translation.
+2. Writing assistant: run the installed-window test with enough free memory; a Hindi reader's review of it and of the translation.
 3. Text recognition on real scans and photographs.
 4. External: firewall run on a test VM, second-account test, clean-VM proof, genuine Office files, independent security review.
 
@@ -70,7 +74,8 @@ A phase is complete only when every mandatory feature in it is Verified `PASS`.
 | Opening existing documents, Save As, save-back, conflicts, recovery | PASS | BLOCKED | PARTIAL | DA (no open control), `test_workcopy*.py`, `test_sprint_c.py`, `test_crash_recovery.py`; DD (development mode: open, save, Save As, conflict, restore after a crash) | Switched off in the product: LibreOffice isolation not verified; genuine Office files NOT RUN |
 | Security: loopback boundary, tokens, redacted logs, safe paths | PASS | PASS | PARTIAL | NW, `tests/security`, FC | Threat model not approved by the owner; second-account test NOT RUN; open review items PK2, PK3, PK5, PK6; ZAP and Gitleaks NOT RUN |
 | Security: hostile-document validation | PASS | BLOCKED | PARTIAL | `test_validator*.py` | Cannot be reached from the product while opening is off; Office-made hostile corpus NOT RUN |
-| Security: network protection gate | PASS | PASS | PARTIAL | DA (real refusal), `test_netguard.py` | Firewall install and capture NOT RUN; a linked video is still fetched (R-078) |
+| Security: network protection gate | PASS | PASS | PARTIAL | DA (real refusal), PS, `test_netguard.py` | Never run against installed rules; firewall install and capture NOT RUN; a linked video is still fetched (R-078) |
+| Security: editor protection setup and repair | PASS | PARTIAL | PARTIAL | PS (check, diagnostics, consent step and cancel in the window; installed program shows the panel), `test_protection_setup.py`, `protection.test.tsx` | Install, repair and removal with administrator consent NOT RUN anywhere: test VM first |
 | Security: file and process isolation (ADR 0005) | FAIL | BLOCKED | BLOCKED | `adr/0005-isolation-boundary.md` (experiment only) | For LibreOffice and macros. Product launcher not written; VM probes NOT RUN |
 | Security: parser isolation for PDF and pictures (ADR 0006) | PASS | PASS | PARTIAL | TEST-ISO-01..11, PP, OP, IA, VA3 | One computer; UDP and listening sockets unverified; drives without access lists; independent review NOT DONE |
 | Performance baseline against budgets | PARTIAL | NOT TESTED | PARTIAL | `benchmarks/baseline.md` | Some budgets missed; reference and 4 GB machines NOT RUN |
@@ -101,7 +106,10 @@ A phase is complete only when every mandatory feature in it is Verified `PASS`.
 | Feature | Implemented | Working | Verified | Evidence | Remaining Issues |
 |---|---|---|---|---|---|
 | Translation (Hindi and English, offline) | PASS | PASS | PARTIAL | `reports/translate-ui/` (normal window, both directions), `reports/installed-app-m5/` (installed program, English to Hindi), `reports/m5-verify-alpha.log` (both directions packaged), `test_translate.py`, `translate.test.tsx` | Optional add-on. Quality is weak (ADR 0007) and not judged by a Hindi reader; clean machine NOT RUN; Intel OpenMP licence not reviewed |
-| Offline AI: summarise, questions, writing, formula help, classify | FAIL | NOT TESTED | NOT TESTED | DA (shown as not available) | No code; no language model evaluated yet |
+| Offline AI: summarise, questions, writing, formula help (Qwen3.5-2B, optional add-on) | PASS | PARTIAL | PARTIAL | `reports/ai-eval-20261208/` (real model in the container: 11 tasks, speed, memory, stop), `reports/ai-verify-alpha.log` (installed add-on answers in the container), `test_assistant.py` (TEST-AI-01..15), `assistant.test.tsx`; installed window: `reports/ai-installed/assistant-refused-low-memory.png` | Installed window answer test NOT RUN: only about 745 MB was free, below the 800 MB floor, so the screen refused as designed. Formulas wrong in half the cases (4/8, 3/6). Hindi not judged by a reader. Classify not built. Model is loaded per answer. Not integrated into Writer/Sheets/Slides (they are blocked); links lead to the assistant. Add-on distribution blocked on legal review (ADR 0008) |
+| Lite AI add-on (Qwen3.5-0.8B, reading tasks only) and automatic model routing | PASS | BLOCKED | PARTIAL | `test_assistant_router.py` (TEST-ROUTE-01..07), `test_assistant.py` (TEST-AI-16..18), `test_model_manifest.py` (TEST-MAN-01..04), `assistant.test.tsx`, `reports/lite-build-20261209.log` (pack built), `reports/lite-verify-alpha-20261209.log` (installed add-on checks), ADR 0008 addendum 3 | Real Lite inference in the container and in the installed window NOT RUN (about 1.1 GB free; the admission check declines, correctly); Lite peak inside the container not measured; no production signing key, so the manifest reports untrusted; library notices not collected, distribution blocked; procedure: `docs/collaborator-ai-acceptance.md` |
+| Visible editor isolation (restricted token, D3) | PASS | PARTIAL | PARTIAL | `test_editor_restricted.py` (TEST-VEIS-01..03), `test_created_document_isolated.py` (TEST-ISO-30), `test_editor_interactive.py` (TEST-VEIS-10/11, opt-in: real keyboard input), ADR 0005 addendum 2026-12-10 | Real window under the restricted token; created documents open in it on a private copy; typed English, Hindi, bold and a formula were saved and read back with independent libraries. Not done: Slides, images/tables/charts/sort/filter, reopen from the window, PDF export from the window, installed application, clean-VM network acceptance, genuine Office corpus. Gates `OPENING_USER_FILES_ENABLED`, `ISOLATION_BOUNDARY_VERIFIED` stay False
+| Collaborator VM, firewall and offline acceptance package (D1) | PARTIAL | BLOCKED | NOT TESTED | `docs/testing/collaborator-vm-package.md`, `scripts/qa/vm/Test-VmReadiness.ps1` (run here: correctly NOT READY) | Needs a collaborator VM; nothing in the package has run on a VM |
 | Offline model packs with verification | PASS | PARTIAL | PARTIAL | DA3 (import, list, remove with a test key and scripted dialog), `test_offline_import.py` | The product has no trusted key, so it refuses all packs; no inference engine |
 
 ## Phase 5
@@ -109,7 +117,7 @@ A phase is complete only when every mandatory feature in it is Verified `PASS`.
 |---|---|---|---|---|---|
 | Offline licensing | PASS | PARTIAL | PARTIAL | DA3 (refusal without a key; import with a test key), `test_offline_import.py`, `test_signed_and_locker.py`, `offline.test.tsx` | No production key; only model packs need a licence feature; see `docs/offline-licensing.md` |
 | Encryption (Locker) | PASS | PASS | PARTIAL | DA2 (real window: lock, wrong password, unlock; dialogs scripted), `test_signed_and_locker.py` | Independent cryptography review NOT DONE; one file at a time up to 200 MB; file name visible; no recovery of a forgotten password |
-| Signed offline updates | PARTIAL | NOT TESTED | PARTIAL | `test_offline_import.py` (verify, keep, rollback refused) | Import screen exists; installing an update is not implemented; not run in the window |
+| Signed offline updates | PASS | PARTIAL | PARTIAL | UP (installed program: import, schedule, close, replaced, starts again), `test_offline_import.py`, TEST-UPD-01..07 | The product has no trusted key, so it refuses all updates; run with a throwaway key only; same version re-installed as "0.2.0"; unpacked files unprotected while waiting; clean machine NOT RUN |
 
 ## Phase 6
 | Feature | Implemented | Working | Verified | Evidence | Remaining Issues |

@@ -1,20 +1,25 @@
 # Installs the UNSIGNED internal alpha for the current user. No administrator rights; no registry changes,
-# file associations, services or firewall rules. Runs without any prompt.
+# file associations or services. Without -EditorProtection no firewall rule is added and there is no prompt.
 #   -Target     folder to install into (must not exist, unless -Upgrade)
-#   -Upgrade    replace an installed copy in -Target; the old copy is restored if anything fails
+#   -Upgrade    replace an installed copy in -Target; the old copy is restored if anything fails, and also when an
+#               earlier upgrade was interrupted
+#   -Source     the unpacked package to install (default: the folder of this script)
 #   -Provision  JSON with default settings for this installation (theme, retention_hours, low_disk_gb)
 #   -NoShortcut no Start menu entry
 #   -LogFile    append what happened to this file
-# Exit code 0 on success, 1 on any failure.
+#   -EditorProtection  also add the firewall rules that keep LibreOffice off the network (needed to create documents).
+#                      Windows asks for administrator permission unless this PowerShell is already elevated.
+# Exit code 0 on success, 1 on any failure, 3 if the program was installed but editor protection was not.
 param(
     [string]$Target = (Join-Path $env:LOCALAPPDATA 'Programs\InnovativeOfficeAI-alpha'),
     [switch]$NoShortcut,
     [switch]$Upgrade,
     [string]$Provision,
-    [string]$LogFile
+    [string]$LogFile,
+    [switch]$EditorProtection,
+    [string]$Source = $PSScriptRoot
 )
 $ErrorActionPreference = 'Stop'
-$source = $PSScriptRoot
 
 function Write-Log([string]$Text) {
     Write-Output $Text
@@ -22,6 +27,47 @@ function Write-Log([string]$Text) {
 }
 trap { Write-Log "FAILED: $_"; break }
 
+# Full paths, because .NET calls and PowerShell resolve relative ones differently.
+$Target = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Target).TrimEnd('\')
+$Source = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Source)
+if ($Target -match '^[A-Za-z]:$') { throw 'Choose a folder, not a whole drive.' }
+$marker = '.ioai-installed'
+$markerText = 'Innovative Office AI internal alpha'
+# What a package puts into the installed folder. Nothing else is ever deleted.
+$owned = @('app', 'third_party_licenses', 'sbom.cdx.json', 'VERSION.txt', 'SHA256SUMS.txt', 'README-ALPHA.txt',
+    'Install.ps1', 'Uninstall.ps1', 'Set-EditorProtection.ps1', 'Install-Translation.ps1', 'Install-Assistant.ps1', $marker)
+function Test-Installed([string]$Folder) {
+    $file = Join-Path $Folder $marker
+    (Test-Path -LiteralPath $file) -and ((Get-Content -LiteralPath $file -Raw) -like "$markerText*")
+}
+# An old copy that is no longer wanted. The marker goes first, so a half-removed copy is never taken for a good one.
+# Files that are not the package's stay. A failure here is reported but does not undo a finished installation.
+function Remove-OldCopy([string]$Folder) {
+    try {
+        $file = Join-Path $Folder $marker
+        if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file -Force }
+        foreach ($name in $owned) {
+            $path = Join-Path $Folder $name
+            if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force }
+        }
+        if (-not (Get-ChildItem -LiteralPath $Folder -Force)) { Remove-Item -LiteralPath $Folder }
+        else { Write-Log "Other files from the old copy were kept in $Folder" }
+    } catch {
+        Write-Log "Some files of the old copy could not be removed and were left in $Folder"
+    }
+}
+# An upgrade cut short (power loss, ended process, failed rollback) leaves the old copy aside and an unfinished one
+# without the marker, which is written last. Put the old copy back, but only over a folder holding nothing but ours.
+$aside = "$Target.previous"
+if ($Upgrade -and (Test-Installed $aside) -and -not (Test-Installed $Target)) {
+    if (Test-Path -LiteralPath $Target) {
+        $others = @(Get-ChildItem -LiteralPath $Target -Force | Where-Object { $owned -notcontains $_.Name })
+        if ($others) { throw "An unfinished upgrade cannot be repaired automatically, because $Target holds other files." }
+        Remove-Item -LiteralPath $Target -Recurse -Force
+    }
+    Move-Item -LiteralPath $aside -Destination $Target
+    Write-Log 'An interrupted upgrade was found; the previous copy was restored.'
+}
 $installed = Test-Path -LiteralPath (Join-Path $Target '.ioai-installed')
 if (Test-Path -LiteralPath $Target) {
     if (-not $Upgrade) { throw "The target already exists. Use -Upgrade, uninstall first or choose another: $Target" }
@@ -59,12 +105,20 @@ if (Test-Path -LiteralPath $Target) {
     $old = Join-Path $Target 'app\_internal\provisioning.json'
     if (Test-Path -LiteralPath $old) { $kept = [IO.File]::ReadAllBytes($old) }
     $previous = "$($Target.TrimEnd('\')).previous"
-    if (Test-Path -LiteralPath $previous) { throw "An earlier upgrade left this folder; inspect and remove it: $previous" }
+    # Left by an earlier upgrade: clear what is ours; whatever else is in it is moved out of the way, not deleted.
+    if (Test-Path -LiteralPath $previous) {
+        Remove-OldCopy $previous
+        if (Test-Path -LiteralPath $previous) {
+            Move-Item -LiteralPath $previous -Destination "$previous-$(Get-Date -Format yyyyMMddHHmmss)"
+        }
+    }
     Move-Item -LiteralPath $Target -Destination $previous
 }
 try {
     New-Item -ItemType Directory -Path $Target | Out-Null
-    Copy-Item -Path (Join-Path $source '*') -Destination $Target -Recurse
+    foreach ($item in Get-ChildItem -LiteralPath $source -Force) {
+        Copy-Item -LiteralPath $item.FullName -Destination $Target -Recurse
+    }
     $provisioned = Join-Path $Target 'app\_internal\provisioning.json'
     if ($settings) { Copy-Item -LiteralPath $Provision -Destination $provisioned }
     elseif ($kept) { [IO.File]::WriteAllBytes($provisioned, $kept) }
@@ -75,26 +129,27 @@ try {
             Copy-Item -LiteralPath $translation -Destination (Join-Path $Target 'app\_internal\translation-models') -Recurse
         }
     }
-    Set-Content -LiteralPath (Join-Path $Target '.ioai-installed') -Value 'Innovative Office AI internal alpha' -Encoding UTF8
     # PDF and picture files are read inside a Windows AppContainer. This lets that container, and no other
     # application, read the program files (jobs/appcontainer.py). Without it those tools stay switched off.
     $capability = 'S-1-15-3-1024-3019482889-4126715446-4253205427-584495007-1531325484-2129632339-93308156-4039700826'
     & (Join-Path $env:SystemRoot 'System32\icacls.exe') (Join-Path $Target 'app') /grant "*$($capability):(OI)(CI)(RX)" | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'The protected area for reading files could not be set up.' }
+    Set-Content -LiteralPath (Join-Path $Target '.ioai-installed') -Value $markerText -Encoding UTF8
 } catch {
     if (Test-Path -LiteralPath $Target) { Remove-Item -LiteralPath $Target -Recurse -Force }
     if ($previous) { Move-Item -LiteralPath $previous -Destination $Target }
     throw
 }
+# The optional writing assistant is large, so it is moved, and only once the new copy is complete.
 if ($previous) {
-    # Only what a package contains; anything else the user put there stays, and the folder with it.
-    foreach ($name in 'app', 'third_party_licenses', 'sbom.cdx.json', 'VERSION.txt', 'SHA256SUMS.txt', 'README-ALPHA.txt',
-        'Install.ps1', '.ioai-installed', 'Uninstall.ps1') {
-        $path = Join-Path $previous $name
-        if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force }
+    foreach ($name in 'assistant-models', 'assistant-models-lite') {
+        $assistant = Join-Path $previous "app\_internal\$name"
+        if (Test-Path -LiteralPath $assistant) {
+            try { Move-Item -LiteralPath $assistant -Destination (Join-Path $Target "app\_internal\$name") }
+            catch { Write-Log "The writing assistant ($name) could not be carried over. Add it again with Install-Assistant.ps1." }
+        }
     }
-    if (-not (Get-ChildItem -LiteralPath $previous -Force)) { Remove-Item -LiteralPath $previous }
-    else { Write-Log "Other files from the old copy were kept in $previous" }
+    Remove-OldCopy $previous
 }
 if (-not $NoShortcut) {
     $link = Join-Path ([Environment]::GetFolderPath('Programs')) 'Innovative Office AI (alpha).lnk'
@@ -104,3 +159,10 @@ if (-not $NoShortcut) {
     $shortcut.Save()
 }
 Write-Log "Installed to $Target"
+if ($EditorProtection) {
+    & (Join-Path $Target 'Set-EditorProtection.ps1') -Action Install -LogFile $LogFile
+    if ($LASTEXITCODE -ne 0) {
+        Write-Log 'The program is installed, but editor protection is not. Set it up from the Writer screen.'
+        exit 3
+    }
+}

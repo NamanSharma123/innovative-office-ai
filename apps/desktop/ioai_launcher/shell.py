@@ -25,6 +25,7 @@ from core.document_access import ALLOWED_SUFFIXES, GRANTS
 from core.locker import SUFFIX as LOCKED_SUFFIX
 from core.locker_views import LOCKABLE
 from core.logging_config import log_event
+from engine.extract import SUFFIXES as TEXT_SUFFIXES
 from engine.pdf import IMAGE_SUFFIXES
 from ioai_launcher import webview_policy
 from ioai_launcher.profile_dirs import ProfileDirectory, remove_stale_profiles
@@ -265,6 +266,13 @@ def run_desktop(
             )
             return str(chosen[0]) if chosen else None
 
+        def pick_text() -> str | None:
+            patterns = ";".join(f"*{suffix}" for suffix in TEXT_SUFFIXES)
+            chosen = window.create_file_dialog(
+                webview.FileDialog.OPEN, directory=dialog_folder(), file_types=(f"Documents ({patterns})",)
+            )
+            return str(chosen[0]) if chosen else None
+
         def pick_signed(suffix: str) -> str | None:
             chosen = window.create_file_dialog(
                 webview.FileDialog.OPEN, directory=dialog_folder(), file_types=(f"Signed file (*{suffix})",)
@@ -285,6 +293,7 @@ def run_desktop(
         document_views.set_image_picker(pick_image)
         document_views.set_any_picker(pick_any)
         document_views.set_signed_picker(pick_signed)
+        document_views.set_text_picker(pick_text)
         threading.Thread(target=_watch_guards, args=(state, guard_timeout), daemon=True).start()
         if inspector is not None:
             window.events.loaded += lambda: _run_once(state, inspector, session)
@@ -303,6 +312,7 @@ def run_desktop(
         document_views.set_signed_picker(None)
         document_views.set_image_picker(None)
         document_views.set_any_picker(None)
+        document_views.set_text_picker(None)
         GRANTS.clear()
         if failure:
             log_event(logger, "startup_failed", logging.ERROR, error_code=failure)

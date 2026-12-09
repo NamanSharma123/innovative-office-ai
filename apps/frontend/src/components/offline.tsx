@@ -6,19 +6,24 @@ import { ApiError, apiGet, apiPost } from '../lib/api';
 export interface OfflineState {
   installation_id: string;
   keys_configured: boolean;
+  editions: Record<string, string[]>;
   license: { state: string; customer: string | null; edition: string | null; expires: string | null; features: string[] };
   models: { id: string; name: string; task: string; languages: string[]; ram_mb: number; license: string;
     version: string; enough_memory: boolean }[];
   staged_update: string | null;
+  update_can_install: boolean;
+  update_scheduled: string | null;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 const isState = (value: unknown): value is OfflineState =>
   isRecord(value) && typeof value.installation_id === 'string' && typeof value.keys_configured === 'boolean' &&
   isRecord(value.license) && typeof value.license.state === 'string' && Array.isArray(value.license.features) &&
-  Array.isArray(value.models);
+  Array.isArray(value.models) && isRecord(value.editions);
 const isImported = (value: unknown): value is { imported: boolean } =>
   isRecord(value) && typeof value.imported === 'boolean';
+const isScheduled = (value: unknown): value is { version: string } =>
+  isRecord(value) && typeof value.version === 'string';
 const isRemoved = (value: unknown): value is { id: string } => isRecord(value) && typeof value.id === 'string';
 
 export const OFFLINE_ERRORS: Record<string, string> = {
@@ -38,7 +43,24 @@ export const OFFLINE_ERRORS: Record<string, string> = {
   package_too_large: 'The package is larger than this application accepts.',
   unsupported_type: 'Choose a file of the expected type, stored on this computer.',
   import_failed: 'The file could not be read or stored.',
+  no_update: 'There is no kept update to install.',
+  not_installable: 'This update does not contain a program package. Nothing was changed.',
+  not_installed_copy: 'Updates can only be installed into a copy set up by the installer.',
+  install_failed: 'The update could not be prepared. Nothing was changed.',
+  elevated: 'Close the application, start it normally (not as administrator) and install the update again.',
+  update_scheduled: 'An update is already waiting to install. Close the application first.',
 };
+
+const FEATURE_NAMES: Record<string, string> = {
+  office: 'Writer, Sheets and Slides', templates: 'Templates', pdf_basic: 'PDF tools', ocr_basic: 'Text recognition',
+  pdf_advanced: 'Advanced PDF tools', ocr_advanced: 'Advanced recognition', ai: 'Writing assistant',
+  translation: 'Translation', locker: 'Secure Locker', macros: 'Macro tools', deployment: 'Silent deployment',
+  oem: 'OEM setup', policies: 'Organisation policies', licence_admin: 'Licence administration',
+};
+const EDITION_NAMES: Record<string, string> = {
+  standard: 'Standard', professional: 'Professional', enterprise: 'Enterprise and OEM', evaluation: 'Internal Evaluation',
+};
+const names = (features: string[]) => features.map((feature) => FEATURE_NAMES[feature] ?? feature).join(', ');
 
 const LICENCE_STATE: Record<string, string> = { none: 'No licence imported', valid: 'Valid' };
 const DIALOG_MS = 30 * 60 * 1000;
@@ -81,9 +103,10 @@ function useOffline(connected: boolean) {
 }
 
 const NO_KEY = 'This build has no trusted signing key, so no licence, update or model pack can be accepted.';
+const ALWAYS = 'Opening your documents, recovery, unlocking your files, security setup and updates never need a licence.';
 
 export function LicencePanel({ connected }: { connected: boolean }) {
-  const { state, message, busy, importFile } = useOffline(connected);
+  const { state, message, busy, act, importFile } = useOffline(connected);
   if (!state) return <p className="text-muted">{message || 'Needs a connection to the local service.'}</p>;
   const { license } = state;
   return (
@@ -91,23 +114,44 @@ export function LicencePanel({ connected }: { connected: boolean }) {
       <dl className="facts">
         {([
           ['Licence', LICENCE_STATE[license.state] ?? OFFLINE_ERRORS[license.state] ?? 'Not valid'],
-          ['Licensed to', license.customer && `${license.customer} (${license.edition})`],
+          ['Licensed to', license.customer],
+          ['Edition', license.edition ? EDITION_NAMES[license.edition] ?? license.edition
+            : !state.keys_configured && 'Internal evaluation build: nothing is limited'],
           ['Expires', license.state === 'valid' && (license.expires ?? 'Never')],
-          ['Includes', license.features.join(', ')],
+          ['Includes', names(license.features)],
           ['Installation ID', state.installation_id],
-          ['Verified update', state.staged_update && `${state.staged_update} (not installed)`],
+          ['Verified update', state.staged_update && (state.update_scheduled
+            ? `${state.staged_update} (installs when you close the application)`
+            : `${state.staged_update} (not installed)`)],
         ] as const).filter(([, value]) => value).map(([name, value]) => (
           <div key={name}><dt>{name}</dt><dd className="break-all">{value}</dd></div>
         ))}
       </dl>
       {!state.keys_configured && <p className="status-note">{NO_KEY}</p>}
+      <details>
+        <summary>What each edition includes</summary>
+        <dl className="facts">
+          {Object.entries(state.editions).filter(([id]) => id !== 'evaluation').map(([id, features]) => (
+            <div key={id}><dt>{EDITION_NAMES[id] ?? id}</dt><dd>{names(features)}</dd></div>
+          ))}
+        </dl>
+        <p className="text-muted">{ALWAYS}</p>
+      </details>
       <div className="flex flex-wrap gap-3">
         <button type="button" className="button" disabled={busy || !state.keys_configured}
           onClick={() => void importFile('license', 'Licence accepted.')}>Import licence</button>
         <button type="button" className="button-quiet" disabled={busy || !state.keys_configured}
-          onClick={() => void importFile('update', 'Update verified and kept. Installing it is not available yet.')}>
+          onClick={() => void importFile('update', 'Update verified and kept.')}>
           Import update
         </button>
+        {state.staged_update && state.update_can_install && !state.update_scheduled && (
+          <button type="button" className="button-quiet" disabled={busy}
+            onClick={() => void act(async () => {
+              await apiPost('/api/v1/offline/update/install/', isScheduled,
+                { body: { confirm: true }, timeoutMs: DIALOG_MS });
+              return 'Ready. Close the application to install the update, then start it again.';
+            })}>Install when I close the application</button>
+        )}
       </div>
       <p role="status" className="status-note">{busy ? 'Working' : message}</p>
     </div>

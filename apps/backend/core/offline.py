@@ -5,8 +5,8 @@ never from user data. With no such file nothing can be imported. Imported docume
 so editing the stored copies gains nothing. The stored dates and sequence numbers deter mistakes, not an owner of the
 computer who edits them.
 
-An update is verified and kept aside; installing it is not implemented. A model pack is verified and stored; no
-inference engine is included, so nothing can run it yet.
+An update is verified and kept aside; core/update_install.py installs it on request. A model pack is
+verified and stored; no inference engine is included, so nothing can run it yet.
 """
 
 import base64

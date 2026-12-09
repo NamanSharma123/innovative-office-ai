@@ -167,3 +167,25 @@ This replaces the "not covered" and "`..._USER_FILES_ENABLED = False`" statement
 - **Controls:** model files are loaded only when each matches a SHA-256 compiled into the application; translation runs in a job-object-limited process; text and results stay out of the database and logs; the worker's output is size and type checked.
 - **Not contained:** the translation process is not an AppContainer. A defect in CTranslate2 or SentencePiece reachable by typed text would run as the user. Whoever can modify the installed program can replace both the pins and the files.
 - **Integrity:** a wrong translation is a data-integrity risk (amounts, parties). Mitigation is the machine-draft notice and the number-difference warning; neither detects a wrong word.
+
+## Addendum 2026-12-08 (not approved): editor-protection setup
+- **New privilege boundary:** the unelevated application (or installer) asks Windows to run one PowerShell as administrator to add or remove the product's firewall rules.
+- **Controls:** Windows consent prompt; fixed action list; script checked against a pinned SHA-256 and passed in memory; system module path only; LibreOffice folder taken from the application's own detection (installer: the Program Files folder Windows names), never from the request; success only if the unelevated check then reports `protected`.
+- **Residual:** the application and installer files of a per-user install can be changed by that user or by malware running as them, which could then ask for elevation with other content; the prompt shows PowerShell, not this product. A signed, machine-wide installation with a signed helper is needed before release.
+- **Residual:** the rules also restrict the user's own use of the shared LibreOffice (ADR 0005 D2).
+- **Check corrected:** the verification required a status value Windows never returns, so it could not succeed. Corrected against real rule properties; first run against the product's own rules is still NOT RUN.
+- **Only the application's own check decides "protected".** The setup script's own status output is looser and is not used for that decision by the application.
+- **Third-party firewalls:** a registered, switched-on product makes the check report `ineffective`. Not exercised with a real product.
+
+## Addendum 2026-12-08 (2): installing offline updates (not approved)
+Boundary: a signed package chosen by the user replaces program files after the application closes.
+Controls: Ed25519 signature, rising sequence and version, file hash, all checked again just before use; the installer of the current copy runs, not one from the package; no installation from an elevated program; no new import while one waits; recovery and cleanup delete only package-owned names. Tests TEST-UPD-01..07 and `scripts/qa/installed_update_check.py`.
+Residual: unpacked files can be changed by the same user before the application closes; the wait is on a process id; a manual installer run may downgrade; no production key or code signing exists. Internal AI review (five medium findings fixed), not an independent assessment.
+
+## Addendum 2026-12-08 (3): offline writing assistant (not approved, ADR 0008)
+- **New inputs:** typed text, the text of a chosen document, saved conversations, and a 1.3 GB third-party model with a native runtime.
+- **Controls:** every runtime and model file is pinned by SHA-256 and an unlisted library stops it; the runtime runs only inside the parser container (no network capability, no child processes, job limits); the model has no tool or file interface and nothing acts on its output; documents are read inside the container and XML document types, including UTF-16 ones, are refused; chat control words are stripped from all input; the answer is rendered as text with no HTML or links; export only creates a new file; history is encrypted with Windows data protection; temporary prompt files are removed after use and at start.
+- **Tests:** `tests/engine/test_assistant.py` (TEST-AI-01 to 15); `scripts/packaging/verify_alpha.py` (damaged add-on and unlisted library refused).
+- **Residual:** prompt injection in a document can still make an answer wrong or misleading; a defect in llama.cpp reachable by prompt or model has the container's rights, not a proof of safety against a kernel or broker defect; any program running as the user can decrypt the history; text may remain in the page file; whoever can modify the installed program can replace both pins and files.
+- **Integrity:** wrong formulas, figures or wording are a data-integrity risk. Mitigation is the visible caution and that nothing is applied automatically.
+- **Review:** focused self-review on 2026-12-08 found and fixed four defects (UTF-16 document type bypass; library added after verification not noticed; temporary folders not removed after a crash; a large or failed save could lose a conversation). **No independent review.**

@@ -316,3 +316,75 @@ Owner instruction: independent P1-11 to P1-14 work while P1-10 external checks a
 - **Tests:** full check not rerun (documents and ignore rules only).
 - **Not done:** Gitleaks (not installed); setup from a fresh clone or clean computer; legal review; no remote added, nothing pushed.
 - **Next:** owner decisions in the report, then push.
+
+## 2026-12-08: editor protection setup and repair (branch `feature/office-protection`)
+- **Root cause of the blocked editors:** (1) no firewall rules were ever installed and neither product nor installer could install them; (2) the check read the wrong Windows status field, so correctly installed rules would also have been refused (the test data had been invented, not taken from Windows); (3) the per-rule query could exceed its time limit.
+- **Implemented:** corrected check (also refuses when another firewall product is registered); setup, repair and removal from the Writer, Sheets and Slides screens with a consent step, Windows administrator prompt and fresh check afterwards; installer switches `-EditorProtection` and `-RemoveEditorProtection`; hash-pinned setup script; VM procedure; ADR 0005 decisions D1-D3.
+- **Actually works:** in the normal window and the installed program: real check (about 2 s, "not installed"), diagnostics, consent step, cancel. PDF merge, recognition and English-to-Hindi translation in the installed program. **Writer, Sheets and Slides are still blocked.**
+- **Verified:** ruff, mypy, eslint, build, secret scan; pytest 856 passed, 12 skipped, 16 xfailed, coverage 86.93%; browser-side tests 74/74 on rerun; package verification 30/30; installed program 10/10; desktop audit with 3 expected NO. Skipped and expected failures are not passes.
+- **Failed:** in the full check, 1 browser-side test ("every section is reachable") hit its 5 s limit. It takes 4.1-4.6 s alone both before and after this change, so the limit is nearly reached on this computer. Limit not changed.
+- **NOT RUN:** rule installation, repair, removal, enforcement and packet capture (no privileged change on this computer). Internal read-only AI review only, not an independent assessment.
+- **Package** SHA-256 `1d10dd28ba4cba03e788de64438e3fc47b4a4798d5dc1d884d5394b2d9869e04`; translation add-on `91fc8bad12f3d372d6842c2619625273217652e2520daab0efdad4499d713412`.
+- **Next:** owner decisions D1-D3; meanwhile licensing enforcement and signed update installation.
+
+## 2026-12-08 (2): installing signed offline updates
+- **Implemented:** "Install when I close the application" for a verified update; re-verification just before use; recovery of an interrupted upgrade; builds can include public keys given in PEM form (`--trusted-keys`).
+- **Actually works:** in the installed program with a throwaway key: import, schedule, nothing replaced while open, replaced after closing, starts again (`reports/m6-update/`).
+- **Verified:** full check `20261208T081644Z` PASS (pytest 863 passed, 12 skipped, 16 xfailed, coverage 86.70%; interface tests 75 passed); package verification 30/30; installed program 10/10. Skipped and expected-fail tests are not passes.
+- **Found and fixed:** internal read-only AI review (not independent): no critical or high; five medium (recovery could delete a user's files after a half-finished cleanup; cleanup failure blocked later upgrades; failed rollback; elevated updater; build would accept a private key) and several low, all fixed except the process-id wait and manual downgrade, which are recorded in the threat model.
+- **Failed or blocked:** no production key or code signing (owner); which features each edition needs a licence for is undecided; clean machine NOT RUN.
+- **Package** SHA-256 `958a526340c41143379e2e5f69f0d07060a4ee2178c642bffa8fbc49604bd175` (no trusted key); translation add-on `d8413479ee2efa1fa133e933aa09281276a97220322f968b63157e3cbec6f603`.
+
+## 2026-12-09: offline writing assistant (Qwen3.5-2B, llama.cpp), owner-approved download
+- **Implemented:** pinned download tool (keeps only the needed runtime files); assistant service in the parser container (per-answer load, stop, memory floor 800 MB); encrypted conversation history; document reading (txt, docx, xlsx, pptx, odf, pdf) in the container; chat, draft, improve, summarize, ask, formula and slide outline in English and Hindi; new AI Assistant screen (history, attach, stop, regenerate, copy, save as Word or text, memory indicator); Home links; optional add-on package and `Install-Assistant.ps1`; ADR 0008; threat model addendum.
+- **Actually works:** real inference in the real container from source (`reports/ai-eval-20261208/`): first text 4-9 s, whole answers 9-34 s, 11-17 tokens a second, runtime peak about 1.9 GB, stop in about 0.2 s with no process left. The installed add-on answered in the container (`reports/ai-verify-alpha.log`).
+- **Verified:** ruff, mypy, eslint, typecheck, build; interface tests 80/80; security, contract and assistant tests 349 passed (before the review fixes), assistant tests 17 passed after; OpenAPI regenerated and validated; package verification 36/36 including add-on install, damaged and unlisted-file refusal, upgrade keeps the add-on.
+- **Found and fixed (self-review, not independent):** UTF-16 document type bypass in document reading; library added after verification not noticed; temp folders with document text not cleaned after a crash; failed save could lose a conversation; shipped code imported a developer-only package (caught by package verification; test added).
+- **Failed or blocked:** installed-window answer test NOT RUN: free memory about 745 MB (Chrome, editor and another process), assistant correctly refused; I did not close the user's programs. Formulas correct 4/8 and 3/6. Hindi quality limited and unreviewed. Full check (`scripts/check.ps1`) NOT RUN since these changes. Distribution blocked (legal review, native notices, VC++ runtime on a clean machine NOT RUN).
+- **Package** SHA-256 `905dc31c55a74fd0daa89dbb06375fb92a25046096edebbb628e4994fdee9f9f`; AI add-on `ad36bf2a328cd03a1d6651689a2a5a173a55fa74e8adf2f9ba20f3cb3f6718c5` (1.29 GB, in `build/alpha/`, not committed).
+- **Next:** rerun `installed_app_check.ps1` with 2.5 GB free; full check; then restrict the visible editor and remaining milestones.
+
+## 2026-12-09: memory admission and assistant performance modes
+- **Implemented:** shared `core/memory_budget.py`; Auto, Lite, Balanced, Performance modes with admission control replacing the fixed floor; release of held attachments and old answers; mode chooser and honest low-memory messages in the assistant screen; mode reported per answer.
+- **Measured:** `reports/ai-modes-20261209/`. Peak 1.86-1.90 GB in every mode (weights dominate); modes do not change memory or speed meaningfully; model processes ended and memory recovered. A Lite target of 0.8-1.3 GB is **missed** with this model.
+- **Verified:** ruff, mypy (a pre-existing uno_worker report silenced by an override), eslint, typecheck, interface tests 81/81, unit/contract/security/assistant tests pass; real-model test is NOT RUN when memory is short (1.1-2.0 GB free). Installed-window answer test still NOT RUN.
+- **Resources found:** about 1.2-1.9 GB free; large users are Chrome, VS Code, WebView2 and Memory Compression, none project-owned. No project process was stopped.
+
+## 2026-12-09 (2): exact formula builder (no AI)
+- **Implemented:** `engine/formulas.py` builds SUM, AVERAGE, COUNT, MIN, MAX and their IF/IFS forms from validated parts (no free text in the structure; quotes doubled) and calculates the result on pasted sample rows with its own evaluator (no `eval`); `POST /api/v1/formulas/build/`; "Build a formula exactly (no AI)" panel under the assistant's Formula task. Results are labelled as rule-made, not AI.
+- **Verified:** TEST-FORM-01..06 (35 tests: exact forms, the model's former failures now exact, injection, invalid input, API through the real server), interface test, route sweep covers the new route; ruff, mypy, eslint, build, schema; interface 82/82; unit/contract/security/engine-subset 404 passed, 1 NOT RUN.
+- **Not done:** forms beyond these functions (lookups, percentages, dates) still go to the model, which remains unreliable for them. The builder has not been run in the real window; it is not integrated into Sheets (blocked).
+- **Commit** follows. Smaller-model trial: ADR 0008 addendum 2; owner decision needed on a second add-on.
+
+## 2026-12-09 (3): visible editor isolation (D3) - partly built, blocked
+- **Implemented:** `ProcessGroup(keep_running)`, `isolation.start_visible_editor`, `editor.launch_restricted_editor` (working-copy-only, no fall-back); tests `tests/engine/test_editor_restricted.py`. Not called by the product.
+- **What actually works:** the token granted to profile + working folder reaches nothing else (probe with control, TEST-VEIS-02). **The restricted visible LibreOffice window does not start** ("internal error"); reproduced under the restricted token and under an AppContainer; works only with the user's own SID as restricting SID, which removes the boundary (rejected).
+- **Verified:** ruff, mypy, 22 tests pass + 1 strict xfail (TEST-VEIS-01), `reports/d3-visible-editor-20261209.log`. The ADR 0005 addendum has the measurements, the unconfirmed hypothesis and the untried options.
+- **Blocked:** a restricted visible editor; needs the owner's decision on an attribute-only grant on four user folders, or another launcher design. Gates stay False; the editor is still unrestricted behind the network gate.
+
+## 2026-12-09 (4): Lite AI add-on and automatic model routing
+- **Implemented:** `engine/assistant_models.py` (Standard and Lite specs, pins, tasks, budgets), `assistant_router.py` (task, installed state and free memory decide the model and speed mode; a named model is never swapped; a weaker model answers only openly), `model_manifest.py` (signed manifest check; no production key, so "untrusted"), service/API/interface changes (Model chooser, "Answered by" line, substitution note, per-model status and limits), speed mode "lite" renamed "compact", Lite pack build with throwaway-signed manifest, installer for both packs, upgrade keeps both, `scripts/dev/fetch_assistant.py --lite`, `docs/collaborator-ai-acceptance.md`, ADR 0008 addendum 3 (pins, redistribution assessment, routing rules).
+- **What actually works:** the pack builds (546 MB) and installs; unlisted and damaged files are refused; Lite alone is a usable install; routing rules behave as specified under unit tests.
+- **Verified:** TEST-ROUTE-01..07, TEST-MAN-01..04, TEST-AI-16..18, 85 interface tests, ruff, mypy, schema regenerated; `reports/lite-verify-alpha-20261209.log`: every check PASS except two NOT RUN (installed Standard and Lite answers: 1.47 GB available is below the admission budgets, which is the check working).
+- **Not verified / blocked:** real Lite inference inside the container and installed window; Lite container peak; Lite under an 8 GB workload with a browser; no production key; library notices; Hindi reader. Procedure for a larger computer: `docs/collaborator-ai-acceptance.md`.
+- **VM package:** `docs/testing/collaborator-vm-package.md` and `scripts/qa/vm/Test-VmReadiness.ps1` (read-only; on this computer it correctly says NOT READY with six reasons).
+
+## Formula builder: COUNTA, share-of-total, separator, real-engine cross-check (2026-12-09)
+- Implemented: COUNTA, share-of-total (SUMIF/SUMIFS ÷ SUM), `separator` option (comma or semicolon) in engine/formulas.py and formula_views.py.
+- Verified (executed): tests/engine/test_formulas.py (36 pass); tests/engine/test_formulas_engine.py TEST-FORM-07..09 (3 pass) calculate 17 formula forms in the real LibreOffice, from an Excel-grammar xlsx and through the API semicolon grammar, and agree with the builder's own sample result. A hostile text value stays text.
+- Finding: Excel files store MINIFS/MAXIFS with the `_xlfn.` prefix; without it LibreOffice reads #NAME?. Typed in the program they need no prefix. The test writer adds it.
+- NOT RUN: Excel itself (not available); frontend builder options for the new functions/separator; installed-window check of the builder.
+
+## Visible editor under the restricted token starts; created documents use it (2026-12-10)
+- Implemented: `isolation.PRODUCT_EDITOR_SID` listing entry on the profiles folder (not inherited), `VisibleEditor` restart on exit 81, `executable`/`process_limit` options; `engine/service.py` routes working-copy paths to `launch_restricted_editor` and opens a just-created document as a private working copy (`_launch_created`); formula builder frontend (COUNTA, share, separator).
+- Root cause (measured): LibreOffice lists the folder that holds its profile; and it needs a restart on exit 81. The shell-folder hypothesis was wrong; the AppData entry tried with the owner's approval was removed (DACLs restored, evidence in `reports/d3-known-folder-acl-*`). Documents/Desktop (OneDrive) were not touched.
+- Executed: test_editor_restricted.py 3 pass; test_created_document_isolated.py 1 pass; engine API/workcopy/security/window group 77 pass, 1 flaky failure in a batch run (test_sprint_c seeded-profile PermissionError reading a profile file), passes alone and on the previous code - cause not found, recorded; frontend 85 pass; ruff and mypy clean.
+- NOT RUN: interactive typing/save/reopen/PDF in the window; installed application; clean VM network gates; Hindi input.
+- Next: interactive editor acceptance script (UI automation of the real window), then enable gates only after the VM package results.
+
+## Interactive acceptance of the restricted editor (2026-12-10)
+- Implemented: `tests/engine/ui_input.py` (SendInput with a focus check before every key), `test_editor_interactive.py` (opt-in, IOAI_INTERACTIVE_TESTS=1).
+- Executed (2 pass, 21 s): Writer - typed English and Hindi, bold, new paragraph, Ctrl+S answered the "non-standard format" question; the saved copy read back with python-docx has both paragraphs and bold; original unchanged. Sheets - typed 10, 20 and =SUM(H1:I1), saved; sheet XML holds the formula and value 30; original unchanged.
+- Finding: LibreOffice 26.8 asks "Non-standard file format" in a window with no title and the focus on "Do not show again"; two Tab keys and Enter choose the Office format. A product decision (not made) is whether to suppress the question in the hardened profile.
+- NOT RUN: Slides, tables/images/charts/sort/filter, reopen and PDF export from the window, installed app, VM network acceptance.
+- Matrix counts after recount (47 rows): Implemented PASS 34 / PARTIAL 9 / FAIL 4; Working PASS 18 / PARTIAL 9 / BLOCKED 16 / NOT TESTED 4; Verified PASS 5 / PARTIAL 31 / BLOCKED 2 / NOT TESTED 8 / FAIL 1.

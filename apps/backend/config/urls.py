@@ -6,8 +6,19 @@ from django.urls import URLPattern, URLResolver, path
 from core import ui_assets
 from core.document_views import DocumentPickView
 from core.locker_views import LockerPickView, LockerRunView
-from core.offline_views import ModelRemoveView, OfflineImportView, OfflineStateView
+from core.offline_views import ModelRemoveView, OfflineImportView, OfflineStateView, UpdateInstallView
 from core.views import HealthView, SystemResourcesView, metrics_exposition
+from engine.assistant_views import (
+    AssistantAttachView,
+    AssistantExportView,
+    AssistantOutputView,
+    AssistantRunView,
+    AssistantStateView,
+    ConversationDeleteView,
+    ConversationDetailView,
+    ConversationListView,
+)
+from engine.formula_views import FormulaBuildView
 from engine.maintenance_views import SettingsView, StorageCleanView, StorageView
 from engine.ocr_views import (
     OcrLookView,
@@ -18,6 +29,7 @@ from engine.ocr_views import (
     OcrTextView,
 )
 from engine.pdf_views import PdfLookView, PdfPickView, PdfRunView, PdfStateView
+from engine.protection_views import ProtectionCheckView, ProtectionSetupView, ProtectionView
 from engine.translate_views import TranslateRunView, TranslateStateView, TranslateTextView
 from engine.views import (
     DocumentCreateView,
@@ -80,6 +92,22 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("api/v1/ocr/run/", OcrRunView.as_view(), name="ocr-run"),
     path("api/v1/ocr/result/<slug:job_id>/", OcrTextView.as_view(), name="ocr-result"),
     path("api/v1/ocr/save/", OcrSaveView.as_view(), name="ocr-save"),
+    path("api/v1/formulas/build/", FormulaBuildView.as_view(), name="formula-build"),
+    path("api/v1/assistant/", AssistantStateView.as_view(), name="assistant"),
+    path("api/v1/assistant/run/", AssistantRunView.as_view(), name="assistant-run"),
+    path("api/v1/assistant/output/<slug:job_id>/", AssistantOutputView.as_view(), name="assistant-output"),
+    path("api/v1/assistant/attach/", AssistantAttachView.as_view(), name="assistant-attach"),
+    path("api/v1/assistant/export/", AssistantExportView.as_view(), name="assistant-export"),
+    path("api/v1/assistant/conversations/", ConversationListView.as_view(), name="assistant-conversations"),
+    # Before the identifier route, which would otherwise take "delete".
+    path(
+        "api/v1/assistant/conversations/delete/", ConversationDeleteView.as_view(),
+        name="assistant-conversations-delete",
+    ),
+    path(
+        "api/v1/assistant/conversations/<slug:conversation>/", ConversationDetailView.as_view(),
+        name="assistant-conversation",
+    ),
     path("api/v1/translate/", TranslateStateView.as_view(), name="translate"),
     path("api/v1/translate/run/", TranslateRunView.as_view(), name="translate-run"),
     path("api/v1/translate/result/<slug:job_id>/", TranslateTextView.as_view(), name="translate-result"),
@@ -87,9 +115,13 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("api/v1/locker/run/", LockerRunView.as_view(), name="locker-run"),
     path("api/v1/offline/", OfflineStateView.as_view(), name="offline"),
     path("api/v1/offline/import/", OfflineImportView.as_view(), name="offline-import"),
+    path("api/v1/offline/update/install/", UpdateInstallView.as_view(), name="offline-update-install"),
     path("api/v1/offline/models/remove/", ModelRemoveView.as_view(), name="offline-model-remove"),
     path("api/v1/macros/policy/", MacroPolicyView.as_view(), name="macros-policy"),
     path("api/v1/engine/", EngineView.as_view(), name="engine"),
+    path("api/v1/protection/", ProtectionView.as_view(), name="protection"),
+    path("api/v1/protection/check/", ProtectionCheckView.as_view(), name="protection-check"),
+    path("api/v1/protection/setup/", ProtectionSetupView.as_view(), name="protection-setup"),
     path("api/v1/settings/", SettingsView.as_view(), name="settings"),
     path("api/v1/system/storage/", StorageView.as_view(), name="system-storage"),
     path("api/v1/system/storage/clean/", StorageCleanView.as_view(), name="system-storage-clean"),

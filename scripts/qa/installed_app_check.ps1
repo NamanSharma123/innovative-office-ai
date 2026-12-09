@@ -157,6 +157,90 @@ try {
         Write-Output 'NOT RUN translation: the add-on is not installed'
     }
 
+    # Writing assistant: only when the optional add-on is installed beside this program.
+    if (Test-Path -LiteralPath (Join-Path (Split-Path $Exe) '_internal\assistant-models')) {
+        $edit = [System.Windows.Automation.ControlType]::Edit
+        $button = [System.Windows.Automation.ControlType]::Button
+        $value = [System.Windows.Automation.ValuePattern]::Pattern
+        Invoke-Named 'AI Assistant' ([System.Windows.Automation.ControlType]::Hyperlink)
+        $box = Wait-For { Find-Named $script:window 'What should be written, for whom, and with which details?' $edit } 'the request box' 180
+        $box.GetCurrentPattern($value).SetValue('A notice to all staff: the office is closed on 26 January 2027 for Republic Day.')
+        $started = Get-Date
+        Invoke-Named 'Send'
+        Wait-For { Find-Named $script:window 'Save as Word' $button } 'the finished answer' 300 | Out-Null
+        $seconds = [int]((Get-Date) - $started).TotalSeconds
+        Save-Shot 'installed-assistant-draft'
+        $answer = Join-Path $Work 'answer.docx'
+        Invoke-Named 'Save as Word'
+        Complete-Dialog $answer
+        Wait-For { Test-Path -LiteralPath $answer } 'answer.docx' | Out-Null
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $zip = [IO.Compression.ZipFile]::OpenRead($answer)
+        $reader = New-Object IO.StreamReader($zip.GetEntry('word/document.xml').Open(), [Text.Encoding]::UTF8)
+        $words = ($reader.ReadToEnd() -replace '<[^>]+>', ' ') -replace '\s+', ' '
+        $reader.Dispose(); $zip.Dispose()
+        Write-Check 'assistant_draft_saved' ($words -match '26 January') "$seconds s: $words"
+
+        # A question about a document chosen in the real dialog.
+        $note = Join-Path $Work 'order.txt'
+        Set-Content -LiteralPath $note -Encoding UTF8 -Value 'Office order. Each section must submit its stock register to the Store Officer by 28 December 2026.'
+        $noteHash = (Get-FileHash -LiteralPath $note).Hash
+        Invoke-Named 'New conversation'
+        $radio = Wait-For { Find-Named $script:window 'Ask a document' ([System.Windows.Automation.ControlType]::RadioButton) } 'the task choice'
+        $radio.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        Invoke-Named 'Attach a document'
+        Complete-Dialog $note
+        Wait-For { Find-Named $script:window 'Remove the attached document' $button } 'the attached document' 120 | Out-Null
+        $box = Wait-For { Find-Named $script:window 'Your question about the attached document' $edit } 'the question box'
+        $box.GetCurrentPattern($value).SetValue('By what date must each section submit its stock register?')
+        Invoke-Named 'Send'
+        $reply = Wait-For {
+            foreach ($e in $script:window.FindAll($tree::Descendants, (New-Object System.Windows.Automation.PropertyCondition(
+                    $ae::ControlTypeProperty, [System.Windows.Automation.ControlType]::Text)))) {
+                if ($e.Current.Name -match '28 December' -and $e.Current.Name -notmatch 'Office order' -and
+                    (Find-Named $script:window 'Save as Word' $button)) { return $e.Current.Name }
+            }
+        } 'the answer about the document' 300
+        Write-Check 'assistant_answers_from_document' $true $reply
+        Write-Check 'assistant_document_unchanged' ((Get-FileHash -LiteralPath $note).Hash -eq $noteHash)
+        Save-Shot 'installed-assistant-ask'
+
+        # Stop a long answer part way, and check that the model program ends.
+        Invoke-Named 'New conversation'
+        $radio = Wait-For { Find-Named $script:window 'Draft' ([System.Windows.Automation.ControlType]::RadioButton) } 'the task choice'
+        $radio.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        $box = Wait-For { Find-Named $script:window 'What should be written, for whom, and with which details?' $edit } 'the request box'
+        $box.GetCurrentPattern($value).SetValue('A long and detailed report on keeping office files in order.')
+        Invoke-Named 'Send'
+        Wait-For { Get-Process -Name llama-completion -ErrorAction SilentlyContinue } 'the model program' 120 | Out-Null
+        Start-Sleep -Seconds 12
+        Invoke-Named 'Stop'
+        Start-Sleep -Seconds 3
+        Write-Check 'assistant_stop_ends_the_model' (-not (Get-Process -Name llama-completion -ErrorAction SilentlyContinue))
+        Wait-For { Find-Named $script:window 'Send' $button } 'the send button' | Out-Null
+        Save-Shot 'installed-assistant-stopped'
+    } else {
+        Write-Output 'NOT RUN assistant: the add-on is not installed'
+    }
+
+    # Editor: the packaged program uses only the product's own copy of LibreOffice and reads the real firewall state.
+    # Nothing is clicked, so nothing is elevated.
+    Invoke-Named 'Writer' ([System.Windows.Automation.ControlType]::Hyperlink)
+    $files = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion').ProgramFilesDir
+    if (Test-Path -LiteralPath (Join-Path $files 'Innovative Office AI\LibreOffice\program\soffice.exe')) {
+        $state = Wait-For {
+            foreach ($name in 'Set up protection', 'Repair protection', 'Remove protection') {
+                if (Find-Named $script:window $name ([System.Windows.Automation.ControlType]::Button)) { return $name }
+            }
+        } 'the editor protection panel' 120
+        Write-Check 'protection_panel_shown' $true "offers '$state'"
+    } else {
+        Wait-For { Find-Named $script:window 'Needs the editor component, which is not installed.' ([System.Windows.Automation.ControlType]::Text) } 'the missing editor message' 120 | Out-Null
+        Write-Check 'missing_editor_component_reported' $true
+        Write-Output 'NOT RUN protection_panel_shown: the editor component is not installed on this computer'
+    }
+    Save-Shot 'installed-writer'
+
     foreach ($name in $before.Keys) {
         Write-Check "original_unchanged_$name" ((Get-FileHash (Join-Path $Work $name)).Hash -eq $before[$name])
     }
@@ -170,7 +254,7 @@ try {
     if (-not $process.WaitForExit(30000)) { $process.Kill(); Write-Check 'closed_cleanly' $false 'had to be ended' }
     else { Write-Check 'closed_cleanly' $true }
     $left = @(Get-ChildItem -LiteralPath (Join-Path $Work 'data\tmp') -Directory -ErrorAction SilentlyContinue |
-        Where-Object { $_.Name -match '^(job|pdf|ocr|translate|probe)-' })
+        Where-Object { $_.Name -match '^(job|pdf|ocr|translate|probe|assistant)-' })
     Write-Check 'no_working_folders_left' ($left.Count -eq 0) ($left.Name -join ', ')
 }
 if ($script:failures) { exit 1 }

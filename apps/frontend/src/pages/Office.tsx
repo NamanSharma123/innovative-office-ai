@@ -8,12 +8,19 @@ import {
 } from '../components/documents';
 import { Icon } from '../components/icons';
 import { Page, Section } from '../components/ui';
+import { requestTask, type TaskId } from '../lib/assistantTasks';
 import { DOCUMENT_TYPES, type DocumentType } from '../lib/catalog';
 
 export const EXTENSIONS: Record<DocumentType['id'], readonly string[]> = {
   writer: ['.docx', '.docm', '.doc', '.odt', '.rtf', '.txt'],
   sheets: ['.xlsx', '.xlsm', '.xls', '.ods', '.csv'],
   slides: ['.pptx', '.pptm', '.ppt', '.odp'],
+};
+
+const ASSIST: Record<DocumentType['id'], { task: TaskId; label: string }> = {
+  writer: { task: 'write', label: 'Draft with the assistant' },
+  sheets: { task: 'formula', label: 'Get a formula from the assistant' },
+  slides: { task: 'outline', label: 'Outline slides with the assistant' },
 };
 
 export const isKind = (type: DocumentType['id'], name: string) =>
@@ -41,6 +48,10 @@ export default function Office({ type, connected }: { type: DocumentType['id']; 
             </button>
           )}
           {type === 'writer' && <a className="button-quiet" href="#/templates">Start from a template</a>}
+          <a className="button-quiet" href="#/ai" onClick={() => requestTask(ASSIST[type].task)}>
+            <Icon name="ai" className="size-4" />
+            {ASSIST[type].label}
+          </a>
         </div>
         {protectedEditor && !canOpen && <p className="status-note mt-3">{OPENING_OFF}</p>}
       </Section>

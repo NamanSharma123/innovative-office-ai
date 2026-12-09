@@ -1,8 +1,9 @@
 """A pre-initialised LibreOffice profile, so that each start does not build one from nothing.
 
-Every operation still gets its own new profile; this only seeds it. The template is made by the application from the
-profile of a headless run that created a BLANK document, so it never saw a user's file. Its settings file is not kept:
-`write_hardened_profile` writes the security settings into the seeded profile every time. Links are never copied.
+Every operation still gets its own new profile; this only seeds it. The template is made from the profile of a run of
+its own that only creates a BLANK document (adapter._build_template), never from an engine that handled content,
+because the visible editor is seeded from it too. Its settings file is not kept: `write_hardened_profile` writes the
+security settings into the seeded profile every time. A copy containing a link or junction is thrown away.
 Measured 2026-12-07: engine start about 1.8 s with an empty profile, about 0.65 s seeded.
 """
 

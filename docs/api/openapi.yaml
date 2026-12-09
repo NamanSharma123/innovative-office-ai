@@ -4,6 +4,167 @@ info:
   version: 0.1.0
   description: Authenticated loopback API. Errors use the Error schema.
 paths:
+  /api/v1/assistant/:
+    get:
+      operationId: assistant_retrieve
+      description: Whether the assistant can answer on this computer, and what it
+        needs.
+      tags:
+      - assistant
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssistantState'
+          description: ''
+  /api/v1/assistant/attach/:
+    post:
+      operationId: assistant_attach_create
+      description: Shows the file dialog and reads the text of the chosen document
+        inside the parser container.
+      tags:
+      - assistant
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttachResult'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachResult'
+          description: ''
+  /api/v1/assistant/conversations/:
+    get:
+      operationId: assistant_conversations_list
+      description: Saved conversations, newest first.
+      tags:
+      - assistant
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Conversation'
+          description: ''
+  /api/v1/assistant/conversations/{conversation}/:
+    get:
+      operationId: assistant_conversations_retrieve
+      parameters:
+      - in: path
+        name: conversation
+        schema:
+          type: string
+        required: true
+      tags:
+      - assistant
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationDetail'
+          description: ''
+  /api/v1/assistant/conversations/delete/:
+    post:
+      operationId: assistant_conversations_delete_create
+      description: Deletes one saved conversation, or all of them when none is named.
+      tags:
+      - assistant
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Removed'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Removed'
+          description: ''
+  /api/v1/assistant/export/:
+    post:
+      operationId: assistant_export_create
+      description: Saves an answer to a new file the person names. Nothing existing
+        is ever replaced.
+      tags:
+      - assistant
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExportResult'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportResult'
+          description: ''
+  /api/v1/assistant/output/{job_id}/:
+    get:
+      operationId: assistant_output_retrieve
+      description: What the answer holds so far. Gone after a restart; saved conversations
+        keep it.
+      parameters:
+      - in: path
+        name: job_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - assistant
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssistantOutput'
+          description: ''
+  /api/v1/assistant/run/:
+    post:
+      operationId: assistant_run_create
+      description: Starts one answer as a job.
+      tags:
+      - assistant
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssistantRunResult'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssistantRunResult'
+          description: ''
   /api/v1/documents/create/:
     post:
       operationId: documents_create_create
@@ -313,6 +474,28 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Engine'
+          description: ''
+  /api/v1/formulas/build/:
+    post:
+      operationId: formulas_build_create
+      description: Builds one formula from the parts given, and works out its result
+        on pasted sample rows if any.
+      tags:
+      - formulas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FormulaResult'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FormulaResult'
           description: ''
   /api/v1/generate/document/:
     post:
@@ -652,6 +835,26 @@ paths:
               schema:
                 $ref: '#/components/schemas/Remove'
           description: ''
+  /api/v1/offline/update/install/:
+    post:
+      operationId: offline_update_install_create
+      tags:
+      - offline
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Scheduled'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Scheduled'
+          description: ''
   /api/v1/pdf/:
     get:
       operationId: pdf_retrieve
@@ -731,6 +934,65 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PdfRunResult'
+          description: ''
+  /api/v1/protection/:
+    get:
+      operationId: protection_retrieve
+      description: The last answer of the read-only firewall check (at most 30 seconds
+        old).
+      tags:
+      - protection
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Protection'
+          description: ''
+  /api/v1/protection/check/:
+    post:
+      operationId: protection_check_create
+      description: Reads the firewall again now. Changes nothing.
+      tags:
+      - protection
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Protection'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Protection'
+          description: ''
+  /api/v1/protection/setup/:
+    post:
+      operationId: protection_setup_create
+      description: Installs or removes the product's rules, as a job. Windows asks
+        for administrator consent.
+      tags:
+      - protection
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProtectionJob'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProtectionJob'
           description: ''
   /api/v1/settings/:
     get:
@@ -897,6 +1159,144 @@ paths:
           description: ''
 components:
   schemas:
+    AssistantOutput:
+      type: object
+      properties:
+        state:
+          $ref: '#/components/schemas/AssistantOutputStateEnum'
+        text:
+          type: string
+        conversation:
+          type: string
+        document_shortened:
+          type: boolean
+        first_text_ms:
+          type: integer
+          nullable: true
+        total_ms:
+          type: integer
+          nullable: true
+        saved:
+          type: boolean
+        mode:
+          type: string
+        model:
+          type: string
+        model_name:
+          type: string
+        routing:
+          type: string
+        substituted:
+          type: boolean
+      required:
+      - conversation
+      - document_shortened
+      - first_text_ms
+      - mode
+      - model
+      - model_name
+      - routing
+      - saved
+      - state
+      - substituted
+      - text
+      - total_ms
+    AssistantOutputStateEnum:
+      enum:
+      - loading
+      - writing
+      - done
+      - stopped
+      - failed
+      type: string
+      description: |-
+        * `loading` - loading
+        * `writing` - writing
+        * `done` - done
+        * `stopped` - stopped
+        * `failed` - failed
+    AssistantRunResult:
+      type: object
+      properties:
+        job_id:
+          type: string
+        conversation:
+          type: string
+      required:
+      - conversation
+      - job_id
+    AssistantState:
+      type: object
+      properties:
+        problem:
+          type: string
+          nullable: true
+        model:
+          type: string
+        model_licence:
+          type: string
+        runtime:
+          type: string
+        available_memory_bytes:
+          type: integer
+        total_memory_bytes:
+          type: integer
+        recommended_memory_bytes:
+          type: integer
+        threads:
+          type: integer
+        busy:
+          type: boolean
+        max_characters:
+          type: integer
+        mode:
+          type: string
+          nullable: true
+        models:
+          type: array
+          items:
+            $ref: '#/components/schemas/ModelStatus'
+      required:
+      - available_memory_bytes
+      - busy
+      - max_characters
+      - mode
+      - model
+      - model_licence
+      - models
+      - problem
+      - recommended_memory_bytes
+      - runtime
+      - threads
+      - total_memory_bytes
+    AttachResult:
+      type: object
+      properties:
+        selected:
+          type: boolean
+        attachment:
+          allOf:
+          - $ref: '#/components/schemas/Attachment'
+          nullable: true
+      required:
+      - attachment
+      - selected
+    Attachment:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        characters:
+          type: integer
+        truncated:
+          type: boolean
+      required:
+      - characters
+      - id
+      - name
+      - truncated
     Category:
       type: object
       properties:
@@ -920,6 +1320,32 @@ components:
           type: boolean
       required:
       - confirm
+    Conversation:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        updated:
+          type: number
+          format: double
+      required:
+      - id
+      - title
+      - updated
+    ConversationDetail:
+      type: object
+      properties:
+        id:
+          type: string
+        turns:
+          type: array
+          items:
+            $ref: '#/components/schemas/Turn'
+      required:
+      - id
+      - turns
     CreateResult:
       type: object
       properties:
@@ -973,6 +1399,17 @@ components:
       - code
       - message
       - request_id
+    ExportResult:
+      type: object
+      properties:
+        saved:
+          type: boolean
+        name:
+          type: string
+          nullable: true
+      required:
+      - name
+      - saved
     Forget:
       type: object
       properties:
@@ -981,11 +1418,28 @@ components:
           minimum: 1
         confirm:
           type: boolean
+    FormulaResult:
+      type: object
+      properties:
+        formula:
+          type: string
+        explanation:
+          type: string
+        result:
+          type: string
+          nullable: true
+        sample_rows:
+          type: integer
+      required:
+      - explanation
+      - formula
+      - result
+      - sample_rows
     Health:
       type: object
       properties:
         status:
-          $ref: '#/components/schemas/StatusEnum'
+          $ref: '#/components/schemas/HealthStatusEnum'
         version:
           type: string
         api_version:
@@ -994,6 +1448,11 @@ components:
       - api_version
       - status
       - version
+    HealthStatusEnum:
+      enum:
+      - ok
+      type: string
+      description: '* `ok` - ok'
     ImportResult:
       type: object
       properties:
@@ -1237,6 +1696,18 @@ components:
       - library
       - module
       - source
+    ManifestEnum:
+      enum:
+      - verified
+      - unsigned
+      - untrusted
+      - invalid
+      type: string
+      description: |-
+        * `verified` - verified
+        * `unsigned` - unsigned
+        * `untrusted` - untrusted
+        * `invalid` - invalid
     Model:
       type: object
       properties:
@@ -1267,6 +1738,49 @@ components:
       - ram_mb
       - task
       - version
+    ModelStatus:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        short_name:
+          type: string
+        licence:
+          type: string
+        status:
+          $ref: '#/components/schemas/ModelStatusStatusEnum'
+        tasks:
+          type: array
+          items:
+            type: string
+        limits:
+          type: string
+        need_bytes:
+          type: integer
+        manifest:
+          $ref: '#/components/schemas/ManifestEnum'
+      required:
+      - id
+      - licence
+      - limits
+      - manifest
+      - name
+      - need_bytes
+      - short_name
+      - status
+      - tasks
+    ModelStatusStatusEnum:
+      enum:
+      - ready
+      - missing
+      - changed
+      type: string
+      description: |-
+        * `ready` - ready
+        * `missing` - missing
+        * `changed` - changed
     NetworkProtectionEnum:
       enum:
       - protected
@@ -1347,6 +1861,12 @@ components:
           type: string
         keys_configured:
           type: boolean
+        editions:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
         license:
           $ref: '#/components/schemas/LicenseState'
         models:
@@ -1356,12 +1876,20 @@ components:
         staged_update:
           type: string
           nullable: true
+        update_can_install:
+          type: boolean
+        update_scheduled:
+          type: string
+          nullable: true
       required:
+      - editions
       - installation_id
       - keys_configured
       - license
       - models
       - staged_update
+      - update_can_install
+      - update_scheduled
     OpenResult:
       type: object
       properties:
@@ -1446,6 +1974,34 @@ components:
       required:
       - id
       - name
+    Protection:
+      type: object
+      properties:
+        network_protection:
+          $ref: '#/components/schemas/NetworkProtectionEnum'
+        problems:
+          type: array
+          items:
+            type: string
+        programs:
+          type: integer
+        rule_group:
+          type: string
+        setup_available:
+          type: boolean
+      required:
+      - network_protection
+      - problems
+      - programs
+      - rule_group
+      - setup_available
+    ProtectionJob:
+      type: object
+      properties:
+        job_id:
+          type: string
+      required:
+      - job_id
     Recent:
       type: object
       properties:
@@ -1487,6 +2043,20 @@ components:
           maxLength: 61
       required:
       - id
+    Removed:
+      type: object
+      properties:
+        removed:
+          type: integer
+      required:
+      - removed
+    Scheduled:
+      type: object
+      properties:
+        version:
+          type: string
+      required:
+      - version
     Session:
       type: object
       properties:
@@ -1576,11 +2146,6 @@ components:
       - low_disk_gb
       - retention_hours
       - theme
-    StatusEnum:
-      enum:
-      - ok
-      type: string
-      description: '* `ok` - ok'
     Storage:
       type: object
       properties:
@@ -1675,6 +2240,28 @@ components:
       required:
       - numbers_differ
       - text
+    Turn:
+      type: object
+      properties:
+        task:
+          type: string
+        language:
+          type: string
+        user:
+          type: string
+        assistant:
+          type: string
+        attachment:
+          type: string
+        stopped:
+          type: boolean
+      required:
+      - assistant
+      - attachment
+      - language
+      - stopped
+      - task
+      - user
   securitySchemes:
     launchToken:
       type: http

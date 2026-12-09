@@ -25,6 +25,7 @@ SavePicker = Callable[[str], str | None]
 _picker: FilePicker | None = None
 _image_picker: FilePicker | None = None
 _any_picker: FilePicker | None = None
+_text_picker: FilePicker | None = None
 _save_picker: SavePicker | None = None
 _signed_picker: SavePicker | None = None
 # One operating system dialog at a time.
@@ -52,6 +53,16 @@ def any_picker() -> FilePicker | None:
 def set_any_picker(picker: FilePicker | None) -> None:
     global _any_picker
     _any_picker = picker
+
+
+def text_picker() -> FilePicker | None:
+    """For the assistant: documents whose text can be read."""
+    return _text_picker
+
+
+def set_text_picker(picker: FilePicker | None) -> None:
+    global _text_picker
+    _text_picker = picker
 
 
 def signed_picker() -> SavePicker | None:

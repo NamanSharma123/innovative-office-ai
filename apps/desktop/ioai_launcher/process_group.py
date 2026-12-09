@@ -77,7 +77,7 @@ class ProcessGroup:
 
     def __init__(
         self, memory_limit_bytes: int | None = None, process_limit: int | None = None,
-        cpu_seconds: float | None = None, restrict_ui: bool = False,
+        cpu_seconds: float | None = None, restrict_ui: bool = False, keep_running: bool = False,
     ) -> None:
         if sys.platform != "win32":
             raise UnsupportedPlatformError("supervised process groups are only implemented on Windows")
@@ -96,7 +96,10 @@ class ProcessGroup:
             raise ctypes.WinError(ctypes.get_last_error())
         limits = _ExtendedLimits()
         # Breakaway is not allowed.
-        flags = _KILL_ON_JOB_CLOSE
+        # `keep_running` is for a visible editor that must outlive this application (unsaved work). Its limits still
+        # apply to it; only the kill on close is dropped, and close() then ends the group's handle, not its members.
+        flags = 0 if keep_running else _KILL_ON_JOB_CLOSE
+        self._keep_running = keep_running
         if memory_limit_bytes is not None:
             flags |= _LIMIT_JOB_MEMORY
             limits.JobMemoryLimit = memory_limit_bytes
@@ -176,6 +179,11 @@ class ProcessGroup:
         """
         if self._handle is None:
             return True
+        if self._keep_running:
+            self._kernel32.CloseHandle(self._handle)
+            self._handle = None
+            self._processes.clear()
+            return True
         deadline = time.monotonic() + timeout
         self._kernel32.TerminateJobObject(self._handle, 1)
         remaining = self._active_processes()
@@ -192,6 +200,7 @@ class ProcessGroup:
                 clean = False
         self._processes.clear()
         return clean
+
     def __enter__(self) -> Self:
         return self
 

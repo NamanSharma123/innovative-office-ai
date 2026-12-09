@@ -6,7 +6,8 @@
   PREPARED FOR APPROVAL. Nothing here has been run with -Apply by the development assistant. Installing rules is a
   system-level change and needs the owner's explicit approval, and a test VM first (docs/testing/firewall-network-isolation.md).
 
-  For each program in the given LibreOffice program folder (every .exe and .bin) it creates two program-specific
+  For each program in the given LibreOffice program folder and below (every .exe and .bin) it creates two
+  program-specific
   rules: outbound BLOCK and inbound BLOCK, on all profiles, any protocol (TCP, UDP, IPv4, IPv6). It changes nothing
   else: no other program, no port rule, no profile setting, no default policy. Every rule belongs to one display
   group, and Remove deletes only rules of that group.
@@ -48,7 +49,8 @@ function Get-EngineProgram([string]$Folder) {
     $item = Get-Item -LiteralPath $Folder -ErrorAction SilentlyContinue
     if ($null -eq $item -or -not $item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return $null }
     if (-not (Test-Path -LiteralPath (Join-Path $item.FullName 'soffice.exe'))) { return $null }
-    return @(Get-ChildItem -LiteralPath $item.FullName -File |
+    # Subfolders too: LibreOffice's own Python interpreter is one level down.
+    return @(Get-ChildItem -LiteralPath $item.FullName -File -Recurse |
         Where-Object { $_.Extension -in '.exe', '.bin' } | Sort-Object Name | ForEach-Object { $_.FullName })
 }
 
@@ -65,7 +67,7 @@ function Show-Status([string[]]$Programs) {
             $filter = $_ | Get-NetFirewallApplicationFilter
             $address = $_ | Get-NetFirewallAddressFilter
             $port = $_ | Get-NetFirewallPortFilter
-            $filter.Program -ieq $program -and $_.Enabled -eq 'True' -and $_.Direction -eq 'Outbound' -and $_.Action -eq 'Block' `
+            $filter.Program -ieq $program -and $_.Enabled -eq 'True' -and "$($_.PrimaryStatus)" -eq 'OK' -and $_.Direction -eq 'Outbound' -and $_.Action -eq 'Block' `
                 -and "$($address.RemoteAddress)" -eq 'Any' -and "$($port.Protocol)" -eq 'Any' -and "$($port.RemotePort)" -eq 'Any'
         })
         if ($match.Count -gt 0) { $covered++ } else { Write-Host "NOT COVERED: $program" }
@@ -81,7 +83,8 @@ function Show-Status([string[]]$Programs) {
 }
 
 $programs = Get-EngineProgram $ProgramDir
-if ($null -eq $programs -or $programs.Count -eq 0) {
+# Remove deletes this group's rules whatever happened to LibreOffice since they were made.
+if ($Action -ne 'Remove' -and ($null -eq $programs -or $programs.Count -eq 0)) {
     [Console]::Error.WriteLine('ProgramDir must be an absolute, local, non-link folder that contains soffice.exe.')
     exit 11
 }
