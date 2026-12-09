@@ -343,3 +343,9 @@ Owner instruction: independent P1-11 to P1-14 work while P1-10 external checks a
 - **Failed or blocked:** installed-window answer test NOT RUN: free memory about 745 MB (Chrome, editor and another process), assistant correctly refused; I did not close the user's programs. Formulas correct 4/8 and 3/6. Hindi quality limited and unreviewed. Full check (`scripts/check.ps1`) NOT RUN since these changes. Distribution blocked (legal review, native notices, VC++ runtime on a clean machine NOT RUN).
 - **Package** SHA-256 `905dc31c55a74fd0daa89dbb06375fb92a25046096edebbb628e4994fdee9f9f`; AI add-on `ad36bf2a328cd03a1d6651689a2a5a173a55fa74e8adf2f9ba20f3cb3f6718c5` (1.29 GB, in `build/alpha/`, not committed).
 - **Next:** rerun `installed_app_check.ps1` with 2.5 GB free; full check; then restrict the visible editor and remaining milestones.
+
+## 2026-12-09: memory admission and assistant performance modes
+- **Implemented:** shared `core/memory_budget.py`; Auto, Lite, Balanced, Performance modes with admission control replacing the fixed floor; release of held attachments and old answers; mode chooser and honest low-memory messages in the assistant screen; mode reported per answer.
+- **Measured:** `reports/ai-modes-20261209/`. Peak 1.86-1.90 GB in every mode (weights dominate); modes do not change memory or speed meaningfully; model processes ended and memory recovered. A Lite target of 0.8-1.3 GB is **missed** with this model.
+- **Verified:** ruff, mypy (a pre-existing uno_worker report silenced by an override), eslint, typecheck, interface tests 81/81, unit/contract/security/assistant tests pass; real-model test is NOT RUN when memory is short (1.1-2.0 GB free). Installed-window answer test still NOT RUN.
+- **Resources found:** about 1.2-1.9 GB free; large users are Chrome, VS Code, WebView2 and Memory Compression, none project-owned. No project process was stopped.

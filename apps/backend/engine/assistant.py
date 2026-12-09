@@ -135,7 +135,7 @@ def fit(text: str, tokens: int) -> tuple[str, bool]:
 
 def build_prompt(
     task: str, language: str, instruction: str, document: str | None = None,
-    history: Sequence[tuple[str, str]] = (),
+    history: Sequence[tuple[str, str]] = (), prompt_tokens: int = MAX_PROMPT_TOKENS,
 ) -> tuple[str, bool]:
     """The model's chat format, and whether the document had to be shortened.
 
@@ -143,7 +143,7 @@ def build_prompt(
     """
     system = f"{_SHARED} {TASKS[task]} {LANGUAGES[language]}" + (_DOCUMENT_RULE if document is not None else "")
     question = neutralise(instruction).strip()
-    room = MAX_PROMPT_TOKENS - estimate_tokens(system) - estimate_tokens(question) - 64
+    room = prompt_tokens - estimate_tokens(system) - estimate_tokens(question) - 64
     truncated = False
     if document is not None:
         body, truncated = fit(neutralise(document), max(0, room))

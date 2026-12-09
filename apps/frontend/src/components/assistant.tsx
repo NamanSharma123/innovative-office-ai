@@ -27,7 +27,7 @@ export const ASSISTANT_ERRORS: Record<string, string> = {
   ...ASSISTANT_PROBLEMS,
   assistant_busy: 'The assistant is already writing an answer. Wait for it, or stop it.',
   assistant_failed: 'The answer could not be written. Close other programs and try again.',
-  out_of_memory: 'There is not enough free memory to load the model. Close other programs and try again.',
+  out_of_memory: 'There is not enough free memory to load the model, even in Lite mode. Nothing was closed and nothing was lost. Close a program you do not need, then try again.',
   attachment_gone: 'The attached document is no longer held. Attach it again.',
   attachment_needed: 'Attach the document your question is about.',
   content_unavailable: 'The text was no longer waiting. Send it again.',
@@ -57,6 +57,7 @@ interface Request {
   language: string;
   text: string;
   attachment: Attachment | null;
+  mode: string;
 }
 
 interface Running {
@@ -102,6 +103,7 @@ function Workspace({ state, refreshState }: { state: AssistantState; refreshStat
   const [turns, setTurns] = useState<Turn[]>([]);
   const [taskId, setTaskId] = useState<TaskId>(() => takeRequestedTask() ?? 'write');
   const [language, setLanguage] = useState('auto');
+  const [speed, setSpeed] = useState('auto');
   const [text, setText] = useState('');
   const [attachment, setAttachment] = useState<Attachment | null>(null);
   const [running, setRunning] = useState<Running | null>(null);
@@ -193,6 +195,7 @@ function Workspace({ state, refreshState }: { state: AssistantState; refreshStat
           ...(conversation ? { conversation } : {}),
           ...(request.attachment ? { attachment: request.attachment.id } : {}),
           ...(regenerate ? { regenerate: true } : {}),
+          ...(request.mode !== 'auto' ? { mode: request.mode } : {}),
         },
       });
       setConversation(data.conversation);
@@ -206,7 +209,7 @@ function Workspace({ state, refreshState }: { state: AssistantState; refreshStat
 
   const submit = () => {
     if (running || !text.trim() || needsDocument) return;
-    void send({ task: taskId, language, text, attachment });
+    void send({ task: taskId, language, text, attachment, mode: speed });
   };
 
   const onKey = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -274,7 +277,8 @@ function Workspace({ state, refreshState }: { state: AssistantState; refreshStat
   };
 
   const phase = !running ? 'idle' : partial ? 'writing' : 'loading';
-  const low = state.available_memory_bytes < state.recommended_memory_bytes;
+  const limited = state.mode === null ? 'There is not enough free memory to answer right now. Close a program you do not need.'
+    : state.mode !== 'performance' ? `Memory is limited, so answers use ${state.mode} mode: shorter and slower, but the same model.` : '';
   const shown = running?.regenerate ? turns.slice(0, -1) : turns;
 
   return (
@@ -309,9 +313,10 @@ function Workspace({ state, refreshState }: { state: AssistantState; refreshStat
             </p>
             <p className="status-note">
               {state.model}, {formatSize(state.available_memory_bytes)} of {formatSize(state.total_memory_bytes)} memory free
+              {running?.output?.mode ? `, ${running.output.mode} mode` : ''}
             </p>
           </div>
-          {low && !running && <p className="ai-memory-note">Little memory is free, so answers will be slow. Closing other programs helps.</p>}
+          {limited && !running && <p className="ai-memory-note">{limited}</p>}
         </div>
 
         <div className="ai-transcript">
@@ -389,6 +394,15 @@ function Workspace({ state, refreshState }: { state: AssistantState; refreshStat
                   <option value="auto">the language I write</option>
                   <option value="en">English</option>
                   <option value="hi">हिन्दी (Hindi)</option>
+                </select>
+              </label>
+              <label className="flex items-center gap-2">
+                <span className="text-muted">Speed</span>
+                <select className="field !w-auto" value={speed} onChange={(event) => setSpeed(event.target.value)}>
+                  <option value="auto">Auto</option>
+                  <option value="lite">Lite (least memory)</option>
+                  <option value="balanced">Balanced</option>
+                  <option value="performance">Performance (most memory)</option>
                 </select>
               </label>
               {running ? (

@@ -59,5 +59,10 @@ exclude = ["/migrations/", "/engine/uno_worker\\.py$"]
 module = ["psutil", "waitress", "waitress.*", "webview", "webview.*", "Microsoft.*", "pypdfium2"]
 ignore_missing_imports = true
 
+# Imported by the adapter, so the exclude above does not stop mypy reporting it.
+[[tool.mypy.overrides]]
+module = "engine.uno_worker"
+ignore_errors = true
+
 [tool.django-stubs]
 django_settings_module = "config.settings.desktop"

@@ -188,6 +188,7 @@ export interface AssistantState {
   threads: number;
   busy: boolean;
   max_characters: number;
+  mode: string | null;
 }
 
 export const isAssistantState: Guard<AssistantState> = (value): value is AssistantState =>
@@ -203,6 +204,7 @@ export interface AssistantOutput {
   first_text_ms: number | null;
   total_ms: number | null;
   saved: boolean;
+  mode?: string;
 }
 
 export const isAssistantOutput: Guard<AssistantOutput> = (value): value is AssistantOutput =>

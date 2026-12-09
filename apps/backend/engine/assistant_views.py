@@ -14,7 +14,7 @@ from core.atomic import atomic_output
 from core.document_access import GRANTS, AccessError, validate_output_path
 from core.errors import error_response, reason_response
 from core.logging_config import log_event
-from engine import assistant, extract
+from engine import assistant, assistant_modes, extract
 from engine.assistant_export import write_docx
 from engine.assistant_service import AssistantService
 from engine.pdf_views import validated
@@ -47,6 +47,7 @@ class AssistantStateSerializer(serializers.Serializer[Any]):
     threads = serializers.IntegerField()
     busy = serializers.BooleanField()
     max_characters = serializers.IntegerField()
+    mode = serializers.CharField(allow_null=True)
 
 
 class AssistantRunSerializer(serializers.Serializer[Any]):
@@ -56,6 +57,7 @@ class AssistantRunSerializer(serializers.Serializer[Any]):
     conversation = serializers.RegexField(_HEX, required=False)
     attachment = serializers.RegexField(_HEX, required=False)
     regenerate = serializers.BooleanField(required=False)
+    mode = serializers.ChoiceField(choices=list(assistant_modes.REQUESTABLE), required=False)
 
 
 class AssistantRunResultSerializer(serializers.Serializer[Any]):
@@ -71,6 +73,7 @@ class AssistantOutputSerializer(serializers.Serializer[Any]):
     first_text_ms = serializers.IntegerField(allow_null=True)
     total_ms = serializers.IntegerField(allow_null=True)
     saved = serializers.BooleanField()
+    mode = serializers.CharField()
 
 
 class AttachmentSerializer(serializers.Serializer[Any]):

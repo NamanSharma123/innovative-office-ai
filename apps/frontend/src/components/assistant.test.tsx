@@ -11,7 +11,7 @@ const CONVERSATION = 'd'.repeat(32);
 const STATE = {
   problem: null, model: 'Test model', model_licence: 'x', runtime: 'x', available_memory_bytes: 1_000_000_000,
   total_memory_bytes: 8_000_000_000, recommended_memory_bytes: 2_500_000_000, threads: 4, busy: false,
-  max_characters: 8000,
+  max_characters: 8000, mode: 'balanced',
 };
 
 function serve(options: { problem?: string; jobState?: string; errorCode?: string; answer?: string } = {}) {
@@ -53,7 +53,7 @@ test('sends the chosen task and language and shows the answer the service wrote,
   const user = userEvent.setup();
   render(<AssistantTool connected />);
   await user.type(await screen.findByRole('textbox'), 'Office closed on Sunday');
-  await user.selectOptions(screen.getByRole('combobox'), 'hi');
+  await user.selectOptions(screen.getByRole('combobox', { name: /Answer in/ }), 'hi');
   await user.keyboard('{Tab}');
   await user.click(screen.getByRole('button', { name: 'Send' }));
   expect(await screen.findByRole('heading', { name: 'Notice' })).toBeTruthy();
@@ -89,4 +89,20 @@ test('an answer is never treated as HTML or as a link', () => {
   const { container } = render(<Markdown text={'<img src=x onerror=alert(1)> [open](http://example.test) <script>x</script>'} />);
   expect(container.querySelector('img, script, a')).toBeNull();
   expect(container.textContent).toContain('<img src=x onerror=alert(1)>');
+});
+
+test('says which mode memory allows, and sends a mode only when one was chosen', async () => {
+  const sent = serve();
+  const user = userEvent.setup();
+  render(<AssistantTool connected />);
+  expect(await screen.findByText(/Memory is limited, so answers use balanced mode/)).toBeTruthy();
+  await user.type(screen.getByRole('textbox'), 'Notice');
+  await user.click(screen.getByRole('button', { name: 'Send' }));
+  await screen.findByRole('heading', { name: 'Notice' });
+  expect((sent.find((item) => item.path === '/api/v1/assistant/run/')?.body as Record<string, unknown>)).not.toHaveProperty('mode');
+  await user.type(screen.getByRole('textbox'), 'Again');
+  await user.selectOptions(screen.getByRole('combobox', { name: /Speed/ }), 'lite');
+  await user.click(screen.getByRole('button', { name: 'Send' }));
+  await waitFor(() => expect(sent.filter((item) => item.path === '/api/v1/assistant/run/')).toHaveLength(2));
+  expect(sent.filter((item) => item.path === '/api/v1/assistant/run/')[1]?.body).toMatchObject({ mode: 'lite' });
 });

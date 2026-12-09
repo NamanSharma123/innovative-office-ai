@@ -76,3 +76,21 @@ no downloader. There is no model selector, because there is one model.
 A larger model of the same family would probably answer better but needs more memory than an 8 GB computer can spare;
 it would need a 16 GB minimum and its own evaluation. For formulas, a guided builder without a model would be more
 dependable than any small model. Neither was built or downloaded; both need an owner decision.
+
+## Addendum 2026-12-09: memory admission and performance modes
+- `core/memory_budget.py` (shared) reads available and committed memory and keeps a reserve for Windows and the person's
+  other programs (the larger of 512 MB and 6 % of memory). `engine/assistant_modes.py` has Lite, Balanced and
+  Performance, and Auto picks the best one that fits when an answer starts. A mode named by the person is a ceiling.
+  The earlier fixed 800 MB floor is replaced. If even Lite does not fit, the request is declined with an explanation:
+  no fake answer, no program closed. Before an answer, held attachments and old answers are released.
+- **Measured** (`reports/ai-modes-20261209/`, 5 tasks in each mode, English and Hindi): the runtime peaked at
+  1.86 to 1.90 GB in **every** mode. The weights dominate, so the modes change context, answer length and threads, and
+  not memory; time to first text (about 4 to 10 s) and total time also did not differ meaningfully. The target of
+  0.8 to 1.3 GB for Lite is **not met with this model**. After each run no model process was left and available memory
+  recovered (1.2 GB to 2.4 GB).
+- Forcing a run with 1.2 GB free drove the system's available memory down to 146 MB: this is why admission declines
+  instead of trying.
+- The model is still loaded for each answer. A resident worker was not built: the container refuses loopback server
+  connections, and a pipe-based resident process would keep 1.3 GB or more in memory between answers, which
+  conflicts with the memory goal.
+- Next: evaluate a smaller model (Qwen3.5-0.8B) for a real Lite mode.

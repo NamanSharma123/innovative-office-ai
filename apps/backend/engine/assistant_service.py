@@ -7,6 +7,7 @@ and write access to one temporary folder. If that cannot be shown to work on thi
 
 import codecs
 import contextlib
+import gc
 import logging
 import os
 import re
@@ -22,9 +23,10 @@ from typing import Any
 
 import psutil
 
+from core import memory_budget as resources
 from core.logging_config import log_event
 from core.private_dirs import ensure_private_directory
-from engine import assistant, extract
+from engine import assistant, assistant_modes, extract
 from engine.assistant_history import History
 from jobs import appcontainer
 from jobs.manager import MAX_QUEUED, JobManager
@@ -38,9 +40,6 @@ logger = logging.getLogger("ioai.assistant")
 ASSISTANT_KIND = "assistant_answer"
 TIMEOUT_SECONDS = 600
 MEMORY_LIMIT_BYTES = 4 * 1024 * 1024 * 1024
-# Below this the computer would swap so heavily that it stops responding.
-MIN_AVAILABLE_BYTES = 800 * 1024 * 1024
-RECOMMENDED_AVAILABLE_BYTES = 2_500 * 1024 * 1024
 MAX_OUTPUT_CHARS = 20_000
 KEPT = 8
 _END_MARK = "[end of text]"
@@ -94,13 +93,18 @@ class AssistantService:
         return None
 
     def state(self) -> dict[str, Any]:
-        memory = psutil.virtual_memory()
+        now = resources.snapshot()
+        try:
+            planned: str | None = assistant_modes.choose("auto", now).name
+        except assistant_modes.NoRoom:
+            planned = None
+        best = assistant_modes.MODES[assistant_modes.LADDER[0]]
         return {
             "problem": self.problem(), "model": assistant.MODEL_NAME, "model_licence": assistant.MODEL_LICENCE,
-            "runtime": assistant.RUNTIME_NAME, "available_memory_bytes": int(memory.available),
-            "total_memory_bytes": int(memory.total), "recommended_memory_bytes": RECOMMENDED_AVAILABLE_BYTES,
+            "runtime": assistant.RUNTIME_NAME, "available_memory_bytes": now.available,
+            "total_memory_bytes": now.total, "recommended_memory_bytes": best.need_bytes + resources.reserve(now.total),
             "threads": threads(), "busy": self._one_at_a_time.locked(),
-            "max_characters": assistant.MAX_INSTRUCTION,
+            "max_characters": assistant.MAX_INSTRUCTION, "mode": planned,
         }
 
     # -- attachments ---------------------------------------------------------------------------------------------------
@@ -180,8 +184,16 @@ class AssistantService:
         return JobKind(name=ASSISTANT_KIND, timeout_seconds=TIMEOUT_SECONDS, handler=handler, resumable=False)
 
     def _answer(self, context: JobContext, request: dict[str, Any]) -> None:
-        if self._runner is None and psutil.virtual_memory().available < MIN_AVAILABLE_BYTES:
-            raise JobFailed("out_of_memory")
+        if self._runner is None:
+            # Let go of what this application holds that the next answer does not need, then see what fits.
+            self._release(context.job_id, request.get("attachment"))
+            try:
+                mode = assistant_modes.choose(request.get("mode", "auto"), resources.snapshot())
+            except assistant_modes.NoRoom as short:
+                log_event(logger, "assistant_declined_low_memory", logging.WARNING, available=short.available)
+                raise JobFailed("out_of_memory") from None
+        else:
+            mode = assistant_modes.MODES[assistant_modes.LADDER[0]]
         conversation = request["conversation"]
         saved = self.history.read(conversation) or {"turns": []}
         turns = saved["turns"][:-1] if request.get("regenerate") else saved["turns"]
@@ -196,11 +208,12 @@ class AssistantService:
         prompt, cut = assistant.build_prompt(
             request["task"], request["language"], request["text"], document,
             [(str(turn.get("user", "")), str(turn.get("assistant", ""))) for turn in turns],
+            mode.prompt_tokens,
         )
         started = time.monotonic()
         output: dict[str, Any] = {
             "state": "loading", "text": "", "conversation": conversation, "document_shortened": shortened or cut,
-            "first_text_ms": None, "total_ms": None, "saved": False,
+            "first_text_ms": None, "total_ms": None, "saved": False, "mode": mode.name,
         }
         with self._lock:
             self._outputs[context.job_id] = output
@@ -225,14 +238,13 @@ class AssistantService:
                 full.set()
 
         stop = _Either(context.stop, full)
-        new_tokens = assistant.MAX_NEW_TOKENS
-        context_size = min(
-            assistant.MAX_CONTEXT_TOKENS, max(2048, assistant.estimate_tokens(prompt) + new_tokens + 128)
-        )
+        new_tokens = mode.new_tokens
+        context_size = min(mode.context, max(1024, assistant.estimate_tokens(prompt) + new_tokens + 128))
         temperature, penalty = assistant.SAMPLING[request["task"]]
         options = [
             "--ctx-size", str(context_size), "--predict", str(new_tokens), "--temp", temperature,
-            "--repeat-penalty", penalty, "--top-p", "0.9",
+            "--repeat-penalty", penalty, "--top-p", "0.9", "--threads", str(min(mode.threads, threads())),
+            "--batch-size", str(mode.batch),
         ]
         finished = "failed"
         try:
@@ -260,6 +272,15 @@ class AssistantService:
         if not text:
             raise JobFailed("assistant_failed")
 
+    def _release(self, current_job: str, attachment: str | None) -> None:
+        """Drops answers and documents held for earlier requests. The model itself is never resident between answers."""
+        with self._lock:
+            for key in [key for key in self._outputs if key != current_job]:
+                del self._outputs[key]
+            for key in [key for key in self._attachments if key != attachment]:
+                del self._attachments[key]
+        gc.collect()
+
     # -- the runtime ---------------------------------------------------------------------------------------------------
 
     def _contained(
@@ -275,10 +296,10 @@ class AssistantService:
                 appcontainer.grant(folder, appcontainer.runtime_capability()[1], "(RX)")
                 self._granted = True
             (workdir / "prompt.txt").write_bytes(prompt.encode("utf-8", errors="replace"))
-            count = threads()
+            count = int(options[options.index("--threads") + 1])
             command = [
                 str(folder / assistant.PROGRAM), "--model", str(folder / assistant.MODEL_FILE),
-                "--file", str(workdir / "prompt.txt"), *options, "--threads", str(count), "--batch-size", "512",
+                "--file", str(workdir / "prompt.txt"), *options,
                 "--color", "off", "--no-conversation", "--no-display-prompt", "--simple-io", "--no-warmup", "--offline",
             ]
             environment = clean_environment(workdir)

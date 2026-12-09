@@ -14,7 +14,8 @@ from typing import Any
 
 import pytest
 
-from engine import assistant, extract
+from core import memory_budget
+from engine import assistant, assistant_modes, extract
 from engine.assistant_history import History
 from engine.assistant_service import AssistantService
 from jobs import manager as job_manager
@@ -234,6 +235,10 @@ def test_the_real_model_answers_offline_and_can_be_stopped(tmp_path: Path) -> No
     """TEST-AI-09: real inference inside the container (no network capability), then cancellation mid-answer."""
     service = AssistantService(tmp_path / "tmp", MODEL, History(tmp_path / "history"))
     assert service.problem() is None
+    try:
+        assistant_modes.choose("lite", memory_budget.snapshot())
+    except assistant_modes.NoRoom as short:
+        pytest.skip(f"NOT RUN: only {short.available // 2**20} MB free; the assistant declines below its smallest mode")
     request = _request(text="Reply with the single word that completes this: The capital of India is New")
     context = _Context(service, request)
     _run(service, context)

@@ -1156,10 +1156,13 @@ components:
           nullable: true
         saved:
           type: boolean
+        mode:
+          type: string
       required:
       - conversation
       - document_shortened
       - first_text_ms
+      - mode
       - saved
       - state
       - text
@@ -1212,10 +1215,14 @@ components:
           type: boolean
         max_characters:
           type: integer
+        mode:
+          type: string
+          nullable: true
       required:
       - available_memory_bytes
       - busy
       - max_characters
+      - mode
       - model
       - model_licence
       - problem
