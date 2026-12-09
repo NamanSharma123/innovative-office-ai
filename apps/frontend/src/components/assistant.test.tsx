@@ -138,10 +138,12 @@ test('the formula builder shows the exact formula and the result it calculated, 
   await user.click(screen.getByText('Build a formula exactly (no AI)'));
   await user.click(screen.getByRole('button', { name: 'Add a condition' }));
   await user.type(screen.getByPlaceholderText('Pending, or 1000'), 'Pending');
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Calculate' }), 'share');
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Argument separator' }), ';');
   await user.click(screen.getByRole('button', { name: 'Build formula' }));
   expect((await screen.findByText('=SUMIF(C2:C50,"Pending",B2:B50)')).tagName).toBe('CODE');
   expect(screen.getByText('6600')).toBeTruthy();
-  expect(sent[0]).toMatchObject({ function: 'sum', column: 'B', first_row: 2, last_row: 50,
+  expect(sent[0]).toMatchObject({ function: 'share', separator: ';', column: 'B', first_row: 2, last_row: 50,
     conditions: [{ column: 'C', operator: '=', value: 'Pending' }] });
 });
 

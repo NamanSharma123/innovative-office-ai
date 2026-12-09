@@ -8,7 +8,9 @@ import { ApiError, apiPost, isFormulaResult, type FormulaResult } from '../lib/a
 
 const FUNCTIONS: [string, string][] = [
   ['sum', 'Add up'], ['average', 'Average'], ['count', 'Count'], ['min', 'Smallest'], ['max', 'Largest'],
+  ['counta', 'Count filled cells'], ['share', 'Share of the total'],
 ];
+const SEPARATORS: [string, string][] = [[',', 'Comma (English settings)'], [';', 'Semicolon (decimal-comma settings)']];
 const OPERATORS: [string, string][] = [
   ['=', 'is'], ['<>', 'is not'], ['>', 'is greater than'], ['>=', 'is at least'], ['<', 'is less than'], ['<=', 'is at most'],
 ];
@@ -17,6 +19,8 @@ const ERRORS: Record<string, string> = {
   bad_rows: 'The first row must be at least 1 and not after the last row.',
   bad_value: 'The text to match must be 1 to 100 characters on one line.',
   bad_sample: 'The sample rows could not be read. Paste up to 2,000 rows copied from the sheet.',
+  bad_separator: 'Choose comma or semicolon.',
+  share_needs_condition: 'A share needs at least one condition, for example the rows where the status is Paid.',
   too_many_conditions: 'At most three conditions.',
 };
 
@@ -27,6 +31,7 @@ export function FormulaBuilder({ onCopy }: { onCopy: (text: string) => void }) {
   const [column, setColumn] = useState('B');
   const [first, setFirst] = useState(2);
   const [last, setLast] = useState(50);
+  const [separator, setSeparator] = useState(',');
   const [rules, setRules] = useState<Rule[]>([]);
   const [sample, setSample] = useState('');
   const [result, setResult] = useState<FormulaResult | null>(null);
@@ -37,7 +42,7 @@ export function FormulaBuilder({ onCopy }: { onCopy: (text: string) => void }) {
     setResult(null);
     try {
       const { data } = await apiPost('/api/v1/formulas/build/', isFormulaResult, {
-        body: { function: fn, column, first_row: first, last_row: last, conditions: rules, ...(sample.trim() ? { sample } : {}) },
+        body: { function: fn, separator, column, first_row: first, last_row: last, conditions: rules, ...(sample.trim() ? { sample } : {}) },
       });
       setResult(data);
     } catch (error) {
@@ -67,6 +72,13 @@ export function FormulaBuilder({ onCopy }: { onCopy: (text: string) => void }) {
         </label>
         <label>to row
           <input className="field" type="number" min={1} value={last} onChange={(event) => setLast(Number(event.target.value))} />
+        </label>
+      </div>
+      <div className="formula-row">
+        <label>Argument separator
+          <select className="field" value={separator} onChange={(event) => setSeparator(event.target.value)}>
+            {SEPARATORS.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+          </select>
         </label>
       </div>
       {rules.map((rule, index) => (

@@ -483,7 +483,7 @@ export interface RequestOptions {
     /** Writing assistant: choices and opaque identifiers. */
     task?: string; conversation?: string; attachment?: string; regenerate?: boolean;
     /** Exact formula builder. */
-    function?: string; column?: string; first_row?: number; last_row?: number; sample?: string;
+    function?: string; separator?: string; column?: string; first_row?: number; last_row?: number; sample?: string;
     conditions?: { column: string; operator: string; value: string }[];
     /** Editor protection setup. */
     action?: 'install' | 'remove';
