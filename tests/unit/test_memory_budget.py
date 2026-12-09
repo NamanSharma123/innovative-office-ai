@@ -30,12 +30,12 @@ def test_work_fits_only_if_the_reserve_is_left_in_physical_and_committed_memory(
 def test_the_best_mode_that_fits_is_chosen_and_a_named_mode_is_a_ceiling() -> None:
     """TEST-RES-03"""
     assert assistant_modes.choose("auto", _now(6 * GB)).name == "performance"
-    assert assistant_modes.choose("lite", _now(6 * GB)).name == "lite"
-    tight = _now(assistant_modes.MODES["balanced"].need_bytes + budget.MIN_RESERVE_BYTES + 1)
+    assert assistant_modes.choose("compact", _now(6 * GB)).name == "compact"
+    tight = _now(assistant_modes.MODES["balanced"].need() + budget.MIN_RESERVE_BYTES + 1)
     assert assistant_modes.choose("auto", tight).name == "balanced"
     assert assistant_modes.choose("performance", tight).name == "balanced"
-    low = _now(assistant_modes.MODES["lite"].need_bytes + budget.MIN_RESERVE_BYTES + 1)
-    assert assistant_modes.choose("auto", low).name == "lite"
+    low = _now(assistant_modes.MODES["compact"].need() + budget.MIN_RESERVE_BYTES + 1)
+    assert assistant_modes.choose("auto", low).name == "compact"
 
 
 def test_with_no_room_the_request_is_declined_with_the_figures() -> None:
@@ -43,7 +43,7 @@ def test_with_no_room_the_request_is_declined_with_the_figures() -> None:
     with pytest.raises(assistant_modes.NoRoom) as declined:
         assistant_modes.choose("auto", _now(600 * budget.MB))
     assert declined.value.available == 600 * budget.MB
-    assert declined.value.need > assistant_modes.MODES["lite"].need_bytes
+    assert declined.value.need > assistant_modes.MODES["compact"].need()
 
 
 def test_every_mode_leaves_room_for_a_prompt_and_prompts_are_shortened_to_it() -> None:
@@ -53,5 +53,5 @@ def test_every_mode_leaves_room_for_a_prompt_and_prompts_are_shortened_to_it() -
         prompt, truncated = assistant.build_prompt("summarize", "en", "Summarize.", "word " * 30_000,
                                                    prompt_tokens=mode.prompt_tokens)
         assert truncated and assistant.estimate_tokens(prompt) <= mode.prompt_tokens + 100
-    sizes = [assistant_modes.MODES[name].need_bytes for name in assistant_modes.LADDER]
+    sizes = [assistant_modes.MODES[name].need() for name in assistant_modes.LADDER]
     assert sizes == sorted(sizes, reverse=True)

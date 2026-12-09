@@ -142,10 +142,12 @@ try {
 }
 # The optional writing assistant is large, so it is moved, and only once the new copy is complete.
 if ($previous) {
-    $assistant = Join-Path $previous 'app\_internal\assistant-models'
-    if (Test-Path -LiteralPath $assistant) {
-        try { Move-Item -LiteralPath $assistant -Destination (Join-Path $Target 'app\_internal\assistant-models') }
-        catch { Write-Log 'The writing assistant could not be carried over. Add it again with Install-Assistant.ps1.' }
+    foreach ($name in 'assistant-models', 'assistant-models-lite') {
+        $assistant = Join-Path $previous "app\_internal\$name"
+        if (Test-Path -LiteralPath $assistant) {
+            try { Move-Item -LiteralPath $assistant -Destination (Join-Path $Target "app\_internal\$name") }
+            catch { Write-Log "The writing assistant ($name) could not be carried over. Add it again with Install-Assistant.ps1." }
+        }
     }
     Remove-OldCopy $previous
 }

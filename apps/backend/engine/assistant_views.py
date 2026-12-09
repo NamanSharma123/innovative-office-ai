@@ -14,7 +14,7 @@ from core.atomic import atomic_output
 from core.document_access import GRANTS, AccessError, validate_output_path
 from core.errors import error_response, reason_response
 from core.logging_config import log_event
-from engine import assistant, assistant_modes, extract
+from engine import assistant, assistant_models, assistant_modes, extract
 from engine.assistant_export import write_docx
 from engine.assistant_service import AssistantService
 from engine.pdf_views import validated
@@ -36,6 +36,18 @@ def set_assistant_service(service: AssistantService | None) -> None:
 _HEX = r"^[0-9a-f]{32}$"
 
 
+class ModelStatusSerializer(serializers.Serializer[Any]):
+    id = serializers.CharField()
+    name = serializers.CharField()
+    short_name = serializers.CharField()
+    licence = serializers.CharField()
+    status = serializers.ChoiceField(choices=["ready", "missing", "changed"])
+    tasks = serializers.ListField(child=serializers.CharField())
+    limits = serializers.CharField()
+    need_bytes = serializers.IntegerField()
+    manifest = serializers.ChoiceField(choices=["verified", "unsigned", "untrusted", "invalid"])
+
+
 class AssistantStateSerializer(serializers.Serializer[Any]):
     problem = serializers.CharField(allow_null=True)
     model = serializers.CharField()
@@ -48,6 +60,7 @@ class AssistantStateSerializer(serializers.Serializer[Any]):
     busy = serializers.BooleanField()
     max_characters = serializers.IntegerField()
     mode = serializers.CharField(allow_null=True)
+    models = ModelStatusSerializer(many=True)
 
 
 class AssistantRunSerializer(serializers.Serializer[Any]):
@@ -58,6 +71,7 @@ class AssistantRunSerializer(serializers.Serializer[Any]):
     attachment = serializers.RegexField(_HEX, required=False)
     regenerate = serializers.BooleanField(required=False)
     mode = serializers.ChoiceField(choices=list(assistant_modes.REQUESTABLE), required=False)
+    model = serializers.ChoiceField(choices=list(assistant_models.REQUESTABLE), required=False)
 
 
 class AssistantRunResultSerializer(serializers.Serializer[Any]):
@@ -74,6 +88,10 @@ class AssistantOutputSerializer(serializers.Serializer[Any]):
     total_ms = serializers.IntegerField(allow_null=True)
     saved = serializers.BooleanField()
     mode = serializers.CharField()
+    model = serializers.CharField()
+    model_name = serializers.CharField()
+    routing = serializers.CharField()
+    substituted = serializers.BooleanField()
 
 
 class AttachmentSerializer(serializers.Serializer[Any]):
@@ -159,6 +177,9 @@ class AssistantRunView(GenericAPIView[Any]):
             return reason_response(request._request, 400, "attachment_needed")
         if data.get("attachment") and _service.attachment(data["attachment"]) is None:
             return reason_response(request._request, 404, "attachment_gone")
+        asked = data.get("model", "auto")
+        if asked != "auto" and data["task"] not in assistant_models.SPECS[asked].tasks:
+            return reason_response(request._request, 409, "model_task_unsupported")
         try:
             job, conversation = _service.submit(manager, data)
         except QueueFull:

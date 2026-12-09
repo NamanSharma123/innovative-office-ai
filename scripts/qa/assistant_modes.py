@@ -35,7 +35,7 @@ def run(folder: Path) -> None:
     number = 1
     for name in reversed(assistant_modes.LADDER):
         mode = assistant_modes.MODES[name]
-        assistant_modes.choose = lambda _requested, _now, _mode=mode: _mode  # type: ignore[assignment]
+        assistant_modes.choose = lambda _requested, _now, _spec=None, _mode=mode: _mode  # type: ignore[assignment]
         before = psutil.virtual_memory().available // 2**20
         rows: dict[str, Any] = {}
         for case, (task, language, text, document) in wanted.items():  # noqa: B007
@@ -45,7 +45,7 @@ def run(folder: Path) -> None:
         after = psutil.virtual_memory().available // 2**20
         left = [p.name() for p in psutil.Process().children(recursive=True) if p.name().startswith("llama")]
         results["modes"][name] = {
-            "need_bytes_assumed": mode.need_bytes, "available_before_mb": before, "available_after_mb": after,
+            "need_bytes_assumed": mode.need(), "available_before_mb": before, "available_after_mb": after,
             "model_processes_left": left, "cases": rows,
         }
         print(name, {c: (r.get("peak_rss_mb"), r.get("first_text_ms"), r.get("total_ms")) for c, r in rows.items()})

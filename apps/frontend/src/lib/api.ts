@@ -177,6 +177,18 @@ export const isTranslation: Guard<{ text: string; numbers_differ: boolean }> = (
 ): value is { text: string; numbers_differ: boolean } =>
   isObject(value) && typeof value.text === 'string' && typeof value.numbers_differ === 'boolean';
 
+export interface ModelStatus {
+  id: string;
+  name: string;
+  short_name: string;
+  licence: string;
+  status: 'ready' | 'missing' | 'changed';
+  tasks: string[];
+  limits: string;
+  need_bytes: number;
+  manifest: 'verified' | 'unsigned' | 'untrusted' | 'invalid';
+}
+
 export interface AssistantState {
   problem: string | null;
   model: string;
@@ -189,12 +201,17 @@ export interface AssistantState {
   busy: boolean;
   max_characters: number;
   mode: string | null;
+  models: ModelStatus[];
 }
 
 export const isAssistantState: Guard<AssistantState> = (value): value is AssistantState =>
   isObject(value) && (value.problem === null || typeof value.problem === 'string') && typeof value.model === 'string' &&
   ['available_memory_bytes', 'total_memory_bytes', 'recommended_memory_bytes', 'max_characters'].every(
-    (key) => typeof value[key] === 'number');
+    (key) => typeof value[key] === 'number') &&
+  Array.isArray(value.models) && value.models.every((model: unknown) =>
+    isObject(model) && typeof model.id === 'string' && typeof model.name === 'string' &&
+    typeof model.short_name === 'string' && typeof model.status === 'string' && isStringArray(model.tasks) &&
+    typeof model.limits === 'string');
 
 export interface AssistantOutput {
   state: 'loading' | 'writing' | 'done' | 'stopped' | 'failed';
@@ -205,6 +222,10 @@ export interface AssistantOutput {
   total_ms: number | null;
   saved: boolean;
   mode?: string;
+  model?: string;
+  model_name?: string;
+  routing?: string;
+  substituted?: boolean;
 }
 
 export const isAssistantOutput: Guard<AssistantOutput> = (value): value is AssistantOutput =>

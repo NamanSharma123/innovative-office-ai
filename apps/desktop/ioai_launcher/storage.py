@@ -37,7 +37,9 @@ def assistant_folder(data_directory: Path) -> Path:
     hashes wherever they are. A source run may point at a developer's copy.
     """
     program = application_folder()
-    if program is not None and (program / "assistant-models").is_dir():
+    # The Standard model's folder is the base; the Lite add-on sits beside it as "assistant-models-lite". Either one
+    # alone is a valid install.
+    if program is not None and any((program / name).is_dir() for name in ("assistant-models", "assistant-models-lite")):
         return program / "assistant-models"
     developer = os.environ.get("IOAI_ASSISTANT_DIR") if program is None else None
     return Path(developer) if developer else data_directory / "assistant-models"

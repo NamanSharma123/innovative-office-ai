@@ -116,3 +116,39 @@ Reading: 0.8B meets the 0.8 to 1.3 GB Lite target and is about three times faste
 (summarise, ask a document). It is not adequate for drafting, and especially not for Hindi. Nine cases, read by an AI,
 not a Hindi reader: not a quality proof. Using it would need a second optional add-on, its own pins and licence
 notices, and a rule that Lite routes only reading tasks to it. **Owner decision needed**; not built.
+
+## Addendum 2026-12-09 (3): Lite add-on and automatic model routing (owner-approved)
+Decision (owner, 2026-12-09): Qwen3.5-0.8B is built as the optional **Lite** add-on beside the **Standard** add-on
+(Qwen3.5-2B). Auto is the default; a model can be chosen by hand; a model chosen by hand is never swapped.
+
+- **Pins:** `unsloth/Qwen3.5-0.8B-GGUF` revision `6ab461498e2023f6e3c1baea90a8f0fe38ab64d0`, file
+  `Qwen3.5-0.8B-Q4_K_M.gguf` (stored as `qwen3.5-0.8b-q4_k_m.gguf`), 532,517,120 bytes, SHA-256 `bd258782...c517`;
+  licence text from `Qwen/Qwen3.5-0.8B` revision `2fc06364715b967f1860aea9cf38778875588b17`, Apache-2.0 (same text as the
+  2B's, SHA-256 `bbedc3fd...1a`); same llama.cpp b13056 runtime, each model folder holding its own pinned copy.
+- **Redistribution assessment (not legal advice):** Apache-2.0 permits redistribution and commercial use with the licence
+  text, notices of changes and attribution; the pack carries the licence and `ATTRIBUTION.txt`. The GGUF is a conversion
+  by Unsloth, published under the same licence on its repository. The notices of the libraries compiled into the
+  llama.cpp release are **not** collected: distribution stays blocked until that and a legal review are done.
+- **Scope:** Lite is offered only for the two reading tasks (summarise, ask a document), where the trial matched the 2B.
+  It is not offered for drafting, rewriting, general questions, formulas or outlines, and no claim is made for Hindi
+  writing (`engine/assistant_models.py`). Its modes are Compact and Balanced; its largest context was never measured.
+  The speed mode formerly named "Lite" is now **Compact**, to avoid confusion with the model.
+- **Routing (`engine/assistant_router.py`, TEST-ROUTE-01..07):** a named model is the only candidate; with Auto, Standard
+  first, then Lite if the task is a reading task; a model runs only if its measured peak plus the reserve fits in the
+  available physical and committed memory; if Standard is installed but does not fit and Lite does, Lite answers and the
+  answer says so (it is never presented as Standard); if nothing fits the request is declined (`out_of_memory`) and
+  nothing is forced; if Lite alone is installed, every other task is declined as `model_missing` (it needs Standard).
+  Active workloads count only through the memory they leave free: processor load is not used.
+- **Budgets:** Standard 1.9 GB (+50/+100 MB for the larger modes), Lite 1.0 GB, from the measured peaks
+  (1.86-1.90 GB; 0.86-0.87 GB measured outside the container with ctx 4096). The Lite peak **inside** the container has
+  not been measured on this computer (not enough free memory).
+- **Integrity:** every file is pinned in the application; `MODEL-MANIFEST.json` (Ed25519, purpose `model-pack`, over the
+  model id, licence and every pinned hash) is checked by `engine/model_manifest.py`. No production key is compiled in, so
+  a real manifest reports `untrusted`; the build signs with a throwaway key that is discarded, and tests use test keys.
+- **Packaging:** `InnovativeOfficeAI-assistant-lite-qwen3.5-0.8b.zip` with `Install-Assistant.ps1` (one script for both
+  packs; refuses unlisted or changed files); the installed folder is `assistant-models-lite`; upgrade carries both
+  folders; Uninstall removes the installation folder as before. Lite alone is a valid install.
+- **Not done / not verified:** real Lite inference inside the container and in the installed window (NOT RUN: about 1.1 GB
+  free, the admission check declines, correctly); Lite under an 8 GB workload with a browser; repeated runs and worker
+  clean-up for Lite; a Hindi reader's review. See `docs/collaborator-ai-acceptance.md` for the procedure on a larger
+  computer.

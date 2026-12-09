@@ -47,6 +47,9 @@ FILES: dict[str, str] = {
     },
 }
 
+# The runtime is the same for every model; each model folder is self-contained (its own copy of these files).
+RUNTIME_FILES: dict[str, str] = {name: digest for name, digest in FILES.items() if name.startswith("runtime/")}
+
 MAX_INSTRUCTION = 8_000
 MAX_CONTEXT_TOKENS = 8_192
 MAX_NEW_TOKENS = 1_024
@@ -169,22 +172,26 @@ def build_prompt(
     return prompt, truncated
 
 
-_verified: dict[Path, tuple[tuple[int, int], ...]] = {}
+_verified: dict[tuple[Path, tuple[tuple[str, str], ...]], tuple[tuple[int, int], ...]] = {}
 _verify_lock = threading.Lock()
 
 
-def installed(folder: Path) -> str:
-    """"ready", "missing" or "changed". Files are hashed once, then again only if their size or time changes."""
+def installed(folder: Path, files: dict[str, str] | None = None) -> str:
+    """"ready", "missing" or "changed". Files are hashed once, then again only if their size or time changes.
+
+    `files` is the pinned set of one model's folder (default: the Standard model).
+    """
+    pinned = FILES if files is None else files
     try:
         marks = []
-        for name in FILES:
+        for name in pinned:
             info = (folder / name).lstat()
             marks.append((info.st_size, info.st_mtime_ns))
     except OSError:
         return "missing"
     # Nothing else may be loadable from the program folder: Windows looks for libraries there first. Looked at every
     # time, because a file added later changes none of the pinned files' marks.
-    expected = {Path(name).name.lower() for name in FILES if name.startswith("runtime/")}
+    expected = {Path(name).name.lower() for name in pinned if name.startswith("runtime/")}
     try:
         for entry in (folder / "runtime").iterdir():
             if entry.suffix.lower() in (".dll", ".exe") and entry.name.lower() not in expected:
@@ -192,14 +199,14 @@ def installed(folder: Path) -> str:
     except OSError:
         return "changed"
     with _verify_lock:
-        if _verified.get(folder) == tuple(marks):
+        if _verified.get((folder, tuple(pinned.items()))) == tuple(marks):
             return "ready"
         try:
-            for name, digest in FILES.items():
+            for name, digest in pinned.items():
                 with (folder / name).open("rb") as handle:
                     if hashlib.file_digest(handle, "sha256").hexdigest() != digest:
                         return "changed"
         except OSError:
             return "changed"
-        _verified[folder] = tuple(marks)
+        _verified[(folder, tuple(pinned.items()))] = tuple(marks)
     return "ready"

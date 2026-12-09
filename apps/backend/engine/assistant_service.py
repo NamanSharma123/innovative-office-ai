@@ -26,8 +26,9 @@ import psutil
 from core import memory_budget as resources
 from core.logging_config import log_event
 from core.private_dirs import ensure_private_directory
-from engine import assistant, assistant_modes, extract
+from engine import assistant, assistant_modes, assistant_router, extract, model_manifest
 from engine.assistant_history import History
+from engine.assistant_models import SPECS, STANDARD, ModelSpec
 from jobs import appcontainer
 from jobs.manager import MAX_QUEUED, JobManager
 from jobs.models import Job
@@ -75,36 +76,60 @@ class AssistantService:
         self._attachments: OrderedDict[str, dict[str, Any]] = OrderedDict()
         self._lock = threading.Lock()
         self._one_at_a_time = threading.Lock()
-        self._granted = False
+        self._granted: set[Path] = set()
+        self._spec: ModelSpec = STANDARD
 
     # -- state ---------------------------------------------------------------------------------------------------------
 
+    def statuses(self) -> dict[str, str]:
+        """For each model: "ready", "missing" (not installed) or "changed" (a file differs from its pin)."""
+        if self._runner is not None:
+            return {spec_id: "ready" for spec_id in SPECS}
+        return {spec.id: assistant.installed(spec.folder(self.folder), spec.files) for spec in SPECS.values()}
+
     def problem(self) -> str | None:
-        """Why the assistant cannot answer, as a fixed code, or None."""
+        """Why the assistant cannot answer at all, as a fixed code, or None. Whether a model fits a request is
+        decided per request by the router."""
         if self._runner is not None:
             return None
         if sys.platform != "win32":
             return "unsupported_platform"
-        found = assistant.installed(self.folder)
-        if found != "ready":
-            return "model_missing" if found == "missing" else "model_changed"
+        found = self.statuses()
+        if "ready" not in found.values():
+            return "model_changed" if "changed" in found.values() else "model_missing"
         if not self.boundary.verified(no_children=True):
             return "isolation_unavailable"
         return None
 
     def state(self) -> dict[str, Any]:
         now = resources.snapshot()
+        found = self.statuses()
+        ready = [spec for spec in assistant_router.PREFERENCE if found.get(spec.id) == "ready"]
+        lead = ready[0] if ready else STANDARD
         try:
-            planned: str | None = assistant_modes.choose("auto", now).name
+            planned: str | None = assistant_modes.choose("auto", now, lead).name
         except assistant_modes.NoRoom:
             planned = None
         best = assistant_modes.MODES[assistant_modes.LADDER[0]]
         return {
-            "problem": self.problem(), "model": assistant.MODEL_NAME, "model_licence": assistant.MODEL_LICENCE,
+            "problem": self.problem(), "model": lead.name, "model_licence": lead.licence,
             "runtime": assistant.RUNTIME_NAME, "available_memory_bytes": now.available,
-            "total_memory_bytes": now.total, "recommended_memory_bytes": best.need_bytes + resources.reserve(now.total),
+            "total_memory_bytes": now.total,
+            "recommended_memory_bytes": best.need(STANDARD) + resources.reserve(now.total),
             "threads": threads(), "busy": self._one_at_a_time.locked(),
             "max_characters": assistant.MAX_INSTRUCTION, "mode": planned,
+            "models": [
+                {
+                    "id": spec.id, "name": spec.name, "short_name": spec.short_name, "licence": spec.licence,
+                    "status": found.get(spec.id, "missing"), "tasks": sorted(spec.tasks), "limits": spec.limits,
+                    "need_bytes": spec.need_bytes,
+                    "manifest": (
+                        model_manifest.status(spec.folder(self.folder), spec)
+                        if found.get(spec.id) == "ready" else "unsigned"
+                    ),
+                }
+                for spec in SPECS.values()
+            ],
         }
 
     # -- attachments ---------------------------------------------------------------------------------------------------
@@ -184,16 +209,23 @@ class AssistantService:
         return JobKind(name=ASSISTANT_KIND, timeout_seconds=TIMEOUT_SECONDS, handler=handler, resumable=False)
 
     def _answer(self, context: JobContext, request: dict[str, Any]) -> None:
+        # A runner given by a test replaces the program and the machine's memory, never the routing rules.
         if self._runner is None:
             # Let go of what this application holds that the next answer does not need, then see what fits.
             self._release(context.job_id, request.get("attachment"))
-            try:
-                mode = assistant_modes.choose(request.get("mode", "auto"), resources.snapshot())
-            except assistant_modes.NoRoom as short:
-                log_event(logger, "assistant_declined_low_memory", logging.WARNING, available=short.available)
-                raise JobFailed("out_of_memory") from None
+            now = resources.snapshot()
         else:
-            mode = assistant_modes.MODES[assistant_modes.LADDER[0]]
+            now = resources.Snapshot(64 << 30, 64 << 30, None, 0.0)
+        try:
+            chosen = assistant_router.route(
+                request["task"], request.get("model", "auto"), request.get("mode", "auto"), self.statuses(), now
+            )
+        except assistant_router.Refused as refused:
+            if refused.code == "out_of_memory":
+                log_event(logger, "assistant_declined_low_memory", logging.WARNING, available=refused.available)
+            raise JobFailed(refused.code) from None
+        spec, mode, why, substituted = chosen.model, chosen.mode, chosen.reason, chosen.substituted
+        self._spec = spec
         conversation = request["conversation"]
         saved = self.history.read(conversation) or {"turns": []}
         turns = saved["turns"][:-1] if request.get("regenerate") else saved["turns"]
@@ -214,6 +246,7 @@ class AssistantService:
         output: dict[str, Any] = {
             "state": "loading", "text": "", "conversation": conversation, "document_shortened": shortened or cut,
             "first_text_ms": None, "total_ms": None, "saved": False, "mode": mode.name,
+            "model": spec.id, "model_name": spec.name, "routing": why, "substituted": substituted,
         }
         with self._lock:
             self._outputs[context.job_id] = output
@@ -250,7 +283,7 @@ class AssistantService:
         try:
             try:
                 (self._runner or self._contained)(
-                    self.folder, prompt, options, stop, time.monotonic() + TIMEOUT_SECONDS, receive
+                    spec.folder(self.folder), prompt, options, stop, time.monotonic() + TIMEOUT_SECONDS, receive
                 )
                 finished = "done"
             except JobStopped:
@@ -291,14 +324,14 @@ class AssistantService:
 
         workdir = ensure_private_directory(self.temp_root / f"assistant-run-{secrets.token_hex(16)}")
         try:
-            if not self._granted:
+            if folder not in self._granted:
                 # Read access for the containers of this application only, on the assistant's own folder.
                 appcontainer.grant(folder, appcontainer.runtime_capability()[1], "(RX)")
-                self._granted = True
+                self._granted.add(folder)
             (workdir / "prompt.txt").write_bytes(prompt.encode("utf-8", errors="replace"))
             count = int(options[options.index("--threads") + 1])
             command = [
-                str(folder / assistant.PROGRAM), "--model", str(folder / assistant.MODEL_FILE),
+                str(folder / assistant.PROGRAM), "--model", str(folder / self._spec.file),
                 "--file", str(workdir / "prompt.txt"), *options,
                 "--color", "off", "--no-conversation", "--no-display-prompt", "--simple-io", "--no-warmup", "--offline",
             ]

@@ -108,7 +108,7 @@ def assistant_checks(
     # The service's job model needs Django configured; the schema settings use no database file.
     os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.schema")
     django.setup()
-    from engine import assistant
+    from engine import assistant, assistant_models
     from engine.assistant_history import History
     from engine.assistant_service import AssistantService
 
@@ -137,6 +137,12 @@ def assistant_checks(
     temp = work / "ai-temp"
     service = AssistantService(temp, folder, History(work / "ai-history"))
     pieces: list[str] = []
+    from core import memory_budget
+
+    now = memory_budget.snapshot()
+    if not memory_budget.fits(assistant_models.STANDARD.need_bytes, now):
+        print(f"NOT RUN installed Standard answer: {now.available >> 20} MB available is below its admission budget")
+        return
     try:
         if service.problem() is not None:
             raise RuntimeError(service.problem())
@@ -146,6 +152,65 @@ def assistant_checks(
         check("installed assistant files answer inside the container", "Delhi" in "".join(pieces), "".join(pieces))
     except Exception as error:
         check("installed assistant files answer inside the container", False,
+              f"{type(error).__name__} {getattr(error, 'code', error)}")
+
+
+def lite_checks(
+    pack: Path, work: Path, target: Path, script: Callable[..., subprocess.CompletedProcess[bytes]]
+) -> None:
+    """Installs the Lite add-on beside whatever is there; integrity, refusals, manifest status, one real answer."""
+    import threading
+    import time
+
+    import django
+
+    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.schema")
+    django.setup()
+    from core import memory_budget
+    from engine import assistant, assistant_models, model_manifest
+    from engine.assistant_history import History
+    from engine.assistant_service import AssistantService
+
+    spec = assistant_models.LITE
+    folder = target / "app" / "_internal" / "assistant-models-lite"
+    with zipfile.ZipFile(pack) as pack_zip:
+        pack_zip.extractall(work / "lite")  # noqa: S202 - our own build output
+    installer = work / "lite" / "Install-Assistant.ps1"
+    done = script(installer, "-Target", str(target))
+    check("lite add-on installs", done.returncode == 0 and assistant.installed(folder, spec.files) == "ready",
+          done.stdout.decode(errors="replace") + done.stderr.decode(errors="replace"))
+    # No production key is trusted yet, so the throwaway-signed manifest must NOT be reported as verified.
+    check("lite manifest is present and reported untrusted, not verified",
+          model_manifest.status(folder, spec) == "untrusted", model_manifest.status(folder, spec))
+    planted = work / "lite" / "assistant-models-lite" / "runtime" / "version.dll"
+    planted.write_bytes(b"not listed")
+    done = script(installer, "-Target", str(target))
+    check("lite add-on with an unlisted library is refused",
+          done.returncode != 0 and not (folder / "runtime" / "version.dll").exists(), str(done.returncode))
+    planted.unlink()
+    (work / "lite" / "assistant-models-lite" / "LICENSE-llama.cpp.txt").write_text("damaged", encoding="utf-8")
+    done = script(installer, "-Target", str(target))
+    check("damaged lite add-on is refused and changes nothing",
+          done.returncode != 0 and assistant.installed(folder, spec.files) == "ready", str(done.returncode))
+    shutil.rmtree(work / "lite", ignore_errors=True)
+
+    service = AssistantService(work / "lite-temp", target / "app" / "_internal" / "assistant-models",
+                               History(work / "lite-history"))
+    check("lite alone is a usable install", service.statuses()["lite"] == "ready" and service.problem() is None,
+          str(service.statuses()))
+    now = memory_budget.snapshot()
+    if not memory_budget.fits(spec.need_bytes, now):
+        print(f"NOT RUN installed Lite answer: {now.available >> 20} MB available is below its admission budget")
+        return
+    pieces: list[str] = []
+    try:
+        service._spec = spec
+        prompt, _ = assistant.build_prompt("chat", "en", "What is the capital of India? Answer in one sentence.")
+        service._contained(folder, prompt, ["--ctx-size", "2048", "--predict", "40", "--temp", "0.1", "--threads", "2"],
+                           threading.Event(), time.monotonic() + 300, pieces.append)
+        check("installed lite files answer inside the container", "Delhi" in "".join(pieces), "".join(pieces))
+    except Exception as error:
+        check("installed lite files answer inside the container", False,
               f"{type(error).__name__} {getattr(error, 'code', error)}")
 
 
@@ -254,6 +319,11 @@ def main(archive: str) -> int:
         assistant_checks(ai, work, target, script)
     else:
         print("NOT RUN assistant add-on checks: no add-on beside the package")
+    lite = Path(archive).resolve().parent / "InnovativeOfficeAI-assistant-lite-qwen3.5-0.8b.zip"
+    if lite.is_file():
+        lite_checks(lite, work, target, script)
+    else:
+        print("NOT RUN lite add-on checks: no Lite add-on beside the package")
 
     (package / "VERSION.txt").write_text("changed", encoding="utf-8")
     second = work / "second"
@@ -283,6 +353,9 @@ def main(archive: str) -> int:
     if ai.is_file():
         check("upgrade keeps the writing assistant", (internal / "assistant-models" / "runtime").is_dir()
               and (internal / "assistant-models" / "qwen3.5-2b-q4_k_m.gguf").is_file())
+    if lite.is_file():
+        check("upgrade keeps the Lite add-on", (internal / "assistant-models-lite" / "runtime").is_dir()
+              and (internal / "assistant-models-lite" / "qwen3.5-0.8b-q4_k_m.gguf").is_file())
     check("upgrade keeps unknown files and application data",
           (Path(f"{target}.previous") / "user-note.txt").is_file() and (work / "data" / "db").is_dir())
     check("install log written", log.is_file() and "FAILED" in log.read_text("utf-8-sig")

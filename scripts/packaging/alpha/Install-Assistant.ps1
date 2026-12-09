@@ -1,4 +1,4 @@
-# Adds the optional offline writing assistant to an installed copy. No download, no administrator rights.
+# Adds an optional offline writing assistant model (Standard or Lite: the pack holds one) to an installed copy. No download, no administrator rights.
 # The application runs it only if every file is exactly the published one, so a damaged copy is refused.
 #   -Target   the folder the application was installed into
 #   -LogFile  append what happened to this file
@@ -22,7 +22,11 @@ $missing = @('vcruntime140.dll', 'vcruntime140_1.dll', 'msvcp140.dll' |
 if ($missing) {
     throw "Install the Microsoft Visual C++ Redistributable (x64) first. Missing: $($missing -join ', '). Nothing was changed."
 }
-$destination = Join-Path $Target 'app\_internal\assistant-models'
+# The pack holds one model folder: "assistant-models" (Standard) or "assistant-models-lite" (Lite).
+$packs = @('assistant-models', 'assistant-models-lite' | Where-Object { Test-Path -LiteralPath (Join-Path $PSScriptRoot $_) })
+if ($packs.Count -ne 1) { throw 'This add-on must hold exactly one model folder. Nothing was changed.' }
+$pack = $packs[0]
+$destination = Join-Path $Target "app\_internal\$pack"
 # A folder that is a link or junction is not touched: deleting through it would delete the files it points to.
 function Test-Link([string]$Path) {
     (Test-Path -LiteralPath $Path) -and ((Get-Item -LiteralPath $Path -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)
@@ -35,7 +39,7 @@ foreach ($folder in $destination, $incoming) {
 # Copy beside the old files, check every file, and only then replace what is there.
 if (Test-Path -LiteralPath $incoming) { Remove-Item -LiteralPath $incoming -Recurse -Force }
 try {
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'assistant-models') -Destination $incoming -Recurse
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot $pack) -Destination $incoming -Recurse
     $listed = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
     foreach ($line in Get-Content -LiteralPath (Join-Path $PSScriptRoot 'SHA256SUMS.txt')) {
         if (-not $line) { continue }
@@ -59,4 +63,4 @@ try {
 }
 if (Test-Path -LiteralPath $destination) { Remove-Item -LiteralPath $destination -Recurse -Force }
 Rename-Item -LiteralPath $incoming -NewName (Split-Path -Leaf $destination)
-Write-Log "Writing assistant added to $Target"
+Write-Log "Writing assistant ($pack) added to $Target"

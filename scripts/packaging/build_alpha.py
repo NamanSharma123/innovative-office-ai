@@ -178,32 +178,61 @@ def translation_pack() -> None:
 ASSISTANT_MODELS = Path(os.environ.get("IOAI_ASSISTANT_DIR", r"D:\InnovativeOfficeAI_Data\models\assistant"))
 
 
-def assistant_pack() -> None:
-    """The optional writing assistant add-on: model, runtime and their licences. Never part of the application."""
-    from engine import assistant
+def test_manifest(spec: object, source: Path) -> bytes:
+    """A model-pack manifest signed with a throwaway key made for this build and then discarded.
 
-    if assistant.installed(ASSISTANT_MODELS) != "ready":
-        print("assistant pack NOT BUILT: the pinned model and runtime files are not on this computer")
+    The application trusts no key yet, so it reports such a manifest as "untrusted"; it is here so the packaging and the
+    verification path are exercised end to end. The production key is held offline by the owner and never used here.
+    """
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+    from core import signed
+    from engine import model_manifest
+
+    private = Ed25519PrivateKey.generate()
+    payload = json.dumps(
+        {"model_id": spec.id, "licence": spec.licence, "files": spec.files}, sort_keys=True  # type: ignore[attr-defined]
+    ).encode()
+    return json.dumps({
+        "format": 1, "key_id": "throwaway-" + hashlib.sha256(payload).hexdigest()[:8],
+        "payload": base64.b64encode(payload).decode(),
+        "signature": base64.b64encode(private.sign(signed.message(model_manifest.PURPOSE, payload))).decode(),
+    }).encode()
+
+
+def model_pack(lite: bool) -> None:
+    """An optional model add-on: one model, the runtime and their licences. Never part of the application."""
+    from engine import assistant, assistant_models, model_manifest
+
+    spec = assistant_models.LITE if lite else assistant_models.STANDARD
+    folder = spec.folder(ASSISTANT_MODELS)
+    label = "lite" if lite else "standard"
+    if assistant.installed(folder, spec.files) != "ready":
+        print(f"{label} assistant pack NOT BUILT: the pinned model and runtime files are not on this computer")
         return
-    notices = ("LICENSE-Qwen3.5-2B.txt", "LICENSE-llama.cpp.txt", "runtime/LICENSE-LLVM-OpenMP", "SOURCES.txt")
-    archive = BUILD / f"{APP}-assistant-qwen3.5-2b.zip"
+    notices = (spec.licence_file, "LICENSE-llama.cpp.txt", "runtime/LICENSE-LLVM-OpenMP", "SOURCES.txt")
+    archive = BUILD / f"{APP}-assistant-{'lite-qwen3.5-0.8b' if lite else 'qwen3.5-2b'}.zip"
+    inner = "assistant-models-lite" if lite else "assistant-models"
+    manifest = test_manifest(spec, folder)
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as target:
         sums = []
-        for name in (*assistant.FILES, *notices):
-            source = ASSISTANT_MODELS / name
+        for name in (*spec.files, *notices):
+            source = folder / name
             # The model barely compresses, so it is stored as it is.
-            target.write(source, f"assistant-models/{name}",
-                         compress_type=zipfile.ZIP_STORED if name == assistant.MODEL_FILE else None)
+            target.write(source, f"{inner}/{name}", compress_type=zipfile.ZIP_STORED if name == spec.file else None)
             sums.append(f"{sha256(source)}  {name}")
+        target.writestr(f"{inner}/{model_manifest.FILE_NAME}", manifest)
+        sums.append(f"{hashlib.sha256(manifest).hexdigest()}  {model_manifest.FILE_NAME}")
         target.writestr("SHA256SUMS.txt", "".join(f"{line}\n" for line in sums))
         target.write(HERE / "alpha" / "Install-Assistant.ps1", "Install-Assistant.ps1")
         target.writestr("ATTRIBUTION.txt", (
-            "Model: Qwen3.5-2B by the Qwen team, Apache-2.0; Q4_K_M GGUF conversion published by Unsloth.\n"
+            f"Model: {spec.name} by the Qwen team, {spec.licence}; Q4_K_M GGUF conversion published by Unsloth.\n"
             "Runtime: llama.cpp (ggml-org) release b13056, MIT; LLVM OpenMP, Apache-2.0 with LLVM exceptions.\n"
-            "Licence texts are in assistant-models. DISTRIBUTION BLOCKED until reviewed: notices of the libraries\n"
-            "compiled into the llama.cpp release have NOT been collected or verified.\n"
+            f"Licence texts are in {inner}. The manifest is signed with a throwaway test key: the application reports\n"
+            "it as untrusted until the company's production key is supplied. DISTRIBUTION BLOCKED until reviewed:\n"
+            "notices of the libraries compiled into the llama.cpp release have NOT been collected or verified.\n"
         ))
-    print(f"assistant pack {archive.stat().st_size / 1e6:.1f} MB, sha256 {sha256(archive)}")
+    print(f"{label} assistant pack {archive.stat().st_size / 1e6:.1f} MB, sha256 {sha256(archive)}")
 
 
 def trusted_keys(source: Path) -> bytes:
@@ -309,7 +338,8 @@ def main() -> int:
     print(f"folder {size / 1e6:.1f} MB, zip {archive.stat().st_size / 1e6:.1f} MB, {len(files) + 1} files")
     print(f"zip sha256 {sha256(archive)}")
     translation_pack()
-    assistant_pack()
+    model_pack(lite=False)
+    model_pack(lite=True)
     print(archive)
     return 0
 

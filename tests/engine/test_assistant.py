@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 
 from core import memory_budget
-from engine import assistant, assistant_modes, extract
+from engine import assistant, assistant_models, assistant_modes, extract
 from engine.assistant_history import History
 from engine.assistant_service import AssistantService
 from jobs import manager as job_manager
@@ -236,7 +236,7 @@ def test_the_real_model_answers_offline_and_can_be_stopped(tmp_path: Path) -> No
     service = AssistantService(tmp_path / "tmp", MODEL, History(tmp_path / "history"))
     assert service.problem() is None
     try:
-        assistant_modes.choose("lite", memory_budget.snapshot())
+        assistant_modes.choose("compact", memory_budget.snapshot())
     except assistant_modes.NoRoom as short:
         pytest.skip(f"NOT RUN: only {short.available // 2**20} MB free; the assistant declines below its smallest mode")
     request = _request(text="Reply with the single word that completes this: The capital of India is New")
@@ -280,6 +280,77 @@ def test_a_document_is_read_inside_the_container(tmp_path: Path) -> None:
     held = service.attachment(attached["id"])
     assert held is not None and "4500" in held["text"]
     assert "4500" not in json.dumps(attached)  # the screen is not sent the document's text
+
+
+@windows_only
+def test_the_chosen_model_runs_from_its_own_folder_and_the_answer_says_which(tmp_path: Path) -> None:
+    """TEST-AI-16: Lite reads a document from the Lite folder; the output names the model; Standard keeps its folder."""
+    folders: list[Path] = []
+
+    def runner(folder: Path, prompt: str, options: list[str], stop: Any, deadline: float,
+               receive: Callable[[str], None]) -> None:
+        folders.append(folder)
+        receive("It is a notice.")
+
+    service = _service(tmp_path, runner)
+    _run(service, _Context(service, _request(task="summarize", model="lite")))
+    lite = service.output("j" * 32)
+    assert lite is not None and lite["model"] == "lite" and lite["routing"] == "asked_for" and not lite["substituted"]
+    assert "0.8B" in lite["model_name"]
+    _run(service, _Context(service, _request(task="write")))
+    standard = service.output("j" * 32)
+    assert standard is not None and standard["model"] == "standard" and "2B" in standard["model_name"]
+    assert folders == [tmp_path / "model-lite", tmp_path / "model"]
+
+
+@windows_only
+def test_lite_is_refused_for_work_it_is_not_offered_for(tmp_path: Path) -> None:
+    """TEST-AI-17: asking Lite to draft stops before any model runs; nothing is written to the history."""
+    ran: list[int] = []
+    service = _service(tmp_path, lambda *args: ran.append(1))
+    request = _request(task="write", model="lite")
+    with pytest.raises(JobFailed) as refused:
+        _run(service, _Context(service, request))
+    assert refused.value.code == "model_task_unsupported" and not ran
+    assert service.history.read(request["conversation"]) is None
+
+
+@windows_only
+def test_the_state_lists_both_models_with_their_limits(tmp_path: Path) -> None:
+    """TEST-AI-18: the interface can show which models are installed, what each is for and what each needs."""
+    service = AssistantService(tmp_path / "tmp", tmp_path / "none", History(tmp_path / "history"))
+    shown = {model["id"]: model for model in service.state()["models"]}
+    assert set(shown) == {"standard", "lite"} and all(model["status"] == "missing" for model in shown.values())
+    assert shown["lite"]["tasks"] == ["ask", "summarize"] and "does not draft" in shown["lite"]["limits"]
+    assert shown["lite"]["need_bytes"] < shown["standard"]["need_bytes"]
+    assert service.problem() == "model_missing"
+
+
+LITE_MODEL = MODEL.with_name(MODEL.name + "-lite")
+needs_lite = pytest.mark.skipif(
+    sys.platform != "win32" or assistant.installed(LITE_MODEL, assistant_models.LITE.files) != "ready",
+    reason="NOT RUN: the Lite model is not on this computer",
+)
+
+
+@needs_lite
+def test_the_real_lite_model_answers_about_a_document_offline(tmp_path: Path) -> None:
+    """TEST-AI-19: real inference of the Lite model inside the container, under the real admission check."""
+    service = AssistantService(tmp_path / "tmp", MODEL, History(tmp_path / "history"))
+    assert service.statuses()["lite"] == "ready"
+    try:
+        assistant_modes.choose("compact", memory_budget.snapshot(), assistant_models.LITE)
+    except assistant_modes.NoRoom as short:
+        pytest.skip(f"NOT RUN: only {short.available // 2**20} MB free; Lite needs about 1 GB and the reserve")
+    source = tmp_path / "note.txt"
+    source.write_text("Payment of Rs. 4500 is due on 12 March. The office is closed on Sunday.", encoding="utf-8")
+    attached = service.attach(source)["id"]
+    request = _request(task="ask", text="How much is due and when?", attachment=attached, model="lite")
+    context = _Context(service, request)
+    _run(service, context)
+    done = service.output(context.job_id)
+    assert done is not None and done["model"] == "lite" and done["state"] == "done", done
+    assert "4500" in done["text"] and "march" in done["text"].lower(), done
 
 
 def test_product_code_imports_nothing_that_only_developers_have() -> None:

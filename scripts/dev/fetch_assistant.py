@@ -50,6 +50,22 @@ FILES = (
 )
 
 
+LITE_REVISION = "6ab461498e2023f6e3c1baea90a8f0fe38ab64d0"
+LITE_FILES = (
+    Pinned(
+        "qwen3.5-0.8b-q4_k_m.gguf",
+        f"https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/resolve/{LITE_REVISION}/Qwen3.5-0.8B-Q4_K_M.gguf",
+        532_517_120, "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517",
+    ),
+    Pinned(
+        "LICENSE-Qwen3.5-0.8B.txt",
+        "https://huggingface.co/Qwen/Qwen3.5-0.8B/raw/2fc06364715b967f1860aea9cf38778875588b17/LICENSE",
+        None, "bbedc3fda3305820b977265f01b8619d87570a6739de3a5582c3464840f1e57a",
+    ),
+    *FILES[2:],
+)
+
+
 def digest(path: Path) -> str:
     with path.open("rb") as handle:
         return hashlib.file_digest(handle, "sha256").hexdigest()
@@ -110,10 +126,11 @@ def runtime_present(runtime: Path) -> bool:
     )
 
 
-def main(folder: Path) -> None:
+def main(folder: Path, lite: bool = False) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     runtime = folder / "runtime"
-    for item in FILES:
+    files = LITE_FILES if lite else FILES
+    for item in files:
         if item.name == "llama-runtime.zip" and runtime_present(runtime):
             print("present  runtime")
             continue
@@ -127,6 +144,7 @@ def main(folder: Path) -> None:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2 or not Path(sys.argv[1]).is_absolute():
+    arguments = [argument for argument in sys.argv[1:] if argument != "--lite"]
+    if len(arguments) != 1 or len(sys.argv) - len(arguments) > 2 or not Path(arguments[0]).is_absolute():
         raise SystemExit(__doc__)
-    main(Path(sys.argv[1]))
+    main(Path(arguments[0]), lite="--lite" in sys.argv)

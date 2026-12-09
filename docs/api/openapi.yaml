@@ -1180,13 +1180,25 @@ components:
           type: boolean
         mode:
           type: string
+        model:
+          type: string
+        model_name:
+          type: string
+        routing:
+          type: string
+        substituted:
+          type: boolean
       required:
       - conversation
       - document_shortened
       - first_text_ms
       - mode
+      - model
+      - model_name
+      - routing
       - saved
       - state
+      - substituted
       - text
       - total_ms
     AssistantOutputStateEnum:
@@ -1240,6 +1252,10 @@ components:
         mode:
           type: string
           nullable: true
+        models:
+          type: array
+          items:
+            $ref: '#/components/schemas/ModelStatus'
       required:
       - available_memory_bytes
       - busy
@@ -1247,6 +1263,7 @@ components:
       - mode
       - model
       - model_licence
+      - models
       - problem
       - recommended_memory_bytes
       - runtime
@@ -1422,7 +1439,7 @@ components:
       type: object
       properties:
         status:
-          $ref: '#/components/schemas/StatusEnum'
+          $ref: '#/components/schemas/HealthStatusEnum'
         version:
           type: string
         api_version:
@@ -1431,6 +1448,11 @@ components:
       - api_version
       - status
       - version
+    HealthStatusEnum:
+      enum:
+      - ok
+      type: string
+      description: '* `ok` - ok'
     ImportResult:
       type: object
       properties:
@@ -1674,6 +1696,18 @@ components:
       - library
       - module
       - source
+    ManifestEnum:
+      enum:
+      - verified
+      - unsigned
+      - untrusted
+      - invalid
+      type: string
+      description: |-
+        * `verified` - verified
+        * `unsigned` - unsigned
+        * `untrusted` - untrusted
+        * `invalid` - invalid
     Model:
       type: object
       properties:
@@ -1704,6 +1738,49 @@ components:
       - ram_mb
       - task
       - version
+    ModelStatus:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        short_name:
+          type: string
+        licence:
+          type: string
+        status:
+          $ref: '#/components/schemas/ModelStatusStatusEnum'
+        tasks:
+          type: array
+          items:
+            type: string
+        limits:
+          type: string
+        need_bytes:
+          type: integer
+        manifest:
+          $ref: '#/components/schemas/ManifestEnum'
+      required:
+      - id
+      - licence
+      - limits
+      - manifest
+      - name
+      - need_bytes
+      - short_name
+      - status
+      - tasks
+    ModelStatusStatusEnum:
+      enum:
+      - ready
+      - missing
+      - changed
+      type: string
+      description: |-
+        * `ready` - ready
+        * `missing` - missing
+        * `changed` - changed
     NetworkProtectionEnum:
       enum:
       - protected
@@ -2069,11 +2146,6 @@ components:
       - low_disk_gb
       - retention_hours
       - theme
-    StatusEnum:
-      enum:
-      - ok
-      type: string
-      description: '* `ok` - ok'
     Storage:
       type: object
       properties:

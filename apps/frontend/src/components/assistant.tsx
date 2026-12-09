@@ -28,7 +28,9 @@ export const ASSISTANT_ERRORS: Record<string, string> = {
   ...ASSISTANT_PROBLEMS,
   assistant_busy: 'The assistant is already writing an answer. Wait for it, or stop it.',
   assistant_failed: 'The answer could not be written. Close other programs and try again.',
-  out_of_memory: 'There is not enough free memory to load the model, even in Lite mode. Nothing was closed and nothing was lost. Close a program you do not need, then try again.',
+  out_of_memory: 'There is not enough free memory to load the model, even in its smallest mode. Nothing was closed and nothing was lost. Close a program you do not need, then try again.',
+  model_task_unsupported: 'The Lite model only summarises a document or answers questions about one. Choose Auto or Standard for this task.',
+  unknown_model: 'That model is not known.',
   attachment_gone: 'The attached document is no longer held. Attach it again.',
   attachment_needed: 'Attach the document your question is about.',
   content_unavailable: 'The text was no longer waiting. Send it again.',
@@ -51,6 +53,8 @@ interface Turn {
   assistant: string;
   attachment: string;
   stopped: boolean;
+  /** The model that wrote it, known only for answers written in this session. */
+  by?: { name: string; substituted: boolean };
 }
 
 interface Request {
@@ -59,6 +63,7 @@ interface Request {
   text: string;
   attachment: Attachment | null;
   mode: string;
+  model: string;
 }
 
 interface Running {
@@ -105,6 +110,7 @@ function Workspace({ state, refreshState }: { state: AssistantState; refreshStat
   const [taskId, setTaskId] = useState<TaskId>(() => takeRequestedTask() ?? 'write');
   const [language, setLanguage] = useState('auto');
   const [speed, setSpeed] = useState('auto');
+  const [modelChoice, setModelChoice] = useState('auto');
   const [text, setText] = useState('');
   const [attachment, setAttachment] = useState<Attachment | null>(null);
   const [running, setRunning] = useState<Running | null>(null);
@@ -135,6 +141,7 @@ function Workspace({ state, refreshState }: { state: AssistantState; refreshStat
           const turn = {
             task: current.request.task, user: current.request.text, assistant: answer,
             attachment: current.request.attachment?.name ?? '', stopped: latest?.state === 'stopped',
+            ...(latest?.model_name ? { by: { name: latest.model_name, substituted: !!latest.substituted } } : {}),
           };
           setTurns((list) => [...(current.regenerate ? list.slice(0, -1) : list), turn]);
         } else {
@@ -197,6 +204,7 @@ function Workspace({ state, refreshState }: { state: AssistantState; refreshStat
           ...(request.attachment ? { attachment: request.attachment.id } : {}),
           ...(regenerate ? { regenerate: true } : {}),
           ...(request.mode !== 'auto' ? { mode: request.mode } : {}),
+          ...(request.model !== 'auto' ? { model: request.model } : {}),
         },
       });
       setConversation(data.conversation);
@@ -210,7 +218,7 @@ function Workspace({ state, refreshState }: { state: AssistantState; refreshStat
 
   const submit = () => {
     if (running || !text.trim() || needsDocument) return;
-    void send({ task: taskId, language, text, attachment, mode: speed });
+    void send({ task: taskId, language, text, attachment, mode: speed, model: modelChoice });
   };
 
   const onKey = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -313,9 +321,14 @@ function Workspace({ state, refreshState }: { state: AssistantState; refreshStat
               {phase === 'loading' ? 'Reading the model into memory' : phase === 'writing' ? 'Writing' : 'Ready. Runs on this computer only.'}
             </p>
             <p className="status-note">
-              {state.model}, {formatSize(state.available_memory_bytes)} of {formatSize(state.total_memory_bytes)} memory free
+              {running?.output?.model_name ?? state.model}, {formatSize(state.available_memory_bytes)} of {formatSize(state.total_memory_bytes)} memory free
               {running?.output?.mode ? `, ${running.output.mode} mode` : ''}
             </p>
+            {running?.output?.substituted && (
+              <p className="status-note" role="status">
+                The Standard model did not fit in the memory that is free, so the Lite model is answering. Lite is weaker: check the answer.
+              </p>
+            )}
           </div>
           {limited && !running && <p className="ai-memory-note">{limited}</p>}
         </div>
@@ -344,6 +357,12 @@ function Workspace({ state, refreshState }: { state: AssistantState; refreshStat
               </div>
               <Answer text={turn.assistant} onCopy={() => copy(turn.assistant)} onSave={(format) => void save(turn.assistant, format)}
                 onRegenerate={index === turns.length - 1 && !running && last ? () => void send(last, true) : undefined} />
+              {turn.by && (
+                <p className="status-note">
+                  Answered by {turn.by.name}.
+                  {turn.by.substituted && ' The Standard model did not fit in the memory that was free, so this weaker model answered: check it.'}
+                </p>
+              )}
               {turn.stopped && <p className="status-note">You stopped this answer, so it is incomplete.</p>}
               {turn.task === 'formula' && <p className="status-note">Try the formula on a few rows you can work out yourself. This model often picks the wrong column or condition.</p>}
             </article>
@@ -399,10 +418,21 @@ function Workspace({ state, refreshState }: { state: AssistantState; refreshStat
                 </select>
               </label>
               <label className="flex items-center gap-2">
+                <span className="text-muted">Model</span>
+                <select className="field !w-auto" value={modelChoice} onChange={(event) => setModelChoice(event.target.value)}>
+                  <option value="auto">Auto (chosen from the task and free memory)</option>
+                  {state.models.map((model) => (
+                    <option key={model.id} value={model.id} disabled={model.status !== 'ready'}>
+                      {model.short_name}{model.status === 'ready' ? '' : ' (not installed)'}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex items-center gap-2">
                 <span className="text-muted">Speed</span>
                 <select className="field !w-auto" value={speed} onChange={(event) => setSpeed(event.target.value)}>
                   <option value="auto">Auto</option>
-                  <option value="lite">Lite (least memory)</option>
+                  <option value="compact">Compact (least memory)</option>
                   <option value="balanced">Balanced</option>
                   <option value="performance">Performance (most memory)</option>
                 </select>
@@ -417,6 +447,9 @@ function Workspace({ state, refreshState }: { state: AssistantState; refreshStat
               )}
             </div>
           </div>
+          {modelChoice !== 'auto' && (
+            <p className="status-note">{state.models.find((model) => model.id === modelChoice)?.limits}</p>
+          )}
           <p className="status-note">
             {needsDocument ? 'Attach the document your question is about. '
               : 'A small model: check every answer, especially figures, dates, legal wording and Hindi. '}
