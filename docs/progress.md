@@ -374,3 +374,10 @@ Owner instruction: independent P1-11 to P1-14 work while P1-10 external checks a
 - Verified (executed): tests/engine/test_formulas.py (36 pass); tests/engine/test_formulas_engine.py TEST-FORM-07..09 (3 pass) calculate 17 formula forms in the real LibreOffice, from an Excel-grammar xlsx and through the API semicolon grammar, and agree with the builder's own sample result. A hostile text value stays text.
 - Finding: Excel files store MINIFS/MAXIFS with the `_xlfn.` prefix; without it LibreOffice reads #NAME?. Typed in the program they need no prefix. The test writer adds it.
 - NOT RUN: Excel itself (not available); frontend builder options for the new functions/separator; installed-window check of the builder.
+
+## Visible editor under the restricted token starts; created documents use it (2026-12-10)
+- Implemented: `isolation.PRODUCT_EDITOR_SID` listing entry on the profiles folder (not inherited), `VisibleEditor` restart on exit 81, `executable`/`process_limit` options; `engine/service.py` routes working-copy paths to `launch_restricted_editor` and opens a just-created document as a private working copy (`_launch_created`); formula builder frontend (COUNTA, share, separator).
+- Root cause (measured): LibreOffice lists the folder that holds its profile; and it needs a restart on exit 81. The shell-folder hypothesis was wrong; the AppData entry tried with the owner's approval was removed (DACLs restored, evidence in `reports/d3-known-folder-acl-*`). Documents/Desktop (OneDrive) were not touched.
+- Executed: test_editor_restricted.py 3 pass; test_created_document_isolated.py 1 pass; engine API/workcopy/security/window group 77 pass, 1 flaky failure in a batch run (test_sprint_c seeded-profile PermissionError reading a profile file), passes alone and on the previous code - cause not found, recorded; frontend 85 pass; ruff and mypy clean.
+- NOT RUN: interactive typing/save/reopen/PDF in the window; installed application; clean VM network gates; Hindi input.
+- Next: interactive editor acceptance script (UI automation of the real window), then enable gates only after the VM package results.
