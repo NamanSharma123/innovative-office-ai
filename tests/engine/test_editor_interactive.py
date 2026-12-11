@@ -51,22 +51,13 @@ def open_copy(tmp_path: Path, source: Path) -> tuple[Path, Path, Path, set[int],
     return copy, profiles, profile, pids, handle
 
 
-def keep_format_and_wait(pids: set[int], copy: Path, before: float, profile: Path) -> None:
-    """Ctrl+S, answer the "non-standard file format" question with the Office format, wait for the file.
-
-    LibreOffice 26.8 shows the question in a window without a title, with the focus on "Do not show again"; two Tab
-    keys reach "Use Word/Excel Document Format", which Enter chooses (checked: the saved file is read back).
-    """
+def save_and_wait(pids: set[int], copy: Path, before: float, profile: Path) -> None:
+    """Ctrl+S and wait for the file. The product profile asks no "non-standard file format" question, so no window
+    other than the document's may appear (a question left open would be a failure, not something to answer)."""
     press("ctrl", "s", pids=pids)
     deadline = time.monotonic() + 30
-    answered = False
     while time.monotonic() < deadline:
-        if not answered and "" in window_titles(profile):
-            time.sleep(0.7)
-            press("tab", pids=pids)
-            press("tab", pids=pids)
-            press("enter", pids=pids)
-            answered = True
+        assert "" not in window_titles(profile), "an unexpected question window appeared"
         if copy.stat().st_mtime > before:
             time.sleep(1)
             return
@@ -89,7 +80,7 @@ def test_typing_english_and_hindi_formatting_and_saving_in_writer(tmp_path: Path
         press("ctrl", "b", pids=pids)
         press("enter", pids=pids)
         type_text("नमस्ते दुनिया", pids)
-        keep_format_and_wait(pids, copy, before, profile)
+        save_and_wait(pids, copy, before, profile)
         paragraphs = [paragraph.text for paragraph in docx.Document(str(copy)).paragraphs]
         assert "Typed by a person in the restricted editor" in paragraphs, paragraphs
         assert "नमस्ते दुनिया" in paragraphs, paragraphs
@@ -115,7 +106,7 @@ def test_typing_cells_and_a_formula_and_saving_in_sheets(tmp_path: Path) -> None
         for _ in range(7):
             press("tab", pids=pids)
         type_text("10\t20\t=SUM(H1:I1)\n", pids)
-        keep_format_and_wait(pids, copy, before, profile)
+        save_and_wait(pids, copy, before, profile)
         with zipfile.ZipFile(copy) as package:
             sheet = package.read("xl/worksheets/sheet1.xml").decode("utf-8")
         assert "SUM(H1:I1)" in sheet and "<v>30</v>" in sheet, sheet[sheet.index('<sheetData>'):][:1800]

@@ -36,6 +36,10 @@ SETTINGS: tuple[tuple[str, str, str], ...] = (
     # work is lost if the editor ends unexpectedly. The copies stay in this private profile.
     ("/org.openoffice.Office.Recovery/AutoSave", "Enabled", "true"),
     ("/org.openoffice.Office.Recovery/AutoSave", "TimeIntervall", "1"),
+    # No "non-standard file format" question at every Ctrl+S of a DOCX, XLSX or PPTX: the working copy stays in the
+    # Office format the user opened by design. The questions that guard work stay on: unsaved changes on close,
+    # read-only and locked files, and macros (off above). Only this dedicated profile; no other LibreOffice is touched.
+    ("/org.openoffice.Office.Common/Save/Document", "WarnAlienFormat", "false"),
 )
 
 

@@ -111,3 +111,18 @@ def press(*keys: str, pids: set[int]) -> None:
     codes = [VK[key] if key in VK else ord(key.upper()) for key in keys]
     _send(*[_key(code, False) for code in codes], *[_key(code, True) for code in reversed(codes)])
     time.sleep(0.15)
+
+
+def capture_window(handle: int, path: str) -> None:
+    """Saves a picture of ONE window (never the whole screen: other windows can hold private content)."""
+    import subprocess
+
+    rect = wintypes.RECT()
+    user32.GetWindowRect(wintypes.HWND(handle), ctypes.byref(rect))
+    width, height = rect.right - rect.left, rect.bottom - rect.top
+    script = (
+        "Add-Type -AssemblyName System.Drawing;"
+        f"$b=New-Object System.Drawing.Bitmap {width},{height};$g=[System.Drawing.Graphics]::FromImage($b);"
+        f"$g.CopyFromScreen({rect.left},{rect.top},0,0,$b.Size);$b.Save('{path}')"
+    )
+    subprocess.run(["powershell", "-NoProfile", "-Command", script], check=True)  # noqa: S603, S607
