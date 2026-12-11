@@ -388,3 +388,24 @@ Owner instruction: independent P1-11 to P1-14 work while P1-10 external checks a
 - Finding: LibreOffice 26.8 asks "Non-standard file format" in a window with no title and the focus on "Do not show again"; two Tab keys and Enter choose the Office format. A product decision (not made) is whether to suppress the question in the hardened profile.
 - NOT RUN: Slides, tables/images/charts/sort/filter, reopen and PDF export from the window, installed app, VM network acceptance.
 - Matrix counts after recount (47 rows): Implemented PASS 34 / PARTIAL 9 / FAIL 4; Working PASS 18 / PARTIAL 9 / BLOCKED 16 / NOT TESTED 4; Verified PASS 5 / PARTIAL 31 / BLOCKED 2 / NOT TESTED 8 / FAIL 1.
+
+## Editor usability, memory admission, flaky fix (2026-12-11)
+- Base: develop fast-forwarded to origin/main 995c5da (verified: develop was an ancestor; nothing lost). Repository is PUBLIC (flagged; owner chose to push).
+- Implemented: supervised engine waits for LibreOffice to exit; `WarnAlienFormat=false` in the dedicated profile; Work path = working folder; listing entry on the session folder; stale `.~lock` removal before reopen; `JobManager` memory admission for process jobs; Slides/reopen/PDF-export interactive tests.
+- Executed: test_jobs 21 pass (TEST-JOB-20 new); editor group (restricted 3, created 1, interactive 4) 7 pass in 58 s; engine real/sprint_c/isolation/formulas 42 pass; test_external_content + test_editor_security 62 pass, 12 skipped (no permissive control), 16 expected failures (12 "no working control", 4 KNOWN UNBLOCKED linked video in pptx/odp media - covered only by the firewall layer, NOT verified here) in 18 min (`reports/engine-external-security-20261211.log`); ruff and mypy clean.
+- Finding: the file dialogs of the restricted editor show one "Location is not available" notice for Desktop.
+- NOT RUN: tables/images/charts/sort/filter in the window; installed application (package rebuild running); VM acceptance; real Lite/Standard inference: the background job `lite_when_room` ended on 2026-12-09 15:47 at 1774 MB free and the real-model test was SKIPPED by the assistant's own admission ("only 1577 MB free; declines below its smallest mode"), so there is no inference result. No background job is waiting any more.
+
+## 2026-12-11 — uno_worker typing and full regression
+
+- Implemented: `engine/uno_worker.py` is fully annotated; the mypy exclude and `ignore_errors` override are removed. Only `uno`/`com.*` imports are ignored (they exist only inside LibreOffice's Python).
+- Verified: `mypy` 107 files clean; `ruff` clean; real-engine tests (`test_engine_real`, `test_sprint_c`, `test_formulas_engine`) 38 passed against real LibreOffice.
+- Full regression `scripts/check.ps1` (evidence `reports/checks/20261211T083147Z`): ruff, mypy, eslint, vitest, frontend-build, pytest, secret-pattern-scan all PASS. The run began before the uno_worker edit; mypy and the engine tests were re-run after it. Skipped, xfail and NOT RUN items stay as recorded, not counted as passed.
+- Not done: installed-window editor tests (need an admin engine install), VM firewall acceptance, Excel checklist, real inference (below the admission memory budget).
+## 2026-12-11 — interactive Office acceptance (tables, filter, sort, chart)
+
+- Implemented: tests TEST-VEIS-13 (Writer table), 14 (Calc AutoFilter), 15 (Calc Data > Sort), 16 (chart). `ui_input` gained the F12 key.
+- Works in the real restricted window (synthetic files, working copy, original unchanged): Writer table saved; AutoFilter saved; Sort orders 10/20/30. Interactive file now 6 passed, 1 xfailed.
+- Failed: chart insertion (B16): no wizard window, no chart saved. Strict xfail, not counted as passed.
+- Matrix recount (47 rows, before these edits): Implemented 34 PASS / 9 PARTIAL / 4 FAIL; Working 18 PASS / 8 PARTIAL / 16 BLOCKED / 5 NOT TESTED; Verified 5 PASS / 32 PARTIAL / 2 BLOCKED / 8 NOT TESTED. Three Office rows moved to Working PARTIAL, Verified PARTIAL.
+- Remaining: charts, images, Save As and conflict in the window, crash recovery in the window, genuine Office corpus, Office-to-PDF conversion code (Implemented FAIL, local work).

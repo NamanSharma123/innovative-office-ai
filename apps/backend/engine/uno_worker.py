@@ -10,7 +10,9 @@ import json
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 FILTERS = {
     "writer": ("private:factory/swriter", "MS Word 2007 XML", "com.sun.star.text.TextDocument"),
@@ -28,7 +30,7 @@ def main() -> int:
     request = json.loads(sys.stdin.readline())
     channel = sys.stdout
 
-    def send(message):
+    def send(message: dict[str, Any]) -> None:
         channel.write(json.dumps(message) + "\n")
         channel.flush()
 
@@ -48,11 +50,11 @@ class Failure(Exception):
     pass
 
 
-def run(params, send):
+def run(params: dict[str, Any], send: Callable[[dict[str, Any]], None]) -> dict[str, int]:
     import uno
     from com.sun.star.beans import PropertyValue
 
-    def prop(name, value):
+    def prop(name: str, value: Any) -> Any:
         item = PropertyValue()
         item.Name, item.Value = name, value
         return item
@@ -128,7 +130,7 @@ def engine_arguments(profile_url: str, pipe: str) -> list[str]:
     ]
 
 
-def insert_content(document, content):
+def insert_content(document: Any, content: dict[str, Any]) -> None:
     """Writes the title and paragraphs into the new blank text document, as literal text."""
     text = document.Text
     cursor = text.createTextCursor()

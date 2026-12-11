@@ -51,18 +51,18 @@ mypy_path = "apps/backend:apps/desktop"
 files = ["apps/backend", "apps/desktop"]
 strict = true
 plugins = ["mypy_django_plugin.main", "mypy_drf_plugin.main"]
-# uno_worker.py runs under LibreOffice's Python with its untyped `uno` module; tests/engine runs it for real.
-exclude = ["/migrations/", "/engine/uno_worker\\.py$"]
+# uno_worker.py is checked too: its `uno` imports are untyped (no stubs exist), so values from them are `Any`.
+exclude = ["/migrations/"]
 
 # types-psutil and types-waitress are not approved dependencies; behaviour is covered by tests.
 [[tool.mypy.overrides]]
 module = ["psutil", "waitress", "waitress.*", "webview", "webview.*", "Microsoft.*", "pypdfium2"]
 ignore_missing_imports = true
 
-# Imported by the adapter, so the exclude above does not stop mypy reporting it.
+# `uno` and `com.sun.star` exist only inside LibreOffice's own Python.
 [[tool.mypy.overrides]]
-module = "engine.uno_worker"
-ignore_errors = true
+module = ["uno", "com.*"]
+ignore_missing_imports = true
 
 [tool.django-stubs]
 django_settings_module = "config.settings.desktop"

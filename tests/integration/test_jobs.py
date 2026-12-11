@@ -13,6 +13,7 @@ import psutil
 import pytest
 from django.utils import timezone
 
+from core import memory_budget as resources
 from core.private_dirs import ensure_private_directory
 from jobs import database
 from jobs.manager import MAX_HISTORY, IdempotencyConflict, JobManager, QueueFull, default_process_workers
@@ -78,6 +79,8 @@ def make(storage: Path, tmp_path: Path, gate: Gate) -> Iterator[Callable[..., Jo
             JobKind("bug", 60, handler=bug),
             JobKind("slow", 0.2, handler=gate.run),
         ]
+        # These tests are about job states, not about this computer's memory: admission has its own test.
+        options.setdefault("memory_snapshot", lambda: snapshot_with(60_000, 128))
         manager = JobManager([*defaults, *kinds], temp, **options)
         managers.append(manager)
         if start:
@@ -346,3 +349,29 @@ def test_the_whole_process_tree_ends(make: Callable[..., JobManager], tmp_path: 
     assert (final.state, final.error_code) == expected
     assert alive(pids) == []
     assert list((tmp_path / "tmp").iterdir()) == []
+
+
+def snapshot_with(available_mb: int, total_gb: int = 8) -> resources.Snapshot:
+    return resources.Snapshot(total_gb * 1024**3, available_mb * 1024**2, None, 0.0)
+
+
+@windows_only
+def test_a_process_job_that_does_not_fit_waits_then_fails_clearly_and_one_that_fits_runs(
+    make: Callable[..., JobManager]
+) -> None:
+    """TEST-JOB-20: memory admission for process jobs. Nothing is started below the reserve; nothing is closed."""
+    # 8 GB computer: reserve 512 MB. 700 MB available leaves 188 MB: a 512 MB job cannot start.
+    available = [700]
+    manager = make(process_kind("succeed"), memory_snapshot=lambda: snapshot_with(available[0]), defer_seconds=0.6)
+    waiting = manager.submit("succeed", {"value": "x"})
+    time.sleep(0.4)
+    assert Job.objects.get(pk=waiting.pk).state == JobState.QUEUED
+    assert manager.deferred_for_memory() == [waiting.pk]
+    failed = finished(waiting.pk)
+    assert (failed.state, failed.error_code) == (JobState.FAILED, "not_enough_memory")
+    assert manager.deferred_for_memory() == []
+    # A thread job needs no admission, even when memory is short.
+    assert finished(manager.submit("quick").pk).state == JobState.SUCCEEDED
+    # With room, the same kind runs normally.
+    available[0] = 4000
+    assert finished(manager.submit("succeed", {"value": "x"}).pk).state == JobState.SUCCEEDED

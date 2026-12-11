@@ -11,7 +11,7 @@ import secrets
 import shutil
 import threading
 import time
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -19,6 +19,7 @@ from typing import Any
 from django.db import connections, transaction
 from django.utils import timezone
 
+from core import memory_budget as resources
 from core import metrics
 from core.logging_config import log_event
 from jobs.database import retry_on_lock
@@ -30,6 +31,9 @@ logger = logging.getLogger("ioai.jobs")
 
 MAX_QUEUED = 32
 MAX_HISTORY = 200
+# A job that needs memory the computer cannot spare waits (it is not started and nothing else is closed). After this
+# long it ends with a clear code instead of waiting for ever.
+DEFER_SECONDS = 180.0
 JOB_ID = re.compile(r"[0-9a-f]{32}")
 # Work folders and staging folders of one job. A killed process can leave document content in either.
 _WORKDIR = re.compile(r"(?:job|pdf|ocr|translate|assistant|assistant-run)-[0-9a-f]{32}")
@@ -57,6 +61,8 @@ class JobManager:
         thread_workers: int = 2,
         process_workers: int = 1,
         max_queued: int = MAX_QUEUED,
+        memory_snapshot: Callable[[], resources.Snapshot] = resources.snapshot,
+        defer_seconds: float = DEFER_SECONDS,
     ) -> None:
         self.kinds = {kind.name: kind for kind in kinds}
         self.temp_root = temp_root
@@ -67,6 +73,9 @@ class JobManager:
         self._stopping = threading.Event()
         self._running: dict[str, tuple[bool, threading.Event, threading.Thread]] = {}
         self._dispatcher: threading.Thread | None = None
+        self._snapshot, self._defer_seconds = memory_snapshot, defer_seconds
+        # Jobs waiting for memory: first time they could not start.
+        self._deferred: dict[str, float] = {}
 
     # Lifecycle
 
@@ -202,8 +211,42 @@ class JobManager:
                     .values_list("pk", flat=True)[:free]
                 )
                 for job_id in waiting:
+                    if uses_process and not self._admit(job_id):
+                        continue
                     self._start_job(job_id, uses_process)
         self._update_queue_gauge()
+
+    def _admit(self, job_id: str) -> bool:
+        """A process job starts only if its memory cap (the most it can ever use: the job object enforces it) fits in
+        what the computer can spare now, after the caps of the process jobs already running and the reserve for
+        Windows and the person's other programs. Otherwise it stays queued; after `defer_seconds` it fails with a
+        clear code. Nothing is closed to make room."""
+        kind = self.kinds[Job.objects.values_list("kind", flat=True).get(pk=job_id)]
+        running = sum(
+            self.kinds[running_kind].memory_limit_bytes
+            for running_kind in Job.objects.filter(pk__in=list(self._running), state=JobState.RUNNING)
+            .values_list("kind", flat=True) if running_kind in self.kinds and self.kinds[running_kind].uses_process
+        )
+        if resources.fits(kind.memory_limit_bytes + running, self._snapshot()):
+            self._deferred.pop(job_id, None)
+            return True
+        if job_id not in self._deferred:
+            self._deferred[job_id] = time.monotonic()
+            log_event(logger, "job_deferred_memory")
+        if time.monotonic() - self._deferred[job_id] >= self._defer_seconds:
+            self._deferred.pop(job_id, None)
+            retry_on_lock(
+                lambda: Job.objects.filter(pk=job_id, state=JobState.QUEUED).update(
+                    state=JobState.FAILED, error_code="not_enough_memory", finished_at=timezone.now()
+                )
+            )
+            self._count_outcome(kind.name, JobState.FAILED)
+        return False
+
+    def deferred_for_memory(self) -> list[str]:
+        """Ids of the jobs waiting for memory (for the status shown to the person)."""
+        with self._lock:
+            return list(self._deferred)
 
     def _start_job(self, job_id: str, uses_process: bool) -> None:
         started = timezone.now()

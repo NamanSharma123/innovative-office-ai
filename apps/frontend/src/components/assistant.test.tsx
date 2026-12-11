@@ -54,11 +54,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test('without the add-on there is no box to type in', async () => {
+test('without the add-on there is no way to ask the model, but the exact formula builder is there', async () => {
   serve({ problem: 'model_missing' });
   render(<AssistantTool connected />);
   expect(await screen.findByText(/The assistant add-on is not installed/)).toBeTruthy();
-  expect(screen.queryAllByRole('textbox')).toHaveLength(0);
+  expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
+  expect(screen.getByText('Build a formula exactly (no AI)')).toBeTruthy();
 });
 
 test('sends the chosen task and language and shows the answer the service wrote, as formatted text', async () => {

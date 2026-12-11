@@ -7,6 +7,7 @@ existing instance, its pipe name cannot be known in advance, and nothing planted
 session is carried over (J6, J7). The cost: LibreOffice preferences are not kept between launches.
 """
 
+import contextlib
 import logging
 import os
 import re
@@ -22,12 +23,13 @@ import psutil
 
 from core.private_dirs import PrivateDirectoryError, ensure_private_directory
 from engine.detect import Engine
-from engine.profile import write_hardened_profile
+from engine.profile import SETTINGS, write_hardened_profile
 from engine.profile_template import seed
 from jobs.registry import JobFailed
 
 logger = logging.getLogger("ioai.editor")
 
+_WORK_PATH = "/org.openoffice.Office.Paths/Paths/org.openoffice.Office.Paths:NamedPath['Work']"
 _PROFILE_NAME = re.compile(r"editor-[0-9a-f]{32}")
 # The launcher process stays while the editor runs; an immediate exit means nothing was opened.
 START_CHECK_SECONDS = 1.0
@@ -56,6 +58,25 @@ def editor_command(engine: Engine, profile: Path, document: Path, input_filter: 
         # Forces the format that was validated, so that LibreOffice does not choose another from the content.
         command.append(f"--infilter={input_filter}")
     return [*command, str(document)]
+
+
+def _document_in_use(document: Path) -> bool:
+    needle = str(document).lower()
+    for process in psutil.process_iter(["cmdline"]):
+        if needle in " ".join(process.info["cmdline"] or []).lower():
+            return True
+    return False
+
+
+def _remove_stale_lock(document: Path) -> None:
+    """LibreOffice leaves `.~lock.<name>#` next to a document when it is ended without closing it (a crash, or the
+    machine switched off). Opening the working copy again would then ask whether to open it read-only. If no editor
+    holds this working copy any more, the lock is only a leftover: it is removed (only this exact name, in the
+    private working folder, never a link)."""
+    lock = document.parent / f".~lock.{document.name}#"
+    if lock.is_file() and not lock.is_symlink() and not _document_in_use(document):
+        with contextlib.suppress(OSError):
+            lock.unlink()
 
 
 def _in_use(profile: Path) -> bool:
@@ -268,6 +289,7 @@ def launch_restricted_editor(
         # Only a private working copy is ever opened by the restricted launcher.
         raise JobFailed("editor_not_started")
     with _launch_lock:
+        _remove_stale_lock(document)
         _editors[:] = [(process, profile) for process, profile in _editors if process.poll() is None]
         _restricted[:] = [(editor, profile) for editor, profile in _restricted if editor.poll() is None]
         if profiles_root.is_dir():
@@ -276,7 +298,9 @@ def launch_restricted_editor(
         try:
             profile.mkdir()
             seed(profiles_root.with_name("engine-template"), engine.version, profile)
-            write_hardened_profile(profile)
+            # File dialogs start in the private working folder: the editor can reach nothing else (Desktop and
+            # Documents are refused to it), so a dialog that started there would only show "access is denied".
+            write_hardened_profile(profile, (*SETTINGS, (_WORK_PATH, "WritePath", working.as_uri())))
             command = editor_command(engine, profile, document, input_filter)[1:]
             editor = isolation.start_visible_editor(engine.program, command, profile, working, EDITOR_MEMORY_LIMIT)
         except (OSError, isolation.IsolationError) as error:

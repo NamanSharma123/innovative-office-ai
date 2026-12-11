@@ -1,5 +1,6 @@
 """Exact formula builder API (no model). Typed values only; nothing is read from or written to a file."""
 
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from rest_framework import serializers
@@ -10,6 +11,14 @@ from rest_framework.response import Response
 from core.errors import error_response, reason_response
 from engine import formulas
 from engine.pdf_views import validated
+
+
+def _shown(value: Decimal) -> str:
+    """At most ten decimals (a share of a total is not shown with 28 digits); a huge value is shown as it is."""
+    try:
+        return format(value.quantize(Decimal("0.0000000001")).normalize(), "f")
+    except InvalidOperation:
+        return format(value.normalize(), "f")
 
 
 class ConditionSerializer(serializers.Serializer[Any]):
@@ -59,7 +68,7 @@ class FormulaBuildView(GenericAPIView[Any]):
                 sample = formulas.parse_sample(data["sample"])
                 rows = len(next(iter(sample.values())))
                 found = formulas.evaluate(spec, sample)
-                result = None if found is None else format(found.normalize(), "f")
+                result = None if found is None else _shown(found)
         except formulas.FormulaError as error:
             return reason_response(request._request, 400, error.code)
         return Response({"formula": formula, "explanation": explanation, "result": result, "sample_rows": rows})

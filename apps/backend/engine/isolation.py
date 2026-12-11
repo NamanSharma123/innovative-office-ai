@@ -55,6 +55,7 @@ PRODUCT_EDITOR_SID = "S-1-5-21-1841375924-2630484113-1119386542-31337"
 # LibreOffice ends with this on a new profile and expects to be started again.
 RESTART_EXIT_CODE = 81
 MAX_RESTARTS = 2
+ENGINE_EXIT_SECONDS = 15.0
 RESTART_WATCH_SECONDS = 20.0
 # Users, Everyone, Restricted: what Windows and the program files need in order to load at all.
 _BASE_RESTRICTING = ("S-1-5-32-545", "S-1-1-0", "S-1-5-12")
@@ -340,6 +341,9 @@ class EngineProcess:
             return None
         return code
 
+    def wait(self, seconds: float) -> int | None:
+        return self._process.wait(seconds)
+
     def close(self) -> None:
         self._process.close()
 
@@ -409,6 +413,11 @@ def supervised_engine(
         finally:
             done.set()
             watcher.join(timeout=10)
+            # The worker has asked LibreOffice to terminate. Let it finish writing its profile before the job is
+            # closed: ending it in the middle of a rewrite leaves files half replaced (measured: an unreadable
+            # registrymodifications.xcu, a flaky TEST-TPL-03). Ended by the job afterwards if it does not.
+            with contextlib.suppress(OSError):
+                engine.wait(ENGINE_EXIT_SECONDS)
             engine.close()
 
 
@@ -480,6 +489,9 @@ def start_visible_editor(
     _add_access(parent, PRODUCT_EDITOR_SID, _FOLDER_LISTING, _NO_INHERIT)
     _add_access(profile, identifier)
     _add_access(working, identifier)
+    # The file dialogs of the editor (Save As, Export) list the folder that holds the working folder, which is the
+    # session folder. Names only: its manifest stays unreadable and nothing in it can be written.
+    _add_access(working.parent, PRODUCT_EDITOR_SID, _FOLDER_LISTING, _NO_INHERIT)
     command = [str(program / executable), *arguments]
     environment = engine_environment(program, profile)
 
