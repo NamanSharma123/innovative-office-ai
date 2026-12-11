@@ -388,3 +388,10 @@ Owner instruction: independent P1-11 to P1-14 work while P1-10 external checks a
 - Finding: LibreOffice 26.8 asks "Non-standard file format" in a window with no title and the focus on "Do not show again"; two Tab keys and Enter choose the Office format. A product decision (not made) is whether to suppress the question in the hardened profile.
 - NOT RUN: Slides, tables/images/charts/sort/filter, reopen and PDF export from the window, installed app, VM network acceptance.
 - Matrix counts after recount (47 rows): Implemented PASS 34 / PARTIAL 9 / FAIL 4; Working PASS 18 / PARTIAL 9 / BLOCKED 16 / NOT TESTED 4; Verified PASS 5 / PARTIAL 31 / BLOCKED 2 / NOT TESTED 8 / FAIL 1.
+
+## Editor usability, memory admission, flaky fix (2026-12-11)
+- Base: develop fast-forwarded to origin/main 995c5da (verified: develop was an ancestor; nothing lost). Repository is PUBLIC (flagged; owner chose to push).
+- Implemented: supervised engine waits for LibreOffice to exit; `WarnAlienFormat=false` in the dedicated profile; Work path = working folder; listing entry on the session folder; stale `.~lock` removal before reopen; `JobManager` memory admission for process jobs; Slides/reopen/PDF-export interactive tests.
+- Executed: test_jobs 21 pass (TEST-JOB-20 new); editor group (restricted 3, created 1, interactive 4) 7 pass in 58 s; engine real/sprint_c/isolation/formulas 42 pass; test_external_content + test_editor_security 62 pass, 12 skipped (no permissive control), 16 expected failures (12 "no working control", 4 KNOWN UNBLOCKED linked video in pptx/odp media - covered only by the firewall layer, NOT verified here) in 18 min (`reports/engine-external-security-20261211.log`); ruff and mypy clean.
+- Finding: the file dialogs of the restricted editor show one "Location is not available" notice for Desktop.
+- NOT RUN: tables/images/charts/sort/filter in the window; installed application (package rebuild running); VM acceptance; Lite log (the waiting job `lite_when_room` was stopped, no result: see below).
