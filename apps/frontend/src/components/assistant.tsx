@@ -485,6 +485,9 @@ export function AssistantTool({ connected }: { connected: boolean }) {
           <p className="mt-1 max-w-prose text-muted">{ASSISTANT_PROBLEMS[state.problem] ?? 'It cannot run on this computer.'}</p>
           <button type="button" className="button-quiet mt-3" onClick={refresh}>Check again</button>
         </div>
+        {/* The formula builder is exact and needs no model, so it stays available without the add-on. */}
+        <p className="status-note mt-4">The formula builder below works without the assistant.</p>
+        <FormulaBuilder onCopy={(text) => { void navigator.clipboard?.writeText(text); }} />
       </div>
     );
   }
