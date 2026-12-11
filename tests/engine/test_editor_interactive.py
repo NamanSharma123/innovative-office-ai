@@ -114,3 +114,74 @@ def test_typing_cells_and_a_formula_and_saving_in_sheets(tmp_path: Path) -> None
         stop_all(profiles)
         editor._restricted.clear()
     assert source.read_bytes() == original, "the original changed"
+
+
+def reopen(tmp_path: Path, copy: Path) -> tuple[Path, set[int], int]:
+    """Starts the restricted editor again on the same working copy (as after closing and coming back)."""
+    profiles = ensure_private_directory(tmp_path / "profiles-again")
+    launch_restricted_editor(ENGINE, profiles, copy)
+    _, profile = editor._restricted[-1]
+    deadline = time.monotonic() + 90
+    handle, pids = None, set()
+    while time.monotonic() < deadline and handle is None:
+        pids = {process.pid for process in processes_under(profile)}
+        handle = window_of(pids, copy.name)
+        time.sleep(0.5)
+    assert handle, "the reopened document window never appeared"
+    time.sleep(2)
+    assert focus(handle, pids), "the window could not be given the focus (NOT RUN, nothing was typed)"
+    return profiles, pids, handle
+
+
+def test_slides_new_slide_save_reopen_and_export_to_pdf(tmp_path: Path) -> None:
+    """TEST-VEIS-12: Impress - a new slide with a typed title is saved, the copy is reopened, then exported to PDF."""
+    from pptx import Presentation
+
+    source = ensure_private_directory(tmp_path / "user") / "deck.pptx"
+    deck = Presentation()
+    deck.slides.add_slide(deck.slide_layouts[0]).shapes.title.text = "Start"
+    deck.save(str(source))
+    original = source.read_bytes()
+    copy, profiles, profile, pids, _ = open_copy(tmp_path, source)
+    try:
+        before = copy.stat().st_mtime
+        press("ctrl", "m", pids=pids)  # a new slide
+        time.sleep(1.5)
+        press("tab", pids=pids)  # the title placeholder
+        press("enter", pids=pids)  # edit its text
+        type_text("Slide two title", pids)
+        save_and_wait(pids, copy, before, profile)
+        titles = [slide.shapes.title.text for slide in Presentation(str(copy)).slides if slide.shapes.title is not None]
+        assert titles == ["Start", "Slide two title"], titles
+    finally:
+        stop_all(profiles)
+        editor._restricted.clear()
+
+    again, pids, _ = reopen(tmp_path, copy)
+    again_profile = editor._restricted[-1][1]
+    try:
+        # The reopened window shows the saved deck; export it with File > Export As > Export Directly as PDF.
+        press("alt", "f", pids=pids)
+        press("e", pids=pids)
+        press("down", pids=pids)
+        press("enter", pids=pids)
+        pdf = copy.with_suffix(".pdf")
+        deadline = time.monotonic() + 40
+        while time.monotonic() < deadline and not pdf.exists():
+            titles = window_titles(again_profile)
+            if "Location is not available" in titles:
+                # The dialog's side list tries the user's Desktop, which the restricted editor may not enter.
+                time.sleep(0.5)
+                press("enter", pids=pids)
+            elif "Export" in titles:
+                time.sleep(1)
+                press("enter", pids=pids)  # the working folder and the file name are already filled in: save
+            time.sleep(1)
+        assert pdf.exists(), "no PDF was written"
+        time.sleep(1)
+        data = pdf.read_bytes()
+        assert data.startswith(b"%PDF") and len(data) > 1500, len(data)
+    finally:
+        stop_all(again)
+        editor._restricted.clear()
+    assert source.read_bytes() == original, "the original changed"

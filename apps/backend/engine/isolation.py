@@ -489,6 +489,9 @@ def start_visible_editor(
     _add_access(parent, PRODUCT_EDITOR_SID, _FOLDER_LISTING, _NO_INHERIT)
     _add_access(profile, identifier)
     _add_access(working, identifier)
+    # The file dialogs of the editor (Save As, Export) list the folder that holds the working folder, which is the
+    # session folder. Names only: its manifest stays unreadable and nothing in it can be written.
+    _add_access(working.parent, PRODUCT_EDITOR_SID, _FOLDER_LISTING, _NO_INHERIT)
     command = [str(program / executable), *arguments]
     environment = engine_environment(program, profile)
 
