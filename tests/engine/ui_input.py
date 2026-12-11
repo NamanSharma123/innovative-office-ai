@@ -14,7 +14,7 @@ kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
 
 KEYEVENTF_KEYUP, KEYEVENTF_UNICODE = 0x0002, 0x0004
 VK = {"ctrl": 0x11, "shift": 0x10, "alt": 0x12, "enter": 0x0D, "tab": 0x09, "end": 0x23, "home": 0x24, "esc": 0x1B,
-      "left": 0x25, "right": 0x27, "down": 0x28, "up": 0x26, "delete": 0x2E, "f2": 0x71}
+      "left": 0x25, "right": 0x27, "down": 0x28, "up": 0x26, "delete": 0x2E, "f2": 0x71, "f12": 0x7B}
 ULONG_PTR = ctypes.c_size_t
 
 

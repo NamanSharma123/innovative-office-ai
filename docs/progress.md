@@ -402,3 +402,10 @@ Owner instruction: independent P1-11 to P1-14 work while P1-10 external checks a
 - Verified: `mypy` 107 files clean; `ruff` clean; real-engine tests (`test_engine_real`, `test_sprint_c`, `test_formulas_engine`) 38 passed against real LibreOffice.
 - Full regression `scripts/check.ps1` (evidence `reports/checks/20261211T083147Z`): ruff, mypy, eslint, vitest, frontend-build, pytest, secret-pattern-scan all PASS. The run began before the uno_worker edit; mypy and the engine tests were re-run after it. Skipped, xfail and NOT RUN items stay as recorded, not counted as passed.
 - Not done: installed-window editor tests (need an admin engine install), VM firewall acceptance, Excel checklist, real inference (below the admission memory budget).
+## 2026-12-11 — interactive Office acceptance (tables, filter, sort, chart)
+
+- Implemented: tests TEST-VEIS-13 (Writer table), 14 (Calc AutoFilter), 15 (Calc Data > Sort), 16 (chart). `ui_input` gained the F12 key.
+- Works in the real restricted window (synthetic files, working copy, original unchanged): Writer table saved; AutoFilter saved; Sort orders 10/20/30. Interactive file now 6 passed, 1 xfailed.
+- Failed: chart insertion (B16): no wizard window, no chart saved. Strict xfail, not counted as passed.
+- Matrix recount (47 rows, before these edits): Implemented 34 PASS / 9 PARTIAL / 4 FAIL; Working 18 PASS / 8 PARTIAL / 16 BLOCKED / 5 NOT TESTED; Verified 5 PASS / 32 PARTIAL / 2 BLOCKED / 8 NOT TESTED. Three Office rows moved to Working PARTIAL, Verified PARTIAL.
+- Remaining: charts, images, Save As and conflict in the window, crash recovery in the window, genuine Office corpus, Office-to-PDF conversion code (Implemented FAIL, local work).
