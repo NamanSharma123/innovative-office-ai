@@ -395,3 +395,10 @@ Owner instruction: independent P1-11 to P1-14 work while P1-10 external checks a
 - Executed: test_jobs 21 pass (TEST-JOB-20 new); editor group (restricted 3, created 1, interactive 4) 7 pass in 58 s; engine real/sprint_c/isolation/formulas 42 pass; test_external_content + test_editor_security 62 pass, 12 skipped (no permissive control), 16 expected failures (12 "no working control", 4 KNOWN UNBLOCKED linked video in pptx/odp media - covered only by the firewall layer, NOT verified here) in 18 min (`reports/engine-external-security-20261211.log`); ruff and mypy clean.
 - Finding: the file dialogs of the restricted editor show one "Location is not available" notice for Desktop.
 - NOT RUN: tables/images/charts/sort/filter in the window; installed application (package rebuild running); VM acceptance; real Lite/Standard inference: the background job `lite_when_room` ended on 2026-12-09 15:47 at 1774 MB free and the real-model test was SKIPPED by the assistant's own admission ("only 1577 MB free; declines below its smallest mode"), so there is no inference result. No background job is waiting any more.
+
+## 2026-12-11 — uno_worker typing and full regression
+
+- Implemented: `engine/uno_worker.py` is fully annotated; the mypy exclude and `ignore_errors` override are removed. Only `uno`/`com.*` imports are ignored (they exist only inside LibreOffice's Python).
+- Verified: `mypy` 107 files clean; `ruff` clean; real-engine tests (`test_engine_real`, `test_sprint_c`, `test_formulas_engine`) 38 passed against real LibreOffice.
+- Full regression `scripts/check.ps1` (evidence `reports/checks/20261211T083147Z`): ruff, mypy, eslint, vitest, frontend-build, pytest, secret-pattern-scan all PASS. The run began before the uno_worker edit; mypy and the engine tests were re-run after it. Skipped, xfail and NOT RUN items stay as recorded, not counted as passed.
+- Not done: installed-window editor tests (need an admin engine install), VM firewall acceptance, Excel checklist, real inference (below the admission memory budget).
