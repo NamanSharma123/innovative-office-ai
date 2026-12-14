@@ -436,3 +436,5 @@ Owner instruction: independent P1-11 to P1-14 work while P1-10 external checks a
 - Installed window: formula builder 5 PASS (10-decimal display now confirmed); PDF merge, OCR, translation, originals
   unchanged, clean close PASS; editor component correctly reported missing. NOT RUN: assistant, editor windows.
 - Fixed: AI screen overflowed by 10 px at 480 px (found by the full regression, TEST-UI-01).
+- Full regression at 260419c (`reports/checks/20261214T075452Z`): all 7 steps PASS. Interactive editor tests (opt-in,
+  run separately): 8 passed. Skipped and xfail items are not counted as passed.
