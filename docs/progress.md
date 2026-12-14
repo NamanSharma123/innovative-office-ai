@@ -417,3 +417,12 @@ Owner instruction: independent P1-11 to P1-14 work while P1-10 external checks a
 - Verified: TEST-VEIS-16 (xfail removed because it passes), 17 (profile policy; DDE and OLE files refused), 18.
 - Tests: interactive, profile policy, restricted and created-document tests; validator tests; ruff; mypy.
 - Failed/open: B17 (below). `main` was merged by the owner (PR #2); work continues on `develop`, fast-forwarded to it.
+
+## 2026-12-14 — Save a working copy as PDF
+
+- Implemented: `uno_worker` export branch, `adapter.export_pdf`, `EngineService.export_session_pdf`, session action
+  `export-pdf`, "Save as PDF…" on documents in progress.
+- Verified: TEST-PDFX-01..03 (real LibreOffice for the export; refusals for gates and charts); ruff, mypy, frontend
+  typecheck/lint/tests/build.
+- Not working in the product: opening is disabled, so the button is refused with that reason, like "Open again".
+  The real window and the real save dialog were NOT RUN. Batch conversion and previews are not implemented.

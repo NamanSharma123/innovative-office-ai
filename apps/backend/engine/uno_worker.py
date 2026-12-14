@@ -1,8 +1,9 @@
 """Runs under LibreOffice's own Python. Standard library and `uno` only.
 
-Starts a headless soffice with a dedicated profile and a random named pipe (no TCP listener), creates one
-blank document, reloads it to check that it opens, and ends the engine. Protocol as in jobs.worker_main.
-It loads no file other than the one it has just created.
+Starts a headless soffice with a dedicated profile and a random named pipe (no TCP listener), then either creates
+one document and reloads it to check that it opens, or exports one given document to PDF, and ends the engine.
+Protocol as in jobs.worker_main. It loads no file other than the one it has just created or the validated copy the
+parent put in its work folder.
 """
 
 import contextlib
@@ -23,6 +24,12 @@ FILTERS = {
         "com.sun.star.presentation.PresentationDocument",
     ),
 }
+# PDF export of an existing document: by what LibreOffice says the loaded document is.
+PDF_FILTERS = (
+    ("com.sun.star.text.TextDocument", "writer_pdf_Export"),
+    ("com.sun.star.sheet.SpreadsheetDocument", "calc_pdf_Export"),
+    ("com.sun.star.presentation.PresentationDocument", "impress_pdf_Export"),
+)
 CONNECT_SECONDS = 90
 
 
@@ -59,7 +66,8 @@ def run(params: dict[str, Any], send: Callable[[dict[str, Any]], None]) -> dict[
         item.Name, item.Value = name, value
         return item
 
-    factory, filter_name, service = FILTERS[params["type"]]
+    exporting = "input" in params
+    factory, filter_name, service = ("", "", "") if exporting else FILTERS[params["type"]]
     started = time.monotonic()
     process = None
     # With "attach" the parent has already started LibreOffice, restricted, and this only connects to it.
@@ -89,6 +97,22 @@ def run(params: dict[str, Any], send: Callable[[dict[str, Any]], None]) -> dict[
         # MacroExecutionMode 0 = never execute; UpdateDocMode 0 = do not update links.
         safe = (prop("Hidden", True), prop("MacroExecutionMode", 0), prop("UpdateDocMode", 0))
         target = Path(params["output"])
+        if exporting:
+            options = (*safe, prop("ReadOnly", True), prop("FilterName", params["input_filter"]))
+            document = desktop.loadComponentFromURL(Path(params["input"]).as_uri(), "_blank", 0, options)
+            if document is None:
+                raise Failure("input_did_not_open")
+            try:
+                chosen = next((name for kind, name in PDF_FILTERS if document.supportsService(kind)), None)
+                if chosen is None:
+                    raise Failure("output_wrong_type")
+                document.storeToURL(target.as_uri(), (prop("FilterName", chosen),))
+            finally:
+                document.close(True)
+            return {
+                "engine_start_ms": round((connected - started) * 1000),
+                "export_ms": round((time.monotonic() - connected) * 1000),
+            }
         document = desktop.loadComponentFromURL(factory, "_blank", 0, safe)
         try:
             if params.get("content"):

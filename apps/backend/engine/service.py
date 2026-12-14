@@ -8,6 +8,7 @@ import shutil
 import sys
 import threading
 import time
+import zipfile
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -16,7 +17,7 @@ from core.atomic import atomic_output
 from core.document_access import AccessError, validate_document_path, validate_output_path
 from core.logging_config import log_event
 from core.private_dirs import ensure_private_directory
-from engine.adapter import EXTENSIONS, create_blank_document
+from engine.adapter import EXTENSIONS, create_blank_document, export_pdf
 from engine.detect import Engine
 from engine.editor import launch_editor, launch_restricted_editor
 from engine.netguard import NetworkGuard, NetworkProtection
@@ -165,6 +166,57 @@ class EngineService:
             raise DocumentRejectedError(rejected.result) from None
         except SessionError as error:
             raise SessionProblem(error.code) from None
+
+    def check_exportable(self, session_id: str) -> None:
+        """Everything that refuses an export, checked before the user is asked where to save it.
+
+        The same gates as "open again": the working copy may hold edits, and LibreOffice has to read it.
+        """
+        if not self.opening_enabled:
+            raise AccessError("opening_disabled")
+        if not self.network_protection().protected:
+            raise AccessError("network_protection_missing")
+        try:
+            copy = self.workcopies.copy_path(session_id)
+            # The hardened headless profile does not load charts, so a PDF of such a file would silently lack them.
+            with zipfile.ZipFile(copy) as package:
+                if any("/charts/chart" in name for name in package.namelist()):
+                    raise SessionError("pdf_would_lose_charts")
+        except SessionError as error:
+            raise SessionProblem(error.code) from None
+        except (OSError, zipfile.BadZipFile):
+            raise SessionProblem("save_failed") from None
+
+    def export_session_pdf(self, session_id: str, target: Path) -> Path:
+        """Writes a PDF of the working copy as last saved to a NEW file. The copy and the original are only read."""
+        self.check_exportable(session_id)
+        checked = validate_output_path(str(target), ".pdf")
+        try:
+            copy = self.workcopies.copy_path(session_id)
+            result = self.workcopies.validate_copy(session_id)
+        except SessionError as error:
+            raise SessionProblem(error.code) from None
+        except SessionRejected as rejected:
+            raise DocumentRejectedError(rejected.result) from None
+        workdir = ensure_private_directory(self.temp_root / f"job-export-{secrets.token_hex(8)}")
+        try:
+            source = workdir / f"input{copy.suffix.lower()}"
+            shutil.copyfile(copy, source)
+            if file_digest(source) != result.sha256:
+                raise SessionProblem("copy_changed")
+            output = export_pdf(
+                self.engine, source, INPUT_FILTERS[source.suffix], workdir, threading.Event(),
+                time.monotonic() + CREATE_TIMEOUT_SECONDS, self.profile_template,
+            )
+            with atomic_output(checked) as partial:
+                shutil.copyfile(output, partial)
+        except FileExistsError:
+            raise SessionProblem("target_exists") from None
+        except OSError:
+            raise SessionProblem("save_failed") from None
+        finally:
+            remove_workdir(workdir)
+        return checked
 
     def discard_session(self, session_id: str, confirm: bool) -> None:
         try:

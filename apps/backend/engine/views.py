@@ -223,6 +223,7 @@ _SESSION_STATUS = {
     "original_changed_while_copying": 409, "save_location_refused": 400, "confirmation_required": 400,
     "invalid_name": 400, "too_many_sessions": 429, "save_failed": 503, "network_protection_missing": 503,
     "unknown_recovery": 404, "discard_failed": 409, "macro_module_unknown": 404, "macro_module_exists": 409,
+    "pdf_would_lose_charts": 409,
 }
 
 
@@ -331,7 +332,7 @@ class SessionListView(GenericAPIView[Any]):
         } for item in _service.sessions()])
 
 
-_ACTIONS = frozenset({"save-back", "save-as", "reopen", "discard"})
+_ACTIONS = frozenset({"save-back", "save-as", "export-pdf", "reopen", "discard"})
 
 
 class SessionActionView(GenericAPIView[Any]):
@@ -374,10 +375,13 @@ class SessionActionView(GenericAPIView[Any]):
         if action == "discard":
             service.discard_session(session_id, data.get("confirm", False))
             return Response({"done": True, "result": "discarded"})
-        # save-as: ask where, with the operating-system dialog, then write a new file
+        # save-as and export-pdf: ask where, with the operating-system dialog, then write a new file
         suffix = next((item.suffix for item in service.sessions() if item.id == session_id), None)
         if suffix is None:
             return reason_response(request._request, 404, "unknown_session")
+        if action == "export-pdf":
+            service.check_exportable(session_id)
+            suffix = ".pdf"
         saver = document_views.save_picker()
         if saver is None:
             return error_response(request._request, 503)
@@ -389,7 +393,8 @@ class SessionActionView(GenericAPIView[Any]):
             document_views.dialog_lock.release()
         if chosen is None:
             return Response({"done": False, "result": "cancelled"})
-        written = service.save_as(session_id, Path(chosen))
+        write = service.export_session_pdf if action == "export-pdf" else service.save_as
+        written = write(session_id, Path(chosen))
         return Response({"done": True, "result": "saved", "name": written.name})
 
 

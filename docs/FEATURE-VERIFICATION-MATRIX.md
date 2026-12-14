@@ -90,7 +90,7 @@ A phase is complete only when every mandatory feature in it is Verified `PASS`.
 | Presentation features: slides, layouts, themes, presentation mode | PARTIAL | PARTIAL | PARTIAL | New slide with a typed title, save, reopen, PDF export in the restricted window (VEIS-12) | Layouts, themes, images, presentation mode not exercised; PowerPoint NOT RUN |
 | ODT, ODS, ODP workflows | PARTIAL | BLOCKED | NOT TESTED | Validator accepts them; no new-document path | Create and save-as to ODF not offered |
 | PDF tools: view, merge, split, extract, rotate, reorder, compress, images, text, metadata | PASS | PASS | PARTIAL | PP (every operation in the normal window with ordinary files, 21 checks), IA (installed program: merge), `test_pdf.py`, TEST-ISO-01..11, `pdf.test.tsx` | Genuine third-party PDFs and a clean machine NOT RUN; independent review NOT DONE; parser container residuals in ADR 0006 |
-| Office to PDF conversion, previews, batch | FAIL | NOT TESTED | NOT TESTED | - | No code; opens user files (isolation gate) |
+| Office to PDF conversion, previews, batch | PARTIAL | BLOCKED | PARTIAL | "Save as PDF" for a document in progress: `test_export_pdf.py` (real LibreOffice, restricted headless engine) | Batch and previews not implemented; files with charts are refused; real window NOT RUN; blocked while opening is off |
 
 ## Phase 3
 | Feature | Implemented | Working | Verified | Evidence | Remaining Issues |
