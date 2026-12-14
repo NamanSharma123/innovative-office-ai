@@ -409,3 +409,32 @@ Owner instruction: independent P1-11 to P1-14 work while P1-10 external checks a
 - Failed: chart insertion (B16): no wizard window, no chart saved. Strict xfail, not counted as passed.
 - Matrix recount (47 rows, before these edits): Implemented 34 PASS / 9 PARTIAL / 4 FAIL; Working 18 PASS / 8 PARTIAL / 16 BLOCKED / 5 NOT TESTED; Verified 5 PASS / 32 PARTIAL / 2 BLOCKED / 8 NOT TESTED. Three Office rows moved to Working PARTIAL, Verified PARTIAL.
 - Remaining: charts, images, Save As and conflict in the window, crash recovery in the window, genuine Office corpus, Office-to-PDF conversion code (Implemented FAIL, local work).
+
+## 2026-12-14 — B16: charts lost on save (fixed)
+
+- Implemented: `engine/profile.py` `EDITOR_SETTINGS` (restricted editor only, owner decision); ADR 0005 addendum.
+- Works: in the restricted window a chart is inserted and saved; an existing chart survives edit and save.
+- Verified: TEST-VEIS-16 (xfail removed because it passes), 17 (profile policy; DDE and OLE files refused), 18.
+- Tests: interactive, profile policy, restricted and created-document tests; validator tests; ruff; mypy.
+- Failed/open: B17 (below). `main` was merged by the owner (PR #2); work continues on `develop`, fast-forwarded to it.
+
+## 2026-12-14 — Save a working copy as PDF
+
+- Implemented: `uno_worker` export branch, `adapter.export_pdf`, `EngineService.export_session_pdf`, session action
+  `export-pdf`, "Save as PDF…" on documents in progress.
+- Verified: TEST-PDFX-01..03 (real LibreOffice for the export; refusals for gates and charts); ruff, mypy, frontend
+  typecheck/lint/tests/build.
+- Not working in the product: opening is disabled, so the button is refused with that reason, like "Open again".
+  The real window and the real save dialog were NOT RUN. Batch conversion and previews are not implemented.
+
+## 2026-12-14 — package rebuild and installed-window checks (at 2640248)
+
+- Built: app zip sha256 2dce1b9f…5789e; engine pack sha256 1be23608…b07e4; translation, Lite and Standard add-ons.
+- Package verify: 41 PASS, 2 NOT RUN (Standard and Lite answers: about 1 GB free, below the admission budget).
+- Installed (no administrator) into D:\InnovativeOfficeAI_Data\installed-20261214; engine copy tested with -Root -NoFirewall
+  (13787 files copied and checksum-verified; the application does not use it).
+- Installed window: formula builder 5 PASS (10-decimal display now confirmed); PDF merge, OCR, translation, originals
+  unchanged, clean close PASS; editor component correctly reported missing. NOT RUN: assistant, editor windows.
+- Fixed: AI screen overflowed by 10 px at 480 px (found by the full regression, TEST-UI-01).
+- Full regression at 260419c (`reports/checks/20261214T075452Z`): all 7 steps PASS. Interactive editor tests (opt-in,
+  run separately): 8 passed. Skipped and xfail items are not counted as passed.

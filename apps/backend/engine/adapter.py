@@ -148,3 +148,52 @@ def create_blank_document(
         return output, timings
     finally:
         _engine_slot.release()
+
+
+def export_pdf(
+    engine: Engine,
+    source: Path,
+    input_filter: str,
+    workdir: Path,
+    stop: threading.Event,
+    deadline: float,
+    template_root: Path,
+) -> Path:
+    """Exports `source`, a validated file already inside the private `workdir`, to a PDF beside it.
+
+    Same engine as for new documents: headless, restricted to `workdir`, its own profile, no macros, no link updates.
+    """
+    if engine.state != "available":
+        raise JobFailed("engine_unavailable")
+    while not _engine_slot.acquire(timeout=0.05):
+        if stop.is_set() or time.monotonic() >= deadline:
+            raise JobFailed("engine_busy")
+    try:
+        profile = workdir / "profile"
+        if not seed(template_root, engine.version, profile):
+            _build_template(engine, template_root, workdir.parent, stop, deadline)
+            seed(template_root, engine.version, profile)
+        write_hardened_profile(profile)
+        output = workdir / "export.pdf"
+        params: dict[str, object] = {
+            "soffice": str(engine.soffice), "profile_url": profile.as_uri(),
+            "pipe": "ioai-" + secrets.token_hex(24), "input": str(source), "input_filter": input_filter,
+            "output": str(output),
+        }
+        command = [str(engine.python), "-s", "-P", "-B", str(WORKER)]
+        with _client_folder(workdir.parent) as client, _engine_for(engine, workdir, params):
+            run_worker(
+                command, clean_environment(client), client, {"params": params}, ENGINE_MEMORY_LIMIT,
+                ENGINE_PROCESS_LIMIT, stop, deadline, lambda _: None,
+            )
+        try:
+            with output.open("rb") as handle:
+                head = handle.read(5)
+            if head != b"%PDF-" or output.stat().st_size > MAX_OUTPUT_BYTES:
+                raise JobFailed("output_invalid")
+        except OSError as error:
+            raise JobFailed("output_invalid") from error
+        return output
+    finally:
+        _engine_slot.release()
+

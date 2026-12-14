@@ -409,17 +409,17 @@ function Workspace({ state, refreshState }: { state: AssistantState; refreshStat
               <button type="button" className="button-quiet" disabled={attaching || !!running} onClick={() => void attach()}>
                 <Icon name="attach" className="size-4" />{attaching ? 'Reading the file' : 'Attach a document'}
               </button>
-              <label className="flex items-center gap-2">
+              <label className="flex min-w-0 max-w-full items-center gap-2">
                 <span className="text-muted">Answer in</span>
-                <select className="field !w-auto" value={language} onChange={(event) => setLanguage(event.target.value)}>
+                <select className="field !w-auto min-w-0 max-w-full" value={language} onChange={(event) => setLanguage(event.target.value)}>
                   <option value="auto">the language I write</option>
                   <option value="en">English</option>
                   <option value="hi">हिन्दी (Hindi)</option>
                 </select>
               </label>
-              <label className="flex items-center gap-2">
+              <label className="flex min-w-0 max-w-full items-center gap-2">
                 <span className="text-muted">Model</span>
-                <select className="field !w-auto" value={modelChoice} onChange={(event) => setModelChoice(event.target.value)}>
+                <select className="field !w-auto min-w-0 max-w-full" value={modelChoice} onChange={(event) => setModelChoice(event.target.value)}>
                   <option value="auto">Auto (chosen from the task and free memory)</option>
                   {state.models.map((model) => (
                     <option key={model.id} value={model.id} disabled={model.status !== 'ready'}>
@@ -428,9 +428,9 @@ function Workspace({ state, refreshState }: { state: AssistantState; refreshStat
                   ))}
                 </select>
               </label>
-              <label className="flex items-center gap-2">
+              <label className="flex min-w-0 max-w-full items-center gap-2">
                 <span className="text-muted">Speed</span>
-                <select className="field !w-auto" value={speed} onChange={(event) => setSpeed(event.target.value)}>
+                <select className="field !w-auto min-w-0 max-w-full" value={speed} onChange={(event) => setSpeed(event.target.value)}>
                   <option value="auto">Auto</option>
                   <option value="compact">Compact (least memory)</option>
                   <option value="balanced">Balanced</option>

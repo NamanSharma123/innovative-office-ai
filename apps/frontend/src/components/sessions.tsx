@@ -137,6 +137,11 @@ export function SessionsPanel({ connected, onChanged }: { connected: boolean; on
                       Replace their version…
                     </button>
                   )}
+                  <button type="button" className="button-quiet" disabled={busy}
+                    aria-label={`Save ${item.name} as PDF`}
+                    onClick={() => void act(item.id, 'export-pdf', {}, () => 'The PDF was saved. It shows the document as last saved in LibreOffice.')}>
+                    Save as PDF…
+                  </button>
                   <button type="button" className="button-quiet" disabled={busy || item.editor_open}
                     aria-label={`Open ${item.name} again`}
                     onClick={() => void act(item.id, 'reopen', {}, () => 'LibreOffice is opening the working copy.')}>

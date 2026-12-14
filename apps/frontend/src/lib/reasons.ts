@@ -19,6 +19,7 @@ export const REASON_TEXT: Record<string, string> = {
   target_exists: 'A file with that name already exists. Existing files are never replaced here. Choose a new name.',
   editor_open: 'The document is still open in LibreOffice. Close it there first.',
   confirmation_required: 'Confirm first.',
+  pdf_would_lose_charts: 'This file has charts, which this export would leave out. Open it and use File, Export as PDF in LibreOffice.',
   save_location_refused: 'That location cannot be used. Choose a folder on this computer and keep the same file type.',
   save_failed: 'The file could not be written. Check free space and access to the folder.',
   unknown_session: 'That working copy no longer exists.',

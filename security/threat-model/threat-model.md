@@ -189,3 +189,13 @@ Residual: unpacked files can be changed by the same user before the application 
 - **Residual:** prompt injection in a document can still make an answer wrong or misleading; a defect in llama.cpp reachable by prompt or model has the container's rights, not a proof of safety against a kernel or broker defect; any program running as the user can decrypt the history; text may remain in the page file; whoever can modify the installed program can replace both pins and files.
 - **Integrity:** wrong formulas, figures or wording are a data-integrity risk. Mitigation is the visible caution and that nothing is applied automatically.
 - **Review:** focused self-review on 2026-12-08 found and fixed four defects (UTF-16 document type bypass; library added after verification not noticed; temporary folders not removed after a crash; a large or failed save could lose a conversation). **No independent review.**
+
+## Addendum 2026-12-14 (not yet reviewed or approved by the owner as part of the model)
+
+- **Charts in the restricted editor.** `DisableActiveContent=false` there only (owner decision; ADR 0005 addendum). OLE and
+  DDE files are refused by the validator before opening. Residual: objects a person pastes or inserts; a validator gap is
+  no longer backed by this setting.
+- **PDF export of a working copy** (new boundary: LibreOffice reads an edited copy). Same gates as "open again" (opening
+  enabled, network verified), structural validation of the bytes exported, restricted headless engine that sees only a
+  private work folder, hardened profile (`DisableActiveContent` stays on), new file only. Files with charts are refused,
+  because that profile would leave the charts out. Negative tests: TEST-PDFX-02, 03.

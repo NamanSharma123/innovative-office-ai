@@ -33,26 +33,27 @@ A phase is complete only when every mandatory feature in it is Verified `PASS`.
 | PS | Protection setup, 2026-12-08, `reports/p0-setup-ui/`: panel in the normal window, desktop audit, package verification 30 checks, installed program 10 checks (PDF merge, recognition, translation, protection panel), full check `reports/checks/20261208T064112Z/` and frontend rerun |
 | UP | Offline update, 2026-12-08: `scripts/qa/installed_update_check.py`, `reports/m6-update/` (9 checks), full check `reports/checks/20261208T081644Z/` |
 
-## Summary (43 features)
-42 earlier rows plus "editor protection setup and repair", added 2026-12-08.
+## Summary (47 features, recounted 2026-12-14)
 
 | Status | PASS | PARTIAL | FAIL | BLOCKED | NOT TESTED |
 |---|---|---|---|---|---|
-| Implemented | 31 | 8 | 4 | 0 | 0 |
-| Working | 18 | 7 | 0 | 14 | 4 |
-| Verified | 5 | 29 | 0 | 2 | 7 |
+| Implemented | 34 | 10 | 3 | 0 | 0 |
+| Working | 18 | 11 | 0 | 14 | 4 |
+| Verified | 5 | 36 | 0 | 2 | 4 |
 
-| Phase | Features | Working PASS | Verified PASS | Gate |
-|---|---|---|---|---|
-| 1 | 19 | 10 | 4 | OPEN |
-| 2 | 8 | 2 | 0 | OPEN |
-| 3 | 6 | 4 | 1 | OPEN |
-| 4 | 3 | 1 | 0 | OPEN |
-| 5 | 3 | 1 | 0 | OPEN |
-| 6 | 4 | 0 | 0 | Not started |
+| Phase section | Features | Working PASS | Verified PASS |
+|---|---|---|---|
+| Phase 1 | 19 | 10 | 4 |
+| Phase 2 | 8 | 2 | 0 |
+| Phase 3 | 6 | 4 | 1 |
+| Phase 4 | 6 | 1 | 0 |
+| Phase 5 | 3 | 1 | 0 |
+| Phase 6 | 5 | 0 | 0 |
+
+No phase gate is passed: each still has mandatory features that are not Verified `PASS`.
 
 ## Next priorities
-1. LibreOffice isolation, which keeps create, open and save blocked in the product.
+1. LibreOffice isolation acceptance (VM firewall run and installed-window editor tests), which keeps opening blocked in the product.
 2. Writing assistant: run the installed-window test with enough free memory; a Hindi reader's review of it and of the translation.
 3. Text recognition on real scans and photographs.
 4. External: firewall run on a test VM, second-account test, clean-VM proof, genuine Office files, independent security review.
@@ -86,11 +87,11 @@ A phase is complete only when every mandatory feature in it is Verified `PASS`.
 | Templates: letter, report, invoice, quotation with preview | PASS | PASS | PARTIAL | DA (Hindi preview), `Templates.test.tsx` | Plain paragraphs only; no tables |
 | Templates: save as Word document | PASS | BLOCKED | PARTIAL | DA (not offered), `test_generate.py` | Network protection |
 | Word editing features: formatting, tables, headers, images, links, find and replace | PARTIAL | PARTIAL | PARTIAL | Provided by LibreOffice's window; real keyboard in the restricted window (`test_editor_interactive.py` TEST-VEIS-10 English/Hindi/bold, TEST-VEIS-13 table), saved and read back; synthetic files only | Images, headers, links, find and replace not exercised; genuine Word files NOT RUN; the product window is blocked while customer-file opening is off |
-| Spreadsheet features: formulas, sort, filter, charts, CSV | PARTIAL | PARTIAL | PARTIAL | Real keyboard in the restricted window: cells and `=SUM` (VEIS-11), AutoFilter (VEIS-14), Data > Sort ordering 10/20/30 (VEIS-15) | Charts: Insert > Chart produced no chart (B16, strict xfail VEIS-16); CSV not exercised; Excel NOT RUN |
+| Spreadsheet features: formulas, sort, filter, charts, CSV | PARTIAL | PARTIAL | PARTIAL | Real keyboard in the restricted window: cells and `=SUM` (VEIS-11), AutoFilter (VEIS-14), Data > Sort ordering 10/20/30 (VEIS-15) | Chart inserted and saved (VEIS-16); existing chart survives save (VEIS-18); CSV not exercised; Excel NOT RUN |
 | Presentation features: slides, layouts, themes, presentation mode | PARTIAL | PARTIAL | PARTIAL | New slide with a typed title, save, reopen, PDF export in the restricted window (VEIS-12) | Layouts, themes, images, presentation mode not exercised; PowerPoint NOT RUN |
 | ODT, ODS, ODP workflows | PARTIAL | BLOCKED | NOT TESTED | Validator accepts them; no new-document path | Create and save-as to ODF not offered |
 | PDF tools: view, merge, split, extract, rotate, reorder, compress, images, text, metadata | PASS | PASS | PARTIAL | PP (every operation in the normal window with ordinary files, 21 checks), IA (installed program: merge), `test_pdf.py`, TEST-ISO-01..11, `pdf.test.tsx` | Genuine third-party PDFs and a clean machine NOT RUN; independent review NOT DONE; parser container residuals in ADR 0006 |
-| Office to PDF conversion, previews, batch | FAIL | NOT TESTED | NOT TESTED | - | No code; opens user files (isolation gate) |
+| Office to PDF conversion, previews, batch | PARTIAL | BLOCKED | PARTIAL | "Save as PDF" for a document in progress: `test_export_pdf.py` (real LibreOffice, restricted headless engine) | Batch and previews not implemented; files with charts are refused; real window NOT RUN; blocked while opening is off |
 
 ## Phase 3
 | Feature | Implemented | Working | Verified | Evidence | Remaining Issues |

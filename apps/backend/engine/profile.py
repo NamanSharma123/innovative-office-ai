@@ -43,6 +43,15 @@ SETTINGS: tuple[tuple[str, str, str], ...] = (
 )
 
 
+# The restricted visible editor alone (owner decision 2026-12-14, ADR 0005 addendum). With DisableActiveContent on,
+# LibreOffice does not load its own charts either, and saving then DROPS the charts a file already had. The documented
+# scope of the setting is embedded OLE objects and DDE; the validator refuses files carrying those before they are
+# opened, link updates stay "never", macros stay off and the process keeps its restricted token.
+EDITOR_SETTINGS: tuple[tuple[str, str, str], ...] = tuple(
+    (path, name, "false" if name == "DisableActiveContent" else value) for path, name, value in SETTINGS
+)
+
+
 def _item(path: str, name: str, value: str) -> str:
     return (
         f"<item oor:path={quoteattr(path)}><prop oor:name={quoteattr(name)} oor:op=\"fuse\">"
