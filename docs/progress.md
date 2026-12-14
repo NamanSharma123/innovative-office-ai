@@ -426,3 +426,13 @@ Owner instruction: independent P1-11 to P1-14 work while P1-10 external checks a
   typecheck/lint/tests/build.
 - Not working in the product: opening is disabled, so the button is refused with that reason, like "Open again".
   The real window and the real save dialog were NOT RUN. Batch conversion and previews are not implemented.
+
+## 2026-12-14 — package rebuild and installed-window checks (at 2640248)
+
+- Built: app zip sha256 2dce1b9f…5789e; engine pack sha256 1be23608…b07e4; translation, Lite and Standard add-ons.
+- Package verify: 41 PASS, 2 NOT RUN (Standard and Lite answers: about 1 GB free, below the admission budget).
+- Installed (no administrator) into D:\InnovativeOfficeAI_Data\installed-20261214; engine copy tested with -Root -NoFirewall
+  (13787 files copied and checksum-verified; the application does not use it).
+- Installed window: formula builder 5 PASS (10-decimal display now confirmed); PDF merge, OCR, translation, originals
+  unchanged, clean close PASS; editor component correctly reported missing. NOT RUN: assistant, editor windows.
+- Fixed: AI screen overflowed by 10 px at 480 px (found by the full regression, TEST-UI-01).
