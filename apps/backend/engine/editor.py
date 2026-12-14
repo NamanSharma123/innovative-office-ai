@@ -23,7 +23,7 @@ import psutil
 
 from core.private_dirs import PrivateDirectoryError, ensure_private_directory
 from engine.detect import Engine
-from engine.profile import SETTINGS, write_hardened_profile
+from engine.profile import EDITOR_SETTINGS, write_hardened_profile
 from engine.profile_template import seed
 from jobs.registry import JobFailed
 
@@ -300,7 +300,7 @@ def launch_restricted_editor(
             seed(profiles_root.with_name("engine-template"), engine.version, profile)
             # File dialogs start in the private working folder: the editor can reach nothing else (Desktop and
             # Documents are refused to it), so a dialog that started there would only show "access is denied".
-            write_hardened_profile(profile, (*SETTINGS, (_WORK_PATH, "WritePath", working.as_uri())))
+            write_hardened_profile(profile, (*EDITOR_SETTINGS, (_WORK_PATH, "WritePath", working.as_uri())))
             command = editor_command(engine, profile, document, input_filter)[1:]
             editor = isolation.start_visible_editor(engine.program, command, profile, working, EDITOR_MEMORY_LIMIT)
         except (OSError, isolation.IsolationError) as error:

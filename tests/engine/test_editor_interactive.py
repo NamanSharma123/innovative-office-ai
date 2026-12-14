@@ -282,11 +282,6 @@ def test_sheets_sort_dialog_orders_the_rows_and_saves(tmp_path: Path) -> None:
     assert source.read_bytes() == original, "the original changed"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="KNOWN FAILING (B16): Insert > Chart in the restricted editor opens no chart wizard and no chart is saved; "
-    "cause not yet found (restricted token, or the menu path). Not counted as passed.",
-)
 def test_calc_chart_from_a_selected_range_is_saved(tmp_path: Path) -> None:
     """TEST-VEIS-16: Calc - a selected data range becomes a chart (Insert > Chart, wizard finished) and is saved."""
     source = ensure_private_directory(tmp_path / "user") / "chart.xlsx"
@@ -319,6 +314,38 @@ def test_calc_chart_from_a_selected_range_is_saved(tmp_path: Path) -> None:
         with zipfile.ZipFile(copy) as package:
             charts = [name for name in package.namelist() if name.startswith("xl/charts/chart")]
         assert charts, "no chart was saved in the workbook"
+    finally:
+        stop_all(profiles)
+        editor._restricted.clear()
+    assert source.read_bytes() == original, "the original changed"
+
+
+def chart_parts(path: Path) -> list[str]:
+    with zipfile.ZipFile(path) as package:
+        return [name for name in package.namelist() if name.startswith("xl/charts/chart")]
+
+
+def test_a_chart_already_in_the_file_survives_editing_and_saving(tmp_path: Path) -> None:
+    """TEST-VEIS-18: the restricted editor must not drop a chart the user's workbook already had (B16)."""
+    from openpyxl import load_workbook
+    from openpyxl.chart import BarChart, Reference
+
+    source = ensure_private_directory(tmp_path / "user") / "kept.xlsx"
+    workbook(source, [])
+    book = load_workbook(str(source))
+    chart = BarChart()
+    chart.add_data(Reference(book.active, min_col=2, min_row=2, max_row=6))
+    book.active.add_chart(chart, "E2")
+    book.save(str(source))
+    assert chart_parts(source)
+    original = source.read_bytes()
+    copy, profiles, profile, pids, _ = open_copy(tmp_path, source)
+    try:
+        before = copy.stat().st_mtime
+        press("ctrl", "home", pids=pids)
+        type_text("Edited\n", pids)
+        save_and_wait(pids, copy, before, profile)
+        assert chart_parts(copy), "the existing chart was dropped on save"
     finally:
         stop_all(profiles)
         editor._restricted.clear()

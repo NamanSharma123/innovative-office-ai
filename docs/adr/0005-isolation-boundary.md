@@ -258,3 +258,18 @@ session root or in the parent; can write in its working folder; the unrestricted
 save and reopen from the window, PDF export from the window, DOCX/XLSX/PPTX/ODF corpus in the window, behaviour when
 closing, crash recovery in the window, network gates (D1) on a clean VM. `OPENING_USER_FILES_ENABLED` and
 `ISOLATION_BOUNDARY_VERIFIED` remain **False** until those acceptance items pass.
+
+## Addendum 2026-12-14: embedded content in the restricted editor (owner decision)
+
+**Problem (B16).** `DisableActiveContent=true` stops LibreOffice from loading embedded objects, which includes its own
+charts. In the restricted editor a chart could not be inserted, and a workbook that already had one **lost it on save**
+(measured: `xl/charts/chart1.xml` present before, absent after). The same happened in an unrestricted LibreOffice with
+the same profile, so the restricted token was not the cause.
+
+**Decision (owner).** The restricted visible editor writes `DisableActiveContent=false`. Every other profile keeps `true`.
+
+**What still protects.** The validator refuses OLE objects, ActiveX, embedded packages and DDE links before a file is
+opened; link updates stay "never"; macro execution stays off; the editor keeps its restricted token, job and private copy.
+
+**Residual risk.** Objects a person inserts or pastes themselves can now be activated. A validator gap would no longer be
+backed by this setting. Neither gate (`OPENING_USER_FILES_ENABLED`, `ISOLATION_BOUNDARY_VERIFIED`) changes.
