@@ -33,26 +33,27 @@ A phase is complete only when every mandatory feature in it is Verified `PASS`.
 | PS | Protection setup, 2026-12-08, `reports/p0-setup-ui/`: panel in the normal window, desktop audit, package verification 30 checks, installed program 10 checks (PDF merge, recognition, translation, protection panel), full check `reports/checks/20261208T064112Z/` and frontend rerun |
 | UP | Offline update, 2026-12-08: `scripts/qa/installed_update_check.py`, `reports/m6-update/` (9 checks), full check `reports/checks/20261208T081644Z/` |
 
-## Summary (43 features)
-42 earlier rows plus "editor protection setup and repair", added 2026-12-08.
+## Summary (47 features, recounted 2026-12-14)
 
 | Status | PASS | PARTIAL | FAIL | BLOCKED | NOT TESTED |
 |---|---|---|---|---|---|
-| Implemented | 31 | 8 | 4 | 0 | 0 |
-| Working | 18 | 7 | 0 | 14 | 4 |
-| Verified | 5 | 29 | 0 | 2 | 7 |
+| Implemented | 34 | 10 | 3 | 0 | 0 |
+| Working | 18 | 11 | 0 | 14 | 4 |
+| Verified | 5 | 36 | 0 | 2 | 4 |
 
-| Phase | Features | Working PASS | Verified PASS | Gate |
-|---|---|---|---|---|
-| 1 | 19 | 10 | 4 | OPEN |
-| 2 | 8 | 2 | 0 | OPEN |
-| 3 | 6 | 4 | 1 | OPEN |
-| 4 | 3 | 1 | 0 | OPEN |
-| 5 | 3 | 1 | 0 | OPEN |
-| 6 | 4 | 0 | 0 | Not started |
+| Phase section | Features | Working PASS | Verified PASS |
+|---|---|---|---|
+| Phase 1 | 19 | 10 | 4 |
+| Phase 2 | 8 | 2 | 0 |
+| Phase 3 | 6 | 4 | 1 |
+| Phase 4 | 6 | 1 | 0 |
+| Phase 5 | 3 | 1 | 0 |
+| Phase 6 | 5 | 0 | 0 |
+
+No phase gate is passed: each still has mandatory features that are not Verified `PASS`.
 
 ## Next priorities
-1. LibreOffice isolation, which keeps create, open and save blocked in the product.
+1. LibreOffice isolation acceptance (VM firewall run and installed-window editor tests), which keeps opening blocked in the product.
 2. Writing assistant: run the installed-window test with enough free memory; a Hindi reader's review of it and of the translation.
 3. Text recognition on real scans and photographs.
 4. External: firewall run on a test VM, second-account test, clean-VM proof, genuine Office files, independent security review.
