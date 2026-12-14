@@ -188,7 +188,9 @@ try {
         if (route === 'settings') await waitFor(() => evaluate("!!document.querySelector('.data-table')"), 'diagnostics');
         layout.push({ theme, route, width, ...(await evaluate(`(() => { const m = document.querySelector('main'); return {
           pageOverflow: document.documentElement.scrollWidth - innerWidth, mainOverflow: m.scrollWidth - m.clientWidth,
-          pageOverflowY: document.documentElement.scrollHeight - innerHeight }; })()`)) });
+          pageOverflowY: document.documentElement.scrollHeight - innerHeight,
+          wide: [...m.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().right > m.getBoundingClientRect().right + 1)
+            .slice(0, 8).map((e) => e.tagName + '.' + e.className + ' ' + (e.textContent ?? '').slice(0, 40)) }; })()`)) });
         if (width !== 800) contrast.push({ theme, route, width, ...(await evaluate(CONTRAST)) });
         if (['home', 'settings'].includes(route) && width !== 800) await screenshot(`${route}-${theme}-${width}.png`);
       }
