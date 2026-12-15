@@ -438,3 +438,15 @@ Owner instruction: independent P1-11 to P1-14 work while P1-10 external checks a
 - Fixed: AI screen overflowed by 10 px at 480 px (found by the full regression, TEST-UI-01).
 - Full regression at 260419c (`reports/checks/20261214T075452Z`): all 7 steps PASS. Interactive editor tests (opt-in,
   run separately): 8 passed. Skipped and xfail items are not counted as passed.
+
+## 2026-12-15 — team commit reviewed and run (cdbb971, abhiroy00)
+
+- Reviewed: one commit, 2 files. `IoaiEngineFirewall.ps1` now creates rules with `-Group` instead of `-DisplayGroup`;
+  `protection_setup.py` pins the new script hash.
+- Checked independently: `New-NetFirewallRule` has a `-Group` parameter and no `-DisplayGroup` (so the old call could not
+  have created rules); the pinned SHA-256 equals the file's; the script parses; the other `-DisplayGroup` uses are on
+  `Get-NetFirewallRule`, where it is valid.
+- Verified: 73 protection/firewall tests, ruff, mypy; package rebuilt from cdbb971 (verify 41 PASS, 2 NOT RUN for low
+  memory); installed fresh; installed window: formula builder 5 PASS, PDF merge/OCR/original-unchanged/clean-close PASS.
+- NOT RUN: creating the rules (needs an administrator and the VM acceptance); the firewall remains unverified end to end.
+  The change makes that run possible; it does not prove protection.
