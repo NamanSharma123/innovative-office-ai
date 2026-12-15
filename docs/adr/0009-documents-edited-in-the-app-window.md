@@ -41,3 +41,23 @@ dependency without a licence check (none is expected for C).
 Windows only for the first version. The "no separate LibreOffice window, ever" wish is met for documents but not for
 LibreOffice's modal dialogs. Contract amended in `PRODUCT-CONTRACT.md` (mission paragraph); the previous wording is quoted
 there.
+
+## Spike findings, part 1 (2026-12-15, scratch scripts only, a tkinter host window, synthetic documents)
+| Item | Result |
+|---|---|
+| Restricted editor window placed inside a host window (`SetParent`, caption removed) | PASS: no error, Writer appears inside the host with its "Macros disabled" banner |
+| Keyboard input reaches the document, including Hindi text sent as Unicode; Ctrl+S saves | PASS: both paragraphs found in the saved DOCX. NOT RUN: a real Hindi keyboard layout or IME |
+| Resize follows the host | PASS (900x600 host gave a 900x600 editor) |
+| Scaling | PASS at 125% only (host and editor both report 120 dpi). 100% and 150% NOT RUN |
+| New blank document from an already running editor | PARTIAL: the first request opened in 0.46 s (Writer) and 0.48 s (Calc). Later command-line requests did not open anything, so a reliable warm start needs a controlled channel (a random-name UNO pipe with its own access rule), not command-line forwarding. NOT RUN |
+| Cold start of the editor, for comparison | 3.0 s typical, 7.6 to 8.5 s the first time |
+| Restricted token, job limits, folder access | unchanged: the same launcher was used |
+
+Open points the next part of the spike must settle before product code:
+- **Overlay limit.** The application page is a WebView2 control. A native editor window cannot be drawn inside web content; it
+  can only be placed over a rectangle of the page. HTML that should appear above it (menus, the command palette, toasts, dialogs)
+  would be hidden behind the editor, so the editor must be hidden or shrunk while such HTML is shown. Needs a test in the real
+  pywebview host, not tkinter.
+- **Warm start channel and its security.** The editor answered a request from an unrestricted process through its start-up
+  pipe, so any process of the same user could ask it to open something. A product design must restrict who can talk to it.
+- 100% and 150% scaling, multiple monitors, focus moving between the page and the editor, a real Hindi keyboard.
