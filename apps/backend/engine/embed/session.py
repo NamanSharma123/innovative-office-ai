@@ -63,6 +63,7 @@ class EmbeddedSession:
         self.host: EditorHost | None = None
         self.timings = Timings()
         self.shown_at: float | None = None
+        self._pipe = ""
         self._lock = threading.Lock()
 
     @property
@@ -87,9 +88,9 @@ class EmbeddedSession:
             ensure_private_directory(self.untitled_root)
             ensure_private_directory(self.folder)
             ensure_private_directory(self.working)
-            self.editor, pipe = launch_embedded_editor(self.engine, self.profiles_root, self.working)
+            self.editor, self._pipe = launch_embedded_editor(self.engine, self.profiles_root, self.working)
             self.timings.editor_started = since()
-            self.broker = EditorBroker(self.engine, pipe, self.folder)
+            self.broker = EditorBroker(self.engine, self._pipe, self.folder)
             self.broker.start()
             self.timings.broker_connected = since()
             self.broker.call("new", {"kind": kind}, timeout=60)
@@ -111,6 +112,19 @@ class EmbeddedSession:
             self.close()
             raise
         return self.timings
+
+    def reattach(self) -> bool:
+        """A new broker for the same editor, after the old one was ended because the editor did not answer in time.
+        The document is still in the editor. Returns whether it worked."""
+        if self._editor_pid() is None or not self._pipe:
+            return False
+        broker = EditorBroker(self.engine, self._pipe, self.folder)
+        try:
+            broker.start(timeout=10.0)
+        except BrokerError:
+            return False
+        self.broker = broker
+        return True
 
     def set_region(self, region: Region) -> None:
         if self.host is not None:

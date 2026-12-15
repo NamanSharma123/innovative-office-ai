@@ -47,7 +47,7 @@ class EditorBroker:
         self._counter = 0
         self.broken = False
 
-    def start(self) -> None:
+    def start(self, timeout: float = CONNECT_TIMEOUT) -> None:
         from ioai_launcher.process_group import ProcessGroup
         from jobs.process_runner import clean_environment
 
@@ -62,7 +62,7 @@ class EditorBroker:
         self._reader.start()
         # The pipe name goes over the private standard input, never on a command line other processes can list.
         self._write({"pipe": self._pipe, "root": str(self._root)})
-        deadline = time.monotonic() + CONNECT_TIMEOUT
+        deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
             for event in list(self._events):
                 if event.get("event") == "connected":

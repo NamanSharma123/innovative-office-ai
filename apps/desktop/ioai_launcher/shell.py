@@ -25,6 +25,8 @@ from core.document_access import ALLOWED_SUFFIXES, GRANTS
 from core.locker import SUFFIX as LOCKED_SUFFIX
 from core.locker_views import LOCKABLE
 from core.logging_config import log_event
+from engine.embed import registry as embed_registry
+from engine.embed.views import reset_manager
 from engine.extract import SUFFIXES as TEXT_SUFFIXES
 from engine.pdf import IMAGE_SUFFIXES
 from ioai_launcher import webview_policy
@@ -288,6 +290,18 @@ def run_desktop(
                 return None
             return str(chosen) if isinstance(chosen, str) else str(chosen[0])
 
+        known_handle: list[int] = []
+
+        def shell_handle() -> int | None:
+            """The window's own handle for the editor host, in this process only (never sent to the page)."""
+            if not known_handle:
+                native = window.native
+                value = int(native.Handle.ToInt64()) if native is not None else 0
+                if value:
+                    known_handle.append(value)
+            return known_handle[0] if known_handle else None
+
+        embed_registry.set_shell_window(shell_handle)
         document_views.set_file_picker(pick_document)
         document_views.set_save_picker(pick_destination)
         document_views.set_image_picker(pick_image)
@@ -307,6 +321,8 @@ def run_desktop(
         log_event(logger, "window_failed", logging.ERROR, exc_info=True)
         code, failure = EXIT_WINDOW_FAILED, state.failure or "window_failed"
     finally:
+        reset_manager()  # closes a document that is still open, with its editor
+        embed_registry.set_shell_window(None)
         document_views.set_file_picker(None)
         document_views.set_save_picker(None)
         document_views.set_signed_picker(None)

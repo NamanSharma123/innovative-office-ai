@@ -18,6 +18,16 @@ from engine.assistant_views import (
     ConversationDetailView,
     ConversationListView,
 )
+from engine.embed.views import (
+    EditorCloseView,
+    EditorCommandView,
+    EditorExportPdfView,
+    EditorOverlayView,
+    EditorRegionView,
+    EditorSaveView,
+    EditorStartView,
+    EditorStatusView,
+)
 from engine.formula_views import FormulaBuildView
 from engine.maintenance_views import SettingsView, StorageCleanView, StorageView
 from engine.ocr_views import (
@@ -57,6 +67,14 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("api/v1/documents/pick/", DocumentPickView.as_view(), name="documents-pick"),
     path("api/v1/documents/create/", DocumentCreateView.as_view(), name="documents-create"),
     path("api/v1/generate/document/", GenerateDocumentView.as_view(), name="generate-document"),
+    path("api/v1/editor/documents/", EditorStartView.as_view(), name="editor-start"),
+    path("api/v1/editor/status/", EditorStatusView.as_view(), name="editor-status"),
+    path("api/v1/editor/region/", EditorRegionView.as_view(), name="editor-region"),
+    path("api/v1/editor/overlay/", EditorOverlayView.as_view(), name="editor-overlay"),
+    path("api/v1/editor/command/", EditorCommandView.as_view(), name="editor-command"),
+    path("api/v1/editor/save/", EditorSaveView.as_view(), name="editor-save"),
+    path("api/v1/editor/export-pdf/", EditorExportPdfView.as_view(), name="editor-export-pdf"),
+    path("api/v1/editor/close/", EditorCloseView.as_view(), name="editor-close"),
     path("api/v1/documents/open/", DocumentOpenView.as_view(), name="documents-open"),
     path("api/v1/documents/recent/", RecentDocumentsView.as_view(), name="documents-recent"),
     path("api/v1/documents/recent/forget/", RecentForgetView.as_view(), name="documents-recent-forget"),
