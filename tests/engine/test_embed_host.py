@@ -22,7 +22,8 @@ class FakeNative:
         self.block_probe = False
         self.calls: list[tuple[str, tuple[int, ...]]] = []
         self.above = 0
-        self.rect, self.shown, self.ignore_posts = (0, 0, 800, 600), False, False
+        self.shows: list[bool] = []
+        self.rect, self.shown, self.ignore_posts = (0, 0, 800, 600), True, False
 
     def editor_windows(self, pid: int) -> list[int]:
         return [h for h, (owner, _, _) in self.windows.items() if owner == pid]
@@ -59,10 +60,12 @@ class FakeNative:
     def window_above(self, shell: int) -> int:
         return self.above
 
-    def place(self, handle: int, shell: int, x: int, y: int, width: int, height: int) -> None:
+    def place(self, handle: int, shell: int, x: int, y: int, width: int, height: int, show: bool) -> None:
         self.calls.append(("place", (handle, x, y, width, height)))
+        self.shows.append(show)
         if not self.ignore_posts:
-            self.rect, self.shown = (x, y, width, height), True
+            self.rect = (x, y, width, height)
+            self.shown = self.shown or show
 
     def hide(self, handle: int) -> None:
         self.calls.append(("hide", (handle,)))
@@ -243,4 +246,26 @@ def test_ready_means_the_window_really_is_in_place_and_it_is_corrected_when_the_
     native.rect = (0, 0, 1550, 830)  # the editor finishes its start-up and sets its own size
     assert until(lambda: native.names().count("place") > posts)
     assert native.rect[2:] == (1600, 1200)
+    host.stop()
+
+
+def test_a_hidden_editor_window_is_prepared_and_placed_without_ever_being_shown_by_the_host() -> None:
+    """TEST-EMB-11: LibreOffice started with --invisible and a hidden document: no stand-alone window is possible."""
+    native = FakeNative()
+    native.shown = False  # the document was loaded hidden
+    host = host_for(native)
+    host.set_region(REGION)
+    host.start()
+    assert until(lambda: host.status().placed)
+    assert "hide" not in native.names()  # nothing visible to hide
+    assert native.names()[0] == "prepare"
+    assert host.status().state is HostState.WAITING  # not READY until the editor shows itself
+    assert not any(native.shows)
+    native.shown = True  # the broker's setVisible(True)
+    assert until(lambda: host.status().state is HostState.READY)
+    host.set_overlay_open(True)
+    assert until(lambda: not native.shown)
+    host.set_overlay_open(False)
+    assert until(lambda: native.shown)  # shown again by the host: it had been visible before
+    assert native.shows[-1] is True
     host.stop()

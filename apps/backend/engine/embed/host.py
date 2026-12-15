@@ -35,6 +35,7 @@ class HostStatus:
     state: HostState
     reason: str = ""
     unresponsive_seconds: float = 0.0
+    placed: bool = False  # the editor window is adopted and lies exactly over the editing area (shown or not)
 
 
 class RegionError(ValueError):

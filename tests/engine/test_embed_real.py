@@ -6,6 +6,7 @@ it, this thread would stop answering. The freeze is bounded: only the editor sta
 and a timer resumes it after FREEZE_SECONDS whatever happens.
 """
 
+import contextlib
 import ctypes
 import os
 import sys
@@ -135,10 +136,8 @@ def test_embedded_editor_follows_the_shell_and_survives_a_bounded_freeze(tmp_pat
 
         def resume() -> None:
             for process in processes:
-                try:
+                with contextlib.suppress(psutil.Error):
                     process.resume()
-                except psutil.Error:
-                    pass
             resumed.set()
 
         timer = threading.Timer(FREEZE_SECONDS, resume)

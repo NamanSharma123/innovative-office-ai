@@ -54,7 +54,7 @@ class Native(Protocol):
     def client_width(self, shell: int) -> int: ...
     def geometry(self, handle: int) -> tuple[int, int, int, int, bool]: ...
     def window_above(self, shell: int) -> int: ...
-    def place(self, handle: int, shell: int, x: int, y: int, width: int, height: int) -> None: ...
+    def place(self, handle: int, shell: int, x: int, y: int, width: int, height: int, show: bool) -> None: ...
     def hide(self, handle: int) -> None: ...
 
 
@@ -150,13 +150,14 @@ class Win32Native:
     def window_above(self, shell: int) -> int:
         return int(self._user32.GetWindow(wintypes.HWND(shell), _GW_HWNDPREV) or 0)
 
-    def place(self, handle: int, shell: int, x: int, y: int, width: int, height: int) -> None:
+    def place(self, handle: int, shell: int, x: int, y: int, width: int, height: int, show: bool) -> None:
         # Directly above the application window and below whatever lies above it, so another program that is in
         # front of the application stays in front of the editor too.
         above = self._user32.GetWindow(wintypes.HWND(shell), _GW_HWNDPREV)
         if above and int(above) == handle:
             above = self._user32.GetWindow(wintypes.HWND(handle), _GW_HWNDPREV)
-        flags = _SWP_NOACTIVATE | _SWP_ASYNCWINDOWPOS | _SWP_SHOWWINDOW
+        # Showing is the editor's own step (UNO setVisible) unless it was already shown and only hidden for an overlay.
+        flags = _SWP_NOACTIVATE | _SWP_ASYNCWINDOWPOS | (_SWP_SHOWWINDOW if show else 0)
         self._user32.SetWindowPos(wintypes.HWND(handle), above or None, x, y, width, height, flags)
 
     def hide(self, handle: int) -> None:
@@ -172,6 +173,8 @@ class _Shared:
     overlay_open: bool = False
     unresponsive_since: float | None = None
     worker_tick: float = 0.0
+    placed: bool = False
+    seen_shown: bool = False
 
 
 class WindowsEditorHost(EditorHost):
@@ -214,9 +217,11 @@ class WindowsEditorHost(EditorHost):
             if shared.state in (HostState.READY, HostState.WAITING) and now - shared.worker_tick > WORKER_STALL_SECONDS:
                 # The thread is stuck inside a call that the editor does not answer: the same condition, seen from here.
                 since = shared.unresponsive_since if shared.unresponsive_since is not None else shared.worker_tick
-                return HostStatus(HostState.UNRESPONSIVE, "editor_not_answering", now - since)
+                return HostStatus(HostState.UNRESPONSIVE, "editor_not_answering", now - since, shared.placed)
             seconds = 0.0 if shared.unresponsive_since is None else now - shared.unresponsive_since
-            return HostStatus(shared.state, shared.reason, seconds if shared.state is HostState.UNRESPONSIVE else 0.0)
+            return HostStatus(
+                shared.state, shared.reason, seconds if shared.state is HostState.UNRESPONSIVE else 0.0, shared.placed
+            )
 
     def stop(self) -> None:
         self._stop.set()
@@ -258,8 +263,13 @@ class WindowsEditorHost(EditorHost):
                         self.adopted = None
                         self._stop.wait(POLL_SECONDS)
                         continue
-                    with contextlib.suppress(OSError):
-                        self._native.hide(self.adopted)  # before anything else: no stand-alone window, however brief
+                    if self._native.geometry(self.adopted)[4]:
+                        # Visible already (an editor started with its document): hidden before anything else, and
+                        # shown again once it lies in the right place.
+                        with self._lock:
+                            self._shared.seen_shown = True
+                        with contextlib.suppress(OSError):
+                            self._native.hide(self.adopted)
                     self._native.prepare(self.adopted)
                 last = self._step(self.adopted, last)
                 self._stop.wait(POLL_SECONDS)
@@ -310,10 +320,17 @@ class WindowsEditorHost(EditorHost):
             max(1, round(region.width * scale)), max(1, round(region.height * scale)),
         )
         above = self._native.window_above(shell)
-        in_place = shown and all(abs(a - b) <= TOLERANCE_PIXELS for a, b in zip(geometry[:4], wanted, strict=True))
+        positioned = all(abs(a - b) <= TOLERANCE_PIXELS for a, b in zip(geometry[:4], wanted, strict=True))
+        with self._lock:
+            self._shared.placed = positioned
+            self._shared.seen_shown = self._shared.seen_shown or shown
+            was_shown = self._shared.seen_shown
+        in_place = shown and positioned
         # The window above the application is part of the key: another program coming in front must be followed.
-        if (not in_place or last != (above,)) and self._may_post(now):
-            self._native.place(handle, shell, *wanted)
+        # A window that was shown before and is hidden now (an overlay just closed) is shown again here; a window that
+        # has never been shown is revealed by the editor itself, once it lies in the right place.
+        if (not positioned or last != (above,) or (was_shown and not shown)) and self._may_post(now):
+            self._native.place(handle, shell, *wanted, was_shown)
         if in_place:
             if self.status().state is HostState.WAITING:
                 self._set(HostState.READY)
