@@ -8,6 +8,7 @@ expected process; if it does not, nothing is sent (a stray keystroke must never 
 import ctypes
 import time
 from ctypes import wintypes
+from typing import Any
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -113,16 +114,54 @@ def press(*keys: str, pids: set[int]) -> None:
     time.sleep(0.15)
 
 
-def capture_window(handle: int, path: str) -> None:
-    """Saves a picture of ONE window (never the whole screen: other windows can hold private content)."""
-    import subprocess
+def _render(handle: int) -> Any:
+    """The window's OWN content, asked of the window itself (PrintWindow): nothing else on the screen can be in it."""
+    from PIL import Image
 
+    gdi32 = ctypes.WinDLL("gdi32", use_last_error=True)
+    hwnd = wintypes.HWND
+    user32.GetWindowDC.argtypes, user32.GetWindowDC.restype = [hwnd], wintypes.HDC
+    user32.ReleaseDC.argtypes = [hwnd, wintypes.HDC]
+    user32.PrintWindow.argtypes = [hwnd, wintypes.HDC, wintypes.UINT]
+    gdi32.CreateCompatibleDC.argtypes, gdi32.CreateCompatibleDC.restype = [wintypes.HDC], wintypes.HDC
+    gdi32.CreateCompatibleBitmap.argtypes = [wintypes.HDC, ctypes.c_int, ctypes.c_int]
+    gdi32.CreateCompatibleBitmap.restype = wintypes.HBITMAP
+    gdi32.SelectObject.argtypes, gdi32.SelectObject.restype = [wintypes.HDC, wintypes.HGDIOBJ], wintypes.HGDIOBJ
+    gdi32.DeleteObject.argtypes = [wintypes.HGDIOBJ]
+    gdi32.DeleteDC.argtypes = [wintypes.HDC]
+    gdi32.GetDIBits.argtypes = [
+        wintypes.HDC, wintypes.HBITMAP, wintypes.UINT, wintypes.UINT, ctypes.c_void_p, ctypes.c_void_p, wintypes.UINT,
+    ]
     rect = wintypes.RECT()
-    user32.GetWindowRect(wintypes.HWND(handle), ctypes.byref(rect))
+    user32.GetWindowRect(hwnd(handle), ctypes.byref(rect))
     width, height = rect.right - rect.left, rect.bottom - rect.top
-    script = (
-        "Add-Type -AssemblyName System.Drawing;"
-        f"$b=New-Object System.Drawing.Bitmap {width},{height};$g=[System.Drawing.Graphics]::FromImage($b);"
-        f"$g.CopyFromScreen({rect.left},{rect.top},0,0,$b.Size);$b.Save('{path}')"
-    )
-    subprocess.run(["powershell", "-NoProfile", "-Command", script], check=True)  # noqa: S603, S607
+    window_dc = user32.GetWindowDC(hwnd(handle))
+    memory = gdi32.CreateCompatibleDC(window_dc)
+    bitmap = gdi32.CreateCompatibleBitmap(window_dc, width, height)
+    previous = gdi32.SelectObject(memory, bitmap)
+    try:
+        if not user32.PrintWindow(hwnd(handle), memory, 2):  # PW_RENDERFULLCONTENT
+            raise OSError("the window could not be rendered")
+        header = (ctypes.c_uint32 * 10)(40, width, -height, 1 | (32 << 16), 0, 0, 0, 0, 0, 0)
+        buffer = ctypes.create_string_buffer(width * height * 4)
+        gdi32.GetDIBits(memory, bitmap, 0, height, buffer, header, 0)
+        return Image.frombuffer("RGBA", (width, height), buffer.raw, "raw", "BGRA", 0, 1).convert("RGB")
+    finally:
+        gdi32.SelectObject(memory, previous)
+        gdi32.DeleteObject(bitmap)
+        gdi32.DeleteDC(memory)
+        user32.ReleaseDC(hwnd(handle), window_dc)
+
+
+def capture_window(handle: int, path: str, *, inside: tuple[int, ...] = ()) -> None:
+    """Saves a picture of ONE window, rendered by the window itself, never a copy of the screen: windows in front of
+    it, and the rest of the desktop, cannot appear. `inside` are other windows (the embedded editor) that lie over it:
+    each is rendered by itself too and placed where it is."""
+    image = _render(handle)
+    origin = wintypes.RECT()
+    user32.GetWindowRect(wintypes.HWND(handle), ctypes.byref(origin))
+    for other in inside:
+        rect = wintypes.RECT()
+        user32.GetWindowRect(wintypes.HWND(other), ctypes.byref(rect))
+        image.paste(_render(other), (rect.left - origin.left, rect.top - origin.top))
+    image.save(path)

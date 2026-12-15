@@ -54,6 +54,8 @@ class Native(Protocol):
     def client_width(self, shell: int) -> int: ...
     def geometry(self, handle: int) -> tuple[int, int, int, int, bool]: ...
     def window_above(self, shell: int) -> int: ...
+    def foreground(self) -> int: ...
+    def raise_shell(self, shell: int, below: int) -> None: ...
     def place(self, handle: int, shell: int, x: int, y: int, width: int, height: int, show: bool) -> None: ...
     def hide(self, handle: int) -> None: ...
 
@@ -68,6 +70,7 @@ class Win32Native:
         user32.GetWindow.argtypes, user32.GetWindow.restype = [hwnd, wintypes.UINT], hwnd
         user32.GetParent.argtypes, user32.GetParent.restype = [hwnd], hwnd
         user32.IsIconic.argtypes = [hwnd]
+        user32.GetForegroundWindow.restype = hwnd
         user32.IsWindowVisible.argtypes = [hwnd]
         user32.GetWindowRect.argtypes = [hwnd, ctypes.POINTER(wintypes.RECT)]
         user32.IsWindow.argtypes = [hwnd]
@@ -150,6 +153,15 @@ class Win32Native:
     def window_above(self, shell: int) -> int:
         return int(self._user32.GetWindow(wintypes.HWND(shell), _GW_HWNDPREV) or 0)
 
+    def foreground(self) -> int:
+        return int(self._user32.GetForegroundWindow() or 0)
+
+    def raise_shell(self, shell: int, below: int) -> None:
+        """Puts the application window directly under the editor, which has been brought to the front by the person.
+        Asynchronous, like every move here: it returns at once."""
+        flags = _SWP_NOMOVE | _SWP_NOSIZE | _SWP_NOACTIVATE | _SWP_ASYNCWINDOWPOS
+        self._user32.SetWindowPos(wintypes.HWND(shell), wintypes.HWND(below), 0, 0, 0, 0, flags)
+
     def place(self, handle: int, shell: int, x: int, y: int, width: int, height: int, show: bool) -> None:
         # Directly above the application window and below whatever lies above it, so another program that is in
         # front of the application stays in front of the editor too.
@@ -194,6 +206,7 @@ class WindowsEditorHost(EditorHost):
         self._thread: threading.Thread | None = None
         self.adopted: int | None = None
         self._last_post = float("-inf")
+        self._last_raise = float("-inf")
 
     def start(self) -> None:
         if self._thread is not None:
@@ -320,6 +333,13 @@ class WindowsEditorHost(EditorHost):
             max(1, round(region.width * scale)), max(1, round(region.height * scale)),
         )
         above = self._native.window_above(shell)
+        if (
+            above != handle and shown and self._native.foreground() == handle
+            and now - self._last_raise >= REPOST_SECONDS
+        ):
+            # The person clicked into the editor: the application window comes forward with it, not left behind.
+            self._last_raise = now
+            self._native.raise_shell(shell, handle)
         positioned = all(abs(a - b) <= TOLERANCE_PIXELS for a, b in zip(geometry[:4], wanted, strict=True))
         with self._lock:
             self._shared.placed = positioned

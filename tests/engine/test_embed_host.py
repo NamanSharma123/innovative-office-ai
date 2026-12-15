@@ -23,6 +23,8 @@ class FakeNative:
         self.calls: list[tuple[str, tuple[int, ...]]] = []
         self.above = 0
         self.shows: list[bool] = []
+        self.front = 0
+        self.raised: list[tuple[int, int]] = []
         self.rect, self.shown, self.ignore_posts = (0, 0, 800, 600), True, False
 
     def editor_windows(self, pid: int) -> list[int]:
@@ -53,6 +55,13 @@ class FakeNative:
 
     def client_width(self, shell: int) -> int:
         return 2000
+
+    def foreground(self) -> int:
+        return self.front
+
+    def raise_shell(self, shell: int, below: int) -> None:
+        self.raised.append((shell, below))
+        self.above = below
 
     def geometry(self, handle: int) -> tuple[int, int, int, int, bool]:
         return (*self.rect, self.shown)
@@ -268,4 +277,24 @@ def test_a_hidden_editor_window_is_prepared_and_placed_without_ever_being_shown_
     host.set_overlay_open(False)
     assert until(lambda: native.shown)  # shown again by the host: it had been visible before
     assert native.shows[-1] is True
+    host.stop()
+
+
+def test_the_application_window_comes_forward_with_the_editor() -> None:
+    """TEST-EMB-12: the person clicked into the editor; the editor must not float alone above other programs."""
+    native = FakeNative()
+    host = host_for(native)
+    host.set_region(REGION)
+    host.start()
+    assert until(lambda: host.status().state is HostState.READY)
+    assert native.raised == []  # nothing is raised while the application window itself has the focus
+    native.front = EDITOR
+    native.above = 555  # another program is above the application window
+    assert until(lambda: native.raised == [(SHELL, EDITOR)])
+    time.sleep(0.4)
+    assert native.raised == [(SHELL, EDITOR)]  # once, not on every tick
+    native.front = 999  # the focus went to another program
+    native.above = 555
+    time.sleep(0.4)
+    assert native.raised == [(SHELL, EDITOR)]
     host.stop()
