@@ -101,9 +101,9 @@ def _data(serializer: type[serializers.Serializer[Any]], request: Request) -> di
     # Nested objects are as strict as the top level: a key that is not part of the contract is a refusal.
     for name, field in instance.fields.items():
         nested = request.data.get(name)
-        if isinstance(field, serializers.Serializer):
-            if not isinstance(nested, dict) or set(nested) - set(field.fields):
-                return None
+        strict = isinstance(field, serializers.Serializer)
+        if strict and (not isinstance(nested, dict) or set(nested) - set(field.fields)):
+            return None
     return dict(instance.validated_data)
 
 
