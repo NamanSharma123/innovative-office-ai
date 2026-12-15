@@ -28,6 +28,8 @@ PROBE_MILLISECONDS = 250
 UNRESPONSIVE_AFTER_SECONDS = 2.0
 ATTACH_TIMEOUT_SECONDS = 90.0
 WORKER_STALL_SECONDS = 3.0
+REPOST_SECONDS = 0.25  # at most this often is a move posted to an editor that has not yet applied the last one
+TOLERANCE_PIXELS = 2
 
 _GWL_STYLE, _GWL_EXSTYLE = -16, -20
 _STRIPPED_STYLE = 0x00C00000 | 0x00040000 | 0x00080000 | 0x00020000 | 0x00010000  # caption, frame, menu, min, max
@@ -50,6 +52,7 @@ class Native(Protocol):
     def shell_minimized(self, shell: int) -> bool: ...
     def client_origin(self, shell: int) -> tuple[int, int]: ...
     def client_width(self, shell: int) -> int: ...
+    def geometry(self, handle: int) -> tuple[int, int, int, int, bool]: ...
     def window_above(self, shell: int) -> int: ...
     def place(self, handle: int, shell: int, x: int, y: int, width: int, height: int) -> None: ...
     def hide(self, handle: int) -> None: ...
@@ -65,6 +68,8 @@ class Win32Native:
         user32.GetWindow.argtypes, user32.GetWindow.restype = [hwnd, wintypes.UINT], hwnd
         user32.GetParent.argtypes, user32.GetParent.restype = [hwnd], hwnd
         user32.IsIconic.argtypes = [hwnd]
+        user32.IsWindowVisible.argtypes = [hwnd]
+        user32.GetWindowRect.argtypes = [hwnd, ctypes.POINTER(wintypes.RECT)]
         user32.IsWindow.argtypes = [hwnd]
         user32.GetClientRect.argtypes = [hwnd, ctypes.POINTER(wintypes.RECT)]
         user32.ClientToScreen.argtypes = [hwnd, ctypes.POINTER(wintypes.POINT)]
@@ -132,6 +137,16 @@ class Win32Native:
         self._user32.GetClientRect(wintypes.HWND(shell), ctypes.byref(rectangle))
         return int(rectangle.right - rectangle.left)
 
+    def geometry(self, handle: int) -> tuple[int, int, int, int, bool]:
+        """Where the window is and whether it is shown. Reading does not wait for the editor."""
+        rectangle = wintypes.RECT()
+        self._user32.GetWindowRect(wintypes.HWND(handle), ctypes.byref(rectangle))
+        shown = bool(self._user32.IsWindowVisible(wintypes.HWND(handle)))
+        return (
+            int(rectangle.left), int(rectangle.top), int(rectangle.right - rectangle.left),
+            int(rectangle.bottom - rectangle.top), shown,
+        )
+
     def window_above(self, shell: int) -> int:
         return int(self._user32.GetWindow(wintypes.HWND(shell), _GW_HWNDPREV) or 0)
 
@@ -175,6 +190,7 @@ class WindowsEditorHost(EditorHost):
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self.adopted: int | None = None
+        self._last_post = float("-inf")
 
     def start(self) -> None:
         if self._thread is not None:
@@ -278,24 +294,34 @@ class WindowsEditorHost(EditorHost):
                     self._shared.state, self._shared.reason = HostState.UNRESPONSIVE, "editor_not_answering"
         if shell is None or region is None or region.empty:
             return last
+        _, _, _, _, shown = geometry = self._native.geometry(handle)
         if overlay or self._native.shell_minimized(shell):
-            if last != (-1,) and answering:
+            if shown and answering and self._may_post(now):
                 self._native.hide(handle)
-            return (-1,) if answering else last
-        origin_x, origin_y = self._native.client_origin(shell)
-        viewport = self._native.client_width(shell)
-        scale = viewport / region.viewport_width if viewport > 0 else 1.0
-        rectangle = (
-            origin_x + round(region.x * scale), origin_y + round(region.y * scale),
-            max(1, round(region.width * scale)), max(1, round(region.height * scale)),
-        )
+            return (-1,)
         if not answering:
             # Nothing is posted to an editor that does not answer: a long freeze must not build up a queue of moves.
             return last
-        if self.status().state is HostState.WAITING:
-            self._set(HostState.READY)
+        origin_x, origin_y = self._native.client_origin(shell)
+        viewport = self._native.client_width(shell)
+        scale = viewport / region.viewport_width if viewport > 0 else 1.0
+        wanted = (
+            origin_x + round(region.x * scale), origin_y + round(region.y * scale),
+            max(1, round(region.width * scale)), max(1, round(region.height * scale)),
+        )
+        above = self._native.window_above(shell)
+        in_place = shown and all(abs(a - b) <= TOLERANCE_PIXELS for a, b in zip(geometry[:4], wanted, strict=True))
         # The window above the application is part of the key: another program coming in front must be followed.
-        key = (*rectangle, self._native.window_above(shell))
-        if key != last:
-            self._native.place(handle, shell, *rectangle)
-        return key
+        if (not in_place or last != (above,)) and self._may_post(now):
+            self._native.place(handle, shell, *wanted)
+        if in_place:
+            if self.status().state is HostState.WAITING:
+                self._set(HostState.READY)
+            return (above,)
+        return last
+
+    def _may_post(self, now: float) -> bool:
+        if now - self._last_post < REPOST_SECONDS:
+            return False
+        self._last_post = now
+        return True

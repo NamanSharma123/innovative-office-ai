@@ -22,6 +22,7 @@ class FakeNative:
         self.block_probe = False
         self.calls: list[tuple[str, tuple[int, ...]]] = []
         self.above = 0
+        self.rect, self.shown, self.ignore_posts = (0, 0, 800, 600), False, False
 
     def editor_windows(self, pid: int) -> list[int]:
         return [h for h, (owner, _, _) in self.windows.items() if owner == pid]
@@ -52,14 +53,21 @@ class FakeNative:
     def client_width(self, shell: int) -> int:
         return 2000
 
+    def geometry(self, handle: int) -> tuple[int, int, int, int, bool]:
+        return (*self.rect, self.shown)
+
     def window_above(self, shell: int) -> int:
         return self.above
 
     def place(self, handle: int, shell: int, x: int, y: int, width: int, height: int) -> None:
         self.calls.append(("place", (handle, x, y, width, height)))
+        if not self.ignore_posts:
+            self.rect, self.shown = (x, y, width, height), True
 
     def hide(self, handle: int) -> None:
         self.calls.append(("hide", (handle,)))
+        if not self.ignore_posts:
+            self.shown = False
 
     def names(self) -> list[str]:
         return [name for name, _ in self.calls]
@@ -216,4 +224,23 @@ def test_editor_end_closes_the_host() -> None:
     current[0] = None
     assert until(lambda: host.status().state is HostState.CLOSED)
     assert host.status().reason == "editor_ended"
+    host.stop()
+
+
+def test_ready_means_the_window_really_is_in_place_and_it_is_corrected_when_the_editor_moves_itself() -> None:
+    """TEST-EMB-09: a busy editor has not applied the post yet; a late start-up step moves the window away."""
+    native = FakeNative()
+    native.ignore_posts = True  # the editor is busy loading: posts are not applied yet
+    host = host_for(native)
+    host.set_region(REGION)
+    host.start()
+    assert until(lambda: native.names().count("place") >= 2)  # it posts again, but not on every tick
+    assert host.status().state is HostState.WAITING
+    assert native.names().count("place") <= 12
+    native.ignore_posts = False
+    assert until(lambda: host.status().state is HostState.READY)
+    posts = native.names().count("place")
+    native.rect = (0, 0, 1550, 830)  # the editor finishes its start-up and sets its own size
+    assert until(lambda: native.names().count("place") > posts)
+    assert native.rect[2:] == (1600, 1200)
     host.stop()

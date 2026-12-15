@@ -270,7 +270,7 @@ _WORKING_FOLDER = re.compile(r"session-[0-9a-f]{32}")
 
 
 def launch_restricted_editor(
-    engine: Engine, profiles_root: Path, document: Path, input_filter: str | None = None
+    engine: Engine, profiles_root: Path, document: Path, input_filter: str | None = None, hidden: bool = False
 ) -> None:
     """Opens a working copy in LibreOffice's own window, started with a restricted token (ADR 0005, D3).
 
@@ -278,7 +278,8 @@ def launch_restricted_editor(
     granted that one folder and its own profile, and nothing else, so it can neither read the user's original nor
     write anywhere the user did not choose to save back. There is no fall-back to an unrestricted editor: if the
     restricted start fails the document is not opened. Like `launch_editor` it is not tied to this application's
-    lifetime, so unsaved work survives closing the application.
+    lifetime, so unsaved work survives closing the application. `hidden` starts its first window hidden: the embedded
+    editor (ADR 0009) is shown only once it lies inside the application window.
     """
     from engine import isolation
 
@@ -302,7 +303,9 @@ def launch_restricted_editor(
             # Documents are refused to it), so a dialog that started there would only show "access is denied".
             write_hardened_profile(profile, (*EDITOR_SETTINGS, (_WORK_PATH, "WritePath", working.as_uri())))
             command = editor_command(engine, profile, document, input_filter)[1:]
-            editor = isolation.start_visible_editor(engine.program, command, profile, working, EDITOR_MEMORY_LIMIT)
+            editor = isolation.start_visible_editor(
+                engine.program, command, profile, working, EDITOR_MEMORY_LIMIT, hidden=hidden
+            )
         except (OSError, isolation.IsolationError) as error:
             raise JobFailed("editor_not_started") from error
         _restricted.append((editor, profile))
