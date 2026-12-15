@@ -143,3 +143,68 @@ def test_the_broker_refuses_everything_outside_its_list(tmp_path: Path, shell: S
         session.close()
         stop_all(session.profiles_root)
         editor._restricted.clear()
+
+
+STRANGER = """
+import sys, time, uno
+local = uno.getComponentContext()
+resolver = local.ServiceManager.createInstanceWithContext("com.sun.star.bridge.UnoUrlResolver", local)
+try:
+    context = resolver.resolve("uno:pipe,name=" + sys.argv[1] + ";urp;StarOffice.ComponentContext")
+    desktop = context.ServiceManager.createInstanceWithContext("com.sun.star.frame.Desktop", context)
+    print("CONNECTED", desktop.getComponents().hasMoreElements(), flush=True)
+except Exception:
+    print("REFUSED", flush=True)
+"""
+STRANGER_SECONDS = 20
+
+
+def stranger_result(session: EmbeddedSession, tmp_path: Path) -> tuple[str, str]:
+    """What a program of the same user can do, finding the pipe name the way malware would: from the process list.
+
+    Runs in a job that ends with it: LibreOffice's Python starts a child that would otherwise outlive a timeout."""
+    from ioai_launcher.process_group import ProcessGroup
+    from jobs.process_runner import clean_environment
+
+    pid = session._editor_pid()  # noqa: SLF001
+    assert pid is not None
+    arguments = psutil.Process(pid).cmdline()
+    pipes = [a.split("name=", 1)[1].split(";", 1)[0] for a in arguments if a.startswith("--accept=pipe,name=")]
+    assert pipes, "the pipe name is not in the editor's command line"
+    script = tmp_path / "stranger.py"
+    script.write_text(STRANGER, encoding="utf-8")
+    import subprocess
+
+    with ProcessGroup(memory_limit_bytes=256 * 1024 * 1024, process_limit=2) as group:
+        process = group.spawn(
+            [str(ENGINE.python), "-s", "-P", "-B", str(script), pipes[0]], stdin=-3, stdout=-1, stderr=-3,
+            cwd=str(tmp_path), env=clean_environment(tmp_path),
+        )
+        try:
+            output, _ = process.communicate(timeout=STRANGER_SECONDS)
+        except subprocess.TimeoutExpired:
+            return "NO_ANSWER", pipes[0]
+        finally:
+            process.kill()
+    return output.decode(errors="replace").strip().split(" ")[0] or "NO_ANSWER", pipes[0]
+
+
+def test_a_stranger_of_the_same_user_cannot_use_the_editor_pipe_while_the_broker_holds_it(
+    tmp_path: Path, shell: Shell,
+) -> None:
+    """TEST-EMB-22: negative test for the UNO channel. The residual risk is written in the threat model addendum:
+    the name is readable from the process list, and the pipe is open to a same-user program before the broker has
+    attached and after the broker has ended."""
+    session = make_session(tmp_path, shell)
+    try:
+        open_while_pumping(session, shell, "writer")
+        result, name = stranger_result(session, tmp_path)
+        print(f"\nstranger result while the broker is attached: {result}")
+        assert result in ("NO_ANSWER", "REFUSED"), "a stranger controlled the editor"
+        assert session.broker is not None
+        assert session.broker.call("state")["kind"] == "writer"  # the broker was not disturbed
+        assert name not in " ".join(psutil.Process(session.broker._process.pid).cmdline())  # noqa: SLF001
+    finally:
+        session.close()
+        stop_all(session.profiles_root)
+        editor._restricted.clear()
