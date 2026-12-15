@@ -1,13 +1,18 @@
 /**
- * Writer, Sheets and Slides. Documents are edited in LibreOffice's own window: this screen creates, opens and lists
- * them and does not pretend to be an editor.
+ * Writer, Sheets and Slides. A new document opens at once inside this window (ADR 0009): the editing surface is the
+ * real, restricted LibreOffice window, placed below this screen's own toolbar. This screen does not pretend to be an
+ * editor of its own; it creates, saves and lists documents and sends named commands.
  */
+import { useEffect, useState } from 'react';
+
+import { EditorStage } from '../components/editor';
 import {
   DocumentTiles, FeedbackMessage, OPENING_OFF, RecentList, engineDescription, useDocumentActions, useEngine,
   useOpeningEnabled, useRecentDocuments,
 } from '../components/documents';
 import { Icon } from '../components/icons';
 import { Page, Section } from '../components/ui';
+import { apiGet, isEditorStatus } from '../lib/api';
 import { requestTask, type TaskId } from '../lib/assistantTasks';
 import { DOCUMENT_TYPES, type DocumentType } from '../lib/catalog';
 
@@ -34,12 +39,40 @@ export default function Office({ type, connected }: { type: DocumentType['id']; 
   const recent = useRecentDocuments(connected);
   const actions = useDocumentActions(recent.refresh);
   const own = recent.documents?.filter((item) => isKind(type, item.name)) ?? null;
+  const [editing, setEditing] = useState(false);
+  const [elsewhere, setElsewhere] = useState('');
+  // A document that is already open (the person went to another screen and came back) is picked up again.
+  useEffect(() => {
+    if (!connected) return;
+    const controller = new AbortController();
+    apiGet('/api/v1/editor/status/', isEditorStatus, { signal: controller.signal }).then(
+      ({ data }) => {
+        if (data.state === 'none') return;
+        if (data.kind === type) setEditing(true);
+        else setElsewhere(data.kind);
+      },
+      () => undefined,
+    );
+    return () => controller.abort();
+  }, [connected, type]);
+  if (editing) {
+    return (
+      <Page title={document.name} intro="" icon={type} tone={`var(--${type})`}>
+        <EditorStage type={document} onClosed={() => setEditing(false)} />
+      </Page>
+    );
+  }
   return (
     <Page title={document.name} intro={document.summary} icon={type} tone={`var(--${type})`}>
       <Section title="New">
         {!(engine.state === 'available' && !protectedEditor) && <p className="status-note mb-3">{engineDescription(engine)}</p>}
         <FeedbackMessage feedback={actions.feedback} />
-        <DocumentTiles types={[document]} actions={actions} />
+        {elsewhere && (
+          <p role="status" className="status-note mb-3">
+            A {elsewhere} document is open. Go back to it and close it before starting another.
+          </p>
+        )}
+        <DocumentTiles types={[document]} actions={actions} onNew={elsewhere ? undefined : () => setEditing(true)} />
         <div className="mt-3 flex flex-wrap gap-2">
           {canOpen && (
             <button type="button" className="button-quiet" disabled={actions.busy} onClick={() => void actions.open()}>

@@ -1,0 +1,277 @@
+/**
+ * A document edited inside this window (ADR 0009). The page around it is React; the editing surface is the real
+ * restricted LibreOffice window, placed by the application over the area below. The page reports where that area is
+ * and asks for named commands. It never holds a window handle, a process id or a path.
+ */
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+import {
+  ApiError, apiGet, apiPost, isEditorSaved, isEditorStatus, isNothing, type EditorStatus,
+} from '../lib/api';
+import type { DocumentType } from '../lib/catalog';
+import { useEditorOverlay } from '../lib/editorOverlay';
+import { REASON_TEXT } from '../lib/reasons';
+import { DIALOG_TIMEOUT_MS } from './documents';
+
+const POLL_MS = 400;
+const REGION_MS = 40;
+
+interface Region {
+  x: number; y: number; width: number; height: number; viewport_width: number;
+}
+
+const measure = (element: HTMLElement): Region => {
+  const box = element.getBoundingClientRect();
+  return { x: box.left, y: box.top, width: box.width, height: box.height, viewport_width: window.innerWidth };
+};
+
+const same = (a: Region | null, b: Region) =>
+  a !== null && (Object.keys(b) as (keyof Region)[]).every((key) => Math.abs(a[key] - b[key]) < 0.5);
+
+const refusal = (error: unknown): string =>
+  error instanceof ApiError && error.reason && REASON_TEXT[error.reason]
+    ? REASON_TEXT[error.reason] as string
+    : 'The request failed.';
+
+interface Command {
+  name: string; label: string; hint: string; arguments?: Record<string, number | string>; kinds?: DocumentType['id'][];
+}
+
+const GROUPS: { label: string; commands: Command[] }[] = [
+  { label: 'History', commands: [
+    { name: 'undo', label: 'Undo', hint: 'Ctrl+Z' }, { name: 'redo', label: 'Redo', hint: 'Ctrl+Y' },
+  ] },
+  { label: 'Text', commands: [
+    { name: 'bold', label: 'Bold', hint: 'Ctrl+B' }, { name: 'italic', label: 'Italic', hint: 'Ctrl+I' },
+    { name: 'underline', label: 'Underline', hint: 'Ctrl+U' },
+  ] },
+  { label: 'Paragraph', commands: [
+    { name: 'align_left', label: 'Align left', hint: 'Ctrl+L', kinds: ['writer'] },
+    { name: 'align_center', label: 'Centre', hint: 'Ctrl+E', kinds: ['writer'] },
+    { name: 'align_right', label: 'Align right', hint: 'Ctrl+R', kinds: ['writer'] },
+    { name: 'justify', label: 'Justify', hint: 'Ctrl+J', kinds: ['writer'] },
+    { name: 'bullets', label: 'Bullet list', hint: '', kinds: ['writer'] },
+    { name: 'numbering', label: 'Numbered list', hint: '', kinds: ['writer'] },
+  ] },
+  { label: 'Insert', commands: [
+    { name: 'insert_table', label: 'Table 3 × 3', hint: '', arguments: { columns: 3, rows: 3 }, kinds: ['writer'] },
+  ] },
+];
+
+const PLACEHOLDER: Record<EditorStatus['state'], string> = {
+  none: 'Starting…',
+  starting: 'Opening your document…',
+  ready: '',
+  unresponsive: 'The editor is not answering.',
+  failed: 'The document could not be opened.',
+};
+
+export function EditorStage({ type, onClosed }: { type: DocumentType; onClosed: () => void }) {
+  const area = useRef<HTMLDivElement>(null);
+  const sent = useRef<Region | null>(null);
+  const [status, setStatus] = useState<EditorStatus | null>(null);
+  const [message, setMessage] = useState<{ kind: 'status' | 'alert'; text: string } | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  useEditorOverlay(confirming);
+
+  const sendRegion = useCallback(() => {
+    const element = area.current;
+    if (!element) return;
+    const region = measure(element);
+    if (same(sent.current, region) || region.width < 1 || region.height < 1) return;
+    sent.current = region;
+    void apiPost('/api/v1/editor/region/', isNothing, { body: { ...region } }).catch(() => {
+      sent.current = null;
+    });
+  }, []);
+
+  // Starts the document once the area exists and has a size, or adopts one that is already open.
+  useEffect(() => {
+    const element = area.current;
+    if (!element) return;
+    const controller = new AbortController();
+    (async () => {
+      const { data } = await apiGet('/api/v1/editor/status/', isEditorStatus, { signal: controller.signal });
+      if (controller.signal.aborted) return;
+      if (data.state === 'none' || data.state === 'failed') {
+        try {
+          await apiPost('/api/v1/editor/documents/', isNothing, { body: { type: type.id, region: { ...measure(element) } } });
+        } catch (error) {
+          setMessage({ kind: 'alert', text: refusal(error) });
+        }
+      } else {
+        sent.current = null;
+        sendRegion();
+        void apiPost('/api/v1/editor/overlay/', isNothing, { body: { open: false } }).catch(() => undefined);
+      }
+    })().catch(() => setMessage({ kind: 'alert', text: 'The editor could not be reached.' }));
+    return () => {
+      controller.abort();
+      // Leaving the screen hides the editor window; the document stays open.
+      void apiPost('/api/v1/editor/overlay/', isNothing, { body: { open: true } }).catch(() => undefined);
+    };
+  }, [type.id, sendRegion]);
+
+  // Keeps the application's idea of the editing area exact: size, window moves, scrolling and zoom.
+  useEffect(() => {
+    const element = area.current;
+    if (!element) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const schedule = () => {
+      if (timer !== undefined) return;
+      timer = setTimeout(() => {
+        timer = undefined;
+        sendRegion();
+      }, REGION_MS);
+    };
+    const observer = new ResizeObserver(schedule);
+    observer.observe(element);
+    window.addEventListener('resize', schedule);
+    window.addEventListener('scroll', schedule, true);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', schedule);
+      window.removeEventListener('scroll', schedule, true);
+      if (timer !== undefined) clearTimeout(timer);
+    };
+  }, [sendRegion]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const read = () =>
+      apiGet('/api/v1/editor/status/', isEditorStatus, { signal: controller.signal }).then(
+        ({ data }) => setStatus(data),
+        () => undefined,
+      );
+    void read();
+    const timer = setInterval(() => { if (!document.hidden) void read(); }, POLL_MS);
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+    };
+  }, []);
+
+  const act = async (work: () => Promise<void>) => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      await work();
+    } catch (error) {
+      setMessage({ kind: 'alert', text: refusal(error) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const command = (item: Command) =>
+    act(async () => {
+      await apiPost('/api/v1/editor/command/', isNothing, { body: { name: item.name, arguments: item.arguments ?? {} } });
+    });
+
+  const save = () =>
+    act(async () => {
+      const { data } = await apiPost('/api/v1/editor/save/', isEditorSaved, { timeoutMs: DIALOG_TIMEOUT_MS });
+      if (data.result === 'saved') setMessage({ kind: 'status', text: 'Saved.' });
+    });
+
+  const exportPdf = () =>
+    act(async () => {
+      const { data } = await apiPost('/api/v1/editor/export-pdf/', isEditorSaved, { timeoutMs: DIALOG_TIMEOUT_MS });
+      if (data.result === 'saved') setMessage({ kind: 'status', text: 'PDF saved.' });
+    });
+
+  const close = (discard: boolean) =>
+    act(async () => {
+      try {
+        await apiPost('/api/v1/editor/close/', isNothing, { timeoutMs: 20_000, body: { discard } });
+      } catch (error) {
+        if (error instanceof ApiError && error.reason === 'unsaved_changes') {
+          setConfirming(true);
+          return;
+        }
+        throw error;
+      }
+      setConfirming(false);
+      onClosed();
+    });
+
+  // Ctrl+S in the page saves through the product's own dialog.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        void save();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  const state = status?.state ?? 'starting';
+  const ready = state === 'ready';
+  return (
+    <section className="editor-stage" aria-label={`${type.name} document`} data-editor-state={state}>
+      <header className="editor-bar">
+        <div className="editor-title">
+          <span className="editor-name">{status?.title ?? 'Untitled'}</span>
+          {status?.modified && <span className="editor-dot" role="img" aria-label="Has unsaved changes" title="Unsaved changes" />}
+        </div>
+        <div className="editor-actions">
+          <button type="button" className="button" disabled={!ready || busy} onClick={() => void save()}>Save</button>
+          <button type="button" className="button-quiet" disabled={!ready || busy} onClick={() => void exportPdf()}>
+            Save as PDF
+          </button>
+          <button type="button" className="button-quiet" disabled={busy} onClick={() => void close(false)}>
+            Close document
+          </button>
+        </div>
+      </header>
+      <div className="editor-tools" role="toolbar" aria-label="Formatting">
+        {GROUPS.map((group) => {
+          const commands = group.commands.filter((item) => !item.kinds || item.kinds.includes(type.id));
+          if (commands.length === 0) return null;
+          return (
+            <div className="editor-group" role="group" aria-label={group.label} key={group.label}>
+              {commands.map((item) => (
+                <button type="button" className="tool" key={item.name} disabled={!ready || busy}
+                  onClick={() => void command(item)} title={item.hint ? `${item.label} (${item.hint})` : item.label}>
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          );
+        })}
+      </div>
+      {message && <p role={message.kind} className={message.kind === 'alert' ? 'alert !mx-0 !my-1' : 'status-note'}>{message.text}</p>}
+      {state === 'unresponsive' && (
+        <p role="alert" className="alert !mx-0 !my-1">
+          The editor is not answering. This application is not affected and your document is kept.{' '}
+          {status?.reason && REASON_TEXT[status.reason]}
+        </p>
+      )}
+      {state === 'failed' && (
+        <p role="alert" className="alert !mx-0 !my-1">
+          {PLACEHOLDER.failed} {status?.reason && REASON_TEXT[status.reason]}
+          {' '}<button type="button" className="link" onClick={onClosed}>Back</button>
+        </p>
+      )}
+      <div className="editor-area" ref={area} data-testid="editor-area">
+        {!ready && <p className="editor-placeholder" role="status">{PLACEHOLDER[state]}</p>}
+      </div>
+      {confirming && (
+        <div className="editor-confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
+          <div className="panel p-5">
+            <h3 id="confirm-title" className="text-lg">Close without saving?</h3>
+            <p className="mt-2 text-sm text-muted">This document has changes that are not saved. They will be lost.</p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button type="button" className="button" onClick={() => { setConfirming(false); void save(); }}>Save first</button>
+              <button type="button" className="button-quiet" onClick={() => void close(true)}>Close without saving</button>
+              <button type="button" className="button-quiet" onClick={() => setConfirming(false)}>Keep editing</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

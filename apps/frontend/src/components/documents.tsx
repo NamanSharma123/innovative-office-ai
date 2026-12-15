@@ -215,7 +215,11 @@ export function FeedbackMessage({ feedback }: { feedback: Feedback }) {
   return <p role={feedback.kind} className={feedback.kind === 'alert' ? 'alert !mx-0 mb-3' : 'mb-3'}>{feedback.text}</p>;
 }
 
-export function DocumentTiles({ types, actions }: { types: readonly DocumentType[]; actions: DocumentActions }) {
+export function DocumentTiles({ types, actions, onNew }: {
+  types: readonly DocumentType[]; actions: DocumentActions;
+  /** Starts the document inside this window instead of the older create-then-open job. */
+  onNew?: (type: DocumentType) => void;
+}) {
   const engine = useEngine();
   const available = useEditorReady();
   const refresh = useContext(EngineRefresh);
@@ -236,7 +240,7 @@ export function DocumentTiles({ types, actions }: { types: readonly DocumentType
             <h3 className="text-lg">{type.name}</h3>
             <p className="text-sm text-muted">{type.summary} ({type.formats})</p>
             {available ? (
-              <button type="button" className="button mt-3" disabled={actions.busy} onClick={() => void actions.create(type)}>
+              <button type="button" className="button mt-3" disabled={actions.busy} onClick={() => (onNew ? onNew(type) : void actions.create(type))}>
                 New {type.name} document
               </button>
             ) : (

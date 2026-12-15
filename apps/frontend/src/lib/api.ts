@@ -338,6 +338,28 @@ export const isCreateResult: Guard<{ selected: boolean; job_id: string | null }>
   isObject(value) && typeof value.selected === 'boolean' &&
   (value.job_id === null || (typeof value.job_id === 'string' && /^[0-9a-f]{32}$/.test(value.job_id)));
 
+export interface EditorStatus {
+  state: 'none' | 'starting' | 'ready' | 'unresponsive' | 'failed';
+  reason: string;
+  kind: string;
+  title: string;
+  modified: boolean | null;
+  timings: Record<string, number>;
+}
+
+export const isEditorStatus: Guard<EditorStatus> = (value): value is EditorStatus =>
+  isObject(value) && ['none', 'starting', 'ready', 'unresponsive', 'failed'].includes(value.state as string) &&
+  typeof value.reason === 'string' && typeof value.kind === 'string' && typeof value.title === 'string' &&
+  (value.modified === null || typeof value.modified === 'boolean') && isObject(value.timings);
+
+export const isEditorSaved: Guard<{ result: 'saved' | 'cancelled' }> = (
+  value,
+): value is { result: 'saved' | 'cancelled' } =>
+  isObject(value) && (value.result === 'saved' || value.result === 'cancelled');
+
+export const isNothing: Guard<Record<string, never>> = (value): value is Record<string, never> =>
+  isObject(value) && Object.keys(value).length === 0;
+
 export const isOpenResult: Guard<{ opened: boolean; name: string | null }> = (
   value,
 ): value is { opened: boolean; name: string | null } =>
@@ -470,6 +492,10 @@ export interface RequestOptions {
   /** Small choices and document text only. The client never sends paths. */
   body?: {
     type?: string; recent_id?: number; replace_modified_original?: boolean; confirm?: boolean;
+    /** The document edited in this window: where the editing area is, a named command, an overlay, a close choice. */
+    region?: { x: number; y: number; width: number; height: number; viewport_width: number };
+    x?: number; y?: number; width?: number; height?: number; viewport_width?: number;
+    open?: boolean; arguments?: Record<string, number | string>; discard?: boolean;
     /** Text for a new document. */
     title?: string; body?: string;
     theme?: string; retention_hours?: number; low_disk_gb?: number;

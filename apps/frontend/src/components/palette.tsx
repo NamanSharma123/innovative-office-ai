@@ -5,6 +5,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 import { apiGet, isRecentList, type RecentDocument } from '../lib/api';
+import { useEditorOverlay } from '../lib/editorOverlay';
 import { savePreferences } from '../lib/preferences';
 import { ROUTES, type RouteId } from '../lib/router';
 import { setTheme, type Theme } from '../lib/theme';
@@ -64,6 +65,8 @@ export function matches(command: Command, query: string): boolean {
 }
 
 export function Palette({ connected, onClose }: { connected: boolean; onClose: () => void }) {
+  // The palette is only mounted while it is open; an open document's editor window must not cover it.
+  useEditorOverlay(true);
   const [query, setQuery] = useState('');
   const [index, setIndex] = useState(0);
   const [recent, setRecent] = useState<RecentDocument[]>([]);
