@@ -450,3 +450,15 @@ Owner instruction: independent P1-11 to P1-14 work while P1-10 external checks a
   memory); installed fresh; installed window: formula builder 5 PASS, PDF merge/OCR/original-unchanged/clean-close PASS.
 - NOT RUN: creating the rules (needs an administrator and the VM acceptance); the firewall remains unverified end to end.
   The change makes that run possible; it does not prove protection.
+
+## 2026-12-15 — embedded editor in the application window (Writer), production code (at 5ac3ff7)
+
+- Implemented: `engine/embed/` host (platform neutral interface plus Windows), broker client, session, manager and API; `engine/editor_broker.py`;
+  in-window editor screen with named toolbar, product Save and PDF, close confirmation, overlay hiding; new untitled Writer document with no file before Save.
+- Works (real shell, real restricted LibreOffice, synthetic documents): 21 of 21 in-window checks PASS (list in ADR 0009). Real-editor tests: TEST-EMB-10 (freeze,
+  12 to 16 ms), 20, 21, 22 PASS; host unit tests 11, API tests 4, session tests PASS (18 in the last run). Frontend: vitest 91 pass, typecheck and lint clean. ruff and mypy (116 files) clean.
+- Fixed in this step: closing a just-opened document asked about unsaved changes (state not yet polled); acceptance script now clears its own output folder.
+- Cleanup (owner-approved, project-owned test artifacts only): about 4.4 GB freed on D: (old installs and packages, a duplicate AI test install, empty temp folders); C: gained
+  2.0 GB from the npm and uv caches (regenerable). Kept: latest install, latest package, engine pack folder, models, evidence.
+- NOT RUN / open: Ctrl+S inside the editor, warm spare (cold 3.4 to 3.8 s), Sheets and Slides in the host, images, Save As, reopen, untitled recovery, tabs, 100%/150% DPI,
+  multi-monitor, real IME, full regression and package rebuild for this code. Owner acceptance of the UNO pipe risk (B19) is required.

@@ -81,3 +81,60 @@ Still NOT RUN: 100% and 150% scaling (needs a Windows display setting change, no
 above (overlay, hung editor, pipe). The evidence supports option C, with these conditions for the product design: the page never
 receives a native function; the editor is hidden or replaced by a picture while page overlays are open; a watchdog protects the
 window from a hung editor; one short-lived pipe per editor launch.
+
+## Owner approval of option C (2026-12-15)
+The owner approved option C for production, subject to the security, responsiveness, compatibility and licensing rules of the
+approval directive. The product experience is: React is the shell (navigation, tabs, toolbars, AI); the restricted native
+LibreOffice editor is the editing surface. This is **not** a browser-native editor and must not be described as one.
+Documents are never edited in a separate standalone LibreOffice window. Product-owned dialogs are preferred for Save, Save As and
+Export. A native modal dialog that cannot be avoided must belong to the application, must not look like a separate editor, and must be
+listed and tested (none is accepted yet; see open items). The host interface (`engine/embed/host.py`) is platform neutral; only
+`windows.py` is Windows code. Windows is first; Linux and macOS need their own host.
+
+## Production implementation (2026-12-15), status separated from the spike
+Experimental proof: the two spikes above. Production code: `apps/backend/engine/embed/` (host, Windows host, broker client,
+session, manager, API views), `engine/editor_broker.py` (the allowlisted broker that runs under LibreOffice's Python), and
+`apps/frontend/src/components/editor.tsx`. Design points that came from the spike evidence:
+- One native worker thread does every call into the editor. Windows asks `SendMessageTimeoutW(WM_NULL, ABORTIFHUNG)` with a short
+  bound; two seconds without an answer is UNRESPONSIVE, and nothing is posted to a window that does not answer.
+- The editor window is **not** owned by or a child of the application window (that relation made `window.resize` of the
+  application block until a frozen editor returned: 11 s in a bounded test, 520 s earlier). It is an independent borderless window,
+  adopted by process id and window class, placed asynchronously directly above the application window.
+- No flash: the editor starts with `--invisible`; the document is created hidden over UNO; the window is adopted and placed first,
+  then revealed (`show`). The acceptance test asserts the window was never visible before the reveal.
+- The page never receives a window handle or a native function. It sends a region (CSS pixels plus viewport width), an overlay
+  flag, and a named command from a fixed table. Region, command and body keys are validated strictly, including nested objects.
+- The broker accepts: new, show, state, store_as, store, export_pdf, dispatch (named table), close, shutdown. Names are plain names,
+  never paths; files go only into the session working folder; error codes are fixed.
+- Product-owned Save: the first Save uses the product save dialog and never overwrites an existing file; later saves compare the
+  destination's sha256 and refuse (409) if someone else changed it; PDF export writes a new file only.
+- Closing with unsaved changes returns 409 unless the page asks the person first. A document closed right after opening asks the
+  editor once (2 s bound); an editor that does not answer counts as unsaved.
+
+Measured on real LibreOffice, synthetic documents, this computer (not a target):
+- application window resize while the real editor was frozen: 12 to 16 ms (TEST-EMB-10, run twice); UNRESPONSIVE reported, READY after resume.
+- cold new Writer document, click to editable: 3.4 to 3.8 s. No warm spare exists yet, so the under-1-s target is **not met in the product**
+  (the spike measured 0.2 to 0.3 s for the document step alone, from a warm engine).
+- in-window acceptance on the real shell (`scripts/qa/embedded_editor_dev_mode.py`, report under the QA data folder): 21 of 21 PASS: opens
+  inside the window; no file before Save; exactly one visible editor window; editor exactly over the editing area; title Untitled and the unsaved
+  marker; keyboard reaches the editor; follows a resize; palette hides and returns the editor; Save keeps typed English and Hindi text and
+  the table; title follows the saved name; second Save without a dialog; a file changed by someone else is never overwritten; PDF exported;
+  the close confirmation hides the editor and Keep editing returns it; closing ends the editor and removes its folder; a second document can start;
+  the window closes cleanly. The screenshot is a PrintWindow render of the application window only (a screen copy leaked unrelated desktop
+  pixels once; that file was deleted and the capture helper replaced).
+
+## Same-user UNO pipe: measured result and residual risk (needs explicit security acceptance)
+Each editor launch uses a pipe name `ioai-<48 hex>` that is visible in the editor's command line to any same-user process. The unguessable name
+is **not** treated as authentication. Measured: a same-user stranger that connects while the broker holds the connection gets no answer (the
+bounded test hit its 20 s limit) and the broker is undisturbed (TEST-EMB-22); the broker's own command line does not carry the pipe name.
+Residual risk, not eliminated: before the broker attaches (about 2.5 s at start) and after it ends, a same-user program that reads the command
+line could attach and send UNO commands to the restricted editor. That program already runs as the same user, outside the restricted token, so
+the editor adds no new capability to it, but it could read or alter the open working copy. The page and the network cannot reach the pipe.
+**The owner must accept this explicitly before commercial release**; stronger options (a broker-owned socket with a handshake, or pipe ACLs) need
+a separate design and are not built.
+
+## Open items against the approval directive (not done)
+Ctrl+S and File>Save As inside the editor window are not intercepted, so LibreOffice would show its own dialog; File>New and File>Open inside the
+editor are not disabled; no warm spare editor (cold 3.4 to 3.8 s); Sheets and Slides have no dedicated toolbars and were not run in the host; images,
+Save As in the product, reopening a saved document, recovery of unsaved untitled work, a close-application confirmation, tabs; 100% and 150% scaling,
+several monitors and a real Hindi IME were not tested. Opening a customer file remains disabled (gates unchanged).
