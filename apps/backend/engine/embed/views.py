@@ -92,6 +92,10 @@ class StatusSerializer(serializers.Serializer[Any]):
     timings = serializers.DictField(child=serializers.FloatField())
 
 
+def _only_known(value: Any, serializer: serializers.Serializer[Any]) -> bool:
+    return isinstance(value, dict) and not set(value) - set(serializer.fields)
+
+
 def _data(serializer: type[serializers.Serializer[Any]], request: Request) -> dict[str, Any] | None:
     if not isinstance(request.data, dict):
         return None
@@ -101,8 +105,7 @@ def _data(serializer: type[serializers.Serializer[Any]], request: Request) -> di
     # Nested objects are as strict as the top level: a key that is not part of the contract is a refusal.
     for name, field in instance.fields.items():
         nested = request.data.get(name)
-        strict = isinstance(field, serializers.Serializer)
-        if strict and (not isinstance(nested, dict) or set(nested) - set(field.fields)):
+        if isinstance(field, serializers.Serializer) and not _only_known(nested, field):
             return None
     return dict(instance.validated_data)
 
