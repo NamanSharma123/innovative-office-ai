@@ -1,0 +1,165 @@
+"""One document edited inside the application window (ADR 0009).
+
+A session owns one restricted editor (one process, one private working folder: per-document isolation is not
+weakened), its broker and its host. The document is created in the editor, hidden; the host places the window over
+the editing area; only then is it shown. Nothing is saved before the person asks: the working folder is private and
+holds nothing until the first Save.
+"""
+
+from __future__ import annotations
+
+import logging
+import secrets
+import shutil
+import threading
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from core.private_dirs import ensure_private_directory
+from engine.detect import Engine
+from engine.editor import launch_embedded_editor
+from engine.embed.broker import BrokerError, EditorBroker
+from engine.embed.host import EditorHost, HostState, HostStatus, Region
+from jobs.registry import JobFailed
+
+logger = logging.getLogger(__name__)
+PLACE_TIMEOUT_SECONDS = 15.0
+KINDS = ("writer", "sheets", "slides")
+
+
+@dataclass
+class Timings:
+    """Milliseconds from the call, per step. Measured, never assumed."""
+
+    editor_started: float = 0.0
+    broker_connected: float = 0.0
+    document_created: float = 0.0
+    placed: float = 0.0
+    shown: float = 0.0
+    values: dict[str, float] = field(default_factory=dict)
+
+
+class SessionError(Exception):
+    def __init__(self, code: str) -> None:
+        super().__init__(code)
+        self.code = code
+
+
+class EmbeddedSession:
+    def __init__(
+        self, engine: Engine, profiles_root: Path, untitled_root: Path, shell_handle: Callable[[], int | None],
+        make_host: Callable[[Callable[[], int | None]], EditorHost],
+    ) -> None:
+        self.engine, self.profiles_root, self.untitled_root = engine, profiles_root, untitled_root
+        self._shell_handle, self._make_host = shell_handle, make_host
+        self.identifier = "session-" + secrets.token_hex(16)
+        self.kind = ""
+        self.folder = untitled_root / self.identifier
+        self.editor: Any = None
+        self.broker: EditorBroker | None = None
+        self.host: EditorHost | None = None
+        self.timings = Timings()
+        self.shown_at: float | None = None
+        self._lock = threading.Lock()
+
+    @property
+    def working(self) -> Path:
+        return self.folder / "working"
+
+    def _editor_pid(self) -> int | None:
+        editor = self.editor
+        return int(editor.pid) if editor is not None and editor.poll() is None else None
+
+    def open_untitled(self, kind: str, region: Region | None = None) -> Timings:
+        """New document, shown inside the window. Raises SessionError; on any failure nothing is left running."""
+        if kind not in KINDS:
+            raise SessionError("bad_kind")
+        began = time.monotonic()
+        self.kind = kind
+
+        def since() -> float:
+            return round((time.monotonic() - began) * 1000, 1)
+
+        try:
+            ensure_private_directory(self.untitled_root)
+            ensure_private_directory(self.folder)
+            ensure_private_directory(self.working)
+            self.editor, pipe = launch_embedded_editor(self.engine, self.profiles_root, self.working)
+            self.timings.editor_started = since()
+            self.broker = EditorBroker(self.engine, pipe, self.folder)
+            self.broker.start()
+            self.timings.broker_connected = since()
+            self.broker.call("new", {"kind": kind}, timeout=60)
+            self.timings.document_created = since()
+            self.host = self._make_host(self._editor_pid)
+            if region is not None:
+                self.host.set_region(region)
+            self.host.start()
+            self._wait_placed(began)
+            self.timings.placed = since()
+            self.shown_at = time.monotonic()
+            self.broker.call("show")
+            self._wait_state(HostState.READY, 15.0)
+            self.timings.shown = since()
+        except (BrokerError, JobFailed, OSError) as error:
+            self.close()
+            raise SessionError(getattr(error, "code", "editor_not_started")) from error
+        except SessionError:
+            self.close()
+            raise
+        return self.timings
+
+    def set_region(self, region: Region) -> None:
+        if self.host is not None:
+            self.host.set_region(region)
+
+    def _wait_placed(self, began: float) -> None:
+        deadline = time.monotonic() + PLACE_TIMEOUT_SECONDS
+        while time.monotonic() < deadline:
+            status = self.host.status() if self.host is not None else HostStatus(HostState.FAILED)
+            if status.placed:
+                return
+            if status.state in (HostState.FAILED, HostState.CLOSED):
+                raise SessionError(status.reason or "editor_window_not_found")
+            time.sleep(0.005)
+        raise SessionError("editor_not_placed")
+
+    def _wait_state(self, state: HostState, seconds: float) -> None:
+        deadline = time.monotonic() + seconds
+        while time.monotonic() < deadline:
+            if self.host is not None and self.host.status().state is state:
+                return
+            time.sleep(0.005)
+        raise SessionError("editor_not_shown")
+
+    def status(self) -> HostStatus:
+        return self.host.status() if self.host is not None else HostStatus(HostState.CLOSED, "not_started")
+
+    def close(self, discard: bool = True) -> None:
+        """Ends the host, the broker and the editor, and removes the private folder if `discard`."""
+        with self._lock:
+            broker, host, editor = self.broker, self.host, self.editor
+            self.broker = self.host = self.editor = None
+        if host is not None:
+            host.stop()
+        if broker is not None:
+            try:
+                broker.call("shutdown", timeout=5)
+            except BrokerError:
+                logger.info("editor_shutdown_without_answer")
+            broker.close()
+        if editor is not None:
+            self._end_editor(editor)
+        if discard:
+            shutil.rmtree(self.folder, ignore_errors=True)
+
+    @staticmethod
+    def _end_editor(editor: Any) -> None:
+        deadline = time.monotonic() + 8
+        while time.monotonic() < deadline and editor.poll() is None:
+            time.sleep(0.05)
+        if editor.poll() is None:
+            editor.terminate()

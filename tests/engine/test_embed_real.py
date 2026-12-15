@@ -12,7 +12,6 @@ import os
 import sys
 import threading
 import time
-import tkinter
 from collections.abc import Iterator
 from ctypes import wintypes
 from pathlib import Path
@@ -21,6 +20,7 @@ import docx
 import psutil
 import pytest
 from editor_probe import processes_under, stop_all
+from embed_support import Exposure, Shell, user32
 
 from core.private_dirs import ensure_private_directory
 from engine import editor
@@ -36,29 +36,6 @@ pytestmark = pytest.mark.skipif(
     reason="NOT RUN: needs LibreOffice on Windows and IOAI_INTERACTIVE_TESTS=1 (shows a window for a few seconds)",
 )
 FREEZE_SECONDS = 10
-user32 = ctypes.WinDLL("user32")
-user32.IsWindowVisible.argtypes = [wintypes.HWND]
-user32.GetAncestor.argtypes, user32.GetAncestor.restype = [wintypes.HWND, wintypes.UINT], wintypes.HWND
-
-
-class Shell:
-    def __init__(self) -> None:
-        self.root = tkinter.Tk()
-        self.root.geometry("1100x760+60+40")
-        self.root.update()
-        self.handle = int(user32.GetAncestor(wintypes.HWND(self.root.winfo_id()), 2) or 0)  # GA_ROOT
-
-    def pump(self, seconds: float) -> None:
-        end = time.monotonic() + seconds
-        while time.monotonic() < end:
-            self.root.update()
-            time.sleep(0.01)
-
-    def resize(self, width: int, height: int) -> float:
-        began = time.monotonic()
-        self.root.geometry(f"{width}x{height}")
-        self.root.update()
-        return time.monotonic() - began
 
 
 @pytest.fixture
@@ -66,27 +43,6 @@ def shell() -> Iterator[Shell]:
     window = Shell()
     yield window
     window.root.destroy()
-
-
-class Exposure:
-    """How long a window of the editor was visible before it was placed (the stand-alone flash)."""
-
-    def __init__(self, pid_of: object) -> None:
-        self.first_visible: float | None = None
-        self.stop = threading.Event()
-        self.native = Win32Native()
-        self.pid_of = pid_of
-        self.thread = threading.Thread(target=self._watch, daemon=True)
-        self.thread.start()
-
-    def _watch(self) -> None:
-        while not self.stop.is_set():
-            pid = self.pid_of() if callable(self.pid_of) else None
-            if pid is not None:
-                for handle in self.native.editor_windows(pid):
-                    if self.native.class_name(handle) == EDITOR_WINDOW_CLASS and user32.IsWindowVisible(handle):
-                        self.first_visible = self.first_visible or time.monotonic()
-            time.sleep(0.002)
 
 
 def test_embedded_editor_follows_the_shell_and_survives_a_bounded_freeze(tmp_path: Path, shell: Shell) -> None:

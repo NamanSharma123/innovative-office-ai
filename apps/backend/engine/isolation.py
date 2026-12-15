@@ -274,6 +274,11 @@ class RestrictedProcess:
             self._kernel32.WaitForSingleObject(self._handle, int(seconds * 1000))
         return self.poll()
 
+    def terminate(self) -> None:
+        """Ends exactly this process (the handle this application holds), which cannot have children (job limit)."""
+        if self._handle is not None:
+            self._kernel32.TerminateProcess(self._handle, 1)
+
     def close(self) -> None:
         """Releases the handle. It does not end the process: closing its job does that."""
         if self._handle is not None:
@@ -462,6 +467,12 @@ class VisibleEditor:
     @property
     def pid(self) -> int:
         return self.process.pid
+
+    def terminate(self) -> None:
+        """The last resort for an embedded editor that does not end when asked. Not restarted afterwards."""
+        with self._lock:
+            self._restarts = 0
+            self.process.terminate()
 
     def poll(self) -> int | None:
         with self._lock:
