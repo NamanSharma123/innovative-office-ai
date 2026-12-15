@@ -13,6 +13,7 @@ keyboard for about a minute. Window-only screenshots, synthetic content.
 import ctypes
 import json
 import os
+import shutil
 import sys
 import time
 from ctypes import wintypes
@@ -45,6 +46,7 @@ def main() -> int:
     results: dict[str, dict[str, Any]] = {}
     report = out / "report.json"
     docs, data = out / "docs", out / "data"
+    shutil.rmtree(docs, ignore_errors=True)  # only this script's own synthetic output folder
     docs.mkdir(exist_ok=True)
     user32 = ctypes.WinDLL("user32")
     user32.IsWindowVisible.argtypes = [wintypes.HWND]
@@ -193,7 +195,7 @@ def main() -> int:
             type_text(" more", pids)
             time.sleep(0.5)
             click("Save")
-            wait(lambda: "more" in "".join(p.text for p in docx.Document(str(target)).paragraphs), "second save", 60)
+            wait(lambda: "more" in "".join(docx.Document(str(target)).element.body.itertext()), "second save", 60)
             check("second_save_goes_to_the_same_file_without_a_dialog", not chosen)
             outside = docx.Document(str(target))
             outside.add_paragraph("changed-by-someone-else")

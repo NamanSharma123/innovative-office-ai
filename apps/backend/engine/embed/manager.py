@@ -273,7 +273,17 @@ class EmbeddedEditors:
         """Closes the document. With unsaved changes it refuses unless `discard` (the page asks the person first)."""
         with self._lock:
             session, document = self._session, self._document
-            if session is None:
+        if session is None:
+            return
+        if not discard and document is None and session.broker is not None:
+            # The poller has not reported yet (a document closed right after opening): ask once, with a short bound.
+            # An editor that does not answer stays "unknown", which is treated as unsaved.
+            try:
+                document = session.broker.call("state", timeout=2.0)
+            except BrokerError:
+                document = None
+        with self._lock:
+            if self._session is not session:
                 return
             if not discard and (document is None or document["modified"]):
                 raise EditorProblem("unsaved_changes", 409)
