@@ -69,6 +69,9 @@ class _SidAndAttributes(ctypes.Structure):
     _fields_ = [("sid", ctypes.c_void_p), ("attributes", wintypes.DWORD)]
 
 
+_STARTF_USESHOWWINDOW, _SW_HIDE = 0x1, 0
+
+
 class _StartupInfo(ctypes.Structure):
     _fields_ = [
         ("cb", wintypes.DWORD), ("reserved", wintypes.LPWSTR), ("desktop", wintypes.LPWSTR),
@@ -280,7 +283,7 @@ class RestrictedProcess:
 
 def spawn(
     group: ProcessGroup, command: Sequence[str], environment: Mapping[str, str], cwd: Path, identifier: str,
-    desktop: str | None = None, visible: bool = False, extra: Sequence[str] = (),
+    desktop: str | None = None, visible: bool = False, extra: Sequence[str] = (), hidden: bool = False,
 ) -> RestrictedProcess:
     """`command[0]` is the program's full path. Nothing is inherited; the process joins `group` before it runs."""
     if isinstance(command, str | bytes) or not Path(command[0]).is_absolute():
@@ -293,6 +296,9 @@ def spawn(
     startup, info = _StartupInfo(), _ProcessInformation()
     startup.cb = ctypes.sizeof(startup)
     startup.desktop = desktop
+    if hidden:
+        # The first window of the process is created hidden, so an embedded editor never shows as a stand-alone window.
+        startup.flags, startup.show = _STARTF_USESHOWWINDOW, _SW_HIDE
     block = ctypes.create_unicode_buffer(
         "".join(f"{name}={value}\0" for name, value in sorted(environment.items(), key=lambda i: i[0].upper())) + "\0"
     )
@@ -466,7 +472,7 @@ class VisibleEditor:
 
 def start_visible_editor(
     program: Path, arguments: Sequence[str], profile: Path, working: Path, memory_limit_bytes: int,
-    executable: str = "soffice.bin", process_limit: int = 1,
+    executable: str = "soffice.bin", process_limit: int = 1, hidden: bool = False,
 ) -> VisibleEditor:
     """soffice.bin with a window, restricted to the profile folder and the one working-copy folder (ADR 0005, D3).
 
@@ -499,7 +505,8 @@ def start_visible_editor(
         group = ProcessGroup(memory_limit_bytes=memory_limit_bytes, process_limit=process_limit, keep_running=True)
         try:
             return spawn(
-                group, command, environment, profile, identifier, None, visible=True, extra=(PRODUCT_EDITOR_SID,)
+                group, command, environment, profile, identifier, None, visible=True, extra=(PRODUCT_EDITOR_SID,),
+                hidden=hidden,
             )
         finally:
             group.close()  # only releases the handle: the editor keeps running inside its job
