@@ -61,3 +61,23 @@ Open points the next part of the spike must settle before product code:
 - **Warm start channel and its security.** The editor answered a request from an unrestricted process through its start-up
   pipe, so any process of the same user could ask it to open something. A product design must restrict who can talk to it.
 - 100% and 150% scaling, multiple monitors, focus moving between the page and the editor, a real Hindi keyboard.
+
+## Spike findings, part 2 (2026-12-15, scratch scripts only, the real pywebview + WebView2 host, synthetic documents)
+| Item | Result |
+|---|---|
+| Editor inside the real pywebview/WebView2 window | PASS. The page is not given any native function: Python reads the editor's rectangle with `evaluate_js` (page to Python only), and places the editor there. Resizing the host moved it with the page (1278x879 to 928x729 px at 125%) |
+| HTML above the editor (menus, palette, toasts) | CONFIRMED LIMIT: HTML is drawn behind the native editor window. Hiding the editor while the HTML is shown reveals it (PASS). A still picture of the editor shown in the page instead of a blank gap: NOT RUN |
+| Keyboard focus between the page and the editor with real mouse clicks | PASS only after the host's UI thread and the editor's thread share an input queue (`AttachThreadInput`): page input, then document (English and Hindi text, saved), then page input again were all correct. Without it, clicking the editor left the keys in the page. A polling workaround I tried did not work |
+| A hung editor | RISK, measured: with the editor process frozen, the page still answered and took typing, but a window resize blocked for about 520 s and Windows showed the host as not responding. A frozen LibreOffice can freeze the application window. Not yet measured without the shared input queue, so the cause (queue or re-parenting) is not separated. Needs a watchdog (detect a hung editor, hide it, end only our own editor, restore from the 1-minute recovery copy): NOT RUN |
+| Warm start through a UNO pipe on the restricted editor (random 192-bit name) | PASS. The application's client connected in 0.01 s; new Writer, Calc and Impress documents opened in 0.20 to 0.28 s each, five in a row, all inside the restricted editor. An unrestricted editor gave 0.23 to 0.63 s. The earlier failure was my own test probe taking the pipe's only instance. The earlier command-line forwarding (one request only) is not a basis for the design |
+| Pipe security | RECORD IN THE THREAT MODEL: the pipe name is secret only against programs that cannot list `\\.\pipe\`; any process of the same user can list it, connect, and drive the editor through UNO, which macro security does not cover. This is the same-user assumption already accepted for the headless engine. A mitigation to design: one pipe per launch, closed when the editor closes, nothing else exposed |
+| Token, job, folder access, network protection | unchanged (same launcher; only the extra `--accept` argument was added in the scratch test) |
+
+Still NOT RUN: 100% and 150% scaling (needs a Windows display setting change, not done), several monitors, a real Hindi keyboard layout or IME (only Unicode key input was sent), Sheets and Slides re-parented in the host (only Writer was; the same mechanism), and where an untitled document goes at first Save.
+
+## Gate status after the spike
+1 placed and sized in a host window: PASS. 2 keyboard and focus: PARTIAL (works with a shared input queue; real IME NOT RUN).
+3 scaling: PARTIAL (125% only). 4 under 1 s from a ready engine: PASS (0.2 to 0.3 s). 5 security unchanged: PASS, plus three new risks
+above (overlay, hung editor, pipe). The evidence supports option C, with these conditions for the product design: the page never
+receives a native function; the editor is hidden or replaced by a picture while page overlays are open; a watchdog protects the
+window from a hung editor; one short-lived pipe per editor launch.
