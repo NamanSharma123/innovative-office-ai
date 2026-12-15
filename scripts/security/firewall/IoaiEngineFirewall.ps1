@@ -123,7 +123,7 @@ try {
             $name = "IOAI-LO-$leaf-$direction-" + [guid]::NewGuid().ToString('N').Substring(0, 8)
             New-NetFirewallRule -Name $name `
                 -DisplayName "Innovative Office AI: block $leaf ($($direction.ToLower()))" `
-                -DisplayGroup $DisplayGroup -Description 'Keeps LibreOffice offline (product requirement). Removed on uninstall.' `
+                -Group $DisplayGroup -Description 'Keeps LibreOffice offline (product requirement). Removed on uninstall.' `
                 -Direction $direction -Action Block -Program $program -Profile Any -Enabled True | Out-Null
             $created += $name
         }
