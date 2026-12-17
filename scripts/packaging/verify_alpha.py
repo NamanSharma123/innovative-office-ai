@@ -238,6 +238,7 @@ def main(archive: str) -> int:
     check("install", done.returncode == 0 and target.is_dir(), done.stderr.decode(errors="replace"))
     exe = str(target / "app" / "InnovativeOfficeAI.exe")
     check("LibreOffice worker script shipped", (target / "app/_internal/engine/uno_worker.py").is_file())
+    check("Embedded editor agent shipped", (target / "app/_internal/engine/editor_agent.py").is_file())
     unwanted = [p.name for p in (target / "app/_internal").iterdir()
                 if p.name.split("-")[0] in ("drf_spectacular", "pytest", "mypy", "ruff")]
     check("no development packages", not unwanted, str(unwanted))

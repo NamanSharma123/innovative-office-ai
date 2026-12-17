@@ -290,6 +290,8 @@ def main() -> int:
         "--add-data", f"{ui}{os.pathsep}ui",
         # LibreOffice's own Python runs this file, so it must exist as source.
         "--add-data", f"{backend / 'engine' / 'uno_worker.py'}{os.pathsep}engine",
+        # Copied into each embedded editor's profile and run by LibreOffice's Python (ADR 0009).
+        "--add-data", f"{backend / 'engine' / 'editor_agent.py'}{os.pathsep}engine",
         *(item for module in hidden for item in ("--hidden-import", module)),
         *(item for module in EXCLUDED for item in ("--exclude-module", module)),
         str(desktop / "ioai_launcher" / "__main__.py"),
