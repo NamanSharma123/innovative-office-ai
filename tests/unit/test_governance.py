@@ -5,7 +5,8 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-CONTRACT_SHA256 = "4592dfacb415396b12cdd81bd53bc78cc75094c1d874072e13021e15af41f8ea"
+# Owner-authorised one-line amendment of 2026-12-15 (commit b15df72, ADR 0009). Before it: 4592dfac...f8ea.
+CONTRACT_SHA256 = "1a1936cbcc6cd14e9bf0beddd4fdda03a90b65928477a1967dc2caecd75766fb"
 FORBIDDEN = {"electron", "@tauri-apps/api", "@tauri-apps/cli", "redis", "django-redis", "uno"}
 
 

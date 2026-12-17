@@ -474,7 +474,11 @@ paths:
       - launchToken: []
       responses:
         '200':
-          description: No response body
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Close'
+          description: ''
   /api/v1/editor/command/:
     post:
       operationId: editor_command_create
@@ -490,7 +494,11 @@ paths:
       - launchToken: []
       responses:
         '200':
-          description: No response body
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Command'
+          description: ''
   /api/v1/editor/documents/:
     post:
       operationId: editor_documents_create
@@ -505,8 +513,12 @@ paths:
       security:
       - launchToken: []
       responses:
-        '202':
-          description: No response body
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Start'
+          description: ''
   /api/v1/editor/export-pdf/:
     post:
       operationId: editor_export_pdf_create
@@ -518,11 +530,7 @@ paths:
       - launchToken: []
       responses:
         '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Saved'
-          description: ''
+          description: No response body
   /api/v1/editor/overlay/:
     post:
       operationId: editor_overlay_create
@@ -538,7 +546,11 @@ paths:
       - launchToken: []
       responses:
         '200':
-          description: No response body
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Overlay'
+          description: ''
   /api/v1/editor/region/:
     post:
       operationId: editor_region_create
@@ -554,7 +566,11 @@ paths:
       - launchToken: []
       responses:
         '200':
-          description: No response body
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Region'
+          description: ''
   /api/v1/editor/save/:
     post:
       operationId: editor_save_create
@@ -566,11 +582,7 @@ paths:
       - launchToken: []
       responses:
         '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Saved'
-          description: ''
+          description: No response body
   /api/v1/editor/save-as/:
     post:
       operationId: editor_save_as_create
@@ -582,11 +594,7 @@ paths:
       - launchToken: []
       responses:
         '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Saved'
-          description: ''
+          description: No response body
   /api/v1/editor/status/:
     get:
       operationId: editor_status_retrieve
@@ -609,7 +617,7 @@ paths:
       security:
       - launchToken: []
       responses:
-        '202':
+        '200':
           description: No response body
   /api/v1/engine/:
     get:
@@ -1988,6 +1996,7 @@ components:
       - slide_down
       - slide_layout
       - start_show
+      - print
       - zoom_in
       - zoom_out
       type: string
@@ -2028,6 +2037,7 @@ components:
         * `slide_down` - slide_down
         * `slide_layout` - slide_layout
         * `start_show` - start_show
+        * `print` - print
         * `zoom_in` - zoom_in
         * `zoom_out` - zoom_out
     NetworkProtectionEnum:
@@ -2352,21 +2362,6 @@ components:
         * `save_as` - save_as
         * `export_pdf` - export_pdf
         * `close` - close
-    ResultEnum:
-      enum:
-      - saved
-      - cancelled
-      type: string
-      description: |-
-        * `saved` - saved
-        * `cancelled` - cancelled
-    Saved:
-      type: object
-      properties:
-        result:
-          $ref: '#/components/schemas/ResultEnum'
-      required:
-      - result
     Scheduled:
       type: object
       properties:

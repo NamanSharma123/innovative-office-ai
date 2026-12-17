@@ -7,7 +7,6 @@ import logging
 import threading
 from typing import Any
 
-from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
 from rest_framework.generics import GenericAPIView
 from rest_framework.request import Request
@@ -136,7 +135,6 @@ class _EditorView(GenericAPIView[Any]):
 class EditorStartView(_EditorView):
     serializer_class = StartSerializer
 
-    @extend_schema(request=StartSerializer, responses={202: _Empty})
     def post(self, request: Request) -> Any:
         data = _data(StartSerializer, request)
         region = _region(data["region"]) if data else None
@@ -163,7 +161,6 @@ class EditorStartView(_EditorView):
 class EditorWarmView(_EditorView):
     serializer_class = _Empty
 
-    @extend_schema(request=_Empty, responses={202: _Empty})
     def post(self, request: Request) -> Any:
         if _data(_Empty, request) is None:
             return error_response(request._request, 400)
@@ -187,7 +184,6 @@ class EditorStatusView(_EditorView):
 class EditorRegionView(_EditorView):
     serializer_class = RegionSerializer
 
-    @extend_schema(request=RegionSerializer, responses={200: _Empty})
     def post(self, request: Request) -> Any:
         data = _data(RegionSerializer, request)
         region = _region(data) if data else None
@@ -203,7 +199,6 @@ class EditorRegionView(_EditorView):
 class EditorOverlayView(_EditorView):
     serializer_class = OverlaySerializer
 
-    @extend_schema(request=OverlaySerializer, responses={200: _Empty})
     def post(self, request: Request) -> Any:
         data = _data(OverlaySerializer, request)
         manager = self.manager(request)
@@ -218,7 +213,6 @@ class EditorOverlayView(_EditorView):
 class EditorCommandView(_EditorView):
     serializer_class = CommandSerializer
 
-    @extend_schema(request=CommandSerializer, responses={200: _Empty})
     def post(self, request: Request) -> Any:
         data = _data(CommandSerializer, request)
         manager = self.manager(request)
@@ -258,7 +252,6 @@ class _DialogView(_EditorView):
 class EditorSaveView(_DialogView):
     serializer_class = _Empty
 
-    @extend_schema(request=_Empty, responses={200: SavedSerializer})
     def post(self, request: Request) -> Any:
         if _data(_Empty, request) is None:
             return error_response(request._request, 400)
@@ -268,7 +261,6 @@ class EditorSaveView(_DialogView):
 class EditorSaveAsView(_DialogView):
     serializer_class = _Empty
 
-    @extend_schema(request=_Empty, responses={200: SavedSerializer})
     def post(self, request: Request) -> Any:
         if _data(_Empty, request) is None:
             return error_response(request._request, 400)
@@ -278,7 +270,6 @@ class EditorSaveAsView(_DialogView):
 class EditorExportPdfView(_DialogView):
     serializer_class = _Empty
 
-    @extend_schema(request=_Empty, responses={200: SavedSerializer})
     def post(self, request: Request) -> Any:
         if _data(_Empty, request) is None:
             return error_response(request._request, 400)
@@ -288,7 +279,6 @@ class EditorExportPdfView(_DialogView):
 class EditorCloseView(_EditorView):
     serializer_class = CloseSerializer
 
-    @extend_schema(request=CloseSerializer, responses={200: _Empty})
     def post(self, request: Request) -> Any:
         data = _data(CloseSerializer, request)
         manager = self.manager(request)
