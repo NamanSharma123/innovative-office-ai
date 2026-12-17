@@ -471,3 +471,11 @@ Owner instruction: independent P1-11 to P1-14 work while P1-10 external checks a
 - Verified: real-LibreOffice tests TEST-EMB-20..27 including the same-user attack and its control; TEST-EMB-40..43; startup timings 25 cold + 25 warm, 0 failures.
 - Found and fixed: same-user UNO takeover through LibreOffice's instance pipe (B19); OpenAPI contract test had been failing since the editor views were added; Impress has two frame windows and the host placed the wrong one.
 - Open: residuals of B19; untitled recovery not offered in the UI; tabs; AI panel inside editors; Formula Builder inside Sheets; images, IME, 100%/150% DPI, multi-monitor; installed-window run with verified protection.
+
+### Integration checkpoint, 2026-12-17, commit fa46c6c
+- Fixed after the first full run: dev-only import in the editor views (would have stopped the packaged program), stale OpenAPI schema, contract hash not pinned to the owner-approved amendment.
+- Full `scripts/check.ps1` on fa46c6c (`reports/checks/20261217T102444Z`): ruff, mypy, eslint, vitest, frontend build, secret scan passed; pytest 981 passed, 2 failed, 45 skipped, 16 xfailed (wall time 4 h 9 min, against 34 min for the previous run; cause not investigated).
+- Failures: TEST-SEC-08 (B22, owner decision); TEST-UI-02 `test_client_timing_is_recorded` (passed when rerun alone; recorded as flaky under the full run, not as passed there).
+- Interactive editor tests are skipped by check.ps1; their evidence is the separate runs listed above, made before fa46c6c.
+- Package built from fa46c6c, `verify_alpha.py` no FAIL, two installed AI-answer checks NOT RUN (memory admission). Fresh non-privileged install in `D:\InnovativeOfficeAI_Data\installed-20261217`: `--check` and `--check --isolation` passed. Creating a document in the installed window: NOT RUN (editor protection not installed).
+- Previous package kept in `D:\InnovativeOfficeAI_Data\rollback-packages\before-fa46c6c`.
