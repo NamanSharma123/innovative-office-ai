@@ -317,38 +317,45 @@ def launch_restricted_editor(
         time.sleep(0.05)
 
 
-def launch_embedded_editor(engine: Engine, profiles_root: Path, working: Path) -> tuple[Any, str]:
-    """A restricted editor with no window and no document, to be driven through its broker (ADR 0009).
+def launch_embedded_editor(engine: Engine, profiles_root: Path, working: Path) -> tuple[Any, Any]:
+    """A restricted editor with no window and no document, driven through its in-process agent (ADR 0009).
 
     Same token, folders, limits and profile hardening as `launch_restricted_editor`. It starts `--invisible`, so no
-    window exists until the broker loads a document hidden; the host then places the window before it is shown.
-    The UNO pipe has a random name for this launch only and is reachable by same-user processes (ADR 0009, threat
-    model addendum): what a client could do is bounded by the token, so this is the same residual risk as the
-    invisible engine. Returns the editor and the pipe name.
+    window exists until the agent loads a document hidden; the host then places the window before it is shown. It is
+    given no `--accept`: there is no UNO endpoint. The agent's channel is anonymous and LibreOffice's instance pipe is
+    locked as soon as it appears (see `engine/embed/agent.py`). Returns the editor and its agent.
     """
     from engine import isolation
+    from engine.embed.agent import AgentError, EditorAgent, profile_additions
 
     if engine.state != "available" or engine.program is None:
         raise JobFailed("engine_unavailable")
     if working.name != "working" or not _WORKING_FOLDER.fullmatch(working.parent.name):
         raise JobFailed("editor_not_started")
-    pipe = "ioai-" + secrets.token_hex(24)
     with _launch_lock:
         _restricted[:] = [(editor, profile) for editor, profile in _restricted if editor.poll() is None]
         if profiles_root.is_dir():
             _remove_unused(profiles_root)
         profile = profiles_root / f"editor-{secrets.token_hex(16)}"
+        agent: EditorAgent | None = None
         try:
             profile.mkdir()
             seed(profiles_root.with_name("engine-template"), engine.version, profile)
             write_hardened_profile(profile, (*EDITOR_SETTINGS, (_WORK_PATH, "WritePath", working.as_uri())))
             # No `--norestore`: AutoRecovery must run (see editor_command).
-            arguments = [
-                f"-env:UserInstallation={profile.as_uri()}", "--nologo", "--invisible", "--nodefault",
-                "--nolockcheck", f"--accept=pipe,name={pipe};urp;",
-            ]
-            editor = isolation.start_visible_editor(engine.program, arguments, profile, working, EDITOR_MEMORY_LIMIT)
-        except (OSError, isolation.IsolationError) as error:
+            arguments = profile_additions(profile, engine.program, [
+                f"-env:UserInstallation={profile.as_uri()}", "--nologo", "--invisible", "--nodefault", "--nolockcheck",
+            ])
+            agent = EditorAgent(profile, working)
+            editor = isolation.start_visible_editor(
+                engine.program, arguments, profile, working, EDITOR_MEMORY_LIMIT, before_resume=agent.attach,
+                # The agent is imported by name from the profile folder: by path, LibreOffice's Python loader needs
+                # to examine the folders above it, which the restricted token may not (measured 2026-12-17).
+                extra_environment={"PYTHONPATH": str(profile)},
+            )
+        except (OSError, AgentError, isolation.IsolationError) as error:
+            if agent is not None:
+                agent.close()
             raise JobFailed("editor_not_started") from error
         _restricted.append((editor, profile))
-    return editor, pipe
+    return editor, agent

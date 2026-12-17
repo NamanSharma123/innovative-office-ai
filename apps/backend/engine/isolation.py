@@ -289,8 +289,10 @@ class RestrictedProcess:
 def spawn(
     group: ProcessGroup, command: Sequence[str], environment: Mapping[str, str], cwd: Path, identifier: str,
     desktop: str | None = None, visible: bool = False, extra: Sequence[str] = (), hidden: bool = False,
+    before_resume: Callable[[Any], None] | None = None,
 ) -> RestrictedProcess:
-    """`command[0]` is the program's full path. Nothing is inherited; the process joins `group` before it runs."""
+    """`command[0]` is the program's full path. Nothing is inherited; the process joins `group` before it runs.
+    `before_resume` is called with the process handle while the process is still suspended."""
     if isinstance(command, str | bytes) or not Path(command[0]).is_absolute():
         raise ValueError("an argument list starting with an absolute program path")
     kernel32, advapi32 = _libraries()
@@ -318,6 +320,8 @@ def spawn(
         kernel32.CloseHandle(token)
     try:
         group.assign(info.process)
+        if before_resume is not None:
+            before_resume(info.process)
         _check(kernel32.ResumeThread(info.thread) != 0xFFFFFFFF)
     except BaseException:
         kernel32.TerminateProcess(info.process, 1)
@@ -484,6 +488,7 @@ class VisibleEditor:
 def start_visible_editor(
     program: Path, arguments: Sequence[str], profile: Path, working: Path, memory_limit_bytes: int,
     executable: str = "soffice.bin", process_limit: int = 1, hidden: bool = False,
+    before_resume: Callable[[Any], None] | None = None, extra_environment: Mapping[str, str] | None = None,
 ) -> VisibleEditor:
     """soffice.bin with a window, restricted to the profile folder and the one working-copy folder (ADR 0005, D3).
 
@@ -510,14 +515,14 @@ def start_visible_editor(
     # session folder. Names only: its manifest stays unreadable and nothing in it can be written.
     _add_access(working.parent, PRODUCT_EDITOR_SID, _FOLDER_LISTING, _NO_INHERIT)
     command = [str(program / executable), *arguments]
-    environment = engine_environment(program, profile)
+    environment = {**engine_environment(program, profile), **(extra_environment or {})}
 
     def start() -> RestrictedProcess:
         group = ProcessGroup(memory_limit_bytes=memory_limit_bytes, process_limit=process_limit, keep_running=True)
         try:
             return spawn(
                 group, command, environment, profile, identifier, None, visible=True, extra=(PRODUCT_EDITOR_SID,),
-                hidden=hidden,
+                hidden=hidden, before_resume=before_resume,
             )
         finally:
             group.close()  # only releases the handle: the editor keeps running inside its job

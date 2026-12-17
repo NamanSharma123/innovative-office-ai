@@ -459,6 +459,148 @@ paths:
               schema:
                 $ref: '#/components/schemas/MacroSource'
           description: ''
+  /api/v1/editor/close/:
+    post:
+      operationId: editor_close_create
+      tags:
+      - editor
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Close'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          description: No response body
+  /api/v1/editor/command/:
+    post:
+      operationId: editor_command_create
+      tags:
+      - editor
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Command'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          description: No response body
+  /api/v1/editor/documents/:
+    post:
+      operationId: editor_documents_create
+      tags:
+      - editor
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Start'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '202':
+          description: No response body
+  /api/v1/editor/export-pdf/:
+    post:
+      operationId: editor_export_pdf_create
+      description: 'Save and export ask where with the application''s own dialog:
+        one dialog at a time.'
+      tags:
+      - editor
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Saved'
+          description: ''
+  /api/v1/editor/overlay/:
+    post:
+      operationId: editor_overlay_create
+      tags:
+      - editor
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Overlay'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          description: No response body
+  /api/v1/editor/region/:
+    post:
+      operationId: editor_region_create
+      tags:
+      - editor
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Region'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          description: No response body
+  /api/v1/editor/save/:
+    post:
+      operationId: editor_save_create
+      description: 'Save and export ask where with the application''s own dialog:
+        one dialog at a time.'
+      tags:
+      - editor
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Saved'
+          description: ''
+  /api/v1/editor/save-as/:
+    post:
+      operationId: editor_save_as_create
+      description: 'Save and export ask where with the application''s own dialog:
+        one dialog at a time.'
+      tags:
+      - editor
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Saved'
+          description: ''
+  /api/v1/editor/status/:
+    get:
+      operationId: editor_status_retrieve
+      tags:
+      - editor
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Status'
+          description: ''
   /api/v1/engine/:
     get:
       operationId: engine_retrieve
@@ -1320,6 +1462,23 @@ components:
           type: boolean
       required:
       - confirm
+    Close:
+      type: object
+      properties:
+        discard:
+          type: boolean
+      required:
+      - discard
+    Command:
+      type: object
+      properties:
+        name:
+          $ref: '#/components/schemas/NameEnum'
+        arguments:
+          type: object
+          additionalProperties: {}
+      required:
+      - name
     Conversation:
       type: object
       properties:
@@ -1781,6 +1940,86 @@ components:
         * `ready` - ready
         * `missing` - missing
         * `changed` - changed
+    NameEnum:
+      enum:
+      - undo
+      - redo
+      - cut
+      - copy
+      - paste
+      - select_all
+      - bold
+      - italic
+      - underline
+      - align_left
+      - align_center
+      - align_right
+      - justify
+      - bullets
+      - numbering
+      - font_name
+      - font_size
+      - insert_table
+      - find_replace
+      - page_setup
+      - styles
+      - sort_ascending
+      - sort_descending
+      - autofilter
+      - insert_chart
+      - insert_sheet
+      - merge_cells
+      - currency
+      - percent
+      - new_slide
+      - duplicate_slide
+      - delete_slide
+      - slide_up
+      - slide_down
+      - slide_layout
+      - start_show
+      - zoom_in
+      - zoom_out
+      type: string
+      description: |-
+        * `undo` - undo
+        * `redo` - redo
+        * `cut` - cut
+        * `copy` - copy
+        * `paste` - paste
+        * `select_all` - select_all
+        * `bold` - bold
+        * `italic` - italic
+        * `underline` - underline
+        * `align_left` - align_left
+        * `align_center` - align_center
+        * `align_right` - align_right
+        * `justify` - justify
+        * `bullets` - bullets
+        * `numbering` - numbering
+        * `font_name` - font_name
+        * `font_size` - font_size
+        * `insert_table` - insert_table
+        * `find_replace` - find_replace
+        * `page_setup` - page_setup
+        * `styles` - styles
+        * `sort_ascending` - sort_ascending
+        * `sort_descending` - sort_descending
+        * `autofilter` - autofilter
+        * `insert_chart` - insert_chart
+        * `insert_sheet` - insert_sheet
+        * `merge_cells` - merge_cells
+        * `currency` - currency
+        * `percent` - percent
+        * `new_slide` - new_slide
+        * `duplicate_slide` - duplicate_slide
+        * `delete_slide` - delete_slide
+        * `slide_up` - slide_up
+        * `slide_down` - slide_down
+        * `slide_layout` - slide_layout
+        * `start_show` - start_show
+        * `zoom_in` - zoom_in
+        * `zoom_out` - zoom_out
     NetworkProtectionEnum:
       enum:
       - protected
@@ -1914,6 +2153,13 @@ components:
         * `unchanged` - unchanged
         * `modified` - modified
         * `missing` - missing
+    Overlay:
+      type: object
+      properties:
+        open:
+          type: boolean
+      required:
+      - open
     PdfLookResult:
       type: object
       properties:
@@ -2035,6 +2281,40 @@ components:
       - set_id
       - size
       - suffix
+    Region:
+      type: object
+      properties:
+        x:
+          type: number
+          format: double
+          maximum: 20000
+          minimum: 0
+        y:
+          type: number
+          format: double
+          maximum: 20000
+          minimum: 0
+        width:
+          type: number
+          format: double
+          maximum: 20000
+          minimum: 0
+        height:
+          type: number
+          format: double
+          maximum: 20000
+          minimum: 0
+        viewport_width:
+          type: number
+          format: double
+          maximum: 20000
+          minimum: 100
+      required:
+      - height
+      - viewport_width
+      - width
+      - x
+      - y
     Remove:
       type: object
       properties:
@@ -2050,6 +2330,33 @@ components:
           type: integer
       required:
       - removed
+    RequestEnum:
+      enum:
+      - save
+      - save_as
+      - export_pdf
+      - close
+      type: string
+      description: |-
+        * `save` - save
+        * `save_as` - save_as
+        * `export_pdf` - export_pdf
+        * `close` - close
+    ResultEnum:
+      enum:
+      - saved
+      - cancelled
+      type: string
+      description: |-
+        * `saved` - saved
+        * `cancelled` - cancelled
+    Saved:
+      type: object
+      properties:
+        result:
+          $ref: '#/components/schemas/ResultEnum'
+      required:
+      - result
     Scheduled:
       type: object
       properties:
@@ -2146,6 +2453,61 @@ components:
       - low_disk_gb
       - retention_hours
       - theme
+    Start:
+      type: object
+      properties:
+        type:
+          $ref: '#/components/schemas/TypeEnum'
+        region:
+          $ref: '#/components/schemas/Region'
+      required:
+      - region
+      - type
+    Status:
+      type: object
+      properties:
+        state:
+          $ref: '#/components/schemas/StatusStateEnum'
+        reason:
+          type: string
+        kind:
+          type: string
+        title:
+          type: string
+        modified:
+          type: boolean
+          nullable: true
+        timings:
+          type: object
+          additionalProperties:
+            type: number
+            format: double
+        request:
+          $ref: '#/components/schemas/RequestEnum'
+        seconds:
+          type: number
+          format: double
+      required:
+      - kind
+      - modified
+      - reason
+      - state
+      - timings
+      - title
+    StatusStateEnum:
+      enum:
+      - none
+      - starting
+      - ready
+      - unresponsive
+      - failed
+      type: string
+      description: |-
+        * `none` - none
+        * `starting` - starting
+        * `ready` - ready
+        * `unresponsive` - unresponsive
+        * `failed` - failed
     Storage:
       type: object
       properties:
@@ -2262,6 +2624,16 @@ components:
       - stopped
       - task
       - user
+    TypeEnum:
+      enum:
+      - writer
+      - sheets
+      - slides
+      type: string
+      description: |-
+        * `writer` - writer
+        * `sheets` - sheets
+        * `slides` - slides
   securitySchemes:
     launchToken:
       type: http

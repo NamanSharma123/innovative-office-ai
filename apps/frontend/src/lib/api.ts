@@ -345,12 +345,17 @@ export interface EditorStatus {
   title: string;
   modified: boolean | null;
   timings: Record<string, number>;
+  /** A file command the person gave inside the editor (Ctrl+S, File > Save As…), delivered once. */
+  request?: EditorRequest;
 }
+
+export type EditorRequest = 'save' | 'save_as' | 'export_pdf' | 'close';
 
 export const isEditorStatus: Guard<EditorStatus> = (value): value is EditorStatus =>
   isObject(value) && ['none', 'starting', 'ready', 'unresponsive', 'failed'].includes(value.state as string) &&
   typeof value.reason === 'string' && typeof value.kind === 'string' && typeof value.title === 'string' &&
-  (value.modified === null || typeof value.modified === 'boolean') && isObject(value.timings);
+  (value.modified === null || typeof value.modified === 'boolean') && isObject(value.timings) &&
+  (value.request === undefined || ['save', 'save_as', 'export_pdf', 'close'].includes(value.request as string));
 
 export const isEditorSaved: Guard<{ result: 'saved' | 'cancelled' }> = (
   value,

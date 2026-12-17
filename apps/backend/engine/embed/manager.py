@@ -9,16 +9,17 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import os
 import shutil
 import threading
-import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 from core.atomic import atomic_output
 from core.document_access import AccessError, validate_output_path
-from engine.embed.broker import BrokerError, EditorBroker
+from engine.editor_agent import DISPATCH
+from engine.embed.agent import AgentError, EditorAgent
 from engine.embed.host import EditorHost, HostState, Region
 from engine.embed.session import KINDS, EmbeddedSession, SessionError
 from engine.embed.windows import WindowsEditorHost
@@ -28,10 +29,7 @@ logger = logging.getLogger("ioai.embed")
 SUFFIX = {"writer": ".docx", "sheets": ".xlsx", "slides": ".pptx"}
 POLL_SECONDS = 1.0
 POLL_TIMEOUT = 3.0
-COMMANDS = (
-    "undo", "redo", "cut", "copy", "paste", "select_all", "bold", "italic", "underline", "align_left",
-    "align_center", "align_right", "justify", "bullets", "numbering", "font_name", "font_size", "insert_table",
-)
+COMMANDS = tuple(DISPATCH)
 Picker = Callable[[str], str | None]
 
 
@@ -53,11 +51,11 @@ class EditorProblem(Exception):
         self.code, self.status = code, status
 
 
-def _broker_of(session: EmbeddedSession) -> EditorBroker:
-    broker = session.broker
-    if broker is None:
+def _agent_of(session: EmbeddedSession) -> EditorAgent:
+    agent = session.agent
+    if agent is None:
         raise EditorProblem("no_document", 409)
-    return broker
+    return agent
 
 
 def _digest(path: Path) -> str:
@@ -81,6 +79,7 @@ class EmbeddedEditors:
         self._timings: dict[str, float] = {}
         self._poller: threading.Thread | None = None
         self._stop = threading.Event()
+        self._saving = threading.Lock()
 
     # --- start and status --------------------------------------------------------------------------------------
 
@@ -120,7 +119,7 @@ class EmbeddedEditors:
                 return
             self._state = "ready"
             self._timings = {
-                "total": timings.shown, "editor": timings.editor_started, "broker": timings.broker_connected,
+                "total": timings.shown, "editor": timings.editor_started, "agent": timings.agent_ready,
                 "document": timings.document_created, "placed": timings.placed,
             }
             self._poller = threading.Thread(
@@ -130,25 +129,14 @@ class EmbeddedEditors:
 
     def _poll(self, session: EmbeddedSession, stop: threading.Event) -> None:
         """Keeps the document state fresh so that `status()` never waits on the editor."""
-        last_attach = 0.0
         while not stop.wait(POLL_SECONDS):
-            broker = session.broker
-            if broker is None:
+            agent = session.agent
+            if agent is None:
                 return
             try:
-                document = broker.call("state", timeout=POLL_TIMEOUT)
-            except BrokerError as error:
-                if error.code == "timeout" or broker.broken:
-                    with self._lock:
-                        self._document = None
-                    now = time.monotonic()
-                    host = session.host
-                    # A broker that timed out was ended; a new one attaches once the editor answers again.
-                    answering = host is not None and host.status().state is not HostState.UNRESPONSIVE
-                    if now - last_attach > 5.0 and answering:
-                        last_attach = now
-                        session.reattach()
-                continue
+                document = agent.call("state", timeout=POLL_TIMEOUT)
+            except AgentError:
+                document = None  # unknown, which counts as unsaved
             with self._lock:
                 self._document = document
 
@@ -161,6 +149,11 @@ class EmbeddedEditors:
             "title": destination.name if destination is not None else "Untitled",
             "modified": None if document is None else bool(document["modified"]),
         }
+        agent = session.agent if session is not None and state == "ready" else None
+        request = agent.take_request() if agent is not None else None
+        if request is not None:
+            # Ctrl+S, File > Save As and the like, given inside the editor: the page runs the product's own action.
+            result["request"] = request
         if session is not None and state == "ready":
             host = session.status()
             if host.state is HostState.UNRESPONSIVE:
@@ -174,7 +167,7 @@ class EmbeddedEditors:
     def _ready(self) -> EmbeddedSession:
         with self._lock:
             session = self._session
-            if session is None or self._state != "ready" or session.broker is None:
+            if session is None or self._state != "ready" or session.agent is None:
                 raise EditorProblem("no_document", 409)
             return session
 
@@ -194,15 +187,15 @@ class EmbeddedEditors:
         if name not in COMMANDS:
             raise EditorProblem("unknown_command", 400)
         session = self._ready()
-        broker = _broker_of(session)
+        agent = _agent_of(session)
         try:
-            broker.call("dispatch", {"name": name, "arguments": arguments}, timeout=5.0)
-        except BrokerError as error:
+            agent.call("dispatch", {"name": name, "arguments": arguments}, timeout=5.0)
+        except AgentError as error:
             raise self._problem(error) from error
 
     @staticmethod
-    def _problem(error: BrokerError) -> EditorProblem:
-        if error.code in ("timeout", "broker_ended"):
+    def _problem(error: AgentError) -> EditorProblem:
+        if error.code in ("timeout", "editor_ended"):
             return EditorProblem("editor_not_answering", 504)
         if error.code in ("bad_arguments", "unknown_command", "bad_name", "bad_kind"):
             return EditorProblem(error.code, 400)
@@ -210,39 +203,58 @@ class EmbeddedEditors:
 
     # --- save, export, close -----------------------------------------------------------------------------------
 
-    def save(self, picker: Picker | None) -> str:
-        """The product's own Save: first time it asks where with the application's dialog. Returns saved|cancelled."""
-        session = self._ready()
-        broker = _broker_of(session)
-        suffix = SUFFIX[session.kind]
+    def _ask(self, session: EmbeddedSession, picker: Picker | None, suffix: str) -> Path | None:
+        """The application's save dialog. The editor is hidden meanwhile, so it cannot cover the dialog."""
+        if picker is None:
+            raise EditorProblem("dialog_unavailable", 503)
+        host = session.host
+        if host is not None:
+            host.set_overlay_open(True)
         try:
-            if self._destination is None:
-                if picker is None:
-                    raise EditorProblem("dialog_unavailable", 503)
-                raw = picker(suffix)
-                if raw is None:
+            raw = picker(suffix)
+        finally:
+            if host is not None:
+                host.set_overlay_open(False)
+        return None if raw is None else validate_output_path(raw, suffix)
+
+    def save(self, picker: Picker | None, *, save_as: bool = False) -> str:
+        """The product's own Save and Save As. Returns saved|cancelled.
+
+        The editor writes into its private folder, the application moves the result into place atomically, and only
+        then is the document told that it is saved: a failed or cancelled Save leaves it marked as unsaved."""
+        session = self._ready()
+        agent = _agent_of(session)
+        suffix = SUFFIX[session.kind]
+        if not self._saving.acquire(blocking=False):
+            raise EditorProblem("save_in_progress", 409)
+        try:
+            with self._lock:
+                target, known = self._destination, self._digest
+            new_destination = save_as or target is None
+            if new_destination:
+                target = self._ask(session, picker, suffix)
+                if target is None:
                     return "cancelled"
-                target = validate_output_path(raw, suffix)
-                broker.call("store_as", {"name": "document"}, timeout=60.0)
-                self._publish(session.working / ("document" + suffix), target, overwrite=False)
-                with self._lock:
-                    self._destination, self._digest = target, _digest(target)
-                return "saved"
-            target = self._destination
-            if not target.is_file() or _digest(target) != self._digest:
+            elif target is None or not target.is_file() or _digest(target) != known:
                 # Somebody else changed or removed the file this document was saved to: never overwritten silently.
                 raise EditorProblem("destination_changed", 409)
-            broker.call("store", timeout=60.0)
-            self._publish(session.working / ("document" + suffix), target, overwrite=True)
+            elif not os.access(target, os.W_OK):
+                raise EditorProblem("read_only", 409)
+            agent.call("store_copy", {"name": "document"}, timeout=60.0)
+            self._publish(session.working / ("document" + suffix), target, overwrite=not new_destination)
             with self._lock:
-                self._digest = _digest(target)
+                self._destination, self._digest = target, _digest(target)
+                self._document = None
+            agent.call("mark_saved", timeout=5.0)
             return "saved"
         except AccessError as error:
             raise EditorProblem(error.code, 409 if error.code == "target_exists" else 400) from error
-        except BrokerError as error:
+        except AgentError as error:
             raise self._problem(error) from error
         except OSError as error:
             raise EditorProblem("write_failed", 500) from error
+        finally:
+            self._saving.release()
 
     @staticmethod
     def _publish(source: Path, target: Path, *, overwrite: bool) -> None:
@@ -251,20 +263,17 @@ class EmbeddedEditors:
 
     def export_pdf(self, picker: Picker | None) -> str:
         session = self._ready()
-        broker = _broker_of(session)
-        if picker is None:
-            raise EditorProblem("dialog_unavailable", 503)
+        agent = _agent_of(session)
         try:
-            raw = picker(".pdf")
-            if raw is None:
+            target = self._ask(session, picker, ".pdf")
+            if target is None:
                 return "cancelled"
-            target = validate_output_path(raw, ".pdf")
-            broker.call("export_pdf", {"name": "export"}, timeout=120.0)
+            agent.call("export_pdf", {"name": "export"}, timeout=120.0)
             self._publish(session.working / "export.pdf", target, overwrite=False)
             return "saved"
         except AccessError as error:
             raise EditorProblem(error.code, 409 if error.code == "target_exists" else 400) from error
-        except BrokerError as error:
+        except AgentError as error:
             raise self._problem(error) from error
         except OSError as error:
             raise EditorProblem("write_failed", 500) from error
@@ -275,12 +284,12 @@ class EmbeddedEditors:
             session, document = self._session, self._document
         if session is None:
             return
-        if not discard and document is None and session.broker is not None:
+        if not discard and document is None and session.agent is not None:
             # The poller has not reported yet (a document closed right after opening): ask once, with a short bound.
             # An editor that does not answer stays "unknown", which is treated as unsaved.
             try:
-                document = session.broker.call("state", timeout=2.0)
-            except BrokerError:
+                document = session.agent.call("state", timeout=2.0)
+            except AgentError:
                 document = None
         with self._lock:
             if self._session is not session:

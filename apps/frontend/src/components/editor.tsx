@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
-  ApiError, apiGet, apiPost, isEditorSaved, isEditorStatus, isNothing, type EditorStatus,
+  ApiError, apiGet, apiPost, isEditorSaved, isEditorStatus, isNothing, type EditorRequest, type EditorStatus,
 } from '../lib/api';
 import type { DocumentType } from '../lib/catalog';
 import { useEditorOverlay } from '../lib/editorOverlay';
@@ -37,24 +37,53 @@ interface Command {
   name: string; label: string; hint: string; arguments?: Record<string, number | string>; kinds?: DocumentType['id'][];
 }
 
+const W: DocumentType['id'][] = ['writer'];
+const S: DocumentType['id'][] = ['sheets'];
+const P: DocumentType['id'][] = ['slides'];
+
 const GROUPS: { label: string; commands: Command[] }[] = [
   { label: 'History', commands: [
     { name: 'undo', label: 'Undo', hint: 'Ctrl+Z' }, { name: 'redo', label: 'Redo', hint: 'Ctrl+Y' },
+  ] },
+  { label: 'Slide', commands: [
+    { name: 'new_slide', label: 'New slide', hint: '', kinds: P },
+    { name: 'duplicate_slide', label: 'Duplicate', hint: '', kinds: P },
+    { name: 'delete_slide', label: 'Delete slide', hint: '', kinds: P },
+    { name: 'slide_up', label: 'Move up', hint: '', kinds: P },
+    { name: 'slide_down', label: 'Move down', hint: '', kinds: P },
+    { name: 'start_show', label: 'Present', hint: 'F5', kinds: P },
   ] },
   { label: 'Text', commands: [
     { name: 'bold', label: 'Bold', hint: 'Ctrl+B' }, { name: 'italic', label: 'Italic', hint: 'Ctrl+I' },
     { name: 'underline', label: 'Underline', hint: 'Ctrl+U' },
   ] },
   { label: 'Paragraph', commands: [
-    { name: 'align_left', label: 'Align left', hint: 'Ctrl+L', kinds: ['writer'] },
-    { name: 'align_center', label: 'Centre', hint: 'Ctrl+E', kinds: ['writer'] },
-    { name: 'align_right', label: 'Align right', hint: 'Ctrl+R', kinds: ['writer'] },
-    { name: 'justify', label: 'Justify', hint: 'Ctrl+J', kinds: ['writer'] },
-    { name: 'bullets', label: 'Bullet list', hint: '', kinds: ['writer'] },
-    { name: 'numbering', label: 'Numbered list', hint: '', kinds: ['writer'] },
+    { name: 'align_left', label: 'Align left', hint: '' },
+    { name: 'align_center', label: 'Centre', hint: '' },
+    { name: 'align_right', label: 'Align right', hint: '' },
+    { name: 'justify', label: 'Justify', hint: 'Ctrl+J', kinds: W },
+    { name: 'bullets', label: 'Bullet list', hint: '', kinds: ['writer', 'slides'] },
+    { name: 'numbering', label: 'Numbered list', hint: '', kinds: ['writer', 'slides'] },
   ] },
   { label: 'Insert', commands: [
-    { name: 'insert_table', label: 'Table 3 × 3', hint: '', arguments: { columns: 3, rows: 3 }, kinds: ['writer'] },
+    { name: 'insert_table', label: 'Table 3 × 3', hint: '', arguments: { columns: 3, rows: 3 }, kinds: W },
+  ] },
+  { label: 'Document', commands: [
+    { name: 'find_replace', label: 'Find and replace', hint: 'Ctrl+H', kinds: ['writer', 'sheets'] },
+    { name: 'styles', label: 'Styles', hint: 'F11', kinds: W },
+    { name: 'page_setup', label: 'Page setup', hint: '', kinds: W },
+  ] },
+  { label: 'Data', commands: [
+    { name: 'sort_ascending', label: 'Sort A–Z', hint: '', kinds: S },
+    { name: 'sort_descending', label: 'Sort Z–A', hint: '', kinds: S },
+    { name: 'autofilter', label: 'Filter', hint: '', kinds: S },
+    { name: 'insert_chart', label: 'Chart', hint: '', kinds: S },
+    { name: 'merge_cells', label: 'Merge cells', hint: '', kinds: S },
+    { name: 'currency', label: 'Currency', hint: '', kinds: S },
+    { name: 'percent', label: 'Percent', hint: '', kinds: S },
+  ] },
+  { label: 'Zoom', commands: [
+    { name: 'zoom_out', label: 'Zoom out', hint: '' }, { name: 'zoom_in', label: 'Zoom in', hint: '' },
   ] },
 ];
 
@@ -73,6 +102,7 @@ export function EditorStage({ type, onClosed }: { type: DocumentType; onClosed: 
   const [message, setMessage] = useState<{ kind: 'status' | 'alert'; text: string } | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
+  const requested = useRef<(name: EditorRequest) => void>(() => undefined);
   useEditorOverlay(confirming);
 
   const sendRegion = useCallback(() => {
@@ -141,7 +171,10 @@ export function EditorStage({ type, onClosed }: { type: DocumentType; onClosed: 
     const controller = new AbortController();
     const read = () =>
       apiGet('/api/v1/editor/status/', isEditorStatus, { signal: controller.signal }).then(
-        ({ data }) => setStatus(data),
+        ({ data }) => {
+          setStatus(data);
+          if (data.request) requested.current(data.request);
+        },
         () => undefined,
       );
     void read();
@@ -169,9 +202,10 @@ export function EditorStage({ type, onClosed }: { type: DocumentType; onClosed: 
       await apiPost('/api/v1/editor/command/', isNothing, { body: { name: item.name, arguments: item.arguments ?? {} } });
     });
 
-  const save = () =>
+  const save = (as = false) =>
     act(async () => {
-      const { data } = await apiPost('/api/v1/editor/save/', isEditorSaved, { timeoutMs: DIALOG_TIMEOUT_MS });
+      const path = as ? '/api/v1/editor/save-as/' : '/api/v1/editor/save/';
+      const { data } = await apiPost(path, isEditorSaved, { timeoutMs: DIALOG_TIMEOUT_MS });
       if (data.result === 'saved') setMessage({ kind: 'status', text: 'Saved.' });
     });
 
@@ -196,12 +230,22 @@ export function EditorStage({ type, onClosed }: { type: DocumentType; onClosed: 
       onClosed();
     });
 
-  // Ctrl+S in the page saves through the product's own dialog.
+  // File commands given inside the editor arrive with the status and take the same path as the buttons.
+  useEffect(() => {
+    requested.current = (name) => {
+      if (name === 'save') void save();
+      else if (name === 'save_as') void save(true);
+      else if (name === 'export_pdf') void exportPdf();
+      else void close(false);
+    };
+  });
+
+  // Ctrl+S and Ctrl+Shift+S while the page has the keyboard.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
         event.preventDefault();
-        void save();
+        if (!busy) void save(event.shiftKey);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -219,6 +263,9 @@ export function EditorStage({ type, onClosed }: { type: DocumentType; onClosed: 
         </div>
         <div className="editor-actions">
           <button type="button" className="button" disabled={!ready || busy} onClick={() => void save()}>Save</button>
+          <button type="button" className="button-quiet" disabled={!ready || busy} onClick={() => void save(true)}>
+            Save as
+          </button>
           <button type="button" className="button-quiet" disabled={!ready || busy} onClick={() => void exportPdf()}>
             Save as PDF
           </button>

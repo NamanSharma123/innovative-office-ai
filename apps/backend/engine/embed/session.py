@@ -1,7 +1,8 @@
 """One document edited inside the application window (ADR 0009).
 
 A session owns one restricted editor (one process, one private working folder: per-document isolation is not
-weakened), its broker and its host. The document is created in the editor, hidden; the host places the window over
+weakened), the channel to its agent and its host. An editor may be started ahead of time (`prepare`) and used later
+for exactly one document. The document is created in the editor, hidden; the host places the window over
 the editing area; only then is it shown. Nothing is saved before the person asks: the working folder is private and
 holds nothing until the first Save.
 """
@@ -21,7 +22,7 @@ from typing import Any
 from core.private_dirs import ensure_private_directory
 from engine.detect import Engine
 from engine.editor import launch_embedded_editor
-from engine.embed.broker import BrokerError, EditorBroker
+from engine.embed.agent import AgentError, EditorAgent
 from engine.embed.host import EditorHost, HostState, HostStatus, Region
 from jobs.registry import JobFailed
 
@@ -35,7 +36,7 @@ class Timings:
     """Milliseconds from the call, per step. Measured, never assumed."""
 
     editor_started: float = 0.0
-    broker_connected: float = 0.0
+    agent_ready: float = 0.0
     document_created: float = 0.0
     placed: float = 0.0
     shown: float = 0.0
@@ -59,11 +60,10 @@ class EmbeddedSession:
         self.kind = ""
         self.folder = untitled_root / self.identifier
         self.editor: Any = None
-        self.broker: EditorBroker | None = None
+        self.agent: EditorAgent | None = None
         self.host: EditorHost | None = None
         self.timings = Timings()
         self.shown_at: float | None = None
-        self._pipe = ""
         self._lock = threading.Lock()
 
     @property
@@ -73,6 +73,27 @@ class EmbeddedSession:
     def _editor_pid(self) -> int | None:
         editor = self.editor
         return int(editor.pid) if editor is not None and editor.poll() is None else None
+
+    def prepare(self) -> None:
+        """Starts the editor, without a document, and waits until it answers and is isolated. Does nothing if that was
+        already done. Raises SessionError; on failure nothing is left running."""
+        if self.agent is not None:
+            return
+        began = time.monotonic()
+        try:
+            ensure_private_directory(self.untitled_root)
+            ensure_private_directory(self.folder)
+            ensure_private_directory(self.working)
+            self.editor, self.agent = launch_embedded_editor(self.engine, self.profiles_root, self.working)
+            self.timings.editor_started = round((time.monotonic() - began) * 1000, 1)
+            editor = self.editor
+            self.agent.wait_ready(lambda: True if editor.poll() is None else None)
+        except (AgentError, JobFailed, OSError) as error:
+            self.close()
+            raise SessionError(getattr(error, "code", "editor_not_started")) from error
+
+    def alive(self) -> bool:
+        return self.agent is not None and self._editor_pid() is not None
 
     def open_untitled(self, kind: str, region: Region | None = None) -> Timings:
         """New document, shown inside the window. Raises SessionError; on any failure nothing is left running."""
@@ -84,16 +105,13 @@ class EmbeddedSession:
         def since() -> float:
             return round((time.monotonic() - began) * 1000, 1)
 
+        self.prepare()
+        self.timings.agent_ready = since()
         try:
-            ensure_private_directory(self.untitled_root)
-            ensure_private_directory(self.folder)
-            ensure_private_directory(self.working)
-            self.editor, self._pipe = launch_embedded_editor(self.engine, self.profiles_root, self.working)
-            self.timings.editor_started = since()
-            self.broker = EditorBroker(self.engine, self._pipe, self.folder)
-            self.broker.start()
-            self.timings.broker_connected = since()
-            self.broker.call("new", {"kind": kind}, timeout=60)
+            agent = self.agent
+            if agent is None:
+                raise SessionError("editor_ended")
+            agent.call("new", {"kind": kind}, timeout=60)
             self.timings.document_created = since()
             self.host = self._make_host(self._editor_pid)
             if region is not None:
@@ -102,29 +120,16 @@ class EmbeddedSession:
             self._wait_placed(began)
             self.timings.placed = since()
             self.shown_at = time.monotonic()
-            self.broker.call("show")
+            agent.call("show")
             self._wait_state(HostState.READY, 15.0)
             self.timings.shown = since()
-        except (BrokerError, JobFailed, OSError) as error:
+        except (AgentError, JobFailed, OSError) as error:
             self.close()
             raise SessionError(getattr(error, "code", "editor_not_started")) from error
         except SessionError:
             self.close()
             raise
         return self.timings
-
-    def reattach(self) -> bool:
-        """A new broker for the same editor, after the old one was ended because the editor did not answer in time.
-        The document is still in the editor. Returns whether it worked."""
-        if self._editor_pid() is None or not self._pipe:
-            return False
-        broker = EditorBroker(self.engine, self._pipe, self.folder)
-        try:
-            broker.start(timeout=10.0)
-        except BrokerError:
-            return False
-        self.broker = broker
-        return True
 
     def set_region(self, region: Region) -> None:
         if self.host is not None:
@@ -153,20 +158,21 @@ class EmbeddedSession:
         return self.host.status() if self.host is not None else HostStatus(HostState.CLOSED, "not_started")
 
     def close(self, discard: bool = True) -> None:
-        """Ends the host, the broker and the editor, and removes the private folder if `discard`."""
+        """Ends the host, the editor and its channel, and removes the private folder if `discard`."""
         with self._lock:
-            broker, host, editor = self.broker, self.host, self.editor
-            self.broker = self.host = self.editor = None
+            agent, host, editor = self.agent, self.host, self.editor
+            self.agent = self.host = self.editor = None
         if host is not None:
             host.stop()
-        if broker is not None:
+        if agent is not None:
             try:
-                broker.call("shutdown", timeout=5)
-            except BrokerError:
+                agent.call("shutdown", timeout=3)
+            except AgentError:
                 logger.info("editor_shutdown_without_answer")
-            broker.close()
         if editor is not None:
             self._end_editor(editor)
+        if agent is not None:
+            agent.close()
         if discard:
             shutil.rmtree(self.folder, ignore_errors=True)
 

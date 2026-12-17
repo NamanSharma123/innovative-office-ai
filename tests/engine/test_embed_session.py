@@ -5,6 +5,7 @@ What is checked is what the editor saved in its private working folder, read bac
 """
 
 import os
+import secrets
 import sys
 import threading
 import time
@@ -19,9 +20,10 @@ from embed_support import Exposure, Shell
 from ui_input import focus, press, type_text
 
 from core.private_dirs import ensure_private_directory
-from engine import editor
+from engine import editor, editor_agent
 from engine.detect import detect
-from engine.embed.broker import BrokerError
+from engine.embed import agent as agent_module
+from engine.embed.agent import AgentError
 from engine.embed.host import HostState, Region
 from engine.embed.session import EmbeddedSession, SessionError, Timings
 from engine.embed.windows import WindowsEditorHost
@@ -73,138 +75,250 @@ def open_while_pumping(session: EmbeddedSession, shell: Shell, kind: str) -> tup
     return timings, elapsed, exposure.first_visible
 
 
-def test_new_untitled_writer_opens_inside_the_window_and_saves_on_request(tmp_path: Path, shell: Shell) -> None:
-    """TEST-EMB-20: no save dialog, no file before Save, no stand-alone window, typing, Save, PDF, clean end."""
+def end(session: EmbeddedSession) -> None:
+    session.close()
+    stop_all(session.profiles_root)
+    editor._restricted.clear()
+
+
+def editor_of(session: EmbeddedSession) -> tuple[int, set[int]]:
+    host = session.host
+    assert isinstance(host, WindowsEditorHost) and host.adopted is not None
+    pid = session._editor_pid()  # noqa: SLF001
+    assert pid is not None
+    return host.adopted, {pid}
+
+
+def test_new_untitled_writer_opens_inside_the_window_and_is_saved_only_on_request(tmp_path: Path, shell: Shell) -> None:
+    """TEST-EMB-20: no file before Save, no stand-alone window, typing, a copy for Save, PDF, clean end."""
     session = make_session(tmp_path, shell)
     try:
         timings, elapsed, first_visible = open_while_pumping(session, shell, "writer")
         assert session.shown_at is not None
         print(f"\ncold new Writer document, click to editable: {elapsed:.2f} s; steps (ms): {timings}")
-        # Never visible before the host had placed it and the broker revealed it: no stand-alone editor window.
         assert first_visible is not None and first_visible >= session.shown_at - 0.02
         assert session.status().state is HostState.READY
-        # Nothing was created for the person: the private working folder is empty until the first Save.
         assert list(session.working.iterdir()) == []
-        assert session.broker is not None
-        assert session.broker.call("state") == {"kind": "writer", "modified": False, "saved_once": False}
+        agent = session.agent
+        assert agent is not None
+        assert agent.call("state") == {"kind": "writer", "modified": False}
 
-        host = session.host
-        assert isinstance(host, WindowsEditorHost) and host.adopted is not None
-        pids = {psutil.Process(session._editor_pid()).pid}  # noqa: SLF001
-        assert focus(host.adopted, pids), "the editor could not be given the focus (NOT RUN, nothing was typed)"
+        adopted, pids = editor_of(session)
+        assert focus(adopted, pids), "the editor could not be given the focus (NOT RUN, nothing was typed)"
         type_text("Typed inside the application window", pids)
         press("enter", pids=pids)
         type_text("नमस्ते दुनिया", pids)
         shell.pump(0.5)
-        state = session.broker.call("state")
-        assert state["modified"] is True and state["saved_once"] is False
+        assert agent.call("state")["modified"] is True
 
-        session.broker.call("dispatch", {"name": "bold", "arguments": {}})  # a toolbar command, by allowlisted name
-        size = session.broker.call("store_as", {"name": "My document"})
-        assert size > 0
+        agent.call("dispatch", {"name": "bold", "arguments": {}})
+        assert agent.call("store_copy", {"name": "My document"}) > 0
         saved = session.working / "My document.docx"
         assert [p.text for p in docx.Document(str(saved)).paragraphs] == [
             "Typed inside the application window", "नमस्ते दुनिया",
         ]
-        assert session.broker.call("state")["saved_once"] is True
-        assert session.broker.call("export_pdf", {"name": "My document"}) > 0
+        # A copy in the private folder is not a Save: the document is still unsaved until the application says so.
+        assert agent.call("state")["modified"] is True
+        assert agent.call("mark_saved") is True
+        assert agent.call("state")["modified"] is False
+        assert agent.call("export_pdf", {"name": "My document"}) > 0
         assert (session.working / "My document.pdf").read_bytes().startswith(b"%PDF")
     finally:
         pid = session._editor_pid()  # noqa: SLF001
-        session.close()
-        stop_all(session.profiles_root)
-        editor._restricted.clear()
+        end(session)
     assert pid is None or not psutil.pid_exists(pid) or psutil.Process(pid).status() == psutil.STATUS_ZOMBIE
     assert not session.folder.exists()
 
 
-def test_the_broker_refuses_everything_outside_its_list(tmp_path: Path, shell: Shell) -> None:
+def test_the_agent_refuses_everything_outside_its_list(tmp_path: Path, shell: Shell) -> None:
     """TEST-EMB-21: names that are paths, unknown commands, bad arguments, a second document."""
     session = make_session(tmp_path, shell)
     try:
         open_while_pumping(session, shell, "sheets")
-        broker = session.broker
-        assert broker is not None
+        agent = session.agent
+        assert agent is not None
         refused = [
-            ("store_as", {"name": "..\\escape"}), ("store_as", {"name": "a/b"}), ("store_as", {"name": "C:\\x"}),
-            ("store_as", {"name": ".hidden"}), ("store_as", {"name": "x" * 200}), ("store_as", {"name": None}),
+            ("store_copy", {"name": "..\\escape"}), ("store_copy", {"name": "a/b"}), ("store_copy", {"name": "C:\\x"}),
+            ("store_copy", {"name": ".hidden"}), ("store_copy", {"name": "x" * 200}), ("store_copy", {"name": None}),
             ("export_pdf", {"name": "..\\..\\x"}), ("dispatch", {"name": ".uno:Quit", "arguments": {}}),
             ("dispatch", {"name": "bold", "arguments": {"extra": 1}}),
             ("dispatch", {"name": "font_size", "arguments": {"value": 100000}}),
             ("dispatch", {"name": "insert_table", "arguments": {"columns": 0, "rows": 2}}),
-            ("open_url", {}), ("new", {"kind": "sheets"}), ("new", {"kind": "../../x"}),
+            ("open_url", {}), ("store", {}), ("new", {"kind": "sheets"}), ("new", {"kind": "../../x"}),
         ]
         for command, params in refused:
-            with pytest.raises(BrokerError):
-                broker.call(command, params)
+            with pytest.raises(AgentError):
+                agent.call(command, params)
         assert not any(session.folder.parent.glob("**/escape*"))
-        assert broker.call("state")["kind"] == "sheets"  # still alive and unchanged after all of that
+        assert agent.call("state")["kind"] == "sheets"
     finally:
-        session.close()
-        stop_all(session.profiles_root)
-        editor._restricted.clear()
+        end(session)
 
 
-STRANGER = """
-import sys, time, uno
-local = uno.getComponentContext()
-resolver = local.ServiceManager.createInstanceWithContext("com.sun.star.bridge.UnoUrlResolver", local)
-try:
-    context = resolver.resolve("uno:pipe,name=" + sys.argv[1] + ";urp;StarOffice.ComponentContext")
-    desktop = context.ServiceManager.createInstanceWithContext("com.sun.star.frame.Desktop", context)
-    print("CONNECTED", desktop.getComponents().hasMoreElements(), flush=True)
-except Exception:
-    print("REFUSED", flush=True)
-"""
-STRANGER_SECONDS = 20
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        (".uno:Save", "save"), (".uno:SaveAs", "save_as"), (".uno:SaveACopy", "save_as"),
+        (".uno:ExportToPDF", "export_pdf"), (".uno:CloseDoc", "close"), (".uno:Quit", "close"),
+        (".uno:Open", "blocked"), (".uno:NewDoc", "blocked"), ("private:factory/scalc", "blocked"),
+        ("file:///C:/x.docx", "blocked"), ("vnd.sun.star.script:a.b", "blocked"), ("macro:///a", "blocked"),
+        (".uno:Save?AsTemplate:bool=true", "save"), (".uno:Bold", None), (".uno:Undo", None),
+    ],
+)
+def test_file_commands_of_the_editor_are_classified(url: str, expected: str | None) -> None:
+    """TEST-EMB-23: which commands become product requests, which are refused, which run."""
+    assert editor_agent.route(url) == expected
 
 
-def stranger_result(session: EmbeddedSession, tmp_path: Path) -> tuple[str, str]:
-    """What a program of the same user can do, finding the pipe name the way malware would: from the process list.
-
-    Runs in a job that ends with it: LibreOffice's Python starts a child that would otherwise outlive a timeout."""
-    from ioai_launcher.process_group import ProcessGroup
-    from jobs.process_runner import clean_environment
-
-    pid = session._editor_pid()  # noqa: SLF001
-    assert pid is not None
-    arguments = psutil.Process(pid).cmdline()
-    pipes = [a.split("name=", 1)[1].split(";", 1)[0] for a in arguments if a.startswith("--accept=pipe,name=")]
-    assert pipes, "the pipe name is not in the editor's command line"
-    script = tmp_path / "stranger.py"
-    script.write_text(STRANGER, encoding="utf-8")
-    import subprocess
-
-    with ProcessGroup(memory_limit_bytes=256 * 1024 * 1024, process_limit=2) as group:
-        process = group.spawn(
-            [str(ENGINE.python), "-s", "-P", "-B", str(script), pipes[0]], stdin=-3, stdout=-1, stderr=-3,
-            cwd=str(tmp_path), env=clean_environment(tmp_path),
-        )
-        try:
-            output, _ = process.communicate(timeout=STRANGER_SECONDS)
-        except subprocess.TimeoutExpired:
-            return "NO_ANSWER", pipes[0]
-        finally:
-            process.kill()
-    return output.decode(errors="replace").strip().split(" ")[0] or "NO_ANSWER", pipes[0]
+def wait_request(session: EmbeddedSession, shell: Shell) -> str | None:
+    deadline = time.monotonic() + 6
+    while time.monotonic() < deadline:
+        shell.pump(0.1)
+        agent = session.agent
+        assert agent is not None
+        request = agent.take_request()
+        if request is not None:
+            return request
+    return None
 
 
-def test_a_stranger_of_the_same_user_cannot_use_the_editor_pipe_while_the_broker_holds_it(
-    tmp_path: Path, shell: Shell,
-) -> None:
-    """TEST-EMB-22: negative test for the UNO channel. The residual risk is written in the threat model addendum:
-    the name is readable from the process list, and the pipe is open to a same-user program before the broker has
-    attached and after the broker has ended."""
+def test_save_shortcuts_inside_the_editor_become_requests_to_the_application(tmp_path: Path, shell: Shell) -> None:
+    """TEST-EMB-24 (B20): real Ctrl+S and Ctrl+Shift+S. No LibreOffice dialog appears and nothing is written."""
     session = make_session(tmp_path, shell)
     try:
         open_while_pumping(session, shell, "writer")
-        result, name = stranger_result(session, tmp_path)
-        print(f"\nstranger result while the broker is attached: {result}")
-        assert result in ("NO_ANSWER", "REFUSED"), "a stranger controlled the editor"
-        assert session.broker is not None
-        assert session.broker.call("state")["kind"] == "writer"  # the broker was not disturbed
-        assert name not in " ".join(psutil.Process(session.broker._process.pid).cmdline())  # noqa: SLF001
+        adopted, pids = editor_of(session)
+        assert focus(adopted, pids), "the editor could not be given the focus (NOT RUN, nothing was typed)"
+        type_text("unsaved words", pids)
+        shell.pump(0.5)
+        before = visible_windows(pids)
+        press("ctrl", "s", pids=pids)
+        assert wait_request(session, shell) == "save"
+        press("ctrl", "shift", "s", pids=pids)
+        assert wait_request(session, shell) == "save_as"
+        assert visible_windows(pids) == before, "a Save shortcut opened a LibreOffice dialog"
+        for key in ("o", "n"):
+            press("ctrl", key, pids=pids)
+            shell.pump(2.0)
+            assert visible_windows(pids) == before, f"Ctrl+{key.upper()} opened a LibreOffice dialog or window"
+        assert list(session.working.glob("*.docx")) == []
+        agent = session.agent
+        assert agent is not None and agent.call("state")["modified"] is True
     finally:
-        session.close()
-        stop_all(session.profiles_root)
-        editor._restricted.clear()
+        end(session)
+
+
+def visible_windows(pids: set[int]) -> list[str]:
+    """Visible top-level document and dialog windows of the editor (tooltips and helper windows are not counted)."""
+    import ctypes
+    from ctypes import wintypes
+
+    user32 = ctypes.WinDLL("user32")
+    found: list[str] = []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def each(handle: int, _: int) -> bool:
+        owner = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(wintypes.HWND(handle), ctypes.byref(owner))
+        if owner.value in pids and user32.IsWindowVisible(wintypes.HWND(handle)):
+            name = ctypes.create_unicode_buffer(64)
+            user32.GetClassNameW(wintypes.HWND(handle), name, 64)
+            if name.value in ("SALFRAME", "SALSUBFRAME", "#32770"):
+                title = ctypes.create_unicode_buffer(128)
+                user32.GetWindowTextW(wintypes.HWND(handle), title, 128)
+                found.append(f"{name.value}:{title.value}")
+        return True
+
+    user32.EnumWindows(each, 0)
+    return sorted(found)
+
+
+def attack(session_profile: Path, tmp_path: Path, seconds: float = 6.0) -> bool:
+    """What a hostile program of the same user does: asks the running editor, through LibreOffice's instance pipe, to
+    open a UNO endpoint. Returns whether an endpoint appeared. The attacking process is ended with its job."""
+    from ioai_launcher.process_group import ProcessGroup
+
+    marker = "ioai-attack-" + secrets.token_hex(6)
+    assert ENGINE.program is not None
+    with ProcessGroup(memory_limit_bytes=1024 * 1024 * 1024, process_limit=4) as group:
+        process = group.spawn([
+            str(ENGINE.program / "soffice.bin"), f"-env:UserInstallation={session_profile.as_uri()}", "--headless",
+            "--invisible", "--norestore", "--nologo", "--nodefault", f"--accept=pipe,name={marker};urp;",
+        ], stdin=-3, stdout=-3, stderr=-3, cwd=str(tmp_path), env=editor.editor_environment())
+        deadline = time.monotonic() + seconds
+        found = False
+        while time.monotonic() < deadline and not found:
+            found = any(marker in name for name in os.listdir("\\\\.\\pipe\\"))  # noqa: PTH208 - the pipe namespace
+            time.sleep(0.2)
+        process.kill()
+    return found
+
+
+def profile_of(session: EmbeddedSession) -> Path:
+    found = [p for p in session.profiles_root.iterdir() if p.name.startswith("editor-")]
+    assert len(found) == 1
+    return found[0]
+
+
+def test_a_program_of_the_same_user_cannot_open_a_door_into_a_running_editor(tmp_path: Path, shell: Shell) -> None:
+    """TEST-EMB-22 (B19): no UNO endpoint in the command line, and the instance pipe refuses the same user, both
+    before a document exists and while one is open."""
+    session = make_session(tmp_path, shell)
+    try:
+        session.prepare()
+        pid = session._editor_pid()  # noqa: SLF001
+        assert pid is not None
+        assert not any(a.startswith("--accept") for a in psutil.Process(pid).cmdline())
+        assert agent_module.listening_endpoints(pid) == 0
+        assert attack(profile_of(session), tmp_path) is False, "a UNO endpoint was opened before the document existed"
+        open_while_pumping(session, shell, "writer")
+        assert attack(profile_of(session), tmp_path) is False, "a UNO endpoint was opened into an open document"
+        agent = session.agent
+        assert agent is not None and agent.call("state")["kind"] == "writer"
+    finally:
+        end(session)
+
+
+def test_the_attack_used_above_works_when_the_lock_is_taken_away(
+    tmp_path: Path, shell: Shell, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """TEST-EMB-25: control for TEST-EMB-22. Without the lock the same attack succeeds, so a pass there counts."""
+
+    def no_lock(self: agent_module.InstancePipeLock) -> None:
+        while not self._stop.is_set():  # noqa: SLF001
+            self.locked.set()
+            time.sleep(0.01)
+
+    monkeypatch.setattr(agent_module.InstancePipeLock, "_run", no_lock)
+    session = make_session(tmp_path, shell)
+    try:
+        open_while_pumping(session, shell, "writer")
+        assert attack(profile_of(session), tmp_path, seconds=15.0) is True
+    finally:
+        end(session)
+
+
+def test_the_editor_ends_and_keeps_unsaved_work_when_the_application_is_gone(tmp_path: Path, shell: Shell) -> None:
+    """TEST-EMB-26: the channel closes (as when the application dies). No orphan editor; a recovery copy exists."""
+    session = make_session(tmp_path, shell)
+    try:
+        open_while_pumping(session, shell, "writer")
+        adopted, pids = editor_of(session)
+        assert focus(adopted, pids), "the editor could not be given the focus (NOT RUN, nothing was typed)"
+        type_text("Work that must survive", pids)
+        shell.pump(0.8)
+        agent = session.agent
+        assert agent is not None and agent.call("state")["modified"] is True
+        pid = next(iter(pids))
+        with agent._lock:  # noqa: SLF001 - simulate the application's end of the channel disappearing
+            writer, agent._writer = agent._writer, None  # noqa: SLF001
+        assert writer is not None
+        os.close(writer)
+        deadline = time.monotonic() + 25
+        while time.monotonic() < deadline and psutil.pid_exists(pid):
+            shell.pump(0.2)
+        assert not psutil.pid_exists(pid), "an orphan editor was left running"
+        recovered = docx.Document(str(session.working / "recovery.docx"))
+        assert [p.text for p in recovered.paragraphs] == ["Work that must survive"]
+    finally:
+        end(session)
