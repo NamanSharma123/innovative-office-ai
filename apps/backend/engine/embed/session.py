@@ -122,6 +122,9 @@ class EmbeddedSession:
             agent.call("new", {"kind": kind}, timeout=60)
             self.timings.document_created = since()
             self.host = self._make_host(self._editor_pid)
+            handle = agent.call("window")
+            if isinstance(handle, int) and handle > 0:
+                self.host.expect_window(handle)
             if region is not None:
                 self.host.set_region(region)
             self.host.start()

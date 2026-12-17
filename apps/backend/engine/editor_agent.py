@@ -30,7 +30,7 @@ MAX_LINE = 64 * 1024
 FACTORIES = {
     "writer": ("private:factory/swriter", "MS Word 2007 XML", ".docx", "writer_pdf_Export"),
     "sheets": ("private:factory/scalc", "Calc MS Excel 2007 XML", ".xlsx", "calc_pdf_Export"),
-    "slides": ("private:factory/simpress?slot=6686", "Impress MS PowerPoint 2007 XML", ".pptx", "impress_pdf_Export"),
+    "slides": ("private:factory/simpress", "Impress MS PowerPoint 2007 XML", ".pptx", "impress_pdf_Export"),
 }
 _FILE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._ -]{0,99}")
 
@@ -191,6 +191,9 @@ class Commands:
         if command == "show":
             self.require_document().getCurrentController().getFrame().getContainerWindow().setVisible(True)
             return True
+        if command == "window":
+            window = self.require_document().getCurrentController().getFrame().getContainerWindow()
+            return int(window.getWindowHandle((), 1))  # com.sun.star.lang.SystemDependent.SYSTEM_WIN32
         if command == "state":
             return {"kind": self.kind, "modified": bool(self.require_document().isModified())}
         if command == "store_copy":

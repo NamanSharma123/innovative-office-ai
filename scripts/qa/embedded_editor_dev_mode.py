@@ -13,9 +13,11 @@ keyboard for about a minute. Window-only screenshots, synthetic content.
 import ctypes
 import json
 import os
+import re
 import shutil
 import sys
 import time
+import zipfile
 from ctypes import wintypes
 from pathlib import Path
 from typing import Any
@@ -25,6 +27,7 @@ import django
 os.environ["DJANGO_SETTINGS_MODULE"] = "config.settings.desktop"
 ROOT = Path(__file__).resolve().parents[2]
 ENGLISH, HINDI = "Typed inside the application window", "नमस्ते दुनिया"
+labels = {"sheets": "New Sheets document", "slides": "New Slides document"}
 
 
 def main() -> int:
@@ -32,6 +35,7 @@ def main() -> int:
     out.mkdir(parents=True, exist_ok=True)
     django.setup()
     import docx
+    import openpyxl
     from desktop_audit import PAGE
     from ui_input import capture_window, focus, press, type_text
 
@@ -182,8 +186,10 @@ def main() -> int:
             # 5. Product Save (first time asks where), then a second Save, then a changed destination is protected.
             target = docs / "letter.docx"
             chosen.append(target)
-            click("Save")
-            wait(lambda: target.is_file(), "saved file", 60)
+            focus(handle, pids)
+            press("ctrl", "s", pids=pids)  # inside the editor: it must arrive at the product's own Save
+            wait(lambda: target.is_file(), "saved file from Ctrl+S inside the editor", 60)
+            check("ctrl_s_inside_the_editor_uses_the_product_save", not chosen)
             time.sleep(1.0)
             paragraphs = [p.text for p in docx.Document(str(target)).paragraphs]
             check("saved_document_has_the_typed_text", ENGLISH in paragraphs and HINDI in paragraphs, paragraphs)
@@ -210,7 +216,21 @@ def main() -> int:
             check("a_file_changed_by_someone_else_is_never_overwritten",
                   target.read_bytes() == before and "changed or removed" in alert, alert)
 
-            # 6. PDF.
+            # 6. Save as: a new file; the changed one stays as the other person left it.
+            copy = docs / "letter-2.docx"
+            chosen.append(copy)
+            focus(handle, pids)
+            press("ctrl", "shift", "s", pids=pids)
+            wait(lambda: copy.is_file(), "Save as from Ctrl+Shift+S", 60)
+            time.sleep(1.0)
+            text = "".join(docx.Document(str(copy)).element.body.itertext())
+            check("save_as_writes_a_new_file", "again" in text and target.read_bytes() == before, text)
+            check("title_follows_save_as", wait(lambda: js(name_is) == "letter-2.docx", "title", 10))
+            focus(handle, pids)
+            type_text(" last", pids)
+            time.sleep(0.5)
+
+            # 7. PDF.
             pdf = docs / "letter.pdf"
             chosen.append(pdf)
             click("Save as PDF")
@@ -234,12 +254,94 @@ def main() -> int:
             wait(lambda: not psutil.pid_exists(pid), "editor process gone", 30)
             check("closing_ends_the_editor_and_its_folder", not psutil.pid_exists(pid) and session_of() is None)
 
-            # 8. A second document can follow.
-            click("New Writer document")
-            wait(lambda: editor_state() == "ready", "second editor", 90)
+            # 8. A second document can follow, from the editor that was prepared in the background.
+            def start(label: str) -> tuple[int, set[int], float]:
+                end_wait = time.monotonic() + 25
+                while time.monotonic() < end_wait:
+                    spare = getattr(embed_views.current_manager(), "_spare", None)
+                    if spare is not None and spare.alive() and spare.agent is not None:
+                        break
+                    time.sleep(0.2)
+                time.sleep(4.0)
+                began_at = time.monotonic()
+                click(label)
+                wait(lambda: editor_state() == "ready", label, 90)
+                took = time.monotonic() - began_at
+                got = editor_window()
+                if got is None:
+                    raise RuntimeError("no editor window")
+                return got[0], {got[1]}, took
+
+            _, _, took = start("New Writer document")
             check("a_second_document_can_be_started", editor_state() == "ready")
+            results["warm_click_to_ready_seconds_in_the_app"] = {"passed": True, "detail": f"{took:.2f}"}
             click("Close document")
             wait(lambda: js("document.querySelector('[data-editor-state]') === null"), "closed again", 30)
+
+            # 9. Sheets: cells, a formula that must calculate, Ctrl+S, the file read back.
+            js("location.hash = '#/sheets'; true")
+            wait(lambda: js("document.querySelector('h1')?.textContent === 'Sheets'"), "Sheets screen")
+            handle, pids, _ = start(labels["sheets"])
+            check("sheets_opens_inside_the_window", visible_editor_windows() == 1)
+            check("sheets_got_the_keyboard", focus(handle, pids))
+            for entry in ("12", "30", "=SUM(A1:A2)"):
+                type_text(entry, pids)
+                time.sleep(0.3)
+                press("enter", pids=pids)
+                time.sleep(0.3)
+            time.sleep(0.8)
+            capture_window(registry.shell_handle() or 0, str(out / "sheets-in-window.png"), inside=(handle,))
+            book = docs / "totals.xlsx"
+            chosen.append(book)
+            focus(handle, pids)
+            press("ctrl", "s", pids=pids)
+            wait(lambda: book.is_file(), "saved workbook", 60)
+            time.sleep(1.0)
+            formulas = openpyxl.load_workbook(book).active
+            values = openpyxl.load_workbook(book, data_only=True).active
+            check("sheets_formula_is_saved", formulas["A3"].value == "=SUM(A1:A2)", formulas["A3"].value)
+            check("sheets_formula_is_calculated", values["A3"].value == 42, values["A3"].value)
+            sheet_pdf = docs / "totals.pdf"
+            chosen.append(sheet_pdf)
+            click("Save as PDF")
+            wait(lambda: sheet_pdf.is_file() and sheet_pdf.stat().st_size > 0, "sheet pdf", 90)
+            check("sheets_pdf_exported", sheet_pdf.read_bytes().startswith(b"%PDF"))
+            time.sleep(1.5)
+            click("Close document")
+            wait(lambda: js("document.querySelector('[data-editor-state]') === null"), "sheets closed", 30)
+            check("sheets_closes_without_asking_after_save", True)
+
+            # 10. Slides: a presentation, two more slides from the toolbar, Save, the file read back.
+            js("location.hash = '#/slides'; true")
+            wait(lambda: js("document.querySelector('h1')?.textContent === 'Slides'"), "Slides screen")
+            handle, pids, _ = start(labels["slides"])
+            check("slides_opens_inside_the_window", visible_editor_windows() == 1)
+            click("New slide")
+            time.sleep(1.0)
+            click("Duplicate")
+            time.sleep(1.0)
+            capture_window(registry.shell_handle() or 0, str(out / "slides-in-window.png"), inside=(handle,))
+            deck = docs / "deck.pptx"
+            chosen.append(deck)
+            click("Save")
+            wait(lambda: deck.is_file(), "saved deck", 60)
+            time.sleep(1.0)
+            with zipfile.ZipFile(deck) as package:
+                slides = [n for n in package.namelist() if re.fullmatch(r"ppt/slides/slide\d+\.xml", n)]
+            check("slides_new_and_duplicate_are_saved", len(slides) == 3, slides)
+            deck_pdf = docs / "deck.pdf"
+            chosen.append(deck_pdf)
+            click("Save as PDF")
+            wait(lambda: deck_pdf.is_file() and deck_pdf.stat().st_size > 0, "deck pdf", 90)
+            check("slides_pdf_exported", deck_pdf.read_bytes().startswith(b"%PDF"))
+            time.sleep(1.5)
+            click("Close document")
+            closed_or_asked = (
+                "document.querySelector('[data-editor-state]') === null"
+                " || !!document.querySelector('[role=alertdialog]')"
+            )
+            wait(lambda: js(closed_or_asked), "slides close", 30)
+            check("slides_closes_without_asking_after_save", js("!document.querySelector('[role=alertdialog]')"))
         except Exception as failure:  # recorded, and the run exits 1
             shown = js("document.querySelector('main')?.innerText") or ""
             check("run_completed", False, f"{type(failure).__name__}: {failure} | {str(shown)[:300]}")

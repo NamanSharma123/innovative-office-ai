@@ -77,6 +77,10 @@ class EditorHost(ABC):
     def start(self) -> None:
         """Begins following the editor. Never blocks on it."""
 
+    def expect_window(self, handle: int) -> None:
+        """The document's window, as the editor reports it. A hint: the host still verifies whose window it is."""
+        return None
+
     @abstractmethod
     def set_region(self, region: Region) -> None:
         """Where the editing area is now. Returns at once; the placement happens on the host's own thread."""

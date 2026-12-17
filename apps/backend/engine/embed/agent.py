@@ -326,6 +326,11 @@ def profile_additions(profile: Path, program: Path, arguments: Sequence[str]) ->
         for index, command in enumerate(sorted(editor_agent.BLOCKED))
     )
     jobs += f'<item oor:path="/org.openoffice.Office.Commands/Execute/Disabled">{disabled}</item>\n'
+    # Impress otherwise asks for a template in its own dialog when a new presentation is first shown.
+    jobs += (
+        '<item oor:path="/org.openoffice.Office.Impress/Misc/NewDoc"><prop oor:name="AutoPilot" oor:op="fuse">'
+        "<value>false</value></prop></item>\n"
+    )
     closing = "</oor:items>"
     if closing not in text:
         raise OSError("the editor profile could not be prepared")

@@ -205,6 +205,7 @@ class WindowsEditorHost(EditorHost):
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self.adopted: int | None = None
+        self._expected: int | None = None
         self._last_post = float("-inf")
         self._last_raise = float("-inf")
 
@@ -215,6 +216,9 @@ class WindowsEditorHost(EditorHost):
             self._shared.worker_tick = self._clock()
         self._thread = threading.Thread(target=self._run, name="editor-host", daemon=True)
         self._thread.start()
+
+    def expect_window(self, handle: int) -> None:
+        self._expected = handle
 
     def set_region(self, region: Region) -> None:
         with self._lock:
@@ -295,6 +299,8 @@ class WindowsEditorHost(EditorHost):
         for handle in self._native.editor_windows(pid):
             if handle == shell or not self._native.is_top_level(handle):
                 continue
+            if self._expected is not None and handle != self._expected:
+                continue  # Impress has more than one frame window; only the document's own is placed
             if self._native.owner_pid(handle) != pid or self._native.class_name(handle) != EDITOR_WINDOW_CLASS:
                 continue
             return handle

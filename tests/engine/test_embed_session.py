@@ -322,3 +322,34 @@ def test_the_editor_ends_and_keeps_unsaved_work_when_the_application_is_gone(tmp
         assert [p.text for p in recovered.paragraphs] == ["Work that must survive"]
     finally:
         end(session)
+
+
+@pytest.mark.parametrize(("kind", "suffix"), [("sheets", ".xlsx"), ("slides", ".pptx")])
+def test_sheets_and_slides_open_inside_the_window(tmp_path: Path, shell: Shell, kind: str, suffix: str) -> None:
+    """TEST-EMB-27: the same host, agent and isolation for the other two editors."""
+    session = make_session(tmp_path, shell)
+    seen: list[object] = []
+    stop = threading.Event()
+
+    def watch() -> None:
+        while not stop.wait(0.5):
+            pid = session._editor_pid()  # noqa: SLF001
+            host = session.host
+            if pid is not None and isinstance(host, WindowsEditorHost) and host.adopted:
+                seen[:] = [visible_windows({pid}), WindowsEditorHost.status(host), host.adopted]
+
+    threading.Thread(target=watch, daemon=True).start()
+    try:
+        try:
+            open_while_pumping(session, shell, kind)
+        except AssertionError as failure:
+            raise AssertionError(f"{failure} windows={seen}") from None
+        finally:
+            stop.set()
+        assert session.status().state is HostState.READY
+        agent = session.agent
+        assert agent is not None
+        assert agent.call("store_copy", {"name": "check"}, timeout=60) > 0
+        assert (session.working / ("check" + suffix)).is_file()
+    finally:
+        end(session)
