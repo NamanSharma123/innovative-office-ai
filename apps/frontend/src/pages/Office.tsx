@@ -12,7 +12,7 @@ import {
 } from '../components/documents';
 import { Icon } from '../components/icons';
 import { Page, Section } from '../components/ui';
-import { apiGet, isEditorStatus } from '../lib/api';
+import { apiGet, isEditorStatus, apiPost, isNothing } from '../lib/api';
 import { requestTask, type TaskId } from '../lib/assistantTasks';
 import { DOCUMENT_TYPES, type DocumentType } from '../lib/catalog';
 
@@ -55,6 +55,12 @@ export default function Office({ type, connected }: { type: DocumentType['id']; 
     );
     return () => controller.abort();
   }, [connected, type]);
+  // While a new document can be started here, the application may get an editor ready ahead of the click. It decides
+  // by itself whether this computer has the memory for that.
+  useEffect(() => {
+    if (!connected || editing || elsewhere || !protectedEditor) return;
+    void apiPost('/api/v1/editor/warm/', isNothing).catch(() => undefined);
+  }, [connected, editing, elsewhere, protectedEditor]);
   if (editing) {
     return (
       <Page title={document.name} intro="" icon={type} tone={`var(--${type})`}>

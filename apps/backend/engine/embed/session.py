@@ -65,6 +65,7 @@ class EmbeddedSession:
         self.timings = Timings()
         self.shown_at: float | None = None
         self._lock = threading.Lock()
+        self._preparing = threading.Lock()
 
     @property
     def working(self) -> Path:
@@ -76,9 +77,16 @@ class EmbeddedSession:
 
     def prepare(self) -> None:
         """Starts the editor, without a document, and waits until it answers and is isolated. Does nothing if that was
-        already done. Raises SessionError; on failure nothing is left running."""
-        if self.agent is not None:
+        already done, and waits for a preparation that is under way. Raises SessionError; on failure nothing is left
+        running."""
+        with self._preparing:
+            self._prepare()
+
+    def _prepare(self) -> None:
+        if self.alive():
             return
+        if self.agent is not None:
+            raise SessionError("editor_ended")
         began = time.monotonic()
         try:
             ensure_private_directory(self.untitled_root)

@@ -12,10 +12,12 @@ import logging
 import os
 import shutil
 import threading
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from core import memory_budget
 from core.atomic import atomic_output
 from core.document_access import AccessError, validate_output_path
 from engine.editor_agent import DISPATCH
@@ -29,6 +31,11 @@ logger = logging.getLogger("ioai.embed")
 SUFFIX = {"writer": ".docx", "sheets": ".xlsx", "slides": ".pptx"}
 POLL_SECONDS = 1.0
 POLL_TIMEOUT = 3.0
+# A spare editor, started ahead of the next new document. It is kept only while the computer can spare its memory and
+# only for a while; it has never held a document, and it is used for one document at most.
+SPARE_NEED_BYTES = 450 * memory_budget.MB
+SPARE_IDLE_SECONDS = 240.0
+SPARE_CHECK_SECONDS = 5.0
 COMMANDS = tuple(DISPATCH)
 Picker = Callable[[str], str | None]
 
@@ -80,6 +87,58 @@ class EmbeddedEditors:
         self._poller: threading.Thread | None = None
         self._stop = threading.Event()
         self._saving = threading.Lock()
+        self._spare: EmbeddedSession | None = None
+        self._spare_stop = threading.Event()
+        self._closing = False
+
+    # --- the spare editor --------------------------------------------------------------------------------------
+
+    def _new_session(self) -> EmbeddedSession:
+        service = self._service
+        return EmbeddedSession(
+            service.engine, service.editor_profiles, service.editor_profiles.with_name("untitled"),
+            self._shell_handle, self._make_host,
+        )
+
+    def warm(self) -> None:
+        """Starts a spare editor in the background if that is allowed and this computer has room for it. Never an
+        error: without a spare the next document simply opens cold."""
+        service = self._service
+        if service.engine.state != "available" or not service.network_protection().protected:
+            return
+        if not memory_budget.fits(SPARE_NEED_BYTES, memory_budget.snapshot()):
+            return
+        with self._lock:
+            if self._closing or self._spare is not None or self._session is not None:
+                return
+            spare = self._spare = self._new_session()
+            stop = self._spare_stop = threading.Event()
+        threading.Thread(target=self._keep_spare, args=(spare, stop), daemon=True, name="embedded-spare").start()
+
+    def _keep_spare(self, spare: EmbeddedSession, stop: threading.Event) -> None:
+        try:
+            spare.prepare()
+        except SessionError:
+            logger.info("spare_editor_not_prepared")
+            with self._lock:
+                if self._spare is spare:
+                    self._spare = None
+            return
+        deadline = time.monotonic() + SPARE_IDLE_SECONDS
+        while not stop.wait(SPARE_CHECK_SECONDS):
+            if time.monotonic() > deadline or not spare.alive() or not memory_budget.fits(0, memory_budget.snapshot()):
+                break
+        with self._lock:
+            if self._spare is not spare:
+                return  # it was taken for a document, or already dropped
+            self._spare = None
+        spare.close()
+
+    def _take_spare(self) -> EmbeddedSession | None:
+        """Called with the lock held. A spare that is still starting is taken too: waiting for it is faster."""
+        spare, self._spare = self._spare, None
+        self._spare_stop.set()
+        return spare
 
     # --- start and status --------------------------------------------------------------------------------------
 
@@ -95,10 +154,7 @@ class EmbeddedEditors:
         with self._lock:
             if self._session is not None:
                 raise EditorBusy
-            session = EmbeddedSession(
-                service.engine, service.editor_profiles, service.editor_profiles.with_name("untitled"),
-                self._shell_handle, self._make_host,
-            )
+            session = self._take_spare() or self._new_session()
             self._session = session
             self._state, self._reason, self._kind = "starting", "", kind
             self._document, self._destination, self._digest, self._timings = None, None, "", {}
@@ -107,7 +163,19 @@ class EmbeddedEditors:
 
     def _open(self, session: EmbeddedSession, kind: str, region: Region) -> None:
         try:
-            timings = session.open_untitled(kind, region)
+            try:
+                timings = session.open_untitled(kind, region)
+            except SessionError as error:
+                if error.code != "editor_ended":
+                    raise
+                # The spare had died while it waited. One cold start instead.
+                session.close()
+                fresh = self._new_session()
+                with self._lock:
+                    if self._session is not session:
+                        return
+                    self._session = session = fresh
+                timings = session.open_untitled(kind, region)
         except SessionError as error:
             with self._lock:
                 if self._session is session:
@@ -302,7 +370,11 @@ class EmbeddedEditors:
 
     def shutdown(self) -> None:
         with self._lock:
+            self._closing = True
+            spare = self._take_spare()
             session, self._session, self._state = self._session, None, "none"
             self._stop.set()
+        if spare is not None:
+            spare.close()
         if session is not None:
             session.close()

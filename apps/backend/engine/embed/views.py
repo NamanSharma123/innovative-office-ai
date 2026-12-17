@@ -160,6 +160,20 @@ class EditorStartView(_EditorView):
         return Response({}, status=202)
 
 
+class EditorWarmView(_EditorView):
+    serializer_class = _Empty
+
+    @extend_schema(request=_Empty, responses={202: _Empty})
+    def post(self, request: Request) -> Any:
+        if _data(_Empty, request) is None:
+            return error_response(request._request, 400)
+        if editions.refusal(request, "office") is None:
+            manager = self.manager(request)
+            if manager is not None:
+                manager.warm()
+        return Response({}, status=202)
+
+
 class EditorStatusView(_EditorView):
     serializer_class = StatusSerializer
 

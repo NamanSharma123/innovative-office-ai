@@ -28,6 +28,7 @@ from engine.embed.views import (
     EditorSaveView,
     EditorStartView,
     EditorStatusView,
+    EditorWarmView,
 )
 from engine.formula_views import FormulaBuildView
 from engine.maintenance_views import SettingsView, StorageCleanView, StorageView
@@ -73,6 +74,7 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("api/v1/editor/region/", EditorRegionView.as_view(), name="editor-region"),
     path("api/v1/editor/overlay/", EditorOverlayView.as_view(), name="editor-overlay"),
     path("api/v1/editor/command/", EditorCommandView.as_view(), name="editor-command"),
+    path("api/v1/editor/warm/", EditorWarmView.as_view(), name="editor-warm"),
     path("api/v1/editor/save/", EditorSaveView.as_view(), name="editor-save"),
     path("api/v1/editor/save-as/", EditorSaveAsView.as_view(), name="editor-save-as"),
     path("api/v1/editor/export-pdf/", EditorExportPdfView.as_view(), name="editor-export-pdf"),

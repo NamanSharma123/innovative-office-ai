@@ -601,6 +601,16 @@ paths:
               schema:
                 $ref: '#/components/schemas/Status'
           description: ''
+  /api/v1/editor/warm/:
+    post:
+      operationId: editor_warm_create
+      tags:
+      - editor
+      security:
+      - launchToken: []
+      responses:
+        '202':
+          description: No response body
   /api/v1/engine/:
     get:
       operationId: engine_retrieve
