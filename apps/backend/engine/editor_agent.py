@@ -60,6 +60,7 @@ DISPATCH: dict[str, tuple[str, dict[str, tuple[str, str]]]] = {
     "slide_up": (".uno:MovePageUp", {}), "slide_down": (".uno:MovePageDown", {}),
     "slide_layout": (".uno:AssignLayout", {"value": ("WhatLayout", "layout")}),
     "start_show": (".uno:Presentation", {}),
+    "print": (".uno:Print", {}),
     "zoom_in": (".uno:ZoomPlus", {}), "zoom_out": (".uno:ZoomMinus", {}),
 }
 
@@ -189,7 +190,9 @@ class Commands:
         if command == "new":
             return self.new(params.get("kind"))
         if command == "show":
-            self.require_document().getCurrentController().getFrame().getContainerWindow().setVisible(True)
+            controller = self.require_document().getCurrentController()
+            controller.getFrame().getContainerWindow().setVisible(True)
+            self.tidy(self.document)  # after showing: LibreOffice builds its toolbars with the visible window
             return True
         if command == "window":
             window = self.require_document().getCurrentController().getFrame().getContainerWindow()
@@ -223,6 +226,17 @@ class Commands:
         self.document, self.kind = document, str(kind)
         self.refuse_shortcuts(document)
         return True
+
+    @staticmethod
+    def tidy(document: Any) -> None:
+        """The application has its own Save, export and print controls, so LibreOffice's standard toolbar is not shown
+        a second time, and the sidebar starts closed (View > Sidebar brings it back). Appearance only: a failure here
+        never stops a document from opening."""
+        controller = document.getCurrentController()
+        with contextlib.suppress(Exception):
+            controller.getFrame().LayoutManager.hideElement("private:resource/toolbar/standardbar")
+        with contextlib.suppress(Exception):
+            controller.getSidebar().setVisible(False)
 
     def refuse_shortcuts(self, document: Any) -> None:
         """Ctrl+O and Ctrl+N are dispatched past the frame's interceptor (measured, also with the commands disabled in

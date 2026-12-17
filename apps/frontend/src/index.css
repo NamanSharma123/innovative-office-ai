@@ -373,7 +373,8 @@
 
 /* The document edited inside the window (ADR 0009). The area at the bottom is covered by the real editor window. */
 @layer components {
-  .editor-stage { position: relative; display: flex; flex-direction: column; gap: 0.5rem; height: calc(100dvh - 9.5rem); min-height: 22rem; }
+  .editor-page { padding: 0.75rem 1rem 0; }
+  .editor-stage { position: relative; display: flex; flex-direction: column; gap: 0.5rem; height: calc(100dvh - 7.25rem); min-height: 22rem; }
   .editor-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
   .editor-title { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
   .editor-name { font-size: 1.0625rem; font-weight: 650; overflow-wrap: anywhere; }

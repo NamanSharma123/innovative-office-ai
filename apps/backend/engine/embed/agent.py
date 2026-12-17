@@ -331,6 +331,19 @@ def profile_additions(profile: Path, program: Path, arguments: Sequence[str]) ->
         '<item oor:path="/org.openoffice.Office.Impress/Misc/NewDoc"><prop oor:name="AutoPilot" oor:op="fuse">'
         "<value>false</value></prop></item>\n"
     )
+    # Macros stay disabled. Only LibreOffice's banner saying so is not shown: this application says it itself.
+    jobs += (
+        '<item oor:path="/org.openoffice.Office.UI.Infobar/Enabled"><prop oor:name="MacrosDisabled" oor:op="fuse">'
+        "<value>false</value></prop></item>\n"
+    )
+    # The application has its own Save, export and print controls: LibreOffice's standard toolbar would repeat them.
+    for module in ("Writer", "Calc", "Impress"):
+        jobs += (
+            f'<item oor:path="/org.openoffice.Office.UI.{module}WindowState/UIElements/States">'
+            '<node oor:name="private:resource/toolbar/standardbar" oor:op="fuse">'
+            '<prop oor:name="Visible" oor:op="fuse">'
+            "<value>false</value></prop></node></item>\n"
+        )
     closing = "</oor:items>"
     if closing not in text:
         raise OSError("the editor profile could not be prepared")

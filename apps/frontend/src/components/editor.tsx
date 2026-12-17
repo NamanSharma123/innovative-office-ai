@@ -82,7 +82,8 @@ const GROUPS: { label: string; commands: Command[] }[] = [
     { name: 'currency', label: 'Currency', hint: '', kinds: S },
     { name: 'percent', label: 'Percent', hint: '', kinds: S },
   ] },
-  { label: 'Zoom', commands: [
+  { label: 'View', commands: [
+    { name: 'print', label: 'Print', hint: 'Ctrl+P' },
     { name: 'zoom_out', label: 'Zoom out', hint: '' }, { name: 'zoom_in', label: 'Zoom in', hint: '' },
   ] },
 ];

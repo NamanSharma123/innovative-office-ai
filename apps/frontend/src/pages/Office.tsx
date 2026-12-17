@@ -63,9 +63,11 @@ export default function Office({ type, connected }: { type: DocumentType['id']; 
   }, [connected, editing, elsewhere, protectedEditor]);
   if (editing) {
     return (
-      <Page title={document.name} intro="" icon={type} tone={`var(--${type})`}>
+      <div className="editor-page">
+        {/* The document is the page: the heading stays for screen readers and gives its space to the editor. */}
+        <h1 className="sr-only">{document.name}</h1>
         <EditorStage type={document} onClosed={() => setEditing(false)} />
-      </Page>
+      </div>
     );
   }
   return (
