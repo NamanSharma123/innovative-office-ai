@@ -199,3 +199,16 @@ Residual: unpacked files can be changed by the same user before the application 
   enabled, network verified), structural validation of the bytes exported, restricted headless engine that sees only a
   private work folder, hardened profile (`DisableActiveContent` stays on), new file only. Files with charts are refused,
   because that profile would leave the charts out. Negative tests: TEST-PDFX-02, 03.
+
+## Addendum 2026-12-17: embedded editor control channel (not approved; owner decision and independent review pending)
+
+Trust boundaries added by editing documents in the application window (ADR 0009, revision 2026-12-17). Blocker: B19.
+
+| Threat | Control | Evidence | Residual |
+|---|---|---|---|
+| Same-user program sends `--accept` over LibreOffice's instance pipe and takes over the editor through UNO (reproduced) | Instance pipe access list set to SYSTEM plus OWNER RIGHTS read-control as soon as it appears, for each process of the launch; no document before that | TEST-EMB-22 (refused), TEST-EMB-25 (control: succeeds without the lock) | Interval between pipe creation and the lock; a handle opened in that interval |
+| Same-user program sends commands to the in-process agent | Anonymous pipe handles duplicated into the suspended process; no named endpoint; allowlisted commands and arguments | TEST-EMB-20 to 24 | Same-user debugging, handle duplication or code injection into the process |
+| Document user reaches LibreOffice file dialogs or other windows | Dispatch interceptor, disabled command list, key handler for Ctrl+O and Ctrl+N | TEST-EMB-23, 24 | Commands outside the tested list; other LibreOffice versions |
+| Application dies with unsaved work in the editor | Agent writes a recovery copy in the launch's private folder and ends the process | TEST-EMB-26 | The copy of an untitled document is not yet offered in the UI |
+
+Not claimed: protection against arbitrary malware running as the same user. Opening existing files, macros and the network gate are unchanged and stay closed.

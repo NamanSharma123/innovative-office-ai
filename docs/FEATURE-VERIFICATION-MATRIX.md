@@ -33,13 +33,13 @@ A phase is complete only when every mandatory feature in it is Verified `PASS`.
 | PS | Protection setup, 2026-12-08, `reports/p0-setup-ui/`: panel in the normal window, desktop audit, package verification 30 checks, installed program 10 checks (PDF merge, recognition, translation, protection panel), full check `reports/checks/20261208T064112Z/` and frontend rerun |
 | UP | Offline update, 2026-12-08: `scripts/qa/installed_update_check.py`, `reports/m6-update/` (9 checks), full check `reports/checks/20261208T081644Z/` |
 
-## Summary (47 features, recounted 2026-12-14)
+## Summary (56 features, recounted 2026-12-17 from the rows below)
 
 | Status | PASS | PARTIAL | FAIL | BLOCKED | NOT TESTED |
 |---|---|---|---|---|---|
-| Implemented | 34 | 10 | 3 | 0 | 0 |
-| Working | 18 | 11 | 0 | 14 | 4 |
-| Verified | 5 | 36 | 0 | 2 | 4 |
+| Implemented | 40 | 11 | 5 | 0 | 0 |
+| Working | 18 | 17 | 0 | 14 | 7 |
+| Verified | 5 | 42 | 0 | 2 | 7 |
 
 | Phase section | Features | Working PASS | Verified PASS |
 |---|---|---|---|
@@ -49,6 +49,7 @@ A phase is complete only when every mandatory feature in it is Verified `PASS`.
 | Phase 4 | 6 | 1 | 0 |
 | Phase 5 | 3 | 1 | 0 |
 | Phase 6 | 5 | 0 | 0 |
+| Integrated editor | 9 | 0 | 0 |
 
 No phase gate is passed: each still has mandatory features that are not Verified `PASS`.
 
@@ -80,6 +81,21 @@ No phase gate is passed: each still has mandatory features that are not Verified
 | Security: file and process isolation (ADR 0005) | FAIL | BLOCKED | BLOCKED | `adr/0005-isolation-boundary.md` (experiment only) | For LibreOffice and macros. Product launcher not written; VM probes NOT RUN |
 | Security: parser isolation for PDF and pictures (ADR 0006) | PASS | PASS | PARTIAL | TEST-ISO-01..11, PP, OP, IA, VA3 | One computer; UDP and listening sockets unverified; drives without access lists; independent review NOT DONE |
 | Performance baseline against budgets | PARTIAL | NOT TESTED | PARTIAL | `benchmarks/baseline.md` | Some budgets missed; reference and 4 GB machines NOT RUN |
+
+## Integrated editor (ADR 0009, added 2026-12-17)
+Working is `PARTIAL` at most here: the runs were in the real window in development test mode. None of these has run in an installed product with verified network protection.
+
+| Feature | Implemented | Working | Verified | Evidence | Remaining Issues |
+|---|---|---|---|---|---|
+| New Writer document inside the application window | PASS | PARTIAL | PARTIAL | `scripts/qa/embedded_editor_dev_mode.py` (real window, real restricted LibreOffice, 34/34 on 2026-12-17; network gate and save dialogs replaced in that process) | Images, real Hindi IME, 100% and 150% scaling, reopening |
+| New spreadsheet inside the application window | PASS | PARTIAL | PARTIAL | `scripts/qa/embedded_editor_dev_mode.py` (real window, real restricted LibreOffice, 34/34 on 2026-12-17; network gate and save dialogs replaced in that process): cells, `=SUM` calculated, Save, PDF | Formula Builder not inside the editor; CSV; toolbar chart/sort/filter buttons not individually asserted |
+| New presentation inside the application window | PASS | PARTIAL | PARTIAL | `scripts/qa/embedded_editor_dev_mode.py` (real window, real restricted LibreOffice, 34/34 on 2026-12-17; network gate and save dialogs replaced in that process): new and duplicated slide, Save, PDF | Typing into slides, images, layouts, themes, running the show |
+| Product Save, Save As, PDF, including shortcuts inside the editor | PASS | PARTIAL | PARTIAL | TEST-EMB-23, 24; `scripts/qa/embedded_editor_dev_mode.py` (real window, real restricted LibreOffice, 34/34 on 2026-12-17; network gate and save dialogs replaced in that process) | Every native menu item not clicked individually; read-only destination not run interactively |
+| Editor control channel closed to other programs of the same user | PASS | PARTIAL | PARTIAL | TEST-EMB-22 (attack refused), TEST-EMB-25 (control: attack works without the lock) | Short window before the lock is applied; code injection by same-user malware not defended; independent review NOT RUN |
+| Fast new document (prepared editor) | PASS | PARTIAL | PARTIAL | `scripts/qa/embedded_startup_timings.py`, 25+25 runs: warm p50 0.56 s, p95 0.60 s; cold p50 3.61 s; TEST-EMB-40..43 | Measured in the test host, not from a click in the installed product; 8 GB reference machine NOT RUN |
+| Recovery of an unsaved untitled document | PARTIAL | NOT TESTED | NOT TESTED | TEST-EMB-26: a recovery copy is written when the application disappears | Not yet offered in the Recovery screen; editor crash not covered |
+| Document tabs | FAIL | NOT TESTED | NOT TESTED | - | One document at a time |
+| AI panel inside the editors | FAIL | NOT TESTED | NOT TESTED | - | Assistant is a separate screen |
 
 ## Phase 2
 | Feature | Implemented | Working | Verified | Evidence | Remaining Issues |

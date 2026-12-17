@@ -462,3 +462,12 @@ Owner instruction: independent P1-11 to P1-14 work while P1-10 external checks a
   2.0 GB from the npm and uv caches (regenerable). Kept: latest install, latest package, engine pack folder, models, evidence.
 - NOT RUN / open: Ctrl+S inside the editor, warm spare (cold 3.4 to 3.8 s), Sheets and Slides in the host, images, Save As, reopen, untitled recovery, tabs, 100%/150% DPI,
   multi-monitor, real IME, full regression and package rebuild for this code. Owner acceptance of the UNO pipe risk (B19) is required.
+
+## 2026-12-17 — Save integration (B20), control-channel security (B19), prepared editor (B21), Sheets and Slides in the window
+
+- Implemented: in-process editor agent replacing the broker and its UNO pipe; instance-pipe lock; product Save/Save As/PDF/Close for the editor's own commands;
+  Save As button and endpoint; warm spare editor with memory admission; Sheets and Slides in the same host; per-type toolbars; workspace cleanup; OpenAPI schema for the editor routes.
+- Works (real window, real restricted LibreOffice, synthetic documents, network gate and dialogs replaced in the test process): 34/34 checks of `scripts/qa/embedded_editor_dev_mode.py`.
+- Verified: real-LibreOffice tests TEST-EMB-20..27 including the same-user attack and its control; TEST-EMB-40..43; startup timings 25 cold + 25 warm, 0 failures.
+- Found and fixed: same-user UNO takeover through LibreOffice's instance pipe (B19); OpenAPI contract test had been failing since the editor views were added; Impress has two frame windows and the host placed the wrong one.
+- Open: residuals of B19; untitled recovery not offered in the UI; tabs; AI panel inside editors; Formula Builder inside Sheets; images, IME, 100%/150% DPI, multi-monitor; installed-window run with verified protection.

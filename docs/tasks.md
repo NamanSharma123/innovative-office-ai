@@ -47,3 +47,16 @@ Status: TODO, IN PROGRESS, BLOCKED, DONE. Plan and sequencing: `product-completi
 | F6 | Writer/Sheets/Slides enablement, Macro Manager, AI in editors | IN PROGRESS: keyboard acceptance of tables, filter, sort, charts; charts no longer lost on save (B16); Save as PDF for documents in progress; images, Save As/conflict/recovery in the window, AI in editors TODO; opening stays off until D1 passes |
 | F7 | Licensing/updates/installer finishing, third-party notices, Linux/macOS preparation, premium UI screenshots | TODO |
 | F8 | Full regression (`scripts/check.ps1`) at an integration checkpoint | DONE at 0eb3411's content (2026-12-11); rerun at 8a0f3e5 (2026-12-14), see progress.md |
+
+## Final product completion directive, 2026-12-17
+- [x] B20: Save, Save As, Ctrl+S, Ctrl+Shift+S, PDF and Close of the embedded editor go through the application (dev-mode in-window acceptance 34/34)
+- [x] B19: no UNO endpoint; LibreOffice instance pipe locked; attack and control tests (residuals open, owner decision pending)
+- [x] B21: prepared spare editor, measured over 25 cold and 25 warm starts
+- [x] Sheets and Slides edited inside the application window (new document, edit, save, PDF, close)
+- [ ] Package from the current commit, verify, fresh non-privileged install check
+- [ ] Recovery copy of an untitled document offered in the UI; autosave timer
+- [ ] Document tabs; close-application confirmation with an open modified document
+- [ ] Writer images/styles/reopen; Sheets CSV and Formula Builder in the workflow; Slides themes
+- [ ] AI panel inside the editors, with confirmation before applying
+- [ ] Display acceptance: 100% and 150% DPI, multi-monitor, real Hindi IME
+- [ ] External: VM network acceptance, independent security review of B19

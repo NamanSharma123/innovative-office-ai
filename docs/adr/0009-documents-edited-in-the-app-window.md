@@ -138,3 +138,30 @@ Ctrl+S and File>Save As inside the editor window are not intercepted, so LibreOf
 editor are not disabled; no warm spare editor (cold 3.4 to 3.8 s); Sheets and Slides have no dedicated toolbars and were not run in the host; images,
 Save As in the product, reopening a saved document, recovery of unsaved untitled work, a close-application confirmation, tabs; 100% and 150% scaling,
 several monitors and a real Hindi IME were not tested. Opening a customer file remains disabled (gates unchanged).
+
+## Revision 2026-12-17: control channel, file commands, prepared editor
+This supersedes the broker and the "same-user UNO pipe" section above, which understated the risk.
+
+**Finding.** LibreOffice always creates `OSL_PIPE_<user SID>_SingleOfficeIPC_<md5 of the profile URL>` and processes command lines received on
+it, including `--accept`. A program of the same user could therefore open a full UNO endpoint in a running restricted editor whether or not the
+application passed `--accept` (reproduced on 26.8.3; TEST-EMB-25 keeps it reproduced as a control).
+
+**Design now.** No `--accept` and no broker process. `engine/editor_agent.py` is loaded into soffice.bin as a start-up job and talks over two
+anonymous pipe handles duplicated into the process while it is suspended. `engine/embed/agent.py` gives the instance pipe the access list
+`D:P(A;;GA;;;SY)(A;;RC;;;OW)` as soon as it appears, for every process of the launch (LibreOffice restarts itself once on a new profile), and
+no document is created before the second process is connected and locked. The locking connection is closed at once: held open, it blocks
+LibreOffice.
+
+**What is demonstrated:** the attack is refused before a document exists and while one is open; the command list, names and arguments are
+allowlisted; when the application's end of the channel closes, the editor writes a recovery copy if modified and ends.
+**What is not claimed:** protection in the interval between pipe creation and the lock (about a millisecond of polling); protection against a
+same-user program that debugs or injects into the process; anything about other LibreOffice versions. These need an owner decision and an
+independent review before commercial release. Stronger alternatives: a LibreOffice build without the instance pipe, or LibreOfficeKit (option B).
+
+**File commands.** Save, Save As, PDF export and Close given inside the editor are turned into requests that the page executes with the product's
+dialogs. Open, New and other commands that create windows are refused; Ctrl+O and Ctrl+N are consumed by a key handler because they are
+dispatched past frame interceptors. Save writes a copy, publishes it atomically, and only then marks the document saved.
+
+**Prepared editor.** At most one spare, started when an editor screen is shown, only if `core.memory_budget` admits 450 MB, ended after 240 s
+or when memory is short, used for one document. Measured on the development computer in the test host, 25 runs each: warm p50 0.56 s, p95 0.60 s,
+max 0.63 s; cold p50 3.61 s, p95 6.43 s, max 6.48 s; editor working set 113 MB idle, 208 MB (p50) with an empty Writer document.
