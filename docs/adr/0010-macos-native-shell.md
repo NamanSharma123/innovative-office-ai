@@ -46,3 +46,30 @@ LibreOfficeKit tiled rendering is the most direct candidate if macOS cannot host
 - The native app exited with status 0 after closing its native windows; loopback port 54421 refused a connection afterward. No external browser was launched. No packet capture was performed.
 - LibreOffice/LibreOfficeKit is not installed and no native LOK rendering/edit/save/reopen demo was run. The approved feasibility spike is limited to source/API/licensing research until the owner approves the substantial ARM64 LibreOffice payload/build prerequisites.
 - The feature branch starts at local `a536c37`; the reported owner baseline `3e3409d` is not present in local refs or the configured public origin.
+
+## 2026-12-18 follow-up on Apple Silicon
+
+This run supersedes the earlier PDF, OCR and LibreOfficeKit findings above. The development parser uses a deny-by-default macOS sandbox profile with a read-only runtime, private staging and a single worker. The real canary must confirm outside read/list/write denial, network denial, symlink denial, child and self-spawn denial, library loading and local writes. Errors fail closed. RSS is sampled by the supervisor. This is a development profile using a private, OS-dependent sandbox interface. Production still needs a supported signed helper boundary, resource-limit review, adversarial testing, offline packet capture and distribution review. Use synthetic inputs only.
+
+Build and test with the installed Apple Silicon Tesseract 5.5.3 payload and English data pinned by the build script.
+
+```sh
+npm --prefix apps/frontend run build
+export PYTHONPATH=apps/backend:apps/desktop
+.venv/bin/python scripts/packaging/build_macos_app.py --english-ocr
+export IOAI_TEST_BUNDLE="$PWD/build/macos-dist/Innovative Office AI.app"
+.venv/bin/python -m unittest tests.native.test_macos_parsers tests.native.test_macos_shell -v
+IOAI_DATA_DIR="$PWD/build/native-restart-check" "$IOAI_TEST_BUNDLE/Contents/MacOS/Innovative Office AI" --check --isolation
+```
+
+The owner-approved developer spike uses the official notarized LibreOffice 26.8.3 ARM64 DMG, SHA-256 `66524a2350123ab7dfd48c76be86f3e8e371fb2e2acb606cd0e734e9aa455454`. Keep it outside the app. Use the matching LibreOfficeKit.h and LibreOfficeKitTypes.h from upstream build `082986e0cae7a351ff1aec9515dba3c453aec5c0` under build/lo-test/include/LibreOfficeKit. Reproduce with the verified local DMG and headers.
+
+```sh
+mkdir -p build/lo-test/bin build/lo-test/volume
+hdiutil attach -readonly -nobrowse -mountpoint "$PWD/build/lo-test/volume" build/lo-test/LibreOffice.dmg
+clang++ -std=c++17 -Ibuild/lo-test/include scripts/dev/macos_lok_probe.cpp -o build/lo-test/bin/probe
+IOAI_DATA_DIR="$PWD/.ioai-native-testdata" PYTHONPATH=apps/backend:apps/desktop .venv/bin/python scripts/dev/macos_lok_demo.py
+hdiutil detach "$PWD/build/lo-test/volume"
+```
+
+The sandboxed helper loaded libmergedlo.dylib, pasted English and Hindi through the experimental C API, saved and reopened DOCX, opened XLSX and exported ODP to PPTX before reopening. The Cocoa test panel shows a crop of each rendered tile. Independent DOCX text validation passed. This is a scripted test with read-only snapshots. Interactive keyboard, selection, caret, undo, save controls, customer-file isolation and redistribution are open. The screenshot run used 4.62 seconds wall time and 248004608 bytes maximum RSS across the helper workload. Spell-service access was denied. Earlier failures included missing private temp storage, an unreadable helper bundle directory and a flat presentation detected as text. No system installation was performed.

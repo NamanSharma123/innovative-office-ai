@@ -64,8 +64,8 @@ Status: TODO, IN PROGRESS, BLOCKED, DONE. Plan and sequencing: `product-completi
 ## macOS native development directive, 2026-12-18
 | ID | Task | Status |
 |---|---|---|
-| MAC-01 | Native Cocoa/WebKit launcher, authenticated UI/API resource bridge, per-user paths | IN PROGRESS: code and five stdlib policy tests added on `feature/macos-native`; Cocoa runtime NOT RUN |
-| MAC-02 | App Sandbox, helper process/network/filesystem/UNO isolation | BLOCKED: design and signed helper targets absent; customer-file parser gates remain enforced |
-| MAC-03 | PDF, OCR, translation, locker, formula builder, templates, recent/recovery/settings acceptance | NOT RUN: no native dependency/model runtime installed; no real app window |
-| MAC-04 | ARM64 LibreOffice/UNO editor feasibility | BLOCKED: LibreOffice not installed; no supported in-window host or LOK acceptance run |
-| MAC-05 | `.app`, offline installation, ARM64 licenses, signing/notarization, Intel assessment | NOT RUN: packaging/signing pipeline not implemented |
+| MAC-01 | Native Cocoa/WebKit launcher, authenticated UI/API resource bridge, per-user paths | PARTIAL. Native WebKit window and six shell tests passed. Single-use authentication remains open. |
+| MAC-02 | App Sandbox, helper process/network/filesystem/UNO isolation | PARTIAL. Private parser sandbox and device probes tested. Production helper and editor isolation remain open. |
+| MAC-03 | PDF, OCR, translation, locker, formula builder, templates, recent/recovery/settings acceptance | PARTIAL. Synthetic PDF merge, preview, reopen and English OCR passed in compiled workers. Translation pack absent. |
+| MAC-04 | ARM64 LibreOffice/UNO editor feasibility | PARTIAL. LibreOfficeKit ARM64 scripted Writer edit and three rendered formats. Interactive host remains open. |
+| MAC-05 | `.app`, offline installation, ARM64 licenses, signing/notarization, Intel assessment | PARTIAL. Local ad-hoc Apple Silicon development app and ZIP. Distribution and Intel remain unverified. |
