@@ -337,8 +337,8 @@ def _make_scheme_handler(transport: MacWebKitTransport) -> Any:
 def _install_cocoa_guards(handler: Any) -> Any:
     """Install fail-closed native routing and return a restoration callback for in-process restarts."""
     import Foundation
-    import WebKit
     import objc
+    import WebKit
     from webview.platforms import cocoa
 
     previous_transport_security = cocoa.info.get("NSAppTransportSecurity")

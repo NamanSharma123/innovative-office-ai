@@ -7,7 +7,6 @@ import zipfile
 from pathlib import Path
 
 import pytest
-
 from scripts.security.firewall import check_media, review_capture
 
 MAC = bytes.fromhex("020000000001")
