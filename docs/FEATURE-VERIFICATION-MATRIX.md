@@ -146,7 +146,7 @@ Working is `PARTIAL` at most here: the runs were in the real window in developme
 | Memory admission for process jobs (PDF, OCR, translation, assistant) | PASS | NOT TESTED | PARTIAL | `tests/integration/test_jobs.py` TEST-JOB-20 (waits below the reserve, fails with `not_enough_memory`, thread jobs unaffected) | Caps are the job-object limits, not measurements of real peaks; real-workload multitasking on 8 GB and the 4/16 GB tiers NOT RUN
 
 
-### Windows security branch, 2026-12-18
+## Windows security branch, 2026-12-18 (not a phase table)
 
 | Scope | Implemented | Working in installed product | Verified |
 |---|---|---|---|
@@ -156,7 +156,7 @@ Working is `PARTIAL` at most here: the runs were in the real window in developme
 | B22 saved formatting and negative dispatch checks | Test added | NOT RUN | No real engine |
 
 
-### Follow-up Windows safeguards, 2026-12-18
+## Follow-up Windows safeguards, 2026-12-18 (not a phase table)
 
 | Scope | Implemented | Working in installed product | Verified |
 |---|---|---|---|

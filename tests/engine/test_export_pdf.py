@@ -20,7 +20,7 @@ class Guard:
     def __init__(self, protected: bool = True) -> None:
         self.protected = protected
 
-    def status(self) -> NetworkProtection:
+    def status(self, refresh: bool = False) -> NetworkProtection:
         return NetworkProtection("protected" if self.protected else "missing")
 
 
