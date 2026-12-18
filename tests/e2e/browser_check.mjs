@@ -211,10 +211,29 @@ try {
   report.jobRow = await text('main li');
   await screenshot('jobs-with-backup.png');
   await evaluate("location.hash = '#/settings'");
-  await waitFor(() => evaluate("!!document.querySelector('.data-table tbody tr')"), 'timing table');
-  report.diagnostics = await text('.facts + .space-y-4, main');
-  report.timingRows = await evaluate(`[...document.querySelectorAll('.data-table tbody tr')].map((r) =>
+  // The table is built from the samples recorded so far: "load diagnostics" is recorded when its request finishes,
+  // which can be after the first row is drawn. Wait for the rows the test needs, and re-open the screen (a new render
+  // of the recorded samples) instead of reading too early.
+  const readRows = () => evaluate(`[...document.querySelectorAll('.data-table tbody tr')].map((r) =>
     [...r.children].map((c) => c.textContent))`);
+  const hasTiming = async () => {
+    const rows = await readRows();
+    return ['navigate', 'load diagnostics'].every((name) => rows.some((row) => row[0] === name));
+  };
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await waitFor(hasTiming, 'the navigation and diagnostics timing rows', 6000);
+      break;
+    } catch (error) {
+      if (attempt >= 3) throw error;
+      await evaluate("location.hash = '#/jobs'");
+      await waitHeading('Jobs');
+      await evaluate("location.hash = '#/settings'");
+      await waitHeading('Settings');
+    }
+  }
+  report.diagnostics = await text('.facts + .space-y-4, main');
+  report.timingRows = await readRows();
 
   // 5. The token must stay in memory.
   report.leaks = await evaluate(`(() => { const t = ${JSON.stringify(token)}; return {

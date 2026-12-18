@@ -192,11 +192,19 @@ def test_the_hardened_settings_are_what_the_running_engine_uses(tmp_path: Path) 
 
 
 def test_application_engine_code_never_invokes_document_scripts() -> None:
-    """TEST-SEC-08: the scripting API bypasses document macro security (observed with the real engine)."""
+    """TEST-SEC-08: the scripting API bypasses document macro security (observed with the real engine).
+
+    Owner-approved refinement (B22): `executeDispatch` is allowed at exactly one audited call site, the fixed-allowlist
+    `Commands.dispatch` of the embedded editor; its positive and negative tests are in test_editor_dispatch_security.py.
+    """
     for source in (Path(__file__).resolve().parents[2] / "apps/backend/engine").glob("*.py"):
         text = source.read_text(encoding="utf-8")
-        for name in ("getScriptProvider", "getScript(", "XScript", "dispatchURL", "executeDispatch"):
+        for name in ("getScriptProvider", "getScript(", "XScript", "dispatchURL"):
             assert name not in text, (source.name, name)
+        if source.name != "editor_agent.py":
+            assert "executeDispatch" not in text, source.name
+        else:
+            assert text.count("helper.executeDispatch(") == 1
 
 
 def test_hindi_docx_keeps_its_text_in_the_engine(tmp_path: Path) -> None:
