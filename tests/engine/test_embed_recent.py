@@ -33,6 +33,9 @@ class FakeAgent:
             (self.working / "document.docx").write_bytes(b"PK synthetic docx bytes")
         return True
 
+    def verify_running(self) -> None:
+        self.calls.append("verify_running")
+
 
 def make_editors(working: Path) -> EmbeddedEditors:
     editors = EmbeddedEditors.__new__(EmbeddedEditors)
