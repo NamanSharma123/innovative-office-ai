@@ -63,7 +63,7 @@ _POSIX_COMMON: dict[str, Capability] = {
         "not_implemented", "The pywebview shell for the platform web view is not written; only --check runs."
     ),
     "credential_delivery": Capability(
-        "not_implemented", "The WebView2 header hook has no equivalent here; see ADR 0010 (cookie proposal)."
+        "not_implemented", "Server side (bootstrap cookie, ADR 0010 D1) exists; the shell that uses it is not written."
     ),
     "editor_host": _EDITOR_HOST_BLOCKED,
     "editor_isolation": _PLANNED,

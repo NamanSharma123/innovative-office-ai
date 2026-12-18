@@ -212,3 +212,15 @@ Trust boundaries added by editing documents in the application window (ADR 0009,
 | Application dies with unsaved work in the editor | Agent writes a recovery copy in the launch's private folder and ends the process | TEST-EMB-26 | The copy of an untitled document is not yet offered in the UI |
 
 Not claimed: protection against arbitrary malware running as the same user. Opening existing files, macros and the network gate are unchanged and stay closed.
+
+## Addendum 2026-12-18: bootstrap code and cookie session (ADR 0010 D1)
+New trust boundary: `GET /launch?code=` (loopback only, through the same Host, method, Origin and size checks as every route).
+Assets: the cookie session (HttpOnly, SameSite=Strict, session cookie, bound to the launch and the client's User-Agent, at most
+4, lost when the launch ends). Threats and controls: replay (code is single use, digest only kept, 30 s); guessing (128-bit code, five
+wrong attempts cancel it); cross-site request forgery (cookie accepted only with `X-IOAI-Request: 1`, which a cross-site page cannot
+send because no CORS preflight is ever approved; SameSite=Strict; Origin required on POST); DNS rebinding (Host check unchanged);
+script theft (HttpOnly; nothing credential-like in URLs after the 303, in JavaScript or in logs: TEST-SEC-30..); another local user or
+program (loopback port is not a boundary against the same user; the code never leaves the process that opens the window; the cookie
+store is the web view's private profile). Residual: same-user processes can still connect to the loopback port and could read the
+web view's private storage if they run as that user; no claim is made against arbitrary same-user code. Not yet reviewed
+independently; no shell calls `issue_bootstrap_code()` yet (the Windows shell keeps the native header). Tests: `tests/security/test_bootstrap_cookie.py`.

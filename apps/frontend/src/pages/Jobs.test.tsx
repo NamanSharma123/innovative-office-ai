@@ -46,7 +46,7 @@ test('a running job shows real progress, and cancel is requested before it is co
   expect(screen.queryByRole('button')).toBeNull();
   const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST');
   expect(post?.[0]).toBe(`/api/v1/jobs/${BASE.id}/cancel/`);
-  expect(post?.[1]).toMatchObject({ body: '{}', credentials: 'omit' });
+  expect(post?.[1]).toMatchObject({ body: '{}', credentials: 'same-origin' });
 });
 
 test('a failed job explains itself and can be run again; a refusal is shown', async () => {

@@ -10,7 +10,8 @@ from rest_framework.generics import GenericAPIView
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from core import __version__, metrics, resources
+from core import __version__, metrics, resources, runtime
+from core.errors import error_response
 from core.logging_config import BoundedFileHandler
 
 API_VERSION = "v1"
@@ -69,3 +70,22 @@ def metrics_exposition(request: HttpRequest) -> HttpResponse:
     """Engineering profile only; the loopback guard requires the separate scrape credential."""
     resources.snapshot(Path(settings.IOAI_DATA_DIR))
     return HttpResponse(metrics.exposition(), content_type="text/plain; version=0.0.4; charset=utf-8")
+
+
+def launch(request: HttpRequest) -> HttpResponse:
+    """The one-time exchange of a bootstrap code for the cookie session (ADR 0010 D1).
+
+    Reached only through the loopback guard (Host, method and size already checked). A wrong, expired or used code gets
+    the same fixed 401. On success the code is gone from the address (303 to the UI) and the cookie is HttpOnly and
+    SameSite=Strict. The code is never logged or echoed.
+    """
+    code = request.GET.get("code", "")
+    if not (0 < len(code) <= 128) or len(request.GET) != 1:
+        return error_response(request, 401)
+    cookie = runtime.redeem_bootstrap_code(code, request.META.get("HTTP_USER_AGENT", ""))
+    if cookie is None:
+        return error_response(request, 401)
+    response = HttpResponse(status=303)
+    response["Location"] = "/"
+    response.set_cookie(runtime.COOKIE_NAME, cookie, httponly=True, samesite="Strict", path="/")
+    return response

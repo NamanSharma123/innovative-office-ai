@@ -2,8 +2,10 @@
 
 Every path requires a credential. The one exception is GET/HEAD for the exact paths of the compiled UI shell
 (core.ui_assets), which still pass the Host, method, Origin and size checks and are never marked authenticated.
-Authentication is a bearer header and the application sets no cookies, so a browser cannot attach
-credentials to a forged request. If cookies are ever introduced, CSRF protection becomes mandatory.
+Authentication is a bearer header (the Windows shell adds it natively) or, where a web view cannot add headers, a cookie
+session created once by `/launch?code=` (ADR 0010 D1). A cookie can be attached by a browser to a forged request, so a
+cookie session is accepted only with the fixed request header below (a cross-site page cannot send it: no CORS
+preflight is ever approved), SameSite=Strict, the Host and Origin checks, and a matching client fingerprint.
 """
 
 import logging
@@ -25,6 +27,8 @@ AUTHENTICATED_KEY = "ioai.authenticated"
 SAFE_METHODS = frozenset({"GET", "HEAD"})
 ALLOWED_METHODS = SAFE_METHODS | {"POST"}
 METRICS_PATH = "/metrics"
+LAUNCH_PATH = "/launch"
+CSRF_META = "HTTP_X_IOAI_REQUEST"
 
 CONTENT_SECURITY_POLICY = "; ".join(
     (
@@ -129,13 +133,23 @@ class LoopbackGuardMiddleware:
             return 400
         if int(length) > settings.DATA_UPLOAD_MAX_MEMORY_SIZE:
             return 413
+        if request.path_info == LAUNCH_PATH:
+            # The one-time code exchange: it authenticates nobody, it only hands out the cookie (see core.views.launch).
+            return None if method == "GET" else 405
         if method in SAFE_METHODS and ui_assets.lookup(request.path_info) is not None:
             return None
         authorization = request.META.get("HTTP_AUTHORIZATION", "")
         if request.path_info == METRICS_PATH and settings.IOAI_METRICS_EXPOSITION:
             scrape = runtime.scrape_credential()
             return None if scrape is not None and scrape.matches(authorization) else 401
-        if not session.matches(authorization):
+        if not session.matches(authorization) and not self._cookie_session(request):
             return 401
         request.META[AUTHENTICATED_KEY] = True
         return None
+
+    @staticmethod
+    def _cookie_session(request: HttpRequest) -> bool:
+        if request.META.get(CSRF_META) != "1":
+            return False
+        cookie = request.COOKIES.get(runtime.COOKIE_NAME, "")
+        return bool(cookie) and runtime.cookie_session_valid(cookie, request.META.get("HTTP_USER_AGENT", ""))

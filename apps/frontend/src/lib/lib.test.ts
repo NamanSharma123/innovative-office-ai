@@ -29,7 +29,7 @@ test('requests are locked down and timing is separated from parsing', async () =
   );
   vi.stubGlobal('fetch', fetchMock);
   const { network } = await apiGet('/api/v1/health/', isHealth);
-  expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ credentials: 'omit', redirect: 'error', cache: 'no-store' });
+  expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ credentials: 'same-origin', redirect: 'error', cache: 'no-store' });
   expect(network).toMatchObject({ requestId: 'abc', serverMs: 2.5, dbMs: 0.25, bytes: JSON.stringify(HEALTH).length });
 });
 

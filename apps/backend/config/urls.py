@@ -7,7 +7,7 @@ from core import ui_assets
 from core.document_views import DocumentPickView
 from core.locker_views import LockerPickView, LockerRunView
 from core.offline_views import ModelRemoveView, OfflineImportView, OfflineStateView, UpdateInstallView
-from core.views import HealthView, SystemResourcesView, metrics_exposition
+from core.views import HealthView, SystemResourcesView, launch, metrics_exposition
 from engine.assistant_views import (
     AssistantAttachView,
     AssistantExportView,
@@ -64,6 +64,7 @@ from jobs.views import DatabaseBackupView, JobCancelView, JobDetailView, JobList
 urlpatterns: list[URLPattern | URLResolver] = [
     # Public UI shell, allow-listed by core.ui_assets. Routes use fixed templates in metrics labels.
     path("", ui_assets.serve, name="ui-index"),
+    path("launch", launch, name="launch"),
     path("assets/<str:name>", ui_assets.serve, name="ui-asset"),
     path("api/v1/health/", HealthView.as_view(), name="health"),
     path("api/v1/documents/pick/", DocumentPickView.as_view(), name="documents-pick"),

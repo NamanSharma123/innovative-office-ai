@@ -557,12 +557,14 @@ async function request<T>(
   try {
     const response = await fetch(path, {
       method,
+      // X-IOAI-Request: a cross-site page cannot send a custom header, so a cookie session (platforms whose web view
+      // cannot add the credential natively, ADR 0010) is accepted only with it. The cookie is HttpOnly: this code never sees it.
       headers: method === 'POST'
-        ? { Accept: 'application/json', 'Content-Type': 'application/json' }
-        : { Accept: 'application/json' },
+        ? { Accept: 'application/json', 'Content-Type': 'application/json', 'X-IOAI-Request': '1' }
+        : { Accept: 'application/json', 'X-IOAI-Request': '1' },
       body: method === 'POST' ? JSON.stringify(input ?? {}) : undefined,
       cache: 'no-store',
-      credentials: 'omit',
+      credentials: 'same-origin',
       redirect: 'error',
       referrerPolicy: 'no-referrer',
       signal: controller.signal,
