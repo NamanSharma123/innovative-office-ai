@@ -9,12 +9,12 @@ with a running application. Evidence for Windows rows: `docs/progress.md` 2026-1
 | Capability | Windows x64 (I / W / V) | macOS ARM64 | macOS Intel | Linux x64 |
 |---|---|---|---|---|
 | Local server, API, jobs, SQLite (`--check`) | PASS / PASS / PARTIAL | PASS / NOT TESTED / NOT RUN | PASS / NOT TESTED / NOT RUN | PASS / NOT TESTED / NOT RUN |
-| Native desktop window | PASS / PASS / PARTIAL | NOT IMPLEMENTED / - / - | NOT IMPLEMENTED / - / - | NOT IMPLEMENTED / - / - |
-| Credential delivery (token not in JavaScript) | PASS / PASS / PARTIAL | NOT IMPLEMENTED | NOT IMPLEMENTED | NOT IMPLEMENTED |
-| Embedded editor host (Writer, Sheets, Slides in window) | PASS / BLOCKED (protection missing in the installed app; development mode 34/34) / NOT RUN | BLOCKED (ADR 0010 D2) | BLOCKED | BLOCKED |
+| Native desktop window | PASS / PASS / PARTIAL | PASS / PARTIAL (collaborator: one Apple Silicon Mac, ADR 0011) / NOT RUN here | NOT IMPLEMENTED / - / - | NOT IMPLEMENTED / - / - |
+| Credential delivery (token not in JavaScript) | PASS / PASS / PARTIAL | PASS (native scheme relay) / PARTIAL / NOT RUN here | NOT IMPLEMENTED | NOT IMPLEMENTED |
+| Embedded editor host (Writer, Sheets, Slides in window) | PASS / BLOCKED (protection missing in the installed app; development mode 34/34) / NOT RUN | PARTIAL (LibreOfficeKit prototype: scripted DOCX edit/reopen, XLSX/PPTX preview; no interactive editing) / PARTIAL / NOT RUN | BLOCKED | BLOCKED |
 | Editor process isolation | PASS / PARTIAL / PARTIAL | NOT IMPLEMENTED | NOT IMPLEMENTED | NOT IMPLEMENTED |
 | Editor network isolation | PARTIAL (rules and scripts exist; DNS/SMB limits) / BLOCKED (0 rules) / NOT RUN (collaborator test pending) | NOT IMPLEMENTED | NOT IMPLEMENTED | NOT IMPLEMENTED |
-| Parser sandbox for user PDF/pictures | PASS / PASS (installed merge, OCR 2026-12-18) / PARTIAL | NOT IMPLEMENTED (files refused) | NOT IMPLEMENTED | NOT IMPLEMENTED |
+| Parser sandbox for user PDF/pictures | PASS / PASS (installed merge, OCR 2026-12-18) / PARTIAL | PASS (sandbox-exec worker) / PARTIAL (synthetic PDF + English OCR) / NOT RUN here | NOT IMPLEMENTED | NOT IMPLEMENTED |
 | PDF Studio, OCR, offline translation (shared code) | PASS / PASS (installed, 2026-12-18) / PARTIAL | PASS / NOT TESTED / NOT RUN | PASS / NOT TESTED / NOT RUN | PASS / NOT TESTED / NOT RUN |
 | Private storage and permission checks | PASS / PASS / PARTIAL | PARTIAL (POSIX branch, untested) / NOT TESTED / NOT RUN | same | same |
 | Secrets at rest | PASS / PASS / PARTIAL | NOT IMPLEMENTED | NOT IMPLEMENTED | NOT IMPLEMENTED |

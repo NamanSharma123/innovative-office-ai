@@ -21,7 +21,7 @@ Status: PREPARED, NOT RUN. Nothing below has been executed with administrator ri
 | Engine | LibreOffice 26.8.3 (MPL 2.0 and others), unmodified except pip/setuptools stubs removed; notice in `NOTICE-ENGINE.txt` |
 | Zip SHA-256 | `1be236083e1b10b7b47907177d0696f453aae35223f8359ac3403be46d3b07e4` (matches the recorded build) |
 | Install-Engine.ps1 SHA-256 | `B2485E9C60340A3FFFFC63134991B047CD6DD1BBEABBC5D334FAA751C1606E7F` |
-| IoaiEngineFirewall.ps1 SHA-256 | `A0A7E3B7CDEBDBA216AC7328CA63164FEF8D25297125A8D0610174289B96781C` (pinned in Install-Engine.ps1; includes team fix cdbb971) |
+| IoaiEngineFirewall.ps1 SHA-256 | `A0A7E3B7CDEBDBA216AC7328CA63164FEF8D25297125A8D0610174289B96781C` (SUPERSEDED 2026-12-18 by the Windows collaborator change: current `CB9571CF7C2B8F02C573D9D6AAE3F056F9F53DBBD1D61AA9D7E9FC38FA4E6891`) (pinned in Install-Engine.ps1; includes team fix cdbb971) |
 | Contents check | all 13,787 files hashed against SHA256SUMS.txt: 0 mismatches, 0 unlisted files |
 | Size | about 698 MB; C: has 26 GB free |
 
