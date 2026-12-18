@@ -119,5 +119,8 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    # Headless checks also create SQLite, lock and log files that must pass the next startup.
+    if sys.platform == "darwin":
+        os.umask(0o077)
     multiprocessing.freeze_support()
     sys.exit(main())

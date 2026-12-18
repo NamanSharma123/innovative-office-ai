@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
 import plistlib
 import subprocess
@@ -56,12 +57,28 @@ def main() -> None:
         str(build_dir / "macos-spec"),
         str(ROOT / "apps" / "desktop" / "ioai_launcher" / "__main__.py"),
     ]
+    # Explicitly opt into the locally installed, pinned Apple Silicon development payload.
+    if "--english-ocr" in sys.argv:
+        root = Path("/opt/homebrew/Cellar/tesseract/5.5.3")
+        library = root / "lib/libtesseract.5.dylib"
+        english = root / "share/tessdata/eng.traineddata"
+        for source, expected in (
+            (library, "cad304ace3dab1d099a4b1b28b1c8c5a56fdd0519ba97ef10a6c76c6d36700f9"),
+            (english, "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2"),
+        ):
+            if hashlib.sha256(source.read_bytes()).hexdigest() != expected:
+                raise SystemExit("Unrecognised macOS OCR payload")
+        command[-1:-1] = [
+            "--add-binary", f"{library}:tesseract",
+            "--add-data", f"{english}:tesseract/tessdata",
+            "--add-data", f"{root / 'LICENSE'}:tesseract",
+        ]
     environment = dict(os.environ)
     environment["PYTHONPATH"] = os.pathsep.join(
         (str(ROOT / "apps" / "backend"), str(ROOT / "apps" / "desktop"))
     )
     environment["PYINSTALLER_CONFIG_DIR"] = str(build_dir / "pyinstaller-cache")
-    subprocess.run(command, cwd=ROOT, env=environment, check=True)
+    subprocess.run(command, cwd=ROOT, env=environment, check=True)  # noqa: S603 - internal PyInstaller command
 
     info_path = APP / "Contents" / "Info.plist"
     with info_path.open("rb") as plist_file:
@@ -72,8 +89,12 @@ def main() -> None:
         plistlib.dump(info, plist_file, sort_keys=True)
 
     # Re-sign the local, unsigned development bundle after adding the Info.plist policy.
-    subprocess.run(["/usr/bin/codesign", "--force", "--deep", "--sign", "-", str(APP)], check=True)
-    subprocess.run(["/usr/bin/codesign", "--verify", "--deep", "--strict", str(APP)], check=True)
+    subprocess.run(  # noqa: S603 - fixed macOS code signing tool
+        ["/usr/bin/codesign", "--force", "--deep", "--sign", "-", str(APP)], check=True,
+    )
+    subprocess.run(  # noqa: S603 - fixed macOS code signing tool
+        ["/usr/bin/codesign", "--verify", "--deep", "--strict", str(APP)], check=True,
+    )
     print(APP)
 
 

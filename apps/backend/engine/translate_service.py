@@ -3,6 +3,7 @@
 import contextlib
 import json
 import secrets
+import sys
 import threading
 import time
 from collections import OrderedDict
@@ -13,6 +14,7 @@ from core.private_dirs import ensure_private_directory
 from engine import translate
 from jobs.manager import MAX_QUEUED, JobManager
 from jobs.models import Job
+from jobs.parser_boundary import ParserBoundary
 from jobs.process_runner import remove_workdir, run_process_job
 from jobs.registry import JobContext, JobFailed, JobKind
 
@@ -30,6 +32,7 @@ class TranslateService:
     def __init__(self, temp_root: Path, models: Path) -> None:
         self.temp_root = temp_root
         self.models = models
+        self._boundary = ParserBoundary(temp_root) if sys.platform == "darwin" else None
         # The user's words and the translation are document content: never in the database or a log.
         self._pending: OrderedDict[str, str] = OrderedDict()
         self._results: OrderedDict[str, dict[str, Any]] = OrderedDict()
@@ -63,8 +66,20 @@ class TranslateService:
             try:
                 params = {"models": str(self.models), "direction": context.params["direction"], "text": text,
                           "staging": str(staging)}
-                summary = run_process_job(_WORKER, context.job_id, params, self.temp_root, context.stop,
-                                          time.monotonic() + TIMEOUT_SECONDS, context.progress)
+                deadline = time.monotonic() + TIMEOUT_SECONDS
+                if self._boundary is None:
+                    summary = run_process_job(_WORKER, context.job_id, params, self.temp_root, context.stop,
+                                              deadline, context.progress)
+                else:
+                    direction = str(params["direction"])
+                    if not translate.verified(self.models, direction) or not self._boundary.verified(no_children=True):
+                        raise JobFailed("translation_unavailable")
+                    files = [self.models / direction / name for name in translate.MODELS[direction]]
+                    summary = self._boundary.run(
+                        _WORKER, context.job_id, params, context.stop, deadline, context.progress,
+                        inputs={}, outputs=("result.json",), no_children=True,
+                        folders={"models": (files, 256 * 1024 * 1024)},
+                    )
                 context.check()
                 result = _checked((staging / "result.json").read_bytes())
             except OSError as error:

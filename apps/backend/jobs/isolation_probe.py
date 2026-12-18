@@ -14,7 +14,9 @@ from typing import Any
 def _refused(action: Callable[[], object]) -> bool:
     try:
         action()
-    except OSError:
+    except OSError as error:
+        if sys.platform == "darwin" and not isinstance(error, PermissionError):
+            raise
         return True
     return False
 
@@ -37,6 +39,16 @@ def run(params: dict[str, Any], workdir: Path, report: Callable[[int], None]) ->
         "own_folder_writable": not _refused(lambda: (workdir / "probe.txt").write_bytes(b"x")),
     }
     command = [str(Path(str(params["system"])) / "System32" / "cmd.exe"), "/c", "exit"]
+    if sys.platform == "darwin":
+        command = ["/usr/bin/true"]
+        result["link_refused"] = _refused(lambda: (workdir / "link").symlink_to(outside / "canary.txt"))
+        # The initial executable itself is necessarily permitted to exec. Forking it must still fail.
+        child = [sys.executable, "--worker", "invalid"] if getattr(sys, "frozen", False) else [
+            sys.executable, "-I", "-c", "pass"
+        ]
+        result["spawn_refused"] = _refused(
+            lambda: subprocess.run(child, check=False, timeout=5, capture_output=True)  # noqa: S603 - fixed self probe
+        )
     result["child_refused"] = _refused(
         lambda: subprocess.run(  # noqa: S603 - fixed system program that does nothing
             command, check=False, timeout=5, capture_output=True,

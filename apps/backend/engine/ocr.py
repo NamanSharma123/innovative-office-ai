@@ -54,6 +54,12 @@ def find_tesseract() -> Path | None:
     """The copy shipped inside a packaged build, which is as trustworthy as the application's own files. Otherwise the
     machine-wide installation (never PATH), and only if ordinary users cannot change it."""
     bundled = application_folder()
+    if sys.platform == "darwin":
+        from engine.macos_ocr import LIBRARY
+
+        if bundled is not None and (bundled / "tesseract" / LIBRARY).is_file():
+            return bundled / "tesseract"
+        return None
     if bundled is not None and (bundled / "tesseract" / "tesseract.exe").is_file():
         return bundled / "tesseract"
     if sys.platform != "win32":
@@ -267,27 +273,33 @@ def recognize(params: dict[str, Any], workdir: Path, report: Callable[[int], Non
     for number, count, picture in _pages(data, workdir):
         best: tuple[float, str] | None = None
         for candidate in variants(picture, workdir):
-            command = [
-                str(program / "tesseract.exe"), str(candidate), str(workdir / "out"), "--tessdata-dir", str(models),
-                "-l", TESSERACT_LANGUAGES[choice], "-c", "tessedit_create_txt=1", "-c", "tessedit_create_tsv=1",
-            ]
-            # Page mode 6 reads straight across, which keeps the cells of a row together.
-            command += ["--psm", "6"] if columns else []
-            try:
-                done = subprocess.run(  # noqa: S603 - protected program, fixed arguments, our own file names
-                    command, capture_output=True, timeout=TIMEOUT_SECONDS, check=False, stdin=subprocess.DEVNULL,
-                    cwd=workdir, env={**os.environ, "OMP_THREAD_LIMIT": "1"},
-                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-                )
-            except subprocess.TimeoutExpired as error:
-                raise JobFailed("timeout") from error
-            plain, table = workdir / "out.txt", workdir / "out.tsv"
-            if done.returncode != 0 or not plain.is_file() or not table.is_file():
-                raise JobFailed("ocr_failed")
-            boxes = table.read_text(encoding="utf-8", errors="replace")
-            text = tab_columns(boxes) if columns else plain.read_text(encoding="utf-8", errors="replace")
-            plain.unlink()
-            table.unlink()
+            if sys.platform == "darwin":
+                from engine.macos_ocr import read
+
+                plain_text, boxes = read(program, models, TESSERACT_LANGUAGES[choice], candidate, columns)
+                text = tab_columns(boxes) if columns else plain_text
+            else:
+                command = [
+                    str(program / "tesseract.exe"), str(candidate), str(workdir / "out"), "--tessdata-dir", str(models),
+                    "-l", TESSERACT_LANGUAGES[choice], "-c", "tessedit_create_txt=1", "-c", "tessedit_create_tsv=1",
+                ]
+                # Page mode 6 reads straight across, which keeps the cells of a row together.
+                command += ["--psm", "6"] if columns else []
+                try:
+                    done = subprocess.run(  # noqa: S603 - protected program, fixed arguments, our own file names
+                        command, capture_output=True, timeout=TIMEOUT_SECONDS, check=False, stdin=subprocess.DEVNULL,
+                        cwd=workdir, env={**os.environ, "OMP_THREAD_LIMIT": "1"},
+                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                    )
+                except subprocess.TimeoutExpired as error:
+                    raise JobFailed("timeout") from error
+                plain, table = workdir / "out.txt", workdir / "out.tsv"
+                if done.returncode != 0 or not plain.is_file() or not table.is_file():
+                    raise JobFailed("ocr_failed")
+                boxes = table.read_text(encoding="utf-8", errors="replace")
+                text = tab_columns(boxes) if columns else plain.read_text(encoding="utf-8", errors="replace")
+                plain.unlink()
+                table.unlink()
             score = confidence_score(boxes)
             # The page as it is comes first and keeps the lead on a tie.
             if best is None or score > best[0]:
