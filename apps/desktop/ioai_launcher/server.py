@@ -74,8 +74,15 @@ class LocalServer:
 
     _active = threading.Lock()
 
-    def __init__(self, data_directory: Path, ready_timeout: float = 15.0, ui_directory: Path | None = None) -> None:
+    def __init__(
+        self,
+        data_directory: Path,
+        ready_timeout: float = 15.0,
+        ui_directory: Path | None = None,
+        logs_directory: Path | None = None,
+    ) -> None:
         self.data_directory = data_directory
+        self.logs_directory = logs_directory
         self.ui_directory = ui_directory
         self.ui_file_count = 0
         self.ready_timeout = ready_timeout
@@ -117,7 +124,9 @@ class LocalServer:
             raise StartupError("debug_enabled")
         try:
             self.data_directory.mkdir(parents=True, exist_ok=True)
-            logs = ensure_private_directory(self.data_directory / "logs", check_contents=True)
+            logs = ensure_private_directory(
+                self.logs_directory or self.data_directory / "logs", check_contents=True
+            )
             self._log_handler = configure_logging(logs)
         except PrivateDirectoryError as error:
             raise StartupError("private_storage_unavailable") from error

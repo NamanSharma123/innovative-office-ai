@@ -1,0 +1,484 @@
+"""macOS Cocoa/WebKit desktop shell with native-only authenticated resource loading.
+
+PyWebView's Cocoa backend does not expose subresource request interception. The custom scheme handler
+below therefore relays only the compiled UI and /api/v1 requests to the authenticated loopback server,
+adding the launch token in native Python. The token is never copied into JavaScript, a URL, or a cookie.
+"""
+
+from __future__ import annotations
+
+import concurrent.futures
+import http.client
+import logging
+import os
+import sys
+import tempfile
+import threading
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlsplit
+
+from core.logging_config import log_event
+from core.runtime import Session
+
+logger = logging.getLogger("ioai.macos")
+
+TITLE = "Innovative Office AI"
+SCHEME = "ioaiapp"
+APP_HOST = "app"
+MAX_REQUEST_BYTES = 1024 * 1024
+MAX_RESPONSE_BYTES = 32 * 1024 * 1024
+REQUEST_TIMEOUT_SECONDS = 60
+_ASSET_NAME = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-")
+_RESPONSE_HEADERS = frozenset(
+    {
+        "cache-control",
+        "content-length",
+        "content-security-policy",
+        "content-type",
+        "cross-origin-opener-policy",
+        "cross-origin-resource-policy",
+        "referrer-policy",
+        "server-timing",
+        "x-content-type-options",
+        "x-frame-options",
+        "x-request-id",
+    }
+)
+
+
+class NativeRequestError(ValueError):
+    """A fixed, user-safe reason a WebKit resource request was refused."""
+
+
+@dataclass(frozen=True)
+class NativeResponse:
+    status: int
+    headers: dict[str, str]
+    body: bytes
+
+
+@dataclass
+class _ActiveRequest:
+    task: Any
+    cancelled: threading.Event
+    connection: http.client.HTTPConnection | None = None
+
+
+def is_application_navigation(url: str) -> bool:
+    """Allow only the native application root; hash routes are client-side navigation."""
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return False
+    return (
+        parts.scheme == SCHEME
+        and parts.netloc == APP_HOST
+        and parts.path == "/"
+        and not parts.query
+        and parts.username is None
+        and parts.password is None
+    )
+
+
+def _route(url: str, method: str) -> tuple[str, bool]:
+    """Return (path, is_api) after restricting WebKit to the UI bundle or authenticated API."""
+    try:
+        parts = urlsplit(url)
+        port = parts.port
+    except ValueError as error:
+        raise NativeRequestError("invalid_url") from error
+    if (
+        parts.scheme != SCHEME
+        or parts.netloc != APP_HOST
+        or parts.username is not None
+        or parts.password is not None
+        or port is not None
+        or parts.query
+        or "%" in parts.path
+        or "\\" in parts.path
+        or (parts.fragment and parts.path != "/")
+        or any(part in {".", ".."} for part in parts.path.split("/"))
+        or method not in {"GET", "HEAD", "POST"}
+    ):
+        raise NativeRequestError("request_refused")
+
+    path = parts.path
+    if path == "/" and method in {"GET", "HEAD"}:
+        return path, False
+    if path.startswith("/assets/") and method in {"GET", "HEAD"}:
+        name = path.removeprefix("/assets/")
+        if name and "/" not in name and all(char in _ASSET_NAME for char in name):
+            return path, False
+        raise NativeRequestError("request_refused")
+    if path.startswith("/api/v1/") and path.endswith("/") and "//" not in path and all(path.strip("/").split("/")):
+        return path, True
+    raise NativeRequestError("request_refused")
+
+
+class MacWebKitTransport:
+    """Restrictive native proxy from the custom WebKit scheme to one launch's loopback server."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def request(
+        self,
+        url: str,
+        method: str,
+        request_headers: dict[str, str],
+        body: bytes,
+        *,
+        connection: http.client.HTTPConnection | None = None,
+    ) -> NativeResponse:
+        path, is_api = _route(url, method)
+        if len(body) > MAX_REQUEST_BYTES or (method in {"GET", "HEAD"} and body):
+            raise NativeRequestError("request_too_large")
+        if method == "POST" and not is_api:
+            raise NativeRequestError("request_refused")
+        content_type = next(
+            (value for key, value in request_headers.items() if key.lower() == "content-type"), ""
+        )
+        if body and (not is_api or content_type.split(";", 1)[0].strip().lower() != "application/json"):
+            raise NativeRequestError("request_refused")
+
+        headers = {"Host": self._session.authority, "Connection": "close"}
+        accept = next((value for key, value in request_headers.items() if key.lower() == "accept"), "")
+        if accept in {"application/json", "*/*", "text/html", "text/css", "text/javascript", "image/*"}:
+            headers["Accept"] = accept
+        if content_type and is_api:
+            headers["Content-Type"] = content_type
+        if is_api:
+            headers["Authorization"] = f"Bearer {self._session.token}"
+            headers["Origin"] = self._session.origin
+
+        owned_connection = connection is None
+        http_connection = connection or http.client.HTTPConnection(
+            "127.0.0.1", self._session.port, timeout=REQUEST_TIMEOUT_SECONDS
+        )
+        try:
+            http_connection.request(method, path, body=body if method == "POST" else None, headers=headers)
+            response = http_connection.getresponse()
+            if 300 <= response.status < 400:
+                raise NativeRequestError("redirect_refused")
+            payload = response.read(MAX_RESPONSE_BYTES + 1)
+            if len(payload) > MAX_RESPONSE_BYTES:
+                raise NativeRequestError("response_too_large")
+            safe_headers = {
+                key: value
+                for key, value in response.getheaders()
+                if key.lower() in _RESPONSE_HEADERS
+            }
+            return NativeResponse(response.status, safe_headers, payload)
+        except (OSError, http.client.HTTPException) as error:
+            raise NativeRequestError("loopback_unavailable") from error
+        finally:
+            if owned_connection:
+                http_connection.close()
+
+
+def _make_scheme_handler(transport: MacWebKitTransport) -> Any:
+    """Build a PyObjC WKURLSchemeHandler lazily so platform-independent policy stays importable."""
+    import Foundation
+    import WebKit
+    from objc import super as objc_super
+
+    class NativeSchemeHandler(Foundation.NSObject, protocols=[WebKit.WKURLSchemeHandler]):
+        def init(self) -> Any:
+            self = objc_super(NativeSchemeHandler, self).init()
+            if self is None:
+                return None
+            self._transport = transport
+            self._lock = threading.Lock()
+            self._active: dict[int, _ActiveRequest] = {}
+            self._closed = False
+            self._executor = concurrent.futures.ThreadPoolExecutor(max_workers=4, thread_name_prefix="ioai-webkit")
+            return self
+
+        def webView_startURLSchemeTask_(self, web_view: Any, task: Any) -> None:
+            key = id(task)
+            active = _ActiveRequest(task, threading.Event())
+            with self._lock:
+                if self._closed:
+                    return
+                self._active[key] = active
+            self._executor.submit(self._load, key, active)
+
+        def webView_stopURLSchemeTask_(self, web_view: Any, task: Any) -> None:
+            with self._lock:
+                active = self._active.pop(id(task), None)
+            if active is not None:
+                active.cancelled.set()
+                if active.connection is not None:
+                    active.connection.close()
+
+        def _load(self, key: int, active: _ActiveRequest) -> None:
+            task = active.task
+            try:
+                request = task.request()
+                url = str(request.URL().absoluteString())
+                method = str(request.HTTPMethod() or "GET").upper()
+                stream = request.HTTPBodyStream()
+                if stream is not None:
+                    raise NativeRequestError("request_refused")
+                raw_body = request.HTTPBody()
+                body = bytes(raw_body) if raw_body is not None else b""
+                raw_headers = request.allHTTPHeaderFields() or {}
+                request_headers = {str(name): str(value) for name, value in dict(raw_headers).items()}
+                path, is_api = _route(url, method)
+                if len(body) > MAX_REQUEST_BYTES or (method in {"GET", "HEAD"} and body):
+                    raise NativeRequestError("request_too_large")
+                if method == "POST" and not is_api:
+                    raise NativeRequestError("request_refused")
+
+                active.connection = http.client.HTTPConnection(
+                    "127.0.0.1", self._transport._session.port, timeout=REQUEST_TIMEOUT_SECONDS
+                )
+                result = self._transport.request(
+                    url,
+                    method,
+                    request_headers,
+                    body,
+                    connection=active.connection,
+                )
+                if active.cancelled.is_set():
+                    return
+                response = Foundation.NSHTTPURLResponse.alloc().initWithURL_statusCode_HTTPVersion_headerFields_(
+                    request.URL(), result.status, "HTTP/1.1", result.headers
+                )
+                payload = Foundation.NSData.dataWithBytes_length_(result.body, len(result.body))
+                from PyObjCTools import AppHelper
+
+                AppHelper.callAfter(self._finish, key, active, response, payload)
+            except Exception:
+                from PyObjCTools import AppHelper
+
+                error = Foundation.NSError.errorWithDomain_code_userInfo_(
+                    Foundation.NSURLErrorDomain, Foundation.NSURLErrorCannotConnectToHost, None
+                )
+                AppHelper.callAfter(self._fail, key, active, error)
+
+        def _finish(self, key: int, active: _ActiveRequest, response: Any, payload: Any) -> None:
+            with self._lock:
+                current = self._active.pop(key, None)
+            if current is not active or active.cancelled.is_set():
+                return
+            active.task.didReceiveResponse_(response)
+            active.task.didReceiveData_(payload)
+            active.task.didFinish()
+
+        def _fail(self, key: int, active: _ActiveRequest, error: Any) -> None:
+            with self._lock:
+                current = self._active.pop(key, None)
+            if current is active and not active.cancelled.is_set():
+                active.task.didFailWithError_(error)
+
+        def shutdown(self) -> None:
+            with self._lock:
+                self._closed = True
+                active_requests = list(self._active.values())
+                self._active.clear()
+            for active in active_requests:
+                active.cancelled.set()
+                if active.connection is not None:
+                    active.connection.close()
+            self._executor.shutdown(wait=True, cancel_futures=True)
+
+    return NativeSchemeHandler.alloc().init()
+
+
+def _install_cocoa_guards(handler: Any) -> Any:
+    """Install fail-closed native routing and return a restoration callback for in-process restarts."""
+    import Foundation
+    import WebKit
+    from objc import super as objc_super
+    from webview.platforms import cocoa
+
+    previous_transport_security = cocoa.info.get("NSAppTransportSecurity")
+    # PyWebView 6.2.1's Cocoa import enables arbitrary ATS loads to support HTTP pages. This app uses a
+    # registered custom scheme and a native loopback relay, so remove that broad exception immediately.
+    cocoa.info["NSAppTransportSecurity"] = {"NSAllowsArbitraryLoads": Foundation.NO}
+
+    base_host = cocoa.BrowserView.WebKitHost
+
+    class GuardedWebKitHost(base_host):
+        def initWithFrame_configuration_(self, frame: Any, configuration: Any) -> Any:
+            configuration.setURLSchemeHandler_forURLScheme_(handler, SCHEME)
+            return objc_super(GuardedWebKitHost, self).initWithFrame_configuration_(frame, configuration)
+
+    delegate_class = cocoa.BrowserView.BrowserDelegate
+    original_navigation = delegate_class.webView_decidePolicyForNavigationAction_decisionHandler_
+    original_new_window = delegate_class.webView_createWebViewWithConfiguration_forNavigationAction_windowFeatures_
+    js_bridge_class = cocoa.BrowserView.JSBridge
+    original_js_message = js_bridge_class.userContentController_didReceiveScriptMessage_
+
+    def decide_navigation(self: Any, web_view: Any, action: Any, decision: Any) -> None:
+        target = action.targetFrame()
+        url = str(action.request().URL().absoluteString())
+        allowed = bool(target and target.isMainFrame() and is_application_navigation(url))
+        decision(WebKit.WKNavigationActionPolicyAllow if allowed else WebKit.WKNavigationActionPolicyCancel)
+
+    def deny_new_window(self: Any, web_view: Any, configuration: Any, action: Any, features: Any) -> Any:
+        return None
+
+    def deny_script_bridge(self: Any, controller: Any, message: Any) -> None:
+        # PyWebView installs this handler even with js_api=None. No JavaScript-to-Python call is allowed.
+        return None
+
+    cocoa.BrowserView.WebKitHost = GuardedWebKitHost
+    delegate_class.webView_decidePolicyForNavigationAction_decisionHandler_ = decide_navigation
+    delegate_class.webView_createWebViewWithConfiguration_forNavigationAction_windowFeatures_ = deny_new_window
+    js_bridge_class.userContentController_didReceiveScriptMessage_ = deny_script_bridge
+
+    def restore() -> None:
+        cocoa.BrowserView.WebKitHost = base_host
+        delegate_class.webView_decidePolicyForNavigationAction_decisionHandler_ = original_navigation
+        delegate_class.webView_createWebViewWithConfiguration_forNavigationAction_windowFeatures_ = original_new_window
+        js_bridge_class.userContentController_didReceiveScriptMessage_ = original_js_message
+        if previous_transport_security is None:
+            cocoa.info.pop("NSAppTransportSecurity", None)
+        else:
+            cocoa.info["NSAppTransportSecurity"] = previous_transport_security
+
+    return restore
+
+
+def _register_file_pickers(window: Any, webview: Any) -> None:
+    from core import document_views
+    from core.document_access import ALLOWED_SUFFIXES
+    from core.locker import SUFFIX as LOCKED_SUFFIX
+    from core.locker_views import LOCKABLE
+    from engine.extract import SUFFIXES as TEXT_SUFFIXES
+    from engine.pdf import IMAGE_SUFFIXES
+
+    documents = Path.home() / "Documents"
+    directory = documents if documents.is_dir() else Path.home()
+
+    def pick(suffixes: tuple[str, ...]) -> str | None:
+        patterns = ";".join(f"*{suffix}" for suffix in suffixes)
+        chosen = window.create_file_dialog(
+            webview.FileDialog.OPEN, directory=str(directory), file_types=(f"Files ({patterns})",)
+        )
+        return str(chosen[0]) if chosen else None
+
+    def save(suffix: str) -> str | None:
+        chosen = window.create_file_dialog(
+            webview.FileDialog.SAVE,
+            directory=str(directory),
+            save_filename="Untitled" + suffix,
+            file_types=(f"Document (*{suffix})",),
+        )
+        if not chosen:
+            return None
+        return str(chosen) if isinstance(chosen, str) else str(chosen[0])
+
+    document_views.set_file_picker(lambda: pick(ALLOWED_SUFFIXES))
+    document_views.set_save_picker(save)
+    document_views.set_image_picker(lambda: pick(IMAGE_SUFFIXES))
+    document_views.set_any_picker(lambda: pick((*LOCKABLE, LOCKED_SUFFIX)))
+    document_views.set_text_picker(lambda: pick(TEXT_SUFFIXES))
+    document_views.set_signed_picker(lambda suffix: pick((suffix,)))
+
+
+def run_desktop(data_directory: Path, ui_directory: Path) -> tuple[int, str | None]:
+    """Launch the Cocoa-native PyWebView window and keep the existing loopback backend lifecycle."""
+    if sys.platform != "darwin":
+        return 2, "unsupported_platform"
+
+    from core import document_views
+    from core.document_access import GRANTS
+    from core.private_dirs import ensure_private_directory
+    from engine.embed.registry import set_shell_window
+    from engine.embed.views import reset_manager
+    from ioai_launcher.app_dirs import cache_directory, log_directory, temporary_directory
+    from ioai_launcher.server import LocalServer, StartupError
+
+    previous_tempdir = tempfile.tempdir
+    previous_tmpdir = os.environ.get("TMPDIR")
+    try:
+        ensure_private_directory(cache_directory())
+        temp = ensure_private_directory(temporary_directory())
+        tempfile.tempdir = str(temp)
+        os.environ["TMPDIR"] = str(temp)
+    except OSError:
+        tempfile.tempdir = previous_tempdir
+        if previous_tmpdir is None:
+            os.environ.pop("TMPDIR", None)
+        else:
+            os.environ["TMPDIR"] = previous_tmpdir
+        return 3, "private_storage_unavailable"
+
+    server = LocalServer(data_directory, ui_directory=ui_directory, logs_directory=log_directory())
+    try:
+        session = server.start()
+    except StartupError as error:
+        tempfile.tempdir = previous_tempdir
+        if previous_tmpdir is None:
+            os.environ.pop("TMPDIR", None)
+        else:
+            os.environ["TMPDIR"] = previous_tmpdir
+        return 3, error.code
+
+    handler: Any = None
+    restore: Any = None
+    failure: str | None = None
+    code = 0
+    try:
+        from importlib.metadata import version
+
+        if version("pywebview") != "6.2.1":
+            raise StartupError("unsupported_window_library")
+        import webview
+
+        webview_logger = logging.getLogger("pywebview")
+        webview_logger.handlers.clear()
+        webview_logger.propagate = True
+
+        handler = _make_scheme_handler(MacWebKitTransport(session))
+        restore = _install_cocoa_guards(handler)
+        webview.settings["ALLOW_DOWNLOADS"] = False
+        webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = False
+        webview.settings["OPEN_DEVTOOLS_IN_DEBUG"] = False
+        webview.settings["REMOTE_DEBUGGING_PORT"] = None
+        window: Any = webview.create_window(
+            TITLE,
+            f"{SCHEME}://{APP_HOST}/",
+            width=1280,
+            height=820,
+            min_size=(520, 560),
+            text_select=True,
+            confirm_close=False,
+        )
+        _register_file_pickers(window, webview)
+        set_shell_window(None)
+        window.events.shown += lambda: log_event(logger, "window_shown")
+        webview.start(gui="cocoa", debug=False, private_mode=True, http_server=False)
+    except StartupError as error:
+        code, failure = 3, error.code
+    except Exception:
+        log_event(logger, "window_failed", logging.ERROR, exc_info=True)
+        code, failure = 5, "window_failed"
+    finally:
+        tempfile.tempdir = previous_tempdir
+        if previous_tmpdir is None:
+            os.environ.pop("TMPDIR", None)
+        else:
+            os.environ["TMPDIR"] = previous_tmpdir
+        reset_manager()
+        set_shell_window(None)
+        document_views.set_file_picker(None)
+        document_views.set_save_picker(None)
+        document_views.set_signed_picker(None)
+        document_views.set_image_picker(None)
+        document_views.set_any_picker(None)
+        document_views.set_text_picker(None)
+        GRANTS.clear()
+        if handler is not None:
+            handler.shutdown()
+        if restore is not None:
+            restore()
+        clean = server.stop()
+    if code == 0 and not clean:
+        return 4, "shutdown_incomplete"
+    return code, failure

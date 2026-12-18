@@ -21,7 +21,10 @@ def show_error(code: str) -> None:
     """A native message with a fixed code; no paths or exception text."""
     message = f"Innovative Office AI could not run.\n\nError code: {code}"
     if code in ("webview_unavailable", "webview_timeout", "webview_guard_failed", "window_failed"):
-        message += "\n\nCheck that the Microsoft Edge WebView2 Runtime is installed."
+        if sys.platform == "darwin":
+            message += "\n\nCheck that the macOS WebKit framework is available."
+        else:
+            message += "\n\nCheck that the Microsoft Edge WebView2 Runtime is installed."
     if sys.platform == "win32":
         import ctypes
 
@@ -51,8 +54,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--data-dir", type=Path, help="application data directory")
     parser.add_argument("--ui-dir", type=Path, default=DEFAULT_UI_DIRECTORY, help="compiled UI directory")
     options = parser.parse_args(argv)
-    if not options.check and sys.platform != "win32":
-        print("The application window is only implemented for Windows. Use --check.", file=sys.stderr)
+    if not options.check and sys.platform not in {"win32", "darwin"}:
+        print("The application window is only implemented for Windows and macOS. Use --check.", file=sys.stderr)
         return EXIT_USAGE
 
     # Forced, not defaulted: an inherited variable must not select a debug profile.
@@ -82,7 +85,10 @@ def main(argv: list[str] | None = None) -> int:
             show_error("data_directory_unavailable")
         return EXIT_STARTUP_FAILED
     if not options.check:
-        from ioai_launcher.shell import run_desktop
+        if sys.platform == "darwin":
+            from ioai_launcher.macos import run_desktop
+        else:
+            from ioai_launcher.shell import run_desktop
 
         code, failure = run_desktop(data, options.ui_dir)
         if failure:

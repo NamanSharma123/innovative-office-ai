@@ -1,4 +1,14 @@
 # Progress
+## 2026-12-18 (macOS native development, first slice)
+- Baseline: clean local `main` at `e4497fbcd205ee2e56d8a969ab4b87ae2e3dcd16`; GitHub `main` matched. Created local `feature/macos-native`; no push or merge. No macOS branch/PR found.
+- Implemented: macOS launcher dispatch; PyWebView Cocoa/WebKit scheme-handler path with a restrictive native relay for compiled assets and authenticated `/api/v1/`; native-only API bearer injection; external navigation, new windows, downloads and JS-to-Python bridge denied; per-user Foundation search paths; cache/temp/log locations; POSIX `0600` log files; optional server log directory. Existing Windows `run_desktop` call and default log path remain unchanged.
+- Tests run: `PYTHONPATH=apps/backend:apps/desktop python3.14 -m unittest discover -s tests/native -p 'test_macos_shell.py' -v` — 5 passed; source compileall — passed on Python 3.14.2; manual standard-library probe — macOS path selectors and `0600` log file passed.
+- First transport tests attempted a local socket and were blocked by sandbox `EPERM`; replaced with injected HTTP fakes. Real loopback traffic has therefore NOT RUN.
+- Environment: macOS arm64; Python 3.14.2/3.14.8 available, but project pins 3.14.10; Django, Waitress, PyWebView, PyObjC/WebKit, LibreOffice and Tesseract are absent; no translation packs. Dependency installation was not approved or attempted. `uv python install 3.14.10` returned “No download found”.
+- NOT RUN: actual Cocoa window, native focus/clipboard/shortcuts/dialogs, screenshots, offline packet capture, PDF/OCR/translation/Locker/Formula/Template/Recent/Recovery/Settings acceptance, LibreOffice ARM64/UNO/in-window editor, resource usage, `.app` bundle, signing/notarization, Intel build.
+- Security boundary remains open: no signed App Sandbox helpers/XPC or macOS network enforcement; POSIX process groups are not a hostile-parser sandbox. Customer-file parsing and editor gates were not changed.
+- Next: implement app-sandbox-aware paths/file access and helper boundary; conduct actual Cocoa scheme-handler acceptance after approved locked runtime dependencies; obtain a licensed ARM64 LibreOffice build for synthetic in-window feasibility.
+
 Phase: 1. DONE: P1-01 to P1-09 (P1-02: owner review open). P1-10: **open**. P1-11 implemented, release blocked; P1-12 to P1-14 in progress (2026-12-03). Threat model not approved. Phase 1 gate: OPEN.
 Next step: see `product-completion-plan.md`. Blocked on the owner: firewall test VM, second account, clean VM, ADR 0005, approval to update `cross-spawn`. Macro ODS round trip failure resolved 2026-12-03.
 

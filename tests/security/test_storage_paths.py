@@ -46,6 +46,18 @@ def test_synchronised_and_traversing_locations_are_refused(tmp_path: Path) -> No
     assert not (tmp_path / "OneDrive" / "data").exists() or sys.platform != "win32"
 
 
+@pytest.mark.skipif(sys.platform != "darwin", reason="NOT RUN: macOS cloud storage paths")
+def test_macos_icloud_and_cloud_storage_overrides_are_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """TEST-STO-03: don't persist application state in user-synchronised folders."""
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    for root in (
+        tmp_path / "Library" / "Mobile Documents" / "com~apple~CloudDocs",
+        tmp_path / "Library" / "CloudStorage",
+    ):
+        with pytest.raises(RuntimeError, match="synchronised"):
+            data_directory(environment={"IOAI_DATA_DIR": str(root / "ioai-data")})
+
+
 @pytest.mark.skipif(sys.platform != "win32", reason="NOT RUN: uses a Windows junction")
 def test_a_folder_reached_through_a_junction_is_refused(tmp_path: Path) -> None:
     """TEST-STO-04"""

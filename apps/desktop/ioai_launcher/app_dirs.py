@@ -29,11 +29,60 @@ def data_directory(platform: str = sys.platform, environment: dict[str, str] | N
             raise RuntimeError("LOCALAPPDATA is not available")
         return Path(base) / WINDOWS_MACOS_NAME
     if platform == "darwin":
-        return Path.home() / "Library" / "Application Support" / WINDOWS_MACOS_NAME
+        base = _macos_search_directory("NSApplicationSupportDirectory")
+        return (base or Path.home() / "Library" / "Application Support") / WINDOWS_MACOS_NAME
     xdg = env.get("XDG_DATA_HOME", "")
     # The XDG specification requires ignoring relative values.
     root = Path(xdg) if xdg.startswith("/") else Path.home() / ".local" / "share"
     return root / LINUX_NAME
+
+
+def cache_directory(platform: str = sys.platform, environment: dict[str, str] | None = None) -> Path:
+    """Per-user cache root, separate from durable settings and documents."""
+    env = dict(os.environ) if environment is None else environment
+    if platform == "win32":
+        base = env.get("LOCALAPPDATA")
+        if not base or not Path(base).is_absolute():
+            raise RuntimeError("LOCALAPPDATA is not available")
+        return Path(base) / WINDOWS_MACOS_NAME / "cache"
+    if platform == "darwin":
+        base = _macos_search_directory("NSCachesDirectory")
+        return (base or Path.home() / "Library" / "Caches") / WINDOWS_MACOS_NAME
+    xdg = env.get("XDG_CACHE_HOME", "")
+    root = Path(xdg) if xdg.startswith("/") else Path.home() / ".cache"
+    return root / LINUX_NAME
+
+
+def log_directory(platform: str = sys.platform, environment: dict[str, str] | None = None) -> Path:
+    """Per-user application logs in the operating system's conventional log location."""
+    env = dict(os.environ) if environment is None else environment
+    if platform == "darwin":
+        base = _macos_search_directory("NSLibraryDirectory")
+        return (base or Path.home() / "Library") / "Logs" / WINDOWS_MACOS_NAME
+    if platform == "win32":
+        base = env.get("LOCALAPPDATA")
+        if not base or not Path(base).is_absolute():
+            raise RuntimeError("LOCALAPPDATA is not available")
+        return Path(base) / WINDOWS_MACOS_NAME / "logs"
+    xdg = env.get("XDG_STATE_HOME", "")
+    root = Path(xdg) if xdg.startswith("/") else Path.home() / ".local" / "state"
+    return root / LINUX_NAME / "logs"
+
+
+def temporary_directory(platform: str = sys.platform, environment: dict[str, str] | None = None) -> Path:
+    """App-specific temporary files live below the app cache and can be purged safely."""
+    return cache_directory(platform, environment) / "tmp"
+
+
+def _macos_search_directory(name: str) -> Path | None:
+    """Ask Foundation for a sandbox-aware user Library directory when PyObjC is available."""
+    try:
+        import Foundation
+    except ImportError:
+        return None
+    directory = getattr(Foundation, name)
+    matches = Foundation.NSSearchPathForDirectoriesInDomains(directory, Foundation.NSUserDomainMask, True)
+    return Path(str(matches[0])) if matches else None
 
 
 def _on_fixed_drive(path: Path) -> bool:
@@ -69,6 +118,13 @@ def _checked_directory(path: Path, environment: dict[str, str]) -> Path:
     for name in _SYNC_VARIABLES:
         synced = environment.get(name)
         if synced and wanted.is_relative_to(os.path.normcase(synced)):
+            raise RuntimeError("configured data directory must not be in a synchronised folder")
+    if sys.platform == "darwin":
+        cloud_roots = (
+            Path.home() / "Library" / "Mobile Documents" / "com~apple~CloudDocs",
+            Path.home() / "Library" / "CloudStorage",
+        )
+        if any(wanted.is_relative_to(os.path.normcase(root)) for root in cloud_roots):
             raise RuntimeError("configured data directory must not be in a synchronised folder")
     # Intermediate folders are never created: another account could plant a link there while they are made.
     if not path.parent.is_dir():

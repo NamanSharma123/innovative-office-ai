@@ -3,6 +3,7 @@
 import errno
 import json
 import logging
+import stat
 import sys
 import threading
 from collections.abc import Iterator
@@ -131,6 +132,17 @@ def test_rotation_keeps_a_bounded_number_of_files(tmp_path: Path) -> None:
     files = sorted(path.name for path in tmp_path.iterdir())
     assert files == [LOG_FILE, f"{LOG_FILE}.1", f"{LOG_FILE}.2"]
     assert all(path.stat().st_size <= 1100 for path in tmp_path.iterdir())
+
+
+def test_posix_log_files_are_private_to_the_current_user(tmp_path: Path) -> None:
+    """TEST-OBS-02: private log folders also require private files on POSIX systems."""
+    handler = configure_logging(tmp_path)
+    try:
+        log_event(logging.getLogger("ioai.test"), "private_log_check")
+    finally:
+        shutdown_logging(handler)
+    if sys.platform != "win32":
+        assert stat.S_IMODE((tmp_path / LOG_FILE).stat().st_mode) == 0o600
 
 
 def test_disk_full_does_not_raise_or_print_record_content(
