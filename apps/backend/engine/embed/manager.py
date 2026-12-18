@@ -26,6 +26,7 @@ from engine.embed.host import EditorHost, HostState, Region
 from engine.embed.session import KINDS, EmbeddedSession, SessionError
 from engine.embed.windows import WindowsEditorHost
 from engine.service import EngineService
+from jobs import recent
 
 logger = logging.getLogger("ioai.embed")
 SUFFIX = {"writer": ".docx", "sheets": ".xlsx", "slides": ".pptx"}
@@ -314,6 +315,7 @@ class EmbeddedEditors:
                 self._destination, self._digest = target, _digest(target)
                 self._document = None
             agent.call("mark_saved", timeout=5.0)
+            self._register_recent(target)
             return "saved"
         except AccessError as error:
             raise EditorProblem(error.code, 409 if error.code == "target_exists" else 400) from error
@@ -323,6 +325,15 @@ class EmbeddedEditors:
             raise EditorProblem("write_failed", 500) from error
         finally:
             self._saving.release()
+
+    @staticmethod
+    def _register_recent(target: Path) -> None:
+        """The saved file (the person's own, never the private working copy) goes onto the Recent list. The file is
+        already safely written: a failure to update the list is logged and never turns a good Save into an error."""
+        try:
+            recent.record_opened(target)
+        except Exception:
+            logger.warning("recent_list_not_updated")
 
     @staticmethod
     def _publish(source: Path, target: Path, *, overwrite: bool) -> None:
