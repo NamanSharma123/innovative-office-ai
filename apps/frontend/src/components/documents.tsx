@@ -96,6 +96,9 @@ export function engineDescription(engine: EngineState): string {
     case 'available':
       return `LibreOffice ${engine.version ?? ''} found. Documents open in its own window.`.replace('  ', ' ');
     case 'missing':
+      if (window.location.protocol === 'ioaiapp:') {
+        return 'Writer, Sheets and Slides editing is unavailable in this macOS development build.';
+      }
       return 'The editor component is not installed. An administrator installs it with Install-Engine.ps1 from the '
         + 'engine package; then open Innovative Office AI again.';
     case 'untrusted':

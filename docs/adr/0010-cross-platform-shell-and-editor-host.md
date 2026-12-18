@@ -38,3 +38,11 @@ Parsers of untrusted files stay refused on a platform until its sandbox exists (
 
 ## Consequences
 Platforms become "supported" only through the matrix in `docs/PLATFORM-VERIFICATION-MATRIX.md` (native installed acceptance).
+
+## Integration note (2026-12-18): two credential mechanisms, one rule
+
+The macOS shell (ADR 0011) keeps the launch bearer inside native Python and adds it in a `WKURLSchemeHandler`; the page never holds a
+credential, so no cookie is needed there. The bootstrap cookie (D1) stays server side for platforms whose web view cannot intercept
+sub-resource requests (a Linux shell). The server accepts either; neither replaces the other and neither may put a credential in
+JavaScript, a URL or a log. Windows keeps its WebView2 header hook. Choosing one mechanism per platform is recorded in
+`core/platform_support.py` (`credential_delivery`).

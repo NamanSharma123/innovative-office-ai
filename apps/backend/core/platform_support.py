@@ -78,6 +78,23 @@ _POSIX_COMMON: dict[str, Capability] = {
     "engine_detection": Capability("not_implemented", "Detection reads the Windows registry only."),
     "native_packaging": _PLANNED,
 }
+# macOS (collaborator branch feature/macos-native, merged for review): a Cocoa/WebKit shell, a native scheme handler that
+# adds the launch credential in Python only, and sandbox-exec workers for PDF and OCR. Written and exercised by the macOS
+# collaborator on one Apple Silicon Mac; not re-run here. Editing is a LibreOfficeKit prototype, not a product feature.
+_MACOS: dict[str, Capability] = {
+    **_POSIX_COMMON,
+    "desktop_shell": Capability("available", "Cocoa/WebKit window (ADR 0011). Exercised on one Mac only."),
+    "credential_delivery": Capability(
+        "available", "Native scheme relay adds the credential in Python; none reaches JavaScript, URLs or cookies."
+    ),
+    "editor_host": Capability(
+        "blocked", "LibreOfficeKit prototype only (ADR 0010 D2 spike); no interactive editing or production decision yet."
+    ),
+    "parser_sandbox": Capability(
+        "available", "sandbox-exec worker for PDF and English OCR; synthetic tests on one Mac, no independent review."
+    ),
+    "native_packaging": Capability("available", "Ad-hoc signed development .app only; not sandboxed or notarized."),
+}
 _LINUX_EDITOR = Capability(
     "blocked",
     "X11 could reparent a window, Wayland cannot; one approach for all platforms is needed (ADR 0010).",

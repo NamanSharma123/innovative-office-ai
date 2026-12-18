@@ -10,7 +10,11 @@ from pathlib import Path
 
 # Source layout, or inside the application folder when packaged. Never taken from the environment.
 DEFAULT_UI_DIRECTORY = (
-    Path(getattr(sys, "_MEIPASS", "")) / "ui" if getattr(sys, "frozen", False)
+    (
+        Path(sys.executable).resolve().parents[1] / "Resources" / "ui"
+        if sys.platform == "darwin"
+        else Path(getattr(sys, "_MEIPASS", "")) / "ui"
+    ) if getattr(sys, "frozen", False)
     else Path(__file__).resolve().parents[2] / "frontend" / "dist"
 )
 
@@ -21,7 +25,10 @@ def show_error(code: str) -> None:
     """A native message with a fixed code; no paths or exception text."""
     message = f"Innovative Office AI could not run.\n\nError code: {code}"
     if code in ("webview_unavailable", "webview_timeout", "webview_guard_failed", "window_failed"):
-        message += "\n\nCheck that the Microsoft Edge WebView2 Runtime is installed."
+        if sys.platform == "darwin":
+            message += "\n\nCheck that the macOS WebKit framework is available."
+        else:
+            message += "\n\nCheck that the Microsoft Edge WebView2 Runtime is installed."
     if sys.platform == "win32":
         import ctypes
 
@@ -89,7 +96,10 @@ def main(argv: list[str] | None = None) -> int:
             show_error("data_directory_unavailable")
         return EXIT_STARTUP_FAILED
     if not options.check:
-        from ioai_launcher.shell import run_desktop
+        if sys.platform == "darwin":
+            from ioai_launcher.macos import run_desktop
+        else:
+            from ioai_launcher.shell import run_desktop
 
         code, failure = run_desktop(data, options.ui_dir)
         if failure:
@@ -116,5 +126,8 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    # Headless checks also create SQLite, lock and log files that must pass the next startup.
+    if sys.platform == "darwin":
+        os.umask(0o077)
     multiprocessing.freeze_support()
     sys.exit(main())

@@ -109,6 +109,13 @@ def translate(params: dict[str, Any], workdir: Path, report: Callable[[int], Non
     folder, direction, text = Path(str(params["models"])), str(params["direction"]), str(params["text"])
     if len(text) > MAX_TEXT:
         raise JobFailed("input_too_large")
+    # The macOS worker gets only a staged copy of this direction. Rebuild the expected
+    # layout inside the private job directory and recheck all five digests there.
+    if folder == workdir / "folder-models" and direction in MODELS:
+        root = workdir / "models"
+        root.mkdir()
+        folder.rename(root / direction)
+        folder = root
     if not verified(folder, direction):
         raise JobFailed("translation_unavailable")
     import ctranslate2  # type: ignore[import-untyped]

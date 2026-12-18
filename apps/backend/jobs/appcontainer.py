@@ -14,7 +14,6 @@ of safety against a kernel or Windows broker vulnerability.
 
 import contextlib
 import ctypes
-import msvcrt
 import os
 import subprocess
 import sys
@@ -233,6 +232,10 @@ def spawn(
     *, no_children: bool,
 ) -> ContainedProcess:
     """Creates the process suspended inside the container, puts it in `job`, then lets it run. Fails closed."""
+    if not supported():
+        raise OSError("unsupported_platform")
+    import msvcrt
+
     kernel32, _, _, _ = _libraries()
     capability, _ = runtime_capability()
     child_in, parent_out = os.pipe()

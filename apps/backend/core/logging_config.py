@@ -81,6 +81,13 @@ class BoundedFileHandler(RotatingFileHandler):
 
     dropped = 0
 
+    def _open(self) -> Any:
+        stream = super()._open()
+        if sys.platform != "win32":
+            # POSIX private directories protect contents from traversal; keep log files private as well.
+            Path(self.baseFilename).chmod(0o600)
+        return stream
+
     def handleError(self, record: logging.LogRecord) -> None:
         type(self).dropped += 1
 

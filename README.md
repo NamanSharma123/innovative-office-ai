@@ -19,7 +19,8 @@ Offline desktop office suite by [Innovative AI Solutions](https://innovativeais.
 | Writer, Sheets, Slides, opening documents, macros | **Blocked in the product** (security gate) |
 | Writing assistant and summaries | Not built |
 | Licensing and signed updates | Partly built; no production key; updates are not installed |
-| Linux, macOS | Not built or tested |
+| Linux | Not built or tested |
+| macOS ARM64 | Native development started on `feature/macos-native`; no native window run, feature acceptance or release package yet |
 
 Details and evidence status for each feature: [docs/FEATURE-VERIFICATION-MATRIX.md](docs/FEATURE-VERIFICATION-MATRIX.md).
 Open blockers and next work: [docs/HANDOFF.md](docs/HANDOFF.md).
@@ -27,7 +28,7 @@ Open blockers and next work: [docs/HANDOFF.md](docs/HANDOFF.md).
 ## Architecture
 
 ```
-pywebview window (WebView2)
+pywebview window (WebView2 on Windows; Cocoa/WebKit path in macOS development)
    |  authenticated loopback HTTP only
 Django/DRF on Waitress  --  SQLite (settings, jobs, recent files)
    |  job queue
@@ -37,7 +38,7 @@ Worker processes, each limited by a Windows job object
    `-- LibreOffice through UNO              (gated off for user documents)
 ```
 
-The UI is React, TypeScript, Vite and Tailwind, built to static files that the local server serves from memory. The product makes no network requests beyond its own loopback service by design; proof by packet capture on a clean computer has **not** been done. Rust, Tauri and Electron are not used.
+The UI is React, TypeScript, Vite and Tailwind, built to static files that the local server serves from memory. The product is designed for local, offline operation; proof by packet capture on a clean computer has **not** been done. macOS uses a private app scheme to reach the authenticated loopback service while its native adapter is in development. Rust, Tauri and Electron are not used.
 
 Design decisions: [docs/adr/](docs/adr/). Threat model (not yet approved): [security/threat-model/](security/threat-model/).
 

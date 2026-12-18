@@ -151,7 +151,7 @@ class _DiskWatch(threading.Event):
 
 class ParserBoundary:
     def __init__(self, temp_root: Path) -> None:
-        self.temp_root = temp_root
+        self.temp_root = temp_root.resolve() if sys.platform == "darwin" else temp_root
         self._passed: set[bool] = set()
         self._failed_at: dict[bool, float] = {}
         self._lock = threading.Lock()
@@ -160,6 +160,12 @@ class ParserBoundary:
         self, workdir: Path, kind: JobKind, target: str, params: dict[str, Any], stop: threading.Event,
         deadline: float, report: Callable[[int], None], no_children: bool,
     ) -> dict[str, Any]:
+        if sys.platform == "darwin":
+            from jobs.macos_worker import run
+
+            request = {"target": target, "params": params, "workdir": str(workdir)}
+            return run(_command(), _environment(workdir), workdir, request, kind.memory_limit_bytes,
+                       stop, deadline, report)
         with appcontainer.container() as identity:
             appcontainer.grant(workdir, identity.sid_text, "(M)")
             try:
@@ -191,7 +197,7 @@ class ParserBoundary:
             return False
 
     def _probe(self, no_children: bool) -> bool:
-        if not appcontainer.supported():
+        if sys.platform != "darwin" and not appcontainer.supported():
             return False
         name = uuid.uuid4().hex
         workdir = self.temp_root / f"probe-{name}"
@@ -204,7 +210,7 @@ class ParserBoundary:
             listener = socket.create_server(("127.0.0.1", 0))
             params = {
                 "outside": str(outside), "port": listener.getsockname()[1],
-                "system": os.environ.get("SYSTEMROOT", r"C:\Windows"),
+                "system": "" if sys.platform == "darwin" else os.environ.get("SYSTEMROOT", r"C:\Windows"),
             }
             kind = JobKind(name="isolation_probe", timeout_seconds=PROBE_SECONDS, target="jobs.isolation_probe:run",
                            memory_limit_bytes=512 * 1024 * 1024, process_limit=4)
@@ -212,7 +218,9 @@ class ParserBoundary:
                 workdir, kind, "jobs.isolation_probe:run", params, threading.Event(), time.monotonic() + PROBE_SECONDS,
                 lambda _: None, no_children,
             )
-            required = (*_REQUIRED, "child_refused") if no_children else _REQUIRED
+            required = (*_REQUIRED, "child_refused") if no_children or sys.platform == "darwin" else _REQUIRED
+            if sys.platform == "darwin":
+                required = (*required, "link_refused", "spawn_refused")
             failed = [key for key in required if found.get(key) is not True]
             if failed:
                 log_event(logger, "isolation_not_verified", logging.ERROR, error_code=failed[0])

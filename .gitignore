@@ -15,6 +15,7 @@ __pycache__/
 *.py[cod]
 dist/
 build/
+.ioai-native-testdata/
 .pytest_cache/
 .coverage
 htmlcov/

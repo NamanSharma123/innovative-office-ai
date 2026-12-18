@@ -9,7 +9,7 @@ from pathlib import Path
 import psutil
 import pytest
 
-from ioai_launcher.app_dirs import data_directory
+from ioai_launcher.app_dirs import cache_directory, data_directory, log_directory, temporary_directory
 from ioai_launcher.process_group import ProcessGroup, UnsupportedPlatformError
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -99,6 +99,9 @@ def test_data_directory_per_platform(tmp_path: Path) -> None:
         with pytest.raises(RuntimeError):
             data_directory("win32", bad)
     assert data_directory("darwin", {}).parts[-3:] == ("Library", "Application Support", "InnovativeOfficeAI")
+    assert cache_directory("darwin", {}).parts[-3:] == ("Library", "Caches", "InnovativeOfficeAI")
+    assert log_directory("darwin", {}).parts[-3:] == ("Library", "Logs", "InnovativeOfficeAI")
+    assert temporary_directory("darwin", {}).parts[-4:] == ("Library", "Caches", "InnovativeOfficeAI", "tmp")
     assert data_directory("linux", {"XDG_DATA_HOME": "/srv/data"}).as_posix() == "/srv/data/innovative-office-ai"
     assert data_directory("linux", {"XDG_DATA_HOME": "relative"}).parts[-3:] == (
         ".local", "share", "innovative-office-ai")

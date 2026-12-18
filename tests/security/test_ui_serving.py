@@ -42,6 +42,11 @@ def test_shell_is_public_but_never_authenticated(session: runtime.Session) -> No
     assert response.wsgi_request.META[AUTHENTICATED_KEY] is False
     assert "Server-Timing" not in response
     assert session.token.encode() not in response.content
+    app_path = get(session, "/app")
+    assert (app_path.status_code, app_path.content) == (200, response.content)
+    assert app_path.wsgi_request.META[AUTHENTICATED_KEY] is False
+    slash_path = get(session, "/app/")
+    assert (slash_path.status_code, slash_path.content) == (200, response.content)
     script = get(session, "/assets/app.js")
     assert (script.status_code, script["Content-Type"]) == (200, "text/javascript; charset=utf-8")
 

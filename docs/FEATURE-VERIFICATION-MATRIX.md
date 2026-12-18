@@ -1,5 +1,5 @@
 # Feature verification matrix
-Audit date 2026-12-04, updated 2026-12-07 (PDF and recognition in the product behind the parser container; Sprint C; interface redesign; translation) and 2026-12-08 (editor protection setup), branch `feature/office-protection`. One Windows 11 development machine. Update this file after every milestone.
+Audit date 2026-12-04, updated 2026-12-07/08 (see history), and 2026-12-18 for the macOS launcher slice on `feature/macos-native` (baseline `e4497fb`). Windows evidence remains from one Windows 11 development machine; macOS acceptance has not run. Update this file after every milestone.
 
 ## How to read it
 Three independent statuses. None is inferred from another.
@@ -37,8 +37,8 @@ A phase is complete only when every mandatory feature in it is Verified `PASS`.
 
 | Status | PASS | PARTIAL | FAIL | BLOCKED | NOT TESTED |
 |---|---|---|---|---|---|
-| Implemented | 40 | 11 | 5 | 0 | 0 |
-| Working | 18 | 17 | 0 | 14 | 7 |
+| Implemented | 40 | 12 | 4 | 0 | 0 |
+| Working | 18 | 17 | 0 | 15 | 6 |
 | Verified | 5 | 42 | 0 | 2 | 7 |
 
 | Phase section | Features | Working PASS | Verified PASS |
@@ -142,7 +142,7 @@ Working is `PARTIAL` at most here: the runs were in the real window in developme
 | Windows installer | PARTIAL | PARTIAL | PARTIAL | VA3, IA | Unsigned internal alpha (verify 24/24, build machine only). Native licences of Tesseract libraries NOT verified: not distributable. Clean VM NOT RUN |
 | OEM deployment (silent, preconfigured) | PARTIAL | PARTIAL | PARTIAL | VA3 (silent install, upgrade, log, default settings), `test_offline_import.py` | Build machine only; script installer, no MSI; no licence or key provisioning; clean VM NOT RUN |
 | Linux | FAIL | NOT TESTED | NOT TESTED | - | No native build or machine |
-| macOS | FAIL | NOT TESTED | NOT TESTED | - | No native build or machine |
+| macOS ARM64 | PARTIAL | PARTIAL | PARTIAL | ADR 0011, native shell and parser tests, Cocoa LOK demo | Synthetic packaged worker PDF and English OCR passed. Scripted DOCX edit and reopen, XLSX and PPTX rendering only. Interactive editing, translation pack, distribution and production isolation remain open. |
 | Memory admission for process jobs (PDF, OCR, translation, assistant) | PASS | NOT TESTED | PARTIAL | `tests/integration/test_jobs.py` TEST-JOB-20 (waits below the reserve, fails with `not_enough_memory`, thread jobs unaffected) | Caps are the job-object limits, not measurements of real peaks; real-workload multitasking on 8 GB and the 4/16 GB tiers NOT RUN
 
 

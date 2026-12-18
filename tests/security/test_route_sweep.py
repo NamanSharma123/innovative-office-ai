@@ -8,7 +8,7 @@ from config.urls import urlpatterns
 from core import runtime
 
 # The UI shell is deliberately public: static files from an in-memory allow-list (core.ui_assets).
-PUBLIC = {"ui-index", "ui-asset"}
+PUBLIC = {"ui-index", "ui-app", "ui-app-slash", "ui-asset"}
 
 
 def test_every_api_route_refuses_unauthenticated_foreign_and_wrong_token_callers(session: runtime.Session) -> None:
