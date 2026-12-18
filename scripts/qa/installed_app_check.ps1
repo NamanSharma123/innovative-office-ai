@@ -6,7 +6,9 @@
 # <folder> must hold one.pdf, two.pdf and scan.png (made by the caller) and receives data\ and the outputs.
 param(
     [Parameter(Mandatory)][string]$Exe,
-    [Parameter(Mandatory)][string]$Work
+    [Parameter(Mandatory)][string]$Work,
+    # Skip the drafting and stop steps: drafting needs the Standard model (about 2.5 GB free); asking needs only Lite.
+    [switch]$LiteOnly
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing, System.Windows.Forms
@@ -163,6 +165,7 @@ try {
         $button = [System.Windows.Automation.ControlType]::Button
         $value = [System.Windows.Automation.ValuePattern]::Pattern
         Invoke-Named 'AI Assistant' ([System.Windows.Automation.ControlType]::Hyperlink)
+        if (-not $LiteOnly) {
         $box = Wait-For { Find-Named $script:window 'What should be written, for whom, and with which details?' $edit } 'the request box' 180
         $box.GetCurrentPattern($value).SetValue('A notice to all staff: the office is closed on 26 January 2027 for Republic Day.')
         $started = Get-Date
@@ -181,6 +184,8 @@ try {
         $reader.Dispose(); $zip.Dispose()
         Write-Check 'assistant_draft_saved' ($words -match '26 January') "$seconds s: $words"
 
+        } else { Write-Output 'NOT RUN assistant_draft_saved: -LiteOnly (Standard model does not fit in the memory available)' }
+
         # A question about a document chosen in the real dialog.
         $note = Join-Path $Work 'order.txt'
         Set-Content -LiteralPath $note -Encoding UTF8 -Value 'Office order. Each section must submit its stock register to the Store Officer by 28 December 2026.'
@@ -191,7 +196,12 @@ try {
         Invoke-Named 'Attach a document'
         Complete-Dialog $note
         Wait-For { Find-Named $script:window 'Remove the attached document' $button } 'the attached document' 120 | Out-Null
-        $box = Wait-For { Find-Named $script:window 'Your question about the attached document' $edit } 'the question box'
+        # With a document attached, the box's accessible name also carries the attachment line; match on the prompt.
+        $box = Wait-For {
+            foreach ($e in $script:window.FindAll($tree::Descendants, (New-Object System.Windows.Automation.PropertyCondition($ae::ControlTypeProperty, $edit)))) {
+                if ($e.Current.Name -like '*Your question about the attached document*') { return $e }
+            }
+        } 'the question box'
         $box.GetCurrentPattern($value).SetValue('By what date must each section submit its stock register?')
         Invoke-Named 'Send'
         $reply = Wait-For {
@@ -205,6 +215,7 @@ try {
         Write-Check 'assistant_document_unchanged' ((Get-FileHash -LiteralPath $note).Hash -eq $noteHash)
         Save-Shot 'installed-assistant-ask'
 
+        if (-not $LiteOnly) {
         # Stop a long answer part way, and check that the model program ends.
         Invoke-Named 'New conversation'
         $radio = Wait-For { Find-Named $script:window 'Draft' ([System.Windows.Automation.ControlType]::RadioButton) } 'the task choice'
@@ -219,6 +230,7 @@ try {
         Write-Check 'assistant_stop_ends_the_model' (-not (Get-Process -Name llama-completion -ErrorAction SilentlyContinue))
         Wait-For { Find-Named $script:window 'Send' $button } 'the send button' | Out-Null
         Save-Shot 'installed-assistant-stopped'
+        } else { Write-Output 'NOT RUN assistant_stop_ends_the_model: -LiteOnly' }
     } else {
         Write-Output 'NOT RUN assistant: the add-on is not installed'
     }
