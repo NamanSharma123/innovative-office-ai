@@ -19,13 +19,13 @@ $model = "$($cs.Manufacturer) $($cs.Model)"
 $virtual = $model -match 'Virtual|VMware|KVM|QEMU|Hyper-V|Xen|Parallels|VirtualBox'
 $build = [int]$os.BuildNumber
 $freeGb = [math]::Round($disk.Free / 1GB, 1)
-$profiles = Get-NetFirewallProfile | Select-Object Name, Enabled
+$profiles = Get-NetFirewallProfile -PolicyStore ActiveStore | Select-Object Name, Enabled
 $pktmon = [bool](Get-Command pktmon.exe -ErrorAction SilentlyContinue)
 $libre = Test-Path -LiteralPath (Join-Path $env:ProgramFiles 'LibreOffice\program\soffice.exe')
 $product = Test-Path -LiteralPath (Join-Path $env:ProgramFiles 'Innovative Office AI\LibreOffice\program\soffice.exe')
 $personal = @(Get-ChildItem -LiteralPath $env:USERPROFILE\Documents -File -ErrorAction SilentlyContinue).Count
 $adapters = @(Get-NetAdapter | Where-Object Status -eq 'Up' | Select-Object Name, InterfaceDescription)
-$routes = @(Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue)
+$routes = @(Get-NetRoute -PolicyStore ActiveStore | Where-Object DestinationPrefix -in '0.0.0.0/0', '::/0')
 
 $reasons = New-Object System.Collections.Generic.List[string]
 if ($build -lt 22000) { $reasons.Add("Windows build $build is older than Windows 11 (22000).") }
@@ -36,6 +36,11 @@ if ($freeGb -lt 40) { $reasons.Add("Only $freeGb GB free on the system drive: at
 if (-not $admin) { $reasons.Add('Not an administrator PowerShell (the firewall steps need one).') }
 if (-not $pktmon) { $reasons.Add('pktmon.exe is missing (it is part of Windows 11): the inside-the-VM capture cannot run.') }
 if ($personal -gt 0) { $reasons.Add("$personal files in Documents: use a clean profile with no personal files.") }
+if ($adapters.Count -ne 1) { $reasons.Add('Connect exactly one adapter to the isolated lab switch.') }
+if ((($profiles.Name | Sort-Object) -join ',') -ne 'Domain,Private,Public' -or
+    @($profiles | Where-Object { "$($_.Enabled)" -ne 'True' }).Count) {
+    $reasons.Add('All three firewall profiles must be present and enabled.')
+}
 if ($routes.Count -gt 0) { $reasons.Add('A default route exists: the network must be isolated (no route to the Internet or a company LAN).') }
 if ($libre) { $reasons.Add('A LibreOffice is already installed in Program Files: start from the clean snapshot.') }
 if ($product) { $reasons.Add('The product editor component is already installed: start from the clean snapshot.') }
