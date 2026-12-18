@@ -27,6 +27,27 @@ logger = logging.getLogger("ioai.macos")
 TITLE = "Innovative Office AI"
 SCHEME = "ioaiapp"
 APP_HOST = "app"
+APP_BOUND_SCHEME = f"{SCHEME}:"
+APP_PATHS = frozenset({"/", "/app", "/app/"})
+APP_HASH_ROUTES = frozenset(
+    {
+        "home",
+        "recent",
+        "writer",
+        "sheets",
+        "slides",
+        "templates",
+        "pdf",
+        "ocr",
+        "locker",
+        "ai",
+        "translator",
+        "recovery",
+        "macros",
+        "jobs",
+        "settings",
+    }
+)
 MAX_REQUEST_BYTES = 1024 * 1024
 MAX_RESPONSE_BYTES = 32 * 1024 * 1024
 REQUEST_TIMEOUT_SECONDS = 60
@@ -64,6 +85,8 @@ class _ActiveRequest:
     task: Any
     cancelled: threading.Event
     connection: http.client.HTTPConnection | None = None
+    route: str = "other"
+    status: int = 0
 
 
 def is_application_navigation(url: str) -> bool:
@@ -75,8 +98,9 @@ def is_application_navigation(url: str) -> bool:
     return (
         parts.scheme == SCHEME
         and parts.netloc == APP_HOST
-        and parts.path == "/"
+        and parts.path in APP_PATHS
         and not parts.query
+        and (not parts.fragment or parts.fragment.removeprefix("/") in APP_HASH_ROUTES)
         and parts.username is None
         and parts.password is None
     )
@@ -98,14 +122,20 @@ def _route(url: str, method: str) -> tuple[str, bool]:
         or parts.query
         or "%" in parts.path
         or "\\" in parts.path
-        or (parts.fragment and parts.path != "/")
+        or (
+            parts.fragment
+            and (
+                parts.path not in APP_PATHS
+                or parts.fragment.removeprefix("/") not in APP_HASH_ROUTES
+            )
+        )
         or any(part in {".", ".."} for part in parts.path.split("/"))
         or method not in {"GET", "HEAD", "POST"}
     ):
         raise NativeRequestError("request_refused")
 
     path = parts.path
-    if path == "/" and method in {"GET", "HEAD"}:
+    if path in APP_PATHS and method in {"GET", "HEAD"}:
         return path, False
     if path.startswith("/assets/") and method in {"GET", "HEAD"}:
         name = path.removeprefix("/assets/")
@@ -182,6 +212,7 @@ def _make_scheme_handler(transport: MacWebKitTransport) -> Any:
     """Build a PyObjC WKURLSchemeHandler lazily so platform-independent policy stays importable."""
     import Foundation
     import WebKit
+    from objc import python_method
     from objc import super as objc_super
 
     class NativeSchemeHandler(Foundation.NSObject, protocols=[WebKit.WKURLSchemeHandler]):
@@ -203,6 +234,7 @@ def _make_scheme_handler(transport: MacWebKitTransport) -> Any:
                 if self._closed:
                     return
                 self._active[key] = active
+            log_event(logger, "scheme_task_started")
             self._executor.submit(self._load, key, active)
 
         def webView_stopURLSchemeTask_(self, web_view: Any, task: Any) -> None:
@@ -213,6 +245,7 @@ def _make_scheme_handler(transport: MacWebKitTransport) -> Any:
                 if active.connection is not None:
                     active.connection.close()
 
+        @python_method
         def _load(self, key: int, active: _ActiveRequest) -> None:
             task = active.task
             try:
@@ -227,6 +260,7 @@ def _make_scheme_handler(transport: MacWebKitTransport) -> Any:
                 raw_headers = request.allHTTPHeaderFields() or {}
                 request_headers = {str(name): str(value) for name, value in dict(raw_headers).items()}
                 path, is_api = _route(url, method)
+                route = "api" if is_api else ("asset" if path.startswith("/assets/") else "app")
                 if len(body) > MAX_REQUEST_BYTES or (method in {"GET", "HEAD"} and body):
                     raise NativeRequestError("request_too_large")
                 if method == "POST" and not is_api:
@@ -242,6 +276,8 @@ def _make_scheme_handler(transport: MacWebKitTransport) -> Any:
                     body,
                     connection=active.connection,
                 )
+                active.route = route
+                active.status = result.status
                 if active.cancelled.is_set():
                     return
                 response = Foundation.NSHTTPURLResponse.alloc().initWithURL_statusCode_HTTPVersion_headerFields_(
@@ -251,7 +287,13 @@ def _make_scheme_handler(transport: MacWebKitTransport) -> Any:
                 from PyObjCTools import AppHelper
 
                 AppHelper.callAfter(self._finish, key, active, response, payload)
-            except Exception:
+            except Exception as error:
+                log_event(
+                    logger,
+                    "scheme_task_failed",
+                    logging.ERROR,
+                    error_code="request_refused" if isinstance(error, NativeRequestError) else "scheme_error",
+                )
                 from PyObjCTools import AppHelper
 
                 error = Foundation.NSError.errorWithDomain_code_userInfo_(
@@ -259,6 +301,7 @@ def _make_scheme_handler(transport: MacWebKitTransport) -> Any:
                 )
                 AppHelper.callAfter(self._fail, key, active, error)
 
+        @python_method
         def _finish(self, key: int, active: _ActiveRequest, response: Any, payload: Any) -> None:
             with self._lock:
                 current = self._active.pop(key, None)
@@ -267,13 +310,16 @@ def _make_scheme_handler(transport: MacWebKitTransport) -> Any:
             active.task.didReceiveResponse_(response)
             active.task.didReceiveData_(payload)
             active.task.didFinish()
+            log_event(logger, "scheme_task_finished", status=active.status, route=active.route)
 
+        @python_method
         def _fail(self, key: int, active: _ActiveRequest, error: Any) -> None:
             with self._lock:
                 current = self._active.pop(key, None)
             if current is active and not active.cancelled.is_set():
                 active.task.didFailWithError_(error)
 
+        @python_method
         def shutdown(self) -> None:
             with self._lock:
                 self._closed = True
@@ -292,56 +338,116 @@ def _install_cocoa_guards(handler: Any) -> Any:
     """Install fail-closed native routing and return a restoration callback for in-process restarts."""
     import Foundation
     import WebKit
-    from objc import super as objc_super
+    import objc
     from webview.platforms import cocoa
 
     previous_transport_security = cocoa.info.get("NSAppTransportSecurity")
+    previous_app_bound_domains = cocoa.info.get("WKAppBoundDomains")
     # PyWebView 6.2.1's Cocoa import enables arbitrary ATS loads to support HTTP pages. This app uses a
     # registered custom scheme and a native loopback relay, so remove that broad exception immediately.
     cocoa.info["NSAppTransportSecurity"] = {"NSAllowsArbitraryLoads": Foundation.NO}
+    # WebKit represents app-bound custom schemes as a scheme followed by a colon.
+    # Listing only the URL host here leaves ioaiapp://app outside the app-bound set.
+    cocoa.info["WKAppBoundDomains"] = [APP_BOUND_SCHEME]
 
     base_host = cocoa.BrowserView.WebKitHost
+    from objc import super as objc_super
 
     class GuardedWebKitHost(base_host):
         def initWithFrame_configuration_(self, frame: Any, configuration: Any) -> Any:
+            configuration.setLimitsNavigationsToAppBoundDomains_(True)
             configuration.setURLSchemeHandler_forURLScheme_(handler, SCHEME)
+            scheme_registered = configuration.urlSchemeHandlerForURLScheme_(SCHEME) is not None
+            app_bound = APP_BOUND_SCHEME in cocoa.info.get("WKAppBoundDomains", [])
+            log_event(
+                logger,
+                "webkit_configured",
+                status=(1 if configuration.limitsNavigationsToAppBoundDomains() else 0)
+                | (2 if scheme_registered else 0)
+                | (4 if app_bound else 0),
+            )
+            # PyWebView's base methods call super(BrowserView.WebKitHost, self). Keep the
+            # original class visible before super initialization triggers addSubview_ callbacks.
+            cocoa.BrowserView.WebKitHost = base_host
             return objc_super(GuardedWebKitHost, self).initWithFrame_configuration_(frame, configuration)
 
     delegate_class = cocoa.BrowserView.BrowserDelegate
-    original_navigation = delegate_class.webView_decidePolicyForNavigationAction_decisionHandler_
-    original_new_window = delegate_class.webView_createWebViewWithConfiguration_forNavigationAction_windowFeatures_
-    js_bridge_class = cocoa.BrowserView.JSBridge
-    original_js_message = js_bridge_class.userContentController_didReceiveScriptMessage_
+    bridge_class = cocoa.BrowserView.JSBridge
 
-    def decide_navigation(self: Any, web_view: Any, action: Any, decision: Any) -> None:
-        target = action.targetFrame()
-        url = str(action.request().URL().absoluteString())
-        allowed = bool(target and target.isMainFrame() and is_application_navigation(url))
-        decision(WebKit.WKNavigationActionPolicyAllow if allowed else WebKit.WKNavigationActionPolicyCancel)
+    class GuardedBrowserDelegate(delegate_class):
+        @objc.typedSelector(b"v@:@@@?")
+        def webView_decidePolicyForNavigationAction_decisionHandler_(
+            self, web_view: Any, action: Any, decision_handler: Any
+        ) -> None:
+            request = action.request()
+            url = str(request.URL().absoluteString())
+            allowed = is_application_navigation(url)
+            decision_handler(
+                WebKit.WKNavigationActionPolicyAllow if allowed else WebKit.WKNavigationActionPolicyCancel
+            )
+            log_event(
+                logger,
+                "navigation_policy",
+                status=1 if allowed else 0,
+                route="app" if allowed else "other",
+            )
 
-    def deny_new_window(self: Any, web_view: Any, configuration: Any, action: Any, features: Any) -> Any:
-        return None
+        def webView_didStartProvisionalNavigation_(self, web_view: Any, navigation: Any) -> None:
+            log_event(logger, "navigation_started", route="app")
 
-    def deny_script_bridge(self: Any, controller: Any, message: Any) -> None:
-        # PyWebView installs this handler even with js_api=None. No JavaScript-to-Python call is allowed.
-        return None
+        def webView_didCommitNavigation_(self, web_view: Any, navigation: Any) -> None:
+            log_event(logger, "navigation_committed", route="app")
+
+        def webView_didFinishNavigation_(self, web_view: Any, navigation: Any) -> None:
+            objc_super(GuardedBrowserDelegate, self).webView_didFinishNavigation_(web_view, navigation)
+            log_event(logger, "navigation_finished", route="app")
+
+        def webView_didFailProvisionalNavigation_withError_(
+            self, web_view: Any, navigation: Any, error: Any
+        ) -> None:
+            _log_navigation_error(error)
+
+        def webView_didFailNavigation_withError_(self, web_view: Any, navigation: Any, error: Any) -> None:
+            _log_navigation_error(error)
+
+        def webViewWebContentProcessDidTerminate_(self, web_view: Any) -> None:
+            log_event(logger, "web_content_process_terminated", logging.ERROR, route="app")
+
+        def webView_createWebViewWithConfiguration_forNavigationAction_windowFeatures_(
+            self, web_view: Any, configuration: Any, action: Any, features: Any
+        ) -> Any:
+            return None
+
+    class DisabledJSBridge(bridge_class):
+        def userContentController_didReceiveScriptMessage_(self, controller: Any, message: Any) -> None:
+            # PyWebView installs this handler even with js_api=None. No JavaScript-to-Python call is allowed.
+            return None
 
     cocoa.BrowserView.WebKitHost = GuardedWebKitHost
-    delegate_class.webView_decidePolicyForNavigationAction_decisionHandler_ = decide_navigation
-    delegate_class.webView_createWebViewWithConfiguration_forNavigationAction_windowFeatures_ = deny_new_window
-    js_bridge_class.userContentController_didReceiveScriptMessage_ = deny_script_bridge
+    cocoa.BrowserView.BrowserDelegate = GuardedBrowserDelegate
+    cocoa.BrowserView.JSBridge = DisabledJSBridge
 
     def restore() -> None:
         cocoa.BrowserView.WebKitHost = base_host
-        delegate_class.webView_decidePolicyForNavigationAction_decisionHandler_ = original_navigation
-        delegate_class.webView_createWebViewWithConfiguration_forNavigationAction_windowFeatures_ = original_new_window
-        js_bridge_class.userContentController_didReceiveScriptMessage_ = original_js_message
+        cocoa.BrowserView.BrowserDelegate = delegate_class
+        cocoa.BrowserView.JSBridge = bridge_class
         if previous_transport_security is None:
             cocoa.info.pop("NSAppTransportSecurity", None)
         else:
             cocoa.info["NSAppTransportSecurity"] = previous_transport_security
+        if previous_app_bound_domains is None:
+            cocoa.info.pop("WKAppBoundDomains", None)
+        else:
+            cocoa.info["WKAppBoundDomains"] = previous_app_bound_domains
 
     return restore
+
+
+def _log_navigation_error(error: Any) -> None:
+    """Record only bounded WebKit error metadata, never a URL or document/page content."""
+    domain = str(error.domain())
+    error_code = "url_error" if domain == "NSURLErrorDomain" else "webkit_error"
+    log_event(logger, "navigation_failed", logging.ERROR, route="app", status=int(error.code()), error_code=error_code)
 
 
 def _register_file_pickers(window: Any, webview: Any) -> None:
@@ -381,10 +487,32 @@ def _register_file_pickers(window: Any, webview: Any) -> None:
     document_views.set_signed_picker(lambda suffix: pick((suffix,)))
 
 
+def _queue_native_application_load(window: Any) -> None:
+    """Load the app-owned scheme directly in WKWebView, bypassing PyWebView's local-file URL server."""
+    import Foundation
+    from PyObjCTools import AppHelper
+    from webview.platforms import cocoa
+
+    def load() -> None:
+        browser = cocoa.BrowserView.instances.get(window.uid)
+        native_web_view = getattr(browser, "webview", None)
+        if native_web_view is None:
+            log_event(logger, "native_load_failed", logging.ERROR, error_code="webview_unavailable")
+            return
+        url = Foundation.NSURL.URLWithString_(f"{SCHEME}://{APP_HOST}/app")
+        request = Foundation.NSURLRequest.requestWithURL_(url)
+        native_web_view.loadRequest_(request)
+        log_event(logger, "native_load_requested", route="app")
+
+    AppHelper.callAfter(load)
+
+
 def run_desktop(data_directory: Path, ui_directory: Path) -> tuple[int, str | None]:
     """Launch the Cocoa-native PyWebView window and keep the existing loopback backend lifecycle."""
     if sys.platform != "darwin":
         return 2, "unsupported_platform"
+    if threading.current_thread() is not threading.main_thread():
+        return 3, "main_thread_required"
 
     from core import document_views
     from core.document_access import GRANTS
@@ -394,6 +522,7 @@ def run_desktop(data_directory: Path, ui_directory: Path) -> tuple[int, str | No
     from ioai_launcher.app_dirs import cache_directory, log_directory, temporary_directory
     from ioai_launcher.server import LocalServer, StartupError
 
+    previous_umask = os.umask(0o077)
     previous_tempdir = tempfile.tempdir
     previous_tmpdir = os.environ.get("TMPDIR")
     try:
@@ -407,6 +536,7 @@ def run_desktop(data_directory: Path, ui_directory: Path) -> tuple[int, str | No
             os.environ.pop("TMPDIR", None)
         else:
             os.environ["TMPDIR"] = previous_tmpdir
+        os.umask(previous_umask)
         return 3, "private_storage_unavailable"
 
     server = LocalServer(data_directory, ui_directory=ui_directory, logs_directory=log_directory())
@@ -418,6 +548,7 @@ def run_desktop(data_directory: Path, ui_directory: Path) -> tuple[int, str | No
             os.environ.pop("TMPDIR", None)
         else:
             os.environ["TMPDIR"] = previous_tmpdir
+        os.umask(previous_umask)
         return 3, error.code
 
     handler: Any = None
@@ -443,7 +574,6 @@ def run_desktop(data_directory: Path, ui_directory: Path) -> tuple[int, str | No
         webview.settings["REMOTE_DEBUGGING_PORT"] = None
         window: Any = webview.create_window(
             TITLE,
-            f"{SCHEME}://{APP_HOST}/",
             width=1280,
             height=820,
             min_size=(520, 560),
@@ -452,7 +582,11 @@ def run_desktop(data_directory: Path, ui_directory: Path) -> tuple[int, str | No
         )
         _register_file_pickers(window, webview)
         set_shell_window(None)
-        window.events.shown += lambda: log_event(logger, "window_shown")
+        def window_shown() -> None:
+            log_event(logger, "window_shown")
+            _queue_native_application_load(window)
+
+        window.events.shown += window_shown
         webview.start(gui="cocoa", debug=False, private_mode=True, http_server=False)
     except StartupError as error:
         code, failure = 3, error.code
@@ -465,6 +599,7 @@ def run_desktop(data_directory: Path, ui_directory: Path) -> tuple[int, str | No
             os.environ.pop("TMPDIR", None)
         else:
             os.environ["TMPDIR"] = previous_tmpdir
+        os.umask(previous_umask)
         reset_manager()
         set_shell_window(None)
         document_views.set_file_picker(None)

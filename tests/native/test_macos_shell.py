@@ -6,6 +6,7 @@ import unittest
 from types import SimpleNamespace
 
 from ioai_launcher.macos import (
+    APP_BOUND_SCHEME,
     MacWebKitTransport,
     NativeRequestError,
     _route,
@@ -14,20 +15,29 @@ from ioai_launcher.macos import (
 
 
 class NativeSchemePolicyTests(unittest.TestCase):
+    def test_custom_scheme_is_listed_in_webkit_app_bound_format(self) -> None:
+        self.assertEqual(APP_BOUND_SCHEME, "ioaiapp:")
+
     def test_allows_only_application_navigation(self) -> None:
         self.assertTrue(is_application_navigation("ioaiapp://app/"))
+        self.assertTrue(is_application_navigation("ioaiapp://app/app"))
         self.assertTrue(is_application_navigation("ioaiapp://app/#/settings"))
+        self.assertTrue(is_application_navigation("ioaiapp://app/app#/settings"))
         for url in (
             "https://example.com/",
             "ioaiapp://evil/",
             "ioaiapp://app/api/v1/health/",
             "ioaiapp://app/?path=elsewhere",
+            "ioaiapp://app/app#/unknown",
             "ioaiapp://user@app/",
         ):
             self.assertFalse(is_application_navigation(url), url)
 
     def test_routes_only_ui_and_api_resources(self) -> None:
         self.assertEqual(_route("ioaiapp://app/", "GET"), ("/", False))
+        self.assertEqual(_route("ioaiapp://app/app", "GET"), ("/app", False))
+        self.assertEqual(_route("ioaiapp://app/app#/settings", "GET"), ("/app", False))
+        self.assertEqual(_route("ioaiapp://app/#/pdf", "GET"), ("/", False))
         self.assertEqual(_route("ioaiapp://app/assets/app-123.js", "GET"), ("/assets/app-123.js", False))
         self.assertEqual(_route("ioaiapp://app/api/v1/health/", "GET"), ("/api/v1/health/", True))
         for url, method in (
@@ -36,6 +46,8 @@ class NativeSchemePolicyTests(unittest.TestCase):
             ("ioaiapp://user@app/api/v1/health/", "GET"),
             ("ioaiapp://app:44/api/v1/health/", "GET"),
             ("ioaiapp://app/api/v1/health/?x=1", "GET"),
+            ("ioaiapp://app/api/v1/health/#/settings", "GET"),
+            ("ioaiapp://app/app#/unknown", "GET"),
             ("ioaiapp://app/api/v1/%2e%2e/health/", "GET"),
             ("ioaiapp://app/assets/a/b.js", "GET"),
             ("ioaiapp://app/unknown/", "GET"),

@@ -26,24 +26,31 @@ npm audit signatures
 Pop-Location
 ```
 
-### macOS ARM64 development (not yet verified)
+### macOS ARM64 development (Apple Silicon dev build verified 2026-12-18)
 
-The native launcher uses the existing Python runtime lock, including the Darwin-marked PyObjC Cocoa and WebKit bindings. This source setup does not install LibreOffice, Tesseract, OCR language data or offline translation packs, and it does not produce a signed `.app`. Python 3.14.10 is required by the project; install/use that exact ARM64 interpreter before running these commands. Dependency installation is intentionally not performed by the macOS implementation task without approval.
+The native launcher uses the existing Python runtime lock, including the Darwin-marked PyObjC Cocoa and WebKit bindings. The unsigned development `.app` is built with the existing hash-locked PyInstaller packaging group and includes `WKAppBoundDomains = ["ioaiapp:"]` in its `Info.plist`. It is ad-hoc signed locally after that plist entry is added; this is not a commercial signing or notarization result. This setup does not install LibreOffice, Tesseract, OCR language data or offline translation packs. Python 3.14.10 ARM64 is required.
 
 From the repository root in zsh:
 
 ```sh
 uv venv --python 3.14.10 .venv
-uv pip sync --python .venv/bin/python --require-hashes --config-file requirements/uv.toml --only-binary :all: --no-binary proxy-tools --build-constraints requirements/build.lock requirements/runtime.lock requirements/dev.lock requirements/test.lock
+uv pip sync --python .venv/bin/python --require-hashes --config-file requirements/uv.toml --only-binary :all: --no-binary proxy-tools --build-constraints requirements/build.lock requirements/runtime.lock requirements/packaging.lock
 cd apps/frontend
 npm ci --ignore-scripts
 npm audit signatures
 cd ../..
 npm --prefix apps/frontend run build
-PYTHONPATH=apps/backend:apps/desktop .venv/bin/python -m ioai_launcher
+PYTHONPATH=apps/backend:apps/desktop .venv/bin/python scripts/packaging/build_macos_app.py
+build/macos-dist/'Innovative Office AI.app'/Contents/MacOS/'Innovative Office AI'
 ```
 
-The Cocoa/WebKit adapter has policy tests, but no native window has been launched on macOS yet. Do not use this section as evidence of macOS support or release readiness; record the environment and acceptance evidence in `docs/progress.md` after testing.
+The build command creates an ad-hoc signed Apple Silicon development app bundle in `build/macos-dist`; it has no Developer ID signature or notarization. Use the executable command above to launch it from the repository checkout. For a synthetic-data run in this checkout, use:
+
+```sh
+IOAI_DATA_DIR="$PWD/.ioai-native-testdata" build/macos-dist/'Innovative Office AI.app'/Contents/MacOS/'Innovative Office AI'
+```
+
+The app opens a native Cocoa/WebKit window and its authenticated backend communicates over loopback. The launch fix bypasses PyWebView's custom-scheme-to-file-server rewrite by loading the app-owned `ioaiapp:` URL into WKWebView after the native window is shown. Home, Settings, Diagnostics, PDF Studio, OCR, Translator, Secure Locker, Recovery and the deterministic Formula Builder have rendered in the native window. PDF/OCR remain blocked by the protected-parser runtime check; translation files are absent; Secure Locker file operations are not yet accepted. LibreOffice/LibreOfficeKit, full offline acceptance, clean-machine packaging, commercial signing and notarization remain unverified.
 
 ### Optional: keep temporary files and test data off the system drive
 ```powershell

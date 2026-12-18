@@ -16,6 +16,7 @@ from django.http import HttpRequest, HttpResponse
 from core.errors import error_response
 
 INDEX_PATH = "/"
+INDEX_ALIASES = frozenset({"/app", "/app/"})
 ASSET_PREFIX = "/assets/"
 MAX_FILES = 200
 MAX_TOTAL_BYTES = 16 * 1024 * 1024
@@ -81,6 +82,8 @@ def activate(bundle: Mapping[str, Asset] | None) -> None:
 
 
 def lookup(url_path: str) -> Asset | None:
+    if url_path in INDEX_ALIASES:
+        url_path = INDEX_PATH
     return _active.get(url_path)
 
 

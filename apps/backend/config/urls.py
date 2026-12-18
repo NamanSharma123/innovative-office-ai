@@ -64,6 +64,8 @@ from jobs.views import DatabaseBackupView, JobCancelView, JobDetailView, JobList
 urlpatterns: list[URLPattern | URLResolver] = [
     # Public UI shell, allow-listed by core.ui_assets. Routes use fixed templates in metrics labels.
     path("", ui_assets.serve, name="ui-index"),
+    path("app", ui_assets.serve, name="ui-app"),
+    path("app/", ui_assets.serve, name="ui-app-slash"),
     path("assets/<str:name>", ui_assets.serve, name="ui-asset"),
     path("api/v1/health/", HealthView.as_view(), name="health"),
     path("api/v1/documents/pick/", DocumentPickView.as_view(), name="documents-pick"),

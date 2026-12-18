@@ -10,7 +10,11 @@ from pathlib import Path
 
 # Source layout, or inside the application folder when packaged. Never taken from the environment.
 DEFAULT_UI_DIRECTORY = (
-    Path(getattr(sys, "_MEIPASS", "")) / "ui" if getattr(sys, "frozen", False)
+    (
+        Path(sys.executable).resolve().parents[1] / "Resources" / "ui"
+        if sys.platform == "darwin"
+        else Path(getattr(sys, "_MEIPASS", "")) / "ui"
+    ) if getattr(sys, "frozen", False)
     else Path(__file__).resolve().parents[2] / "frontend" / "dist"
 )
 
