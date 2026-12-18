@@ -36,7 +36,19 @@ if ($Action -eq 'Status') {
     $present = Test-Path -LiteralPath (Join-Path $engine 'program\soffice.bin')
     Write-Log "editor component installed: $present ($engine)"
     if ($present) {
-        & $powershell -NoProfile -ExecutionPolicy Bypass -File $firewall -Action Status -ProgramDir (Join-Path $engine 'program')
+        # Run only the checked bytes. Reopening the package path would allow a swap after verification.
+        $bytes = [IO.File]::ReadAllBytes($firewall)
+        $sha = [Security.Cryptography.SHA256]::Create()
+        try { $actual = [BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-', '') } finally { $sha.Dispose() }
+        if ($actual -ne $firewallHash) { throw 'Unexpected firewall script' }
+        $body = [Text.Encoding]::UTF8.GetString($bytes)
+        $body = $body.Substring($body.IndexOf('#>') + 2)
+        $env:IOAI_STATUS_PROGRAM = Join-Path $engine 'program'
+        $command = '$env:PSModulePath = [Environment]::SystemDirectory + "\WindowsPowerShell\v1.0\Modules"' +
+            [Environment]::NewLine + '& { ' + $body + [Environment]::NewLine +
+            '} -Action Status -ProgramDir $env:IOAI_STATUS_PROGRAM'
+        $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($command))
+        & $powershell -NoProfile -NonInteractive -EncodedCommand $encoded
         exit $LASTEXITCODE
     }
     exit 1

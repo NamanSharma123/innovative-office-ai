@@ -92,7 +92,8 @@ class EngineService:
         self.opening_enabled = OPENING_USER_FILES_ENABLED
 
     def network_protection(self) -> NetworkProtection:
-        return self.network_guard.status()
+        # Never authorize a launch from an earlier status query. Rules can change while a spare waits.
+        return self.network_guard.status(refresh=True)
 
     def open_in_editor(self, document: Path) -> str:
         """Opens a PRIVATE WORKING COPY of a file chosen by the user. Returns the session id.

@@ -19,7 +19,7 @@ from typing import Any
 
 from core import memory_budget
 from core.atomic import atomic_output
-from core.document_access import AccessError, validate_output_path
+from core.document_access import AccessError, validate_document_path, validate_output_path
 from engine.editor_agent import DISPATCH
 from engine.embed.agent import AgentError, EditorAgent
 from engine.embed.host import EditorHost, HostState, Region
@@ -153,6 +153,8 @@ class EmbeddedEditors:
             # The same rule as every editor start: not before the network protection is verified.
             raise EditorRefused("network_protection_missing")
         with self._lock:
+            if self._closing:
+                raise EditorRefused("editor_ended")
             if self._session is not None:
                 raise EditorBusy
             session = self._take_spare() or self._new_session()
@@ -203,10 +205,23 @@ class EmbeddedEditors:
             if agent is None:
                 return
             try:
+                agent.verify_running()
+            except AgentError:
+                with self._lock:
+                    if self._session is not session or stop.is_set():
+                        return
+                    self._state, self._reason, self._document = "failed", "editor_not_isolated", None
+                    self._session = None
+                    stop.set()
+                session.stop_untrusted()
+                return
+            try:
                 document = agent.call("state", timeout=POLL_TIMEOUT)
             except AgentError:
                 document = None  # unknown, which counts as unsaved
             with self._lock:
+                if self._session is not session or stop.is_set():
+                    return
                 self._document = document
 
     def status(self) -> dict[str, Any]:
@@ -304,15 +319,17 @@ class EmbeddedEditors:
                 target = self._ask(session, picker, suffix)
                 if target is None:
                     return "cancelled"
-            elif target is None or not target.is_file() or _digest(target) != known:
+            elif target is None or not self._unchanged(target, known):
                 # Somebody else changed or removed the file this document was saved to: never overwritten silently.
                 raise EditorProblem("destination_changed", 409)
             elif not os.access(target, os.W_OK):
                 raise EditorProblem("read_only", 409)
             agent.call("store_copy", {"name": "document"}, timeout=60.0)
-            self._publish(session.working / ("document" + suffix), target, overwrite=not new_destination)
+            agent.verify_running()
+            digest = self._publish(session.working / ("document" + suffix), target,
+                                   expected=None if new_destination else known)
             with self._lock:
-                self._destination, self._digest = target, _digest(target)
+                self._destination, self._digest = target, digest
                 self._document = None
             agent.call("mark_saved", timeout=5.0)
             self._register_recent(target)
@@ -336,9 +353,32 @@ class EmbeddedEditors:
             logger.warning("recent_list_not_updated")
 
     @staticmethod
-    def _publish(source: Path, target: Path, *, overwrite: bool) -> None:
-        with atomic_output(target, overwrite=overwrite) as temporary:
-            shutil.copyfile(source, temporary)
+    def _unchanged(target: Path, digest: str) -> bool:
+        try:
+            return validate_document_path(str(target)) == target and _digest(target) == digest
+        except (AccessError, OSError):
+            return False
+
+    @staticmethod
+    def _publish(source: Path, target: Path, *, expected: str | None) -> str:
+        # The editor can write the working directory. Do not trust its choice of a filesystem object.
+        if validate_document_path(str(source)) != source or source.lstat().st_nlink != 1:
+            raise AccessError("special_file")
+        if expected is None:
+            if validate_output_path(str(target), source.suffix) != target:
+                raise AccessError("invalid_path")
+        elif not EmbeddedEditors._unchanged(target, expected):
+            raise EditorProblem("destination_changed", 409)
+        with atomic_output(target, overwrite=expected is not None) as temporary:
+            with source.open("rb") as reader, temporary.open("wb") as writer:
+                info = os.fstat(reader.fileno())
+                if info.st_nlink != 1 or not os.path.samestat(info, source.lstat()):
+                    raise AccessError("special_file")
+                shutil.copyfileobj(reader, writer)
+            digest = _digest(temporary)
+            if expected is not None and not EmbeddedEditors._unchanged(target, expected):
+                raise EditorProblem("destination_changed", 409)
+        return digest
 
     def export_pdf(self, picker: Picker | None) -> str:
         session = self._ready()
@@ -348,7 +388,8 @@ class EmbeddedEditors:
             if target is None:
                 return "cancelled"
             agent.call("export_pdf", {"name": "export"}, timeout=120.0)
-            self._publish(session.working / "export.pdf", target, overwrite=False)
+            agent.verify_running()
+            self._publish(session.working / "export.pdf", target, expected=None)
             return "saved"
         except AccessError as error:
             raise EditorProblem(error.code, 409 if error.code == "target_exists" else 400) from error

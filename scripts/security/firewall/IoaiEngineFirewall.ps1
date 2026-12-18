@@ -50,8 +50,10 @@ function Get-EngineProgram([string]$Folder) {
     if ($null -eq $item -or -not $item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return $null }
     if (-not (Test-Path -LiteralPath (Join-Path $item.FullName 'soffice.exe'))) { return $null }
     # Subfolders too: LibreOffice's own Python interpreter is one level down.
-    return @(Get-ChildItem -LiteralPath $item.FullName -File -Recurse |
-        Where-Object { $_.Extension -in '.exe', '.bin' } | Sort-Object Name | ForEach-Object { $_.FullName })
+    $entries = @(Get-ChildItem -LiteralPath $item.FullName -Recurse -Force)
+    if ($entries | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint }) { return $null }
+    return @($entries | Where-Object { -not $_.PSIsContainer -and $_.Extension -in '.exe', '.bin' } |
+        Sort-Object Name | ForEach-Object { $_.FullName })
 }
 
 function Get-GroupRules {
@@ -61,13 +63,30 @@ function Get-GroupRules {
 function Show-Status([string[]]$Programs) {
     # The EFFECTIVE policy (local rules merged with Group Policy), as the product's own check reads it.
     $rules = @(Get-NetFirewallRule -DisplayGroup $DisplayGroup -PolicyStore ActiveStore -ErrorAction SilentlyContinue)
+    $byPath = @{}
+    foreach ($rule in $rules) {
+        if ($rule.Direction -ne 'Outbound') { continue }
+        $app = $rule | Get-NetFirewallApplicationFilter
+        if ($app.Program -and -not $app.Package) { $byPath[$app.Program] += @($rule) }
+    }
     $covered = 0
     foreach ($program in $Programs) {
-        $match = @($rules | Where-Object {
-            $filter = $_ | Get-NetFirewallApplicationFilter
+        $match = @($byPath[$program] | Where-Object {
+            if ($null -eq $_) { return $false }
+            $security = $_ | Get-NetFirewallSecurityFilter
+            $service = $_ | Get-NetFirewallServiceFilter
+            $interface = $_ | Get-NetFirewallInterfaceTypeFilter
+            $alias = $_ | Get-NetFirewallInterfaceFilter
             $address = $_ | Get-NetFirewallAddressFilter
             $port = $_ | Get-NetFirewallPortFilter
-            $filter.Program -ieq $program -and $_.Enabled -eq 'True' -and "$($_.PrimaryStatus)" -eq 'OK' -and $_.Direction -eq 'Outbound' -and $_.Action -eq 'Block' `
+            $_.Enabled -eq 'True' -and "$($_.PrimaryStatus)" -eq 'OK' -and $_.Direction -eq 'Outbound' -and $_.Action -eq 'Block' `
+                -and "$($_.Profile)" -in 'Any','Domain, Private, Public','All','0x7fffffff' `
+                -and "$($_.PolicyStoreSourceType)" -in 'Local','PersistentStore','1' `
+                -and "$($security.Authentication)" -in 'NotRequired','' -and "$($security.LocalUser)" -in 'Any','' `
+                -and "$($security.RemoteUser)" -in 'Any','' -and "$($security.RemoteMachine)" -in 'Any','' `
+                -and "$($service.Service)" -eq 'Any' -and "$($interface.InterfaceType)" -eq 'Any' `
+                -and "$($alias.InterfaceAlias)" -eq 'Any' `
+                -and "$($address.LocalAddress)" -eq 'Any' -and "$($port.LocalPort)" -eq 'Any' `
                 -and "$($address.RemoteAddress)" -eq 'Any' -and "$($port.Protocol)" -eq 'Any' -and "$($port.RemotePort)" -eq 'Any'
         })
         if ($match.Count -gt 0) { $covered++ } else { Write-Host "NOT COVERED: $program" }
@@ -75,9 +94,12 @@ function Show-Status([string[]]$Programs) {
     $effective = @(Get-NetFirewallProfile -PolicyStore ActiveStore)
     $profiles = $effective | ForEach-Object { "$($_.Name)=$($_.Enabled)" }
     Write-Host "rules in group: $($rules.Count); programs covered: $covered of $($Programs.Count); profiles: $($profiles -join ', ')"
+    $others = @(Get-CimInstance -Namespace root/SecurityCenter2 -ClassName FirewallProduct |
+        Where-Object { ([int]$_.productState -band 0x1000) -ne 0 })
+    if ($others.Count -or (($effective.Name | Sort-Object) -join ',') -ne 'Domain,Private,Public') { return $false }
     $profilesOn = @($effective | Where-Object { $_.Enabled -ne 'True' }).Count -eq 0
     if (-not $profilesOn) { Write-Host 'A firewall profile is switched off.' }
-    $localOk = @($effective | Where-Object { "$($_.AllowLocalFirewallRules)" -eq 'False' }).Count -eq 0
+    $localOk = @($effective | Where-Object { "$($_.AllowLocalFirewallRules)" -notin 'True','NotConfigured' }).Count -eq 0
     if (-not $localOk) { Write-Host 'Policy ignores local firewall rules.' }
     return [bool]($covered -eq $Programs.Count -and $rules.Count -gt 0 -and $profilesOn -and $localOk)
 }

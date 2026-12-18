@@ -4,12 +4,8 @@ Two things, both set up for every process LibreOffice starts for the launch (it 
 
 1. The command channel: two anonymous pipes whose far ends are duplicated into the editor process before it runs. There
    is no UNO endpoint and no name another program could connect to.
-2. The instance-pipe lock: LibreOffice always creates `OSL_PIPE_<user>_SingleOfficeIPC_<hash of profile>` and accepts
-   command lines on it, including `--accept=`, which opens a full UNO endpoint (reproduced 2026-12-17). As soon as that
-   pipe exists it is given an access list that admits only SYSTEM; an OWNER RIGHTS entry takes away the owner's right
-   to change it back. The connection used to do that is closed at once (held open, it blocks LibreOffice).
-
-What this does not stop: a program of the same user that debugs or injects code into the editor process.
+2. The instance pipe is checked against the launched process and restricted with a Windows access list.
+   The application monitors isolation throughout the session. Independent review remains open.
 """
 
 from __future__ import annotations
@@ -81,8 +77,28 @@ class InstancePipeLock:
         self.path = "\\\\.\\pipe\\" + instance_pipe_name(_current_user_sid(), profile)
         self.locked = threading.Event()
         self.failed = False
+        self._guard = threading.Lock()
+        self.pid = 0
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._run, daemon=True, name="editor-pipe-lock")
+
+    @property
+    def active(self) -> bool:
+        return not self.failed and self.locked.is_set() and self._thread.is_alive()
+
+    def require_unused_name(self) -> None:
+        """Called while each new process is suspended. Never talk to a pre-existing server."""
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel.WaitNamedPipeW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD]
+        kernel.WaitNamedPipeW.restype = wintypes.BOOL
+        # A busy pipe, access denial or timeout is not evidence of absence.
+        if kernel.WaitNamedPipeW(self.path, 1) or ctypes.get_last_error() != 2:  # ERROR_FILE_NOT_FOUND
+            raise OSError("editor instance pipe unavailable")
+
+    def expect(self, pid: int) -> None:
+        with self._guard:
+            self.locked.clear()
+            self.pid = pid
 
     def start(self) -> None:
         self._thread.start()
@@ -95,6 +111,7 @@ class InstancePipeLock:
             wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD,
             wintypes.HANDLE,
         ]
+        kernel32.GetNamedPipeServerProcessId.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.ULONG)]
         kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
         kernel32.LocalFree.argtypes = [ctypes.c_void_p]
         advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW.argtypes = [
@@ -111,16 +128,28 @@ class InstancePipeLock:
         read_write_and_dac, open_existing, anonymous_level = 0xC0000000 | 0x40000, 3, 0x00100000
         try:
             while not self._stop.is_set():
+                if not self.pid:
+                    self._stop.wait(0.001)
+                    continue
                 handle = kernel32.CreateFileW(
                     self.path, read_write_and_dac, 0, None, open_existing, anonymous_level, None
                 )
                 if handle != invalid:
-                    if advapi32.SetKernelObjectSecurity(handle, 0x4 | 0x80000000, descriptor):
-                        self.locked.set()
-                    else:
-                        self.failed = True
-                        logger.error("editor_pipe_lock_failed")
-                    kernel32.CloseHandle(handle)
+                    try:
+                        with self._guard:
+                            server = wintypes.ULONG()
+                            if not (
+                                self.pid
+                                and kernel32.GetNamedPipeServerProcessId(handle, ctypes.byref(server))
+                                and server.value == self.pid
+                                and advapi32.SetKernelObjectSecurity(handle, 0x4 | 0x80000000, descriptor)
+                            ):
+                                self.failed = True
+                                logger.error("editor_pipe_lock_failed")
+                                return
+                            self.locked.set()
+                    finally:
+                        kernel32.CloseHandle(handle)
                 self._stop.wait(0.005 if self.locked.is_set() else 0.001)
         finally:
             kernel32.LocalFree(descriptor)
@@ -135,8 +164,8 @@ def listening_endpoints(pid: int) -> int:
     """How many sockets the editor process listens on. It must be none."""
     try:
         return sum(1 for c in psutil.Process(pid).net_connections(kind="tcp") if c.status == psutil.CONN_LISTEN)
-    except psutil.Error:
-        return 0
+    except (psutil.Error, OSError) as error:
+        raise AgentError("editor_not_isolated") from error
 
 
 class EditorAgent:
@@ -163,12 +192,23 @@ class EditorAgent:
 
         kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
         kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+        kernel32.GetProcessId.argtypes = [wintypes.HANDLE]
+        kernel32.GetProcessId.restype = wintypes.DWORD
+        pid = kernel32.GetProcessId(process_handle)
+        if not pid:
+            raise OSError("the editor process could not be identified")
         kernel32.DuplicateHandle.argtypes = [
             wintypes.HANDLE, wintypes.HANDLE, wintypes.HANDLE, ctypes.POINTER(wintypes.HANDLE), wintypes.DWORD,
             wintypes.BOOL, wintypes.DWORD,
         ]
+        self.pipe_lock.require_unused_name()
         child_read, ours_write = os.pipe()
-        ours_read, child_write = os.pipe()
+        try:
+            ours_read, child_write = os.pipe()
+        except OSError:
+            os.close(child_read)
+            os.close(ours_write)
+            raise
         values: list[int] = []
         try:
             for descriptor in (child_read, child_write):
@@ -191,12 +231,17 @@ class EditorAgent:
             os.close(child_read)
             os.close(child_write)
         with self._lock:
+            if self.broken:
+                os.close(ours_write)
+                os.close(ours_read)
+                raise OSError("editor channel already closed")
             previous, self._writer = self._writer, ours_write
-            self.pipe_lock.locked.clear()  # every process has its own instance pipe to lock
+            self.pipe_lock.expect(pid)
             self._attached_at = time.monotonic()
             self._generation += 1
             generation = self._generation
             self._connected.clear()
+            self._requests.clear()
         if previous is not None:
             with contextlib.suppress(OSError):
                 os.close(previous)
@@ -209,19 +254,21 @@ class EditorAgent:
                     message = json.loads(raw)
                 except ValueError:
                     continue
-                if not isinstance(message, dict) or generation != self._generation:
-                    continue
-                event = message.get("event")
-                if event == "connected":
-                    self._connected.set()
-                elif event == "request":
-                    name = message.get("name")
-                    if name in ("save", "save_as", "export_pdf", "close"):
-                        with self._lock:
+                with self._lock:
+                    if self.broken or generation != self._generation:
+                        return
+                    if not isinstance(message, dict):
+                        continue
+                    event = message.get("event")
+                    if event == "connected":
+                        self._connected.set()
+                    elif event == "request":
+                        name = message.get("name")
+                        if name in ("save", "save_as", "export_pdf", "close"):
                             self._requests.append(str(name))
-                elif event is None:
-                    with contextlib.suppress(queue.Full):
-                        self._replies.put_nowait(message)
+                    elif event is None:
+                        with contextlib.suppress(queue.Full):
+                            self._replies.put_nowait(message)
 
     def wait_ready(self, alive: Any, timeout: float = CONNECT_TIMEOUT) -> None:
         """Until the agent answers and the instance pipe is locked. No document is created before both."""
@@ -232,8 +279,13 @@ class EditorAgent:
             settled = self._generation > 1 or time.monotonic() - self._attached_at >= FIRST_PROCESS_SETTLE_SECONDS
             if settled and self._connected.is_set() and self.pipe_lock.locked.is_set():
                 try:
+                    generation = self._generation
                     self.call("ping", timeout=max(1.0, min(5.0, deadline - time.monotonic())))
-                    return
+                    with self._lock:
+                        if generation != self._generation:
+                            continue
+                        self._check_isolation()
+                        return
                 except AgentError as error:
                     if error.code not in ("timeout", "editor_ended"):
                         raise
@@ -241,6 +293,17 @@ class EditorAgent:
                 raise AgentError("editor_ended")
             time.sleep(0.02)
         raise AgentError("editor_not_isolated" if not self.pipe_lock.locked.is_set() else "timeout")
+
+    def _check_isolation(self) -> None:
+        if not self.pipe_lock.active or listening_endpoints(self.pipe_lock.pid):
+            raise AgentError("editor_not_isolated")
+
+    def verify_running(self) -> None:
+        """Recheck the live editor after startup, including any unexpected replacement process."""
+        with self._lock:
+            if self.broken or not self._connected.is_set():
+                raise AgentError("editor_not_isolated")
+            self._check_isolation()
 
     def take_request(self) -> str | None:
         """The oldest file command the person gave inside the editor (Ctrl+S, File > Save As, ...), once."""
@@ -259,6 +322,9 @@ class EditorAgent:
             while not self._replies.empty():  # a late answer to an earlier call that timed out
                 self._replies.get_nowait()
             with self._lock:
+                if command == "new":
+                    # A prewarmed editor may have been idle since its initial check.
+                    self._check_isolation()
                 writer = self._writer
             if writer is None:
                 raise AgentError("editor_ended")

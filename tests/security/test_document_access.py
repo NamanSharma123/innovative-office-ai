@@ -190,3 +190,34 @@ def test_picker_cannot_be_opened_without_session_and_origin(pick: Any, meta: dic
     document_views.set_file_picker(lambda: opened.append(1))
     assert pick(**meta).status_code == status
     assert opened == []
+
+
+@pytest.mark.parametrize("save", [False, True])
+def test_special_ancestor_refused_before_any_descendant_lookup(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, save: bool,
+) -> None:
+    from types import SimpleNamespace
+
+    parent = tmp_path / "redirected"
+    parent.mkdir()
+    child = parent / "below"
+    path = child / "file.docx"
+    original = Path.lstat
+
+    def metadata(item: Path) -> Any:
+        assert item not in (child, path)
+        if item == parent:
+            return SimpleNamespace(st_file_attributes=0x400, st_reparse_tag=0x80000017)
+        return original(item)
+
+    monkeypatch.setattr(Path, "lstat", metadata)
+    with pytest.raises(AccessError, match="special_file"):
+        if save:
+            document_access.validate_output_path(str(path), ".docx")
+        else:
+            validate_document_path(str(path))
+
+
+def test_missing_output_directory_is_still_not_found(tmp_path: Path) -> None:
+    with pytest.raises(AccessError, match="not_found"):
+        document_access.validate_output_path(str(tmp_path / "missing" / "report.docx"), ".docx")

@@ -31,7 +31,11 @@ if (-not $program -or -not (Test-Path -LiteralPath (Join-Path $program 'soffice.
 }
 # The script is read here and handed to PowerShell in memory, so the elevated process opens no file of ours.
 try {
-    $body = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'app\_internal\security\IoaiEngineFirewall.ps1') -Raw -Encoding UTF8
+    $bytes = [IO.File]::ReadAllBytes((Join-Path $PSScriptRoot 'app\_internal\security\IoaiEngineFirewall.ps1'))
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { $actual = [BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-', '') } finally { $sha.Dispose() }
+    if ($actual -ne 'CB9571CF7C2B8F02C573D9D6AAE3F056F9F53DBBD1D61AA9D7E9FC38FA4E6891') { throw 'Unexpected firewall script' }
+    $body = [Text.Encoding]::UTF8.GetString($bytes)
     $body = $body.Substring($body.IndexOf('#>') + 2)
 } catch {
     Write-Log "Editor protection: the setup file could not be read. Nothing was changed."

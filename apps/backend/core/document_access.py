@@ -88,7 +88,11 @@ def _check_attributes(attributes: int, reparse_tag: int) -> None:
 
 def _check_folders(path: Path) -> None:
     """Folders that are special reparse points (other than cloud-sync folders) are refused too."""
-    for folder in path.parents:
+    # Walk from the root and reject an unsafe component before querying any descendant.
+    # Even a metadata lookup beneath a redirected directory can reach the network.
+    for folder in reversed(path.parents):
+        if folder.is_symlink() or folder.is_junction():
+            raise AccessError("link")
         info = folder.lstat()
         _check_attributes(
             getattr(info, "st_file_attributes", 0) & _REPARSE_ATTRIBUTE, getattr(info, "st_reparse_tag", 0)
@@ -105,10 +109,9 @@ def validate_document_path(raw: str, suffixes: tuple[str, ...] = ALLOWED_SUFFIXE
     try:
         # From the drive root downward: examining "link\file" would already follow "link", possibly to a
         # network share, so every folder must be shown to be real before anything beneath it is touched.
-        for item in (*reversed(path.parents), path):
-            if item.is_symlink() or item.is_junction():
-                raise AccessError("link")
         _check_folders(path)
+        if path.is_symlink() or path.is_junction():
+            raise AccessError("link")
         info = path.lstat()
         if not stat.S_ISREG(info.st_mode):
             raise AccessError("not_a_file")
@@ -136,15 +139,14 @@ def validate_output_path(raw: str, suffix: str, suffixes: tuple[str, ...] = ALLO
     if sys.platform == "win32" and _on_network_drive(raw[:2] + "\\"):
         raise AccessError("network_or_device_path")
     try:
-        for folder in reversed(path.parents):
-            if folder.is_symlink() or folder.is_junction():
-                raise AccessError("link")
+        _check_folders(path)
         if not path.parent.is_dir():
             raise AccessError("not_found")
-        if path.is_symlink() or path.exists():
+        if path.is_symlink() or path.is_junction() or path.exists():
             raise AccessError("target_exists")
-        _check_folders(path)
         parent = path.parent.resolve(strict=True)
+    except FileNotFoundError as error:
+        raise AccessError("not_found") from error
     except (OSError, ValueError) as error:
         raise AccessError("unreadable") from error
     if str(parent).startswith("\\\\"):

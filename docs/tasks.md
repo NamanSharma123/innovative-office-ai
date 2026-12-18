@@ -60,3 +60,17 @@ Status: TODO, IN PROGRESS, BLOCKED, DONE. Plan and sequencing: `product-completi
 - [ ] AI panel inside the editors, with confirmation before applying
 - [ ] Display acceptance: 100% and 150% DPI, multi-monitor, real Hindi IME
 - [ ] External: VM network acceptance, independent security review of B19
+
+
+### Windows acceptance branch, 2026-12-18
+- [x] Strengthen pipe ownership, launch checks, document reference validation and VM evidence collection.
+- [ ] Rebuild matching packages, confirm guest administrator authorization and isolated dual-stack lab.
+- [ ] Complete firewall, DNS/SMB, filesystem, B19 and B22 acceptance before installed editor workflows.
+
+
+### Windows integration checks
+- [x] Add live endpoint monitoring, pre-resume checks, safer publication and offline evidence tools.
+- [ ] Compare with the latest development baseline and review overlapping edits before integration.
+- [ ] Verify wrappers and archive hashes against trusted build metadata. Keep B19, DNS and SMB open.
+
+See the [Windows editor acceptance procedure](testing/windows-editor-acceptance.md) for this branch.
