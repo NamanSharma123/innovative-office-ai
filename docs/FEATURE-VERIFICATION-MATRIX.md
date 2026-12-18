@@ -144,3 +144,23 @@ Working is `PARTIAL` at most here: the runs were in the real window in developme
 | Linux | FAIL | NOT TESTED | NOT TESTED | - | No native build or machine |
 | macOS | FAIL | NOT TESTED | NOT TESTED | - | No native build or machine |
 | Memory admission for process jobs (PDF, OCR, translation, assistant) | PASS | NOT TESTED | PARTIAL | `tests/integration/test_jobs.py` TEST-JOB-20 (waits below the reserve, fails with `not_enough_memory`, thread jobs unaffected) | Caps are the job-object limits, not measurements of real peaks; real-workload multitasking on 8 GB and the 4/16 GB tiers NOT RUN
+
+
+### Windows security branch, 2026-12-18
+
+| Scope | Implemented | Working in installed product | Verified |
+|---|---|---|---|
+| Firewall policy checks and VM capture controls | Yes | NOT RUN | No, no lab capture |
+| Embedded pipe ownership, listener checks and shutdown | Yes | NOT RUN | No, B19 residuals open |
+| Nested URL and share reference rejection | Yes | NOT RUN | No, DNS and SMB isolation open |
+| B22 saved formatting and negative dispatch checks | Test added | NOT RUN | No real engine |
+
+
+### Follow-up Windows safeguards, 2026-12-18
+
+| Scope | Implemented | Working in installed product | Verified |
+|---|---|---|---|
+| Pre-resume pipe check, endpoint monitoring, working-file and Save checks | Yes | NOT RUN | No, creation race and installed testing open |
+| External commands, formulas and slide actions | Yes | NOT RUN | No, resolver and kernel traffic unverified |
+| Media comparison and independent packet review | Developer tools | Not applicable | Synthetic inputs only |
+| B22 Sheets and Slides saved output checks | Tests added | NOT RUN | No real engine |

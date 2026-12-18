@@ -180,7 +180,8 @@ _XML_DECLARATION = re.compile(rb"\s{0,16}<\?xml[^>]{0,300}?encoding\s*=\s*[\"'](
 _SAFE_HYPERLINK = re.compile(r"^(https?://|mailto:)", re.IGNORECASE)
 _HAS_SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 _FORMULA_EXTERNAL = re.compile(
-    r"(WEBSERVICE|\bRTD\s*\(|\bDDE\s*\(|\bDDEAUTO|FILTERXML\s*\(|://|\\\\|'file:|\bfile:)", re.IGNORECASE
+    r"(WEBSERVICE|\b(?:IMAGE|STOCKHISTORY)\s*\(|"
+    r"\bRTD\s*\(|\bDDE\s*\(|\bDDEAUTO|FILTERXML\s*\(|://|\\\\|'file:|\bfile:)", re.IGNORECASE
 )
 _FIELD_EXTERNAL = re.compile(r"\b(INCLUDEPICTURE|INCLUDETEXT|LINK|DDEAUTO|DDE|IMPORT|AUTOTEXT)\b", re.IGNORECASE)
 _SCRIPT_URL = re.compile(r"^\s*(vnd\.sun\.star\.script:|macro:|javascript:|vbscript:)", re.IGNORECASE)
@@ -190,7 +191,10 @@ _R_NAMESPACES = (
     "http://purl.oclc.org/ooxml/officeDocument/relationships",
 )
 _URL_ATTRIBUTES = frozenset({"href", "src", "action", "url", "image-data", "data"})
-_ALLOWED_ACTION_SCHEMES = ("ppaction://",)
+_LOCAL_SLIDE_ACTION = re.compile(
+    r"ppaction://(?:hlinksldjump|hlinkshowjump\?jump=(?:firstslide|lastslide|nextslide|previousslide|endshow))",
+    re.IGNORECASE,
+)
 _HYPERLINK_ELEMENTS = frozenset({"hyperlink", "hlinkClick", "hlinkHover", "hlinkMouseOver"})
 _OOXML_ELEMENTS = {
     "altChunk": "external_reference", "attachedTemplate": "external_reference", "subDoc": "external_reference",
@@ -258,10 +262,16 @@ def _safe_name(name: str, limits: Limits) -> bool:
 
 def _decoded_escapes_package(href: str) -> bool:
     """A percent-encoded name must not turn into a path outside the package when decoded (review L3)."""
-    decoded = unquote(href)
-    return decoded != href and (
-        ".." in decoded.split("/") or "\\" in decoded or bool(_HAS_SCHEME.match(decoded)) or decoded.startswith("/")
-    )
+    # Different consumers may decode at different stages. Bound work and reject ambiguous nesting.
+    for _ in range(3):
+        decoded = unquote(href).strip()
+        if decoded == href:
+            return False
+        if (".." in decoded.split("/") or "\\" in decoded or _HAS_SCHEME.match(decoded)
+                or decoded.startswith("/") or any(c in decoded for c in "\r\n\t\0")):
+            return True
+        href = decoded
+    return "%" in href
 
 
 def _internal_href(href: str, names: set[str]) -> bool:
@@ -280,9 +290,9 @@ def _internal_href(href: str, names: set[str]) -> bool:
 def _external_url(value: str) -> bool:
     """A value that names something outside the package: a scheme, a UNC or absolute path, a drive."""
     text = value.strip()
-    if text.startswith("#") or text.lower().startswith(_ALLOWED_ACTION_SCHEMES):
+    if text.startswith("#") or _LOCAL_SLIDE_ACTION.fullmatch(text):
         return False
-    return bool(_HAS_SCHEME.match(text)) or text.startswith(("\\\\", "//", "/", "\\"))
+    return _decoded_escapes_package(text) or bool(_HAS_SCHEME.match(text)) or text.startswith(("\\\\", "//", "/", "\\"))
 
 
 def _read_part(archive: zipfile.ZipFile, name: str, limit: int) -> bytes | None:
@@ -326,10 +336,15 @@ def _walk(data: bytes, part: str, limits: Limits, findings: list[Finding]):  # t
 
 def _formula_findings(formula: str, part: str, findings: list[Finding]) -> None:
     """HYPERLINK() only makes a link the user can click; everything else external is refused."""
-    for match in re.finditer(r'HYPERLINK\(\s*"([^"]*)"', formula, re.IGNORECASE):
+    # A computed target can assemble a UNC or service URL from harmless-looking cells.
+    # Only a complete literal first argument is eligible for the clickable-link exception.
+    literal = re.compile(r'HYPERLINK\s*\(\s*"([^"]*)"\s*(?=[,;)])', re.IGNORECASE)
+    for match in literal.finditer(formula):
         if not _SAFE_HYPERLINK.match(match.group(1)) and not match.group(1).startswith("#"):
             findings.append(Finding("unsafe_hyperlink", part, "formula"))
-    remainder = re.sub(r'HYPERLINK\(\s*"[^"]*"', "HYPERLINK(", formula, flags=re.IGNORECASE)
+    remainder = literal.sub("(", formula)
+    if re.search(r"HYPERLINK\s*\(", remainder, re.IGNORECASE):
+        findings.append(Finding("unsafe_hyperlink", part, "computed formula target"))
     if _FORMULA_EXTERNAL.search(remainder):
         findings.append(Finding("external_data", part, "formula"))
 
@@ -464,6 +479,8 @@ def _content_types(
 
 def _resolve(owner: str, target: str) -> str | None:
     """Package-relative path of an internal target, or None if it leaves the package."""
+    if target != target.strip() or any(c in target for c in "\r\n\t"):
+        return None
     if _HAS_SCHEME.match(target) or target.startswith(("\\\\", "//")) or "\\" in target:
         return None
     if _decoded_escapes_package(target):
@@ -491,7 +508,12 @@ def _read_relationships(archive: zipfile.ZipFile, names: set[str], limits: Limit
                 continue
             stats["relationships"] = stats.get("relationships", 0) + 1
             kind, target = element.get("Type", ""), element.get("Target", "")
-            external = element.get("TargetMode", "").casefold() == "external"
+            identifier = element.get("Id", "")
+            mode = element.get("TargetMode", "Internal")
+            if not identifier or identifier in table or mode not in ("Internal", "External"):
+                findings.append(Finding("external_reference", name, "ambiguous relationship"))
+                continue
+            external = mode == "External"
             lowered = kind.lower()
             last = lowered.rsplit("/", 1)[-1]
             for needle, code in _RELATIONSHIP_DENY:
@@ -515,7 +537,7 @@ def _read_relationships(archive: zipfile.ZipFile, names: set[str], limits: Limit
                     findings.append(Finding("external_reference", name, kind.rsplit("/", 1)[-1][:40]))
             elif _resolve(owner, target) is None:
                 findings.append(Finding("external_reference", name, "target leaves the package"))
-            table[element.get("Id", "")] = _Relationship(kind, target, external)
+            table[identifier] = _Relationship(kind, target, external)
         result[owner.lower()] = table
     return result
 

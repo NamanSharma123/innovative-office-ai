@@ -394,3 +394,39 @@ def test_limits_are_applied_per_call(tmp_path: Path) -> None:
     big: dict[str, Any] = {"word/pad.xml": "<a>" + "x" * 5000 + "</a>"}
     path = make(tmp_path / "b.docx", big)
     assert "part_too_large" in codes(validate_file(path, Limits(inspected_part_bytes=1000)))
+
+
+@pytest.mark.parametrize("target", [
+    "%255c%255ccanary.lab.test%255cshare", "%252F%252Fcanary.lab.test/file", "%2568ttp%253A//canary.lab.test",
+    "  file://canary.lab.test/share", "http&#x9;://canary.lab.test",
+])
+def test_ambiguous_internal_targets_are_rejected(tmp_path: Path, target: str) -> None:
+    path = make(tmp_path / "picture.docx", rels={"word/_rels/document.xml.rels": rel("img", "image", target)})
+    assert "external_reference" in codes(validate_file(path))
+
+
+@pytest.mark.parametrize("formula", [
+    "HYPERLINK(A1)", 'HYPERLINK ("https://example.org/"&amp;A1,"label")',
+    'HYPERLINK(CHAR(92)&amp;CHAR(92)&amp;A1)', 'HYPERLINK("smb://canary.lab.test/share")',
+])
+def test_computed_or_share_hyperlink_is_not_a_literal_web_link(tmp_path: Path, formula: str) -> None:
+    path = make(tmp_path / "book.xlsx", {"xl/item.xml": f"<worksheet><f>{formula}</f></worksheet>"})
+    assert "unsafe_hyperlink" in codes(validate_file(path))
+
+
+def test_duplicate_relationship_cannot_change_external_link_usage(tmp_path: Path) -> None:
+    links = rel("r1", "hyperlink", "https://canary.lab.test/", True) + rel("r1", "image", "image.png")
+    path = make(tmp_path / "link.docx", rels={"word/_rels/document.xml.rels": links})
+    assert "external_reference" in codes(validate_file(path))
+
+
+@pytest.mark.parametrize("action", ["ppaction://program", "ppaction://macro", "ppaction://hlinkfile"])
+def test_slide_actions_cannot_launch_external_resources(tmp_path: Path, action: str) -> None:
+    path = make(tmp_path / "slide.pptx", {"ppt/slide.xml": f'<hlinkClick action="{action}"/>'})
+    assert "unsafe_hyperlink" in codes(validate_file(path))
+
+
+@pytest.mark.parametrize("formula", ["_xlfn.IMAGE(A1)", "STOCKHISTORY(A2, B2)"])
+def test_remote_functions_cannot_hide_the_destination_in_a_cell(tmp_path: Path, formula: str) -> None:
+    path = make(tmp_path / "book.xlsx", {"xl/item.xml": f"<worksheet><f>{formula}</f></worksheet>"})
+    assert "external_data" in codes(validate_file(path))

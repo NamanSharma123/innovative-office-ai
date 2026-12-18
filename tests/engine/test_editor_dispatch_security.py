@@ -202,3 +202,20 @@ def test_the_agent_offers_no_command_that_takes_a_url_a_path_or_a_script() -> No
     assert handled == allowed
     for specification in (spec for _, spec in editor_agent.DISPATCH.values()):
         assert all(kind != "path" for _, kind in specification.values())
+
+
+@pytest.mark.parametrize("url", [
+    "smb://canary.lab.test/share", r"\\canary.lab.test\share", "//canary.lab.test/share",
+    "vnd.sun.star.webdav://canary.lab.test", "javascript:alert", " https://canary.lab.test",
+    ".uno:OPEN", ".uno:openurl?URL=example", ".uno:SaveAs#fragment", "slot:5500", ".uno:%4fpen",
+    ".uno:InsertAVMedia", ".uno:UpdateAllLinks", ".uno:InsertExternalDataSource", ".uno:InsertObject",
+])
+def test_remote_and_alternate_dispatch_forms_never_reach_the_slave(url: str) -> None:
+    assert editor_agent.route(url) == "blocked"
+
+
+@pytest.mark.parametrize("name", ["NUL", "COM1.pdf", "con .docx", "LPT3", "AUX"])
+def test_device_names_are_never_output_files(commands: Any, name: str) -> None:
+    instance, _ = commands
+    with pytest.raises(editor_agent.Failure, match="bad_name"):
+        instance.target(name, ".docx")

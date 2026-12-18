@@ -10,7 +10,7 @@ that traffic is blocked: only a capture on a test machine does that. It proves t
 and that the firewall is on, and it fails closed (state is never "protected" on an error).
 
 Windows firewall rules do not filter loopback traffic, and a program rule does not cover SMB (kernel, System
-process) or the DNS Client service's lookups. Those gaps are listed in the ADR and are covered by other layers.
+process) or the DNS Client service's lookups. These remain separate acceptance gates.
 """
 
 import json
@@ -45,6 +45,7 @@ foreach ($rule in $rules) {
     $address = $rule | Get-NetFirewallAddressFilter
     $port = $rule | Get-NetFirewallPortFilter
     $interface = $rule | Get-NetFirewallInterfaceTypeFilter
+    $alias = $rule | Get-NetFirewallInterfaceFilter
     $service = $rule | Get-NetFirewallServiceFilter
     $security = $rule | Get-NetFirewallSecurityFilter
     $out += [pscustomobject]@{
@@ -60,6 +61,7 @@ foreach ($rule in $rules) {
         protocol = [string]$port.Protocol
         local_port = ($port.LocalPort -join ',')
         remote_port = ($port.RemotePort -join ',')
+        interface_alias = ($alias.InterfaceAlias -join ',')
         interface_type = [string]$interface.InterfaceType; service = [string]$service.Service
         authentication = [string]$security.Authentication
     }
@@ -77,7 +79,8 @@ $others = @(Get-CimInstance -Namespace root/SecurityCenter2 -ClassName FirewallP
 """
 
 # Every filter of a rule must be unrestricted, or the rule does not cover all traffic of the program.
-_ANY_FIELDS = ("local_address", "remote_address", "protocol", "local_port", "remote_port", "interface_type", "service")
+_ANY_FIELDS = ("local_address", "remote_address", "protocol", "local_port", "remote_port",
+               "interface_type", "interface_alias", "service")
 
 
 @dataclass(frozen=True)
@@ -103,10 +106,22 @@ def required_programs(program_directory: Path) -> list[str]:
     try:
         if not program_directory.is_dir():
             return []
-        return sorted(
-            str(entry) for entry in program_directory.rglob("*")
-            if entry.suffix.lower() in _PROGRAM_SUFFIXES and entry.is_file()
-        )
+        # rglob can silently omit unreadable subtrees. A partial inventory cannot prove coverage.
+        pending = [program_directory]
+        programs = []
+        while pending:
+            folder = pending.pop()
+            if folder.is_symlink() or folder.is_junction():
+                return []
+            with os.scandir(folder) as entries:
+                for entry in entries:
+                    if entry.is_symlink() or entry.is_junction():
+                        return []
+                    if entry.is_dir(follow_symlinks=False):
+                        pending.append(Path(entry.path))
+                    elif Path(entry.name).suffix.lower() in _PROGRAM_SUFFIXES:
+                        programs.append(entry.path)
+        return sorted(programs)
     except OSError:
         return []
 
@@ -166,17 +181,29 @@ def evaluate(data: dict[str, object], programs: Iterable[str]) -> NetworkProtect
         return NetworkProtection("unknown", ("no LibreOffice programs found",))
     problems: list[str] = []
     profiles = _as_list(data.get("profiles"))
-    if not profiles or any(str(profile.get("enabled")).lower() not in ("true", "1") for profile in profiles):
+    if len(profiles) != 3 or {p.get("name") for p in profiles if isinstance(p.get("name"), str)} != {
+        "Domain", "Private", "Public"
+    }:
+        problems.append("incomplete firewall profile inventory")
+    if any(str(profile.get("enabled")).lower() not in ("true", "1") for profile in profiles):
         problems.append("a firewall profile is off")
     # Absent or unreadable counts as present: the answer must be a plain zero.
-    if data.get("other_firewalls") != 0:
+    if type(data.get("other_firewalls")) is not int or data.get("other_firewalls") != 0:
         problems.append("another firewall product is in charge, or this could not be ruled out")
-    if any(str(profile.get("allow_local_rules", "")).lower() == "false" for profile in profiles):
+    if any(str(p.get("allow_local_rules")).lower() not in ("true", "notconfigured") for p in profiles):
         # Group Policy may ignore local rules altogether. Local rules then do nothing, whatever they say.
         problems.append("policy ignores local firewall rules")
     covered: set[str] = set()
     for rule in _as_list(data.get("rules")):
-        program = canonical(str(rule.get("program", "")))
+        path = rule.get("program")
+        # Never resolve a UNC target supplied by a rule. Resolution alone can trigger DNS/SMB.
+        if not isinstance(path, str) or not path:
+            continue
+        if not all(isinstance(rule.get(key), str) for key in (
+            "authentication", "local_user", "remote_user", "remote_machine", "package", "policy_store"
+        )):
+            continue
+        program = os.path.normcase(path)
         unrestricted = all(str(rule.get(key, "")).lower() in ("any", "*") for key in _ANY_FIELDS)
         good = (
             unrestricted
@@ -190,7 +217,7 @@ def evaluate(data: dict[str, object], programs: Iterable[str]) -> NetworkProtect
             and str(rule.get("direction")).lower() == "outbound"
             and str(rule.get("action")).lower() == "block"
             and str(rule.get("profile")).lower() in ("any", "domain, private, public", "all", "0x7fffffff")
-            and str(rule.get("policy_store", "")).lower() in ("", "local", "persistentstore", "1")
+            and str(rule.get("policy_store", "")).lower() in ("local", "persistentstore", "1")
         )
         if program in required and good:
             covered.add(program)

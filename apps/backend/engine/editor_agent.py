@@ -20,6 +20,7 @@ import contextlib
 import json
 import os
 import re
+import stat
 import threading
 from pathlib import Path
 from typing import Any
@@ -82,17 +83,26 @@ BLOCKED = frozenset({
     ".uno:MacroOrganizer", ".uno:MacroSignature",
     ".uno:HyperlinkDialog", ".uno:OpenHyperlinkOnCursor", ".uno:HelpIndex", ".uno:HelpReport",
     ".uno:OptionsTreeDialog", ".uno:AdditionsDialog", ".uno:ShowLicense", ".uno:OnlineUpdate",
+    ".uno:InsertAVMedia", ".uno:InsertObjectFloatingFrame", ".uno:InsertObjectPlugin",
+    ".uno:InsertObject", ".uno:InsertGraphic", ".uno:InsertDoc", ".uno:InsertFile",
+    ".uno:InsertExternalDataSource", ".uno:EditLinks", ".uno:UpdateAllLinks", ".uno:UpdateLinks",
+    ".uno:OpenHyperlink", ".uno:HyperlinkOpen", ".uno:EditHyperlink", ".uno:InsertHyperlink",
     ".uno:ExtendedHelp", ".uno:HelpTip", ".uno:SafeMode", ".uno:StartCenter",
 })
-_BLOCKED_SCHEMES = ("private:factory/", "vnd.sun.star.script:", "macro:", "file:", "http:", "https:", "ftp:", "mailto:")
+_BLOCKED_NAMES = frozenset(name.casefold() for name in BLOCKED | ROUTED.keys())
+_DEVICE = re.compile(r"(?:CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])", re.IGNORECASE)
 
 
 def route(url: str) -> str | None:
     """What to do with a command the editor is asked to run: a request name, "blocked", or None (let it run)."""
-    command = url.split("?", 1)[0]
+    # The frame handles local UNO actions. Never delegate a document-supplied URI, share,
+    # alternative protocol or encoded command name to the next dispatch provider.
+    command = url.partition("?")[0]
+    if not re.fullmatch(r"\.uno:[A-Za-z0-9_.-]+", command):
+        return "blocked"
     if command in ROUTED:
         return ROUTED[command]
-    if command in BLOCKED or url.lower().startswith(_BLOCKED_SCHEMES):
+    if command.casefold() in _BLOCKED_NAMES:
         return "blocked"
     return None
 
@@ -177,7 +187,17 @@ class Commands:
         """A file inside the working folder, by a plain name. Never a path."""
         if not isinstance(name, str) or not _FILE_NAME.fullmatch(name) or name.endswith((" ", ".")):
             raise Failure("bad_name")
-        return self.working / (name if name.lower().endswith(suffix) else name + suffix)
+        if _DEVICE.fullmatch(name.partition(".")[0].rstrip()):
+            raise Failure("bad_name")
+        path = self.working / (name if name.lower().endswith(suffix) else name + suffix)
+        try:
+            info = path.lstat()
+        except FileNotFoundError:
+            return path
+        if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT):
+            raise Failure("bad_name")
+        return path
 
     def require_document(self) -> Any:
         if self.document is None:

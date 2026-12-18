@@ -30,7 +30,8 @@ def rule(path: str, **changes: str) -> dict[str, str]:
             "program": path, "policy_store": "Local", "primary_status": "OK",
             "package": "", "local_user": "Any", "remote_user": "Any", "remote_machine": "Any",
             "local_address": "Any", "remote_address": "Any", "protocol": "Any", "local_port": "Any",
-            "remote_port": "Any", "interface_type": "Any", "service": "Any", "authentication": "NotRequired"}
+            "remote_port": "Any", "interface_type": "Any", "interface_alias": "Any",
+            "service": "Any", "authentication": "NotRequired"}
     return base | changes
 
 
@@ -66,6 +67,7 @@ def test_no_rules_means_missing() -> None:
     ("limited to one remote address", {"remote_address": "10.0.0.5"}),
     ("limited to one port", {"remote_port": "80"}),
     ("limited to TCP only", {"protocol": "TCP"}),
+    ("limited to one adapter", {"interface_alias": "Ethernet"}),
     ("limited to one interface type", {"interface_type": "Wireless"}),
     ("limited to a service", {"service": "dnscache"}),
     ("requires authentication", {"authentication": "Required"}),
@@ -311,3 +313,53 @@ def test_another_firewall_product_or_no_answer_about_it_is_not_protection(answer
         found["other_firewalls"] = answer
     result = evaluate(found, PROGRAMS)
     assert result.state == "ineffective"
+
+
+@pytest.mark.parametrize("profiles", [PROFILES[:2], [*PROFILES[:2], PROFILES[1]],
+                                      [*PROFILES[:2], {"name": "Public", "enabled": "True"}]])
+def test_partial_profile_policy_is_never_protection(profiles: list[dict[str, str]]) -> None:
+    assert not evaluate(data([rule(p) for p in PROGRAMS], profiles), PROGRAMS).protected
+
+
+@pytest.mark.parametrize("value", [False, 0.0])
+def test_untyped_provider_count_is_not_proof(value: object) -> None:
+    assert not evaluate(data([rule(p) for p in PROGRAMS]) | {"other_firewalls": value}, PROGRAMS).protected
+
+
+def test_unreadable_helper_folder_invalidates_inventory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (tmp_path / "soffice.exe").touch()
+    hidden = tmp_path / "helpers"
+    hidden.mkdir()
+    original = netguard.os.scandir
+
+    def scan(path: Path) -> Any:
+        if path == hidden:
+            raise PermissionError
+        return original(path)
+
+    monkeypatch.setattr(netguard.os, "scandir", scan)
+    assert required_programs(tmp_path) == []
+
+
+def test_launch_rechecks_previously_protected_engine(tmp_path: Path) -> None:
+    program = tmp_path / "soffice.exe"
+    program.touch()
+    answers = iter([data([rule(str(program))]), data([])])
+    guard = NetworkGuard(tmp_path, fetch=lambda: next(answers))
+    service = EngineService(Engine("available", program=tmp_path), tmp_path, tmp_path, network_guard=guard)
+    assert guard.status().protected
+    assert not service.network_protection().protected
+
+
+def test_remote_rule_never_causes_path_resolution(monkeypatch: pytest.MonkeyPatch) -> None:
+    resolved = []
+    original = netguard.canonical
+
+    def observe(value: str) -> str:
+        resolved.append(value)
+        assert value in PROGRAMS
+        return original(value)
+
+    monkeypatch.setattr(netguard, "canonical", observe)
+    assert not evaluate(data([rule(r"\\canary.lab.test\share\editor.exe")]), PROGRAMS).protected
+    assert resolved == PROGRAMS

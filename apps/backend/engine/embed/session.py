@@ -66,6 +66,7 @@ class EmbeddedSession:
         self.shown_at: float | None = None
         self._lock = threading.Lock()
         self._preparing = threading.Lock()
+        self._closed = False
 
     @property
     def working(self) -> Path:
@@ -83,19 +84,25 @@ class EmbeddedSession:
             self._prepare()
 
     def _prepare(self) -> None:
+        if self._closed:
+            raise SessionError("editor_ended")
         if self.alive():
             return
         if self.agent is not None:
             raise SessionError("editor_ended")
         began = time.monotonic()
         try:
-            ensure_private_directory(self.untitled_root)
-            ensure_private_directory(self.folder)
-            ensure_private_directory(self.working)
-            self.editor, self.agent = launch_embedded_editor(self.engine, self.profiles_root, self.working)
+            # Shutdown can race background preparation. Never publish a process after close has returned.
+            with self._lock:
+                if self._closed:
+                    raise SessionError("editor_ended")
+                ensure_private_directory(self.untitled_root)
+                ensure_private_directory(self.folder)
+                ensure_private_directory(self.working)
+                editor, agent = launch_embedded_editor(self.engine, self.profiles_root, self.working)
+                self.editor, self.agent = editor, agent
             self.timings.editor_started = round((time.monotonic() - began) * 1000, 1)
-            editor = self.editor
-            self.agent.wait_ready(lambda: True if editor.poll() is None else None)
+            agent.wait_ready(lambda: True if editor.poll() is None else None)
         except (AgentError, JobFailed, OSError) as error:
             self.close()
             raise SessionError(getattr(error, "code", "editor_not_started")) from error
@@ -121,13 +128,16 @@ class EmbeddedSession:
                 raise SessionError("editor_ended")
             agent.call("new", {"kind": kind}, timeout=60)
             self.timings.document_created = since()
-            self.host = self._make_host(self._editor_pid)
             handle = agent.call("window")
-            if isinstance(handle, int) and handle > 0:
-                self.host.expect_window(handle)
-            if region is not None:
-                self.host.set_region(region)
-            self.host.start()
+            with self._lock:
+                if self._closed:
+                    raise SessionError("editor_ended")
+                self.host = self._make_host(self._editor_pid)
+                if isinstance(handle, int) and handle > 0:
+                    self.host.expect_window(handle)
+                if region is not None:
+                    self.host.set_region(region)
+                self.host.start()
             self._wait_placed(began)
             self.timings.placed = since()
             self.shown_at = time.monotonic()
@@ -168,9 +178,25 @@ class EmbeddedSession:
     def status(self) -> HostStatus:
         return self.host.status() if self.host is not None else HostStatus(HostState.CLOSED, "not_started")
 
+    def stop_untrusted(self) -> None:
+        """Stop only the owned restricted process. Never issue further agent commands or delete recovery data."""
+        with self._lock:
+            self._closed = True
+            agent, host, editor = self.agent, self.host, self.editor
+            self.agent = self.host = self.editor = None
+        try:
+            if editor is not None:
+                editor.terminate()
+        finally:
+            if agent is not None:
+                agent.close()
+            if host is not None:
+                host.stop()
+
     def close(self, discard: bool = True) -> None:
         """Ends the host, the editor and its channel, and removes the private folder if `discard`."""
         with self._lock:
+            self._closed = True
             agent, host, editor = self.agent, self.host, self.editor
             self.agent = self.host = self.editor = None
         if host is not None:

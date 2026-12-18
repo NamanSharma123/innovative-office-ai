@@ -11,6 +11,7 @@ import pytest
 from test_documents_api import App, app  # noqa: F401
 
 from engine import views
+from engine.detect import Engine
 from engine.embed import views as embed_views
 from engine.netguard import NetworkProtection
 
@@ -50,6 +51,8 @@ def test_start_refuses_bad_bodies_before_anything_starts(app: App) -> None:  # n
 def test_start_is_refused_while_the_network_protection_is_not_verified(app: App) -> None:  # noqa: F811
     """TEST-EMB-31: the same rule as every editor start."""
     assert views._service is not None
+    # Make this gate reachable even on a machine where detection found no engine.
+    views._service.engine = Engine("available", program=app.work)
     views._service.network_protection = lambda: NetworkProtection("missing")  # type: ignore[method-assign]
     status, body = app.call("POST", "/api/v1/editor/documents/", {"type": "writer", "region": REGION})
     assert status == 503 and body["reason"] == "network_protection_missing"
@@ -74,7 +77,7 @@ def test_commands_and_overlay_and_close_are_narrow(app: App) -> None:  # noqa: F
 
 def test_save_and_export_need_a_document(app: App) -> None:  # noqa: F811
     """TEST-EMB-33: a path in the body is refused; with no document there is nothing to save."""
-    assert app.call("POST", "/api/v1/editor/save/", {"path": "C:\\Users\\x\\a.docx"})[0] == 400
+    assert app.call("POST", "/api/v1/editor/save/", {"path": "C:\\Synthetic\\a.docx"})[0] == 400
     status, body = app.call("POST", "/api/v1/editor/save/", {})
     assert status == 409 and body["reason"] == "no_document"
     status, body = app.call("POST", "/api/v1/editor/export-pdf/", {})
