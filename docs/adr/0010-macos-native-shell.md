@@ -30,6 +30,13 @@ Use Foundation's user-domain Application Support, Caches and Library search path
 
 LibreOfficeKit tiled rendering is the most direct candidate if macOS cannot host LibreOffice's native editor surface in the application window. It would require a renderer/toolbar/dialog adapter and a real arm64 feasibility test; no decision or compatibility claim is made in this ADR.
 
+### LibreOfficeKit spike (source/API only; actual LOK payload not installed)
+
+- The current official API docs describe C/C++ integration and say the stable surface covers conversion; tiled rendering is explicitly experimental and requires `LOK_USE_UNSTABLE_API`. The same docs describe basic tiled editing through input events and callbacks, so it is technically plausible as an editor core, but the client must provide view, input, cursor/selection overlays, dialogs, save flow and document lifecycle.
+- No macOS arm64 LOK binary, development headers, Writer/Calc/Impress rendering, English/Hindi edit, DOCX save/reopen, memory or performance test was performed. This machine has no LibreOffice.app/soffice or installed LOK SDK, and the full Xcode toolchain needed to build LibreOffice is absent. The official core build baseline is macOS 14 plus Xcode 16.2 or later; the user-approved spike did not authorize a large LibreOffice/source/toolchain download.
+- LibreOffice publishes Apple Silicon builds, but embedding/distributing the runtime requires a separate dependency/license inventory: the official licensing page identifies MPL 2.0 as its main license and notes many version-specific third-party licenses. Keep the existing Windows editor unchanged. Do not claim Writer, Calc or Impress support until an in-window editing/save/reopen acceptance on the actual macOS ARM64 payload passes.
+- Primary references: [LibreOfficeKit API](https://docs.libreoffice.org/libreofficekit.html), [LibreOffice core build baseline](https://github.com/LibreOffice/core), [LibreOffice licenses](https://www.libreoffice.org/licenses/), and [Apple Silicon download instructions](https://www.libreoffice.org/installation-instructions/).
+
 ## Evidence so far
 
 - Built and launched the ad-hoc signed Apple Silicon bundle on Python 3.14.10 ARM64. `webkit_configured status=7` confirms App-Bound restrictions, scheme registration and domain configuration. Logs show native `ioaiapp` navigation, page commit/finish and app/assets/API responses with status 200.
