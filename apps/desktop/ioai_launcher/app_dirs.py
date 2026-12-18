@@ -29,8 +29,8 @@ def data_directory(platform: str = sys.platform, environment: dict[str, str] | N
             raise RuntimeError("LOCALAPPDATA is not available")
         return Path(base) / WINDOWS_MACOS_NAME
     if platform == "darwin":
-        base = _macos_search_directory("NSApplicationSupportDirectory")
-        return (base or Path.home() / "Library" / "Application Support") / WINDOWS_MACOS_NAME
+        support = _macos_search_directory("NSApplicationSupportDirectory")
+        return (support or Path.home() / "Library" / "Application Support") / WINDOWS_MACOS_NAME
     xdg = env.get("XDG_DATA_HOME", "")
     # The XDG specification requires ignoring relative values.
     root = Path(xdg) if xdg.startswith("/") else Path.home() / ".local" / "share"
@@ -46,8 +46,8 @@ def cache_directory(platform: str = sys.platform, environment: dict[str, str] | 
             raise RuntimeError("LOCALAPPDATA is not available")
         return Path(base) / WINDOWS_MACOS_NAME / "cache"
     if platform == "darwin":
-        base = _macos_search_directory("NSCachesDirectory")
-        return (base or Path.home() / "Library" / "Caches") / WINDOWS_MACOS_NAME
+        caches = _macos_search_directory("NSCachesDirectory")
+        return (caches or Path.home() / "Library" / "Caches") / WINDOWS_MACOS_NAME
     xdg = env.get("XDG_CACHE_HOME", "")
     root = Path(xdg) if xdg.startswith("/") else Path.home() / ".cache"
     return root / LINUX_NAME
@@ -57,8 +57,8 @@ def log_directory(platform: str = sys.platform, environment: dict[str, str] | No
     """Per-user application logs in the operating system's conventional log location."""
     env = dict(os.environ) if environment is None else environment
     if platform == "darwin":
-        base = _macos_search_directory("NSLibraryDirectory")
-        return (base or Path.home() / "Library") / "Logs" / WINDOWS_MACOS_NAME
+        library = _macos_search_directory("NSLibraryDirectory")
+        return (library or Path.home() / "Library") / "Logs" / WINDOWS_MACOS_NAME
     if platform == "win32":
         base = env.get("LOCALAPPDATA")
         if not base or not Path(base).is_absolute():

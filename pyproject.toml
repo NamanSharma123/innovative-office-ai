@@ -56,13 +56,19 @@ exclude = ["/migrations/"]
 
 # types-psutil and types-waitress are not approved dependencies; behaviour is covered by tests.
 [[tool.mypy.overrides]]
-module = ["psutil", "waitress", "waitress.*", "webview", "webview.*", "Microsoft.*", "pypdfium2"]
+module = ["psutil", "waitress", "waitress.*", "webview", "webview.*", "Microsoft.*", "pypdfium2", "Foundation"]
 ignore_missing_imports = true
 
 # `uno` and `com.sun.star` exist only inside LibreOffice's own Python.
 [[tool.mypy.overrides]]
 module = ["uno", "com.*"]
 ignore_missing_imports = true
+
+# macOS shell: PyObjC builds Objective-C classes at run time (no stubs exist, subclassing and patching are dynamic).
+# It only imports on macOS, so its behaviour is covered by tests/native on a Mac, not by static typing.
+[[tool.mypy.overrides]]
+module = ["ioai_launcher.macos"]
+ignore_errors = true
 
 [tool.django-stubs]
 django_settings_module = "config.settings.desktop"

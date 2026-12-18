@@ -8,7 +8,7 @@ import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import psutil
 
@@ -75,7 +75,8 @@ def run(args: list[str], environment: dict[str, str], workdir: Path, request: di
             child = psutil.Process(process.pid)
             writer.start()
             reader.start()
-            return _supervise(process, lines, Limits(), deadline, report)
+            # Limits only needs the Event.is_set() the supervisor calls; it adds the memory ceiling to it.
+            return _supervise(process, lines, cast(threading.Event, Limits()), deadline, report)
         finally:
             if process.poll() is None:
                 process.kill()
