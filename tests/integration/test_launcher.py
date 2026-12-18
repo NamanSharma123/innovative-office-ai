@@ -342,7 +342,8 @@ def test_other_platforms_do_not_pretend_to_open_a_window(
     """TEST-LAUNCH-07"""
     monkeypatch.setattr("ioai_launcher.__main__.sys.platform", "linux")
     assert main([]) == 2
-    assert "only implemented for Windows" in capsys.readouterr().err
+    error = capsys.readouterr().err
+    assert "does not have a desktop window for this platform (linux)" in error and "--check" in error
 
 
 def test_check_command_exit_codes(tmp_path: Path, fake_ui: Path, capsys: pytest.CaptureFixture[str]) -> None:

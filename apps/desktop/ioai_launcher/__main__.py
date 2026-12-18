@@ -48,11 +48,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--check", action="store_true", help="start the local server, verify readiness and stop")
     parser.add_argument("--isolation", action="store_true",
                         help="with --check: also run the protected-area check for PDF and picture files")
+    parser.add_argument("--platform-report", action="store_true",
+                        help="print what this operating system supports today (no server is started)")
     parser.add_argument("--data-dir", type=Path, help="application data directory")
     parser.add_argument("--ui-dir", type=Path, default=DEFAULT_UI_DIRECTORY, help="compiled UI directory")
     options = parser.parse_args(argv)
-    if not options.check and sys.platform != "win32":
-        print("The application window is only implemented for Windows. Use --check.", file=sys.stderr)
+    from core import platform_support
+
+    if options.platform_report:
+        print(json.dumps({"platform": platform_support.current(), "capabilities": platform_support.report()}, indent=1))
+        return EXIT_OK
+    if not options.check and not platform_support.can_open_window():
+        print(platform_support.refusal_text(), file=sys.stderr)
         return EXIT_USAGE
 
     # Forced, not defaulted: an inherited variable must not select a debug profile.
