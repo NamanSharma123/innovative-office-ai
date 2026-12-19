@@ -32,3 +32,17 @@ The repository `NamanSharma123/innovative-office-ai` is **PUBLIC** (checked 2026
 details being added (isolation designs, bypass tests, firewall acceptance, cookie-session threat model) should not be
 published there. Decision needed from the owner: make the repository private (GitHub Settings > Danger Zone; the owner's action),
 or keep these branches local and exchange bundles. Until decided nothing is pushed.
+
+## Common baseline after integration (2026-12-18)
+
+`origin/main` = `origin/develop` = `7a388f858123cd49d81e199aac62e52ade3d76b4`. It contains the Windows collaborator's `3727271` and the macOS collaborator's `7e8612b`..`a0213d6` as real ancestors (attribution kept).
+
+Safe synchronisation (keeps local work; nothing is discarded):
+```
+git fetch origin
+git branch backup/my-work-$(date +%Y%m%d) HEAD          # a copy of what you have now
+git switch -c integration-check origin/develop           # look at the baseline first
+git switch <your-feature-branch>
+git merge origin/develop                                 # or: git rebase origin/develop, only if the branch is private to you
+```
+Windows security branch: `feature/windows-security-acceptance` (public: `...-public`); macOS: `feature/macos-native`. Start new work from `origin/develop`. Owners: Windows security = firewall, UNO, isolation files; macOS = `ioai_launcher/macos.py`, `jobs/macos_worker.py`, LOK spike; shared files (`core/platform_support.py`, `config/urls.py`, `__main__.py`, matrices) need a note in the pull request. Native regression for macOS: `python -m pytest tests/native tests/unit tests/security -q` on the Mac; record PASS/FAIL/NOT RUN with the command.
