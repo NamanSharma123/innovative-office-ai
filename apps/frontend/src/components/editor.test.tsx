@@ -7,9 +7,16 @@ import { EditorStage } from './editor';
 const WRITER = { id: 'writer', name: 'Writer', summary: 'Letters', formats: 'DOCX' } as const;
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const fetchMock = vi.fn<typeof fetch>();
-const status = (state: string, extra: object = {}) => ({
-  state, reason: '', kind: 'writer', title: 'Untitled', modified: false, timings: {}, ...extra,
-});
+const status = (state: string, extra: Record<string, unknown> = {}) => {
+  const base = { state, reason: '', kind: 'writer', title: 'Untitled', modified: false, timings: {}, ...extra };
+  const open = state !== 'none';
+  return {
+    ...base, active: open ? 'doc-0000000000000001' : '',
+    documents: open
+      ? [{ id: 'doc-0000000000000001', kind: base.kind, title: base.title, state: state === 'ready' ? 'ready' : 'starting', modified: base.modified }]
+      : [],
+  };
+};
 let current = status('none');
 let overrides: Record<string, () => Response> = {};
 
@@ -117,7 +124,7 @@ test('a start that takes longer than the ordinary 5 seconds is not shown as a fa
         startSignal = init?.signal ?? undefined;
         return new Promise<Response>((resolve, reject) => {
           startSignal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
-          setTimeout(() => resolve(reply({}, 202)), 20_000);
+          setTimeout(() => resolve(reply({ document_id: 'doc-0000000000000001' }, 202)), 20_000);
         });
       }
       return path === '/api/v1/editor/status/' ? reply(current) : reply({});
@@ -132,4 +139,131 @@ test('a start that takes longer than the ordinary 5 seconds is not shown as a fa
   } finally {
     vi.useRealTimers();
   }
+});
+
+const THREE = [
+  { id: 'doc-0000000000000001', kind: 'writer', title: 'Untitled', state: 'ready', modified: true },
+  { id: 'doc-0000000000000002', kind: 'sheets', title: 'Untitled', state: 'ready', modified: true },
+  { id: 'doc-0000000000000003', kind: 'slides', title: 'deck.pptx', state: 'ready', modified: false },
+];
+const withTabs = (active: string, kind: string) => ({ ...status('ready', { kind }), active, documents: THREE });
+
+test('every open document is a tab; clicking one asks to show it and never saves or closes anything', async () => {
+  current = withTabs('doc-0000000000000003', 'slides');
+  const user = userEvent.setup();
+  render(<EditorStage type={{ id: 'slides', name: 'Slides', summary: '', formats: 'PPTX' }} onClosed={() => undefined} />);
+  const tabs = await screen.findAllByRole('tab');
+  expect(tabs).toHaveLength(3);
+  expect(tabs.map((tab) => tab.getAttribute('aria-selected'))).toEqual(['false', 'false', 'true']);
+  await user.click(tabs[0] as HTMLElement);
+  expect(posts('/api/v1/editor/activate/')).toEqual([{ document_id: 'doc-0000000000000001' }]);
+  expect(posts('/api/v1/editor/save/')).toHaveLength(0);
+  expect(posts('/api/v1/editor/close/')).toHaveLength(0);
+  expect(posts('/api/v1/editor/documents/')).toHaveLength(0);
+});
+
+test('the arrow keys move between tabs', async () => {
+  current = withTabs('doc-0000000000000001', 'writer');
+  const user = userEvent.setup();
+  render(<EditorStage type={WRITER} onClosed={() => undefined} />);
+  const [first] = await screen.findAllByRole('tab');
+  (first as HTMLElement).focus();
+  await user.keyboard('{ArrowRight}');
+  await user.keyboard('{End}');
+  expect(posts('/api/v1/editor/activate/')).toEqual([
+    { document_id: 'doc-0000000000000002' }, { document_id: 'doc-0000000000000003' },
+  ]);
+});
+
+test('the toolbar follows the shown document, not the screen that was used to start', async () => {
+  current = withTabs('doc-0000000000000002', 'sheets');
+  render(<EditorStage type={WRITER} onClosed={() => undefined} />);
+  await screen.findAllByRole('tab');
+  expect(screen.queryByRole('button', { name: /Table 3/ })).toBeNull(); // Writer-only
+  expect(screen.getByRole('button', { name: 'Sort A–Z' })).toBeTruthy(); // Sheets-only
+});
+
+test('closing one tab names that document, keeps the screen open and the others untouched', async () => {
+  current = withTabs('doc-0000000000000001', 'writer');
+  const onClosed = vi.fn();
+  const user = userEvent.setup();
+  render(<EditorStage type={WRITER} onClosed={onClosed} />);
+  await user.click(await screen.findByRole('button', { name: 'Close deck.pptx' }));
+  expect(posts('/api/v1/editor/close/')).toEqual([{ discard: false, document_id: 'doc-0000000000000003' }]);
+  expect(onClosed).not.toHaveBeenCalled();
+});
+
+test('a tab with unsaved work asks first, shows that document, and Keep editing closes nothing', async () => {
+  current = withTabs('doc-0000000000000003', 'slides');
+  overrides['/api/v1/editor/close/'] = () => reply({ code: 'conflict', message: 'x', reason: 'unsaved_changes' }, 409);
+  const user = userEvent.setup();
+  render(<EditorStage type={{ id: 'slides', name: 'Slides', summary: '', formats: 'PPTX' }} onClosed={() => undefined} />);
+  const closes = await screen.findAllByRole('button', { name: /^Close Untitled$/ });
+  await user.click(closes[0] as HTMLElement);
+  expect(await screen.findByRole('alertdialog')).toBeTruthy();
+  expect(posts('/api/v1/editor/activate/')).toEqual([{ document_id: 'doc-0000000000000001' }]);
+  await user.click(screen.getByRole('button', { name: 'Keep editing' }));
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(posts('/api/v1/editor/close/').map((body) => body.discard)).toEqual([false]);
+});
+
+test('Save all saves each document that has changes, one after the other, and skips the clean one', async () => {
+  current = withTabs('doc-0000000000000003', 'slides');
+  overrides['/api/v1/editor/save/'] = () => reply({ result: 'saved' });
+  const user = userEvent.setup();
+  render(<EditorStage type={{ id: 'slides', name: 'Slides', summary: '', formats: 'PPTX' }} onClosed={() => undefined} />);
+  await user.click(await screen.findByRole('button', { name: 'Save all' }));
+  await waitFor(() => expect(screen.getByText('All documents saved.')).toBeTruthy());
+  expect(posts('/api/v1/editor/activate/')).toEqual([
+    { document_id: 'doc-0000000000000001' }, { document_id: 'doc-0000000000000002' },
+  ]);
+});
+
+test('Save all stops at the first cancelled dialog and says so', async () => {
+  current = withTabs('doc-0000000000000003', 'slides');
+  overrides['/api/v1/editor/save/'] = () => reply({ result: 'cancelled' });
+  const user = userEvent.setup();
+  render(<EditorStage type={{ id: 'slides', name: 'Slides', summary: '', formats: 'PPTX' }} onClosed={() => undefined} />);
+  await user.click(await screen.findByRole('button', { name: 'Save all' }));
+  await waitFor(() => expect(screen.getByText(/were not saved/)).toBeTruthy());
+  expect(posts('/api/v1/editor/activate/')).toHaveLength(1);
+});
+
+test('Close all never discards: it stops at the first document with unsaved work and asks', async () => {
+  current = withTabs('doc-0000000000000001', 'writer');
+  overrides['/api/v1/editor/close/'] = () => reply({ code: 'conflict', message: 'x', reason: 'unsaved_changes' }, 409);
+  const onClosed = vi.fn();
+  const user = userEvent.setup();
+  render(<EditorStage type={WRITER} onClosed={onClosed} />);
+  await user.click(await screen.findByRole('button', { name: 'Close all' }));
+  expect(await screen.findByRole('alertdialog')).toBeTruthy();
+  expect(onClosed).not.toHaveBeenCalled();
+  expect(posts('/api/v1/editor/close/').every((body) => body.discard === false)).toBe(true);
+});
+
+test('a new document of any kind can be added without closing the open ones', async () => {
+  current = withTabs('doc-0000000000000001', 'writer');
+  overrides['/api/v1/editor/documents/'] = () => reply({ document_id: 'doc-0000000000000004' }, 202);
+  const user = userEvent.setup();
+  render(<EditorStage type={WRITER} onClosed={() => undefined} />);
+  await user.click(await screen.findByRole('button', { name: '+ New' }));
+  await user.click(screen.getByRole('menuitem', { name: 'Sheets' }));
+  await waitFor(() => expect(posts('/api/v1/editor/documents/')).toHaveLength(1));
+  expect(posts('/api/v1/editor/documents/')[0].type).toBe('sheets');
+  expect(posts('/api/v1/editor/close/')).toHaveLength(0);
+});
+
+test('a screen for a kind that is already open shows that document instead of starting another', async () => {
+  current = withTabs('doc-0000000000000003', 'slides');
+  render(<EditorStage type={{ id: 'sheets', name: 'Sheets', summary: '', formats: 'XLSX' }} onClosed={() => undefined} />);
+  await waitFor(() => expect(posts('/api/v1/editor/activate/')).toEqual([{ document_id: 'doc-0000000000000002' }]));
+  expect(posts('/api/v1/editor/documents/')).toHaveLength(0);
+});
+
+test('a screen for a kind that is not open starts a new one and leaves the others open', async () => {
+  current = { ...withTabs('doc-0000000000000003', 'slides'), documents: [THREE[2] as (typeof THREE)[number]] };
+  overrides['/api/v1/editor/documents/'] = () => reply({ document_id: 'doc-0000000000000009' }, 202);
+  render(<EditorStage type={WRITER} onClosed={() => undefined} />);
+  await waitFor(() => expect(posts('/api/v1/editor/documents/')).toHaveLength(1));
+  expect(posts('/api/v1/editor/close/')).toHaveLength(0);
 });

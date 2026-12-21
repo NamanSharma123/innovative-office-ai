@@ -19,6 +19,7 @@ from engine.assistant_views import (
     ConversationListView,
 )
 from engine.embed.views import (
+    EditorActivateView,
     EditorCloseView,
     EditorCommandView,
     EditorExportPdfView,
@@ -82,6 +83,7 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("api/v1/editor/save-as/", EditorSaveAsView.as_view(), name="editor-save-as"),
     path("api/v1/editor/export-pdf/", EditorExportPdfView.as_view(), name="editor-export-pdf"),
     path("api/v1/editor/close/", EditorCloseView.as_view(), name="editor-close"),
+    path("api/v1/editor/activate/", EditorActivateView.as_view(), name="editor-activate"),
     path("api/v1/documents/open/", DocumentOpenView.as_view(), name="documents-open"),
     path("api/v1/documents/recent/", RecentDocumentsView.as_view(), name="documents-recent"),
     path("api/v1/documents/recent/forget/", RecentForgetView.as_view(), name="documents-recent-forget"),

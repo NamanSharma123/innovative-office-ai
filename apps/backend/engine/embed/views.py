@@ -75,8 +75,24 @@ class CommandSerializer(serializers.Serializer[Any]):
     arguments = serializers.DictField(child=serializers.JSONField(), required=False, default=dict)
 
 
+_IDENTIFIER = r"^doc-[0-9a-f]{16}$"
+
+
 class CloseSerializer(serializers.Serializer[Any]):
     discard = serializers.BooleanField()
+    document_id = serializers.RegexField(_IDENTIFIER, required=False)
+
+
+class ActivateSerializer(serializers.Serializer[Any]):
+    document_id = serializers.RegexField(_IDENTIFIER)
+
+
+class TabSerializer(serializers.Serializer[Any]):
+    id = serializers.CharField()
+    kind = serializers.CharField()
+    title = serializers.CharField()
+    state = serializers.ChoiceField(choices=["starting", "ready", "failed", "none"])
+    modified = serializers.BooleanField(allow_null=True)
 
 
 class _Empty(serializers.Serializer[Any]):
@@ -96,6 +112,8 @@ class StatusSerializer(serializers.Serializer[Any]):
     timings = serializers.DictField(child=serializers.FloatField())
     request = serializers.ChoiceField(choices=["save", "save_as", "export_pdf", "close"], required=False)
     seconds = serializers.FloatField(required=False)
+    active = serializers.CharField(allow_blank=True)
+    documents = TabSerializer(many=True)
 
 
 def _only_known(value: Any, serializer: serializers.Serializer[Any]) -> bool:
@@ -147,7 +165,7 @@ class EditorStartView(_EditorView):
         if manager is None:
             return error_response(request._request, 503)
         try:
-            manager.start(data["type"], region)
+            identifier = manager.start(data["type"], region)
         except EditorBusy:
             return reason_response(request._request, 409, "editor_busy")
         except EditorRefused as refusal:
@@ -155,7 +173,7 @@ class EditorStartView(_EditorView):
             return reason_response(request._request, 503, refusal.code)
         except EditorProblem as problem:
             return _problem(request, problem)
-        return Response({}, status=202)
+        return Response({"document_id": identifier}, status=202)
 
 
 class EditorWarmView(_EditorView):
@@ -287,7 +305,26 @@ class EditorCloseView(_EditorView):
         if manager is None:
             return error_response(request._request, 503)
         try:
-            manager.close(bool(data["discard"]))
+            manager.close(bool(data["discard"]), data.get("document_id"))
+        except EditorProblem as problem:
+            return _problem(request, problem)
+        return Response({})
+
+
+class EditorActivateView(_EditorView):
+    """Shows another open document. The one shown so far is parked: nothing is closed, saved or discarded."""
+
+    serializer_class = ActivateSerializer
+
+    def post(self, request: Request) -> Any:
+        data = _data(ActivateSerializer, request)
+        manager = self.manager(request)
+        if data is None:
+            return error_response(request._request, 400)
+        if manager is None:
+            return error_response(request._request, 503)
+        try:
+            manager.activate(data["document_id"])
         except EditorProblem as problem:
             return _problem(request, problem)
         return Response({})

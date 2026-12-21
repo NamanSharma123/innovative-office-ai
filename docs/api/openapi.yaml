@@ -459,6 +459,28 @@ paths:
               schema:
                 $ref: '#/components/schemas/MacroSource'
           description: ''
+  /api/v1/editor/activate/:
+    post:
+      operationId: editor_activate_create
+      description: 'Shows another open document. The one shown so far is parked: nothing
+        is closed, saved or discarded.'
+      tags:
+      - editor
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Activate'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Activate'
+          description: ''
   /api/v1/editor/close/:
     post:
       operationId: editor_close_create
@@ -1319,6 +1341,14 @@ paths:
           description: ''
 components:
   schemas:
+    Activate:
+      type: object
+      properties:
+        document_id:
+          type: string
+          pattern: ^doc-[0-9a-f]{16}$
+      required:
+      - document_id
     AssistantOutput:
       type: object
       properties:
@@ -1485,6 +1515,9 @@ components:
       properties:
         discard:
           type: boolean
+        document_id:
+          type: string
+          pattern: ^doc-[0-9a-f]{16}$
       required:
       - discard
     Command:
@@ -2492,7 +2525,15 @@ components:
         seconds:
           type: number
           format: double
+        active:
+          type: string
+        documents:
+          type: array
+          items:
+            $ref: '#/components/schemas/Tab'
       required:
+      - active
+      - documents
       - kind
       - modified
       - reason
@@ -2568,6 +2609,38 @@ components:
       - disk_free_bytes
       - dropped_log_records
       - latency
+    Tab:
+      type: object
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+        title:
+          type: string
+        state:
+          $ref: '#/components/schemas/TabStateEnum'
+        modified:
+          type: boolean
+          nullable: true
+      required:
+      - id
+      - kind
+      - modified
+      - state
+      - title
+    TabStateEnum:
+      enum:
+      - starting
+      - ready
+      - failed
+      - none
+      type: string
+      description: |-
+        * `starting` - starting
+        * `ready` - ready
+        * `failed` - failed
+        * `none` - none
     ThemeEnum:
       enum:
       - system

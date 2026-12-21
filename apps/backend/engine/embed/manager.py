@@ -1,8 +1,11 @@
 """The document being edited inside the application window: start, status, commands, Save, PDF, close (ADR 0009).
 
-One document at a time (a second one would need its own isolated editor and a memory decision; it is refused, not
-queued). Nothing here blocks on the editor for longer than a fixed bound, and `status()` never waits on it: the
-document state comes from a background poll.
+Several documents can be open at once. Each one has its own isolated editor process, private working folder and UNO
+pipe (a `Slot`); nothing is shared between them. Only the active document is visible: the others are parked (their
+window hidden, nothing closed, nothing saved), so switching never asks to save. A new document is admitted only while
+the number is below `MAX_DOCUMENTS` and this computer has room for another editor. Commands, Save and PDF export act
+on the active document only, so a dialog can never be shown over the wrong one. Nothing here blocks on the editor for
+longer than a fixed bound, and `status()` never waits on it: the document state comes from a background poll.
 """
 
 from __future__ import annotations
@@ -10,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import os
+import secrets
 import shutil
 import threading
 import time
@@ -35,6 +39,8 @@ POLL_TIMEOUT = 3.0
 # A spare editor, started ahead of the next new document. It is kept only while the computer can spare its memory and
 # only for a while; it has never held a document, and it is used for one document at most.
 SPARE_NEED_BYTES = 450 * memory_budget.MB
+DOCUMENT_NEED_BYTES = 450 * memory_budget.MB  # an estimate of one more editor; to be re-measured
+MAX_DOCUMENTS = 4
 SPARE_IDLE_SECONDS = 240.0
 SPARE_CHECK_SECONDS = 5.0
 COMMANDS = tuple(DISPATCH)
@@ -71,6 +77,30 @@ def _digest(path: Path) -> str:
         return hashlib.file_digest(handle, "sha256").hexdigest()
 
 
+class Slot:
+    """Everything that belongs to one open document. Nothing here is shared with another document."""
+
+    def __init__(self, kind: str) -> None:
+        self.id = "doc-" + secrets.token_hex(8)
+        self.kind = kind
+        self.session: EmbeddedSession | None = None
+        self.state, self.reason = "starting", ""
+        self.document: dict[str, Any] | None = None
+        self.destination: Path | None = None
+        self.digest = ""
+        self.timings: dict[str, float] = {}
+        self.poller: threading.Thread | None = None
+        self.stop = threading.Event()
+        self.saving = threading.Lock()
+        self.number = 0  # for "Untitled 2"
+
+    @property
+    def title(self) -> str:
+        if self.destination is not None:
+            return self.destination.name
+        return "Untitled" if self.number <= 1 else f"Untitled {self.number}"
+
+
 class EmbeddedEditors:
     def __init__(
         self, service: EngineService, shell_handle: Callable[[], int | None],
@@ -79,18 +109,53 @@ class EmbeddedEditors:
         self._service, self._shell_handle = service, shell_handle
         self._make_host = make_host or (lambda pid: WindowsEditorHost(shell_handle, pid))
         self._lock = threading.RLock()
-        self._session: EmbeddedSession | None = None
-        self._state, self._reason, self._kind = "none", "", ""
-        self._document: dict[str, Any] | None = None
-        self._destination: Path | None = None
-        self._digest = ""
-        self._timings: dict[str, float] = {}
-        self._poller: threading.Thread | None = None
-        self._stop = threading.Event()
-        self._saving = threading.Lock()
+        self._slots: dict[str, Slot] = {}  # in the order of the tabs
+        self._active: str | None = None
+        self._region: Region | None = None  # the last place the page asked for, given to a document that becomes active
+        self._overlay = False
+        self._counter = 0
         self._spare: EmbeddedSession | None = None
         self._spare_stop = threading.Event()
         self._closing = False
+
+    # --- the active document, under the names the single-document code and its tests use ------------------------
+
+    def _current(self) -> Slot | None:
+        slot = self._slots.get(self._active) if self._active else None
+        return slot
+
+    @property
+    def _session(self) -> EmbeddedSession | None:
+        slot = self._current()
+        return None if slot is None else slot.session
+
+    @_session.setter
+    def _session(self, value: EmbeddedSession | None) -> None:
+        with self._lock:
+            slot = self._current()
+            if slot is None:
+                slot = self._add(value.kind if value is not None else "writer")
+            slot.session = value
+
+    @property
+    def _state(self) -> str:
+        slot = self._current()
+        return "none" if slot is None else slot.state
+
+    @_state.setter
+    def _state(self, value: str) -> None:
+        with self._lock:
+            slot = self._current() or self._add("writer")
+            slot.state = value
+
+    def _add(self, kind: str) -> Slot:
+        """Called with the lock held."""
+        slot = Slot(kind)
+        self._counter += 1
+        slot.number = sum(1 for other in self._slots.values() if other.kind == kind and other.destination is None) + 1
+        self._slots[slot.id] = slot
+        self._active = slot.id
+        return slot
 
     # --- the spare editor --------------------------------------------------------------------------------------
 
@@ -110,7 +175,7 @@ class EmbeddedEditors:
         if not memory_budget.fits(SPARE_NEED_BYTES, memory_budget.snapshot()):
             return
         with self._lock:
-            if self._closing or self._spare is not None or self._session is not None:
+            if self._closing or self._spare is not None or self._slots:
                 return
             spare = self._spare = self._new_session()
             stop = self._spare_stop = threading.Event()
@@ -143,7 +208,8 @@ class EmbeddedEditors:
 
     # --- start and status --------------------------------------------------------------------------------------
 
-    def start(self, kind: str, region: Region) -> None:
+    def start(self, kind: str, region: Region) -> str:
+        """Opens a new untitled document and makes it the active one. Returns its identifier."""
         if kind not in KINDS:
             raise EditorProblem("bad_kind", 400)
         service = self._service
@@ -155,16 +221,42 @@ class EmbeddedEditors:
         with self._lock:
             if self._closing:
                 raise EditorRefused("editor_ended")
-            if self._session is not None:
-                raise EditorBusy
+            for dead in [s for s in self._slots.values() if s.state == "failed" and s.session is None]:
+                self._slots.pop(dead.id)  # a failed start was reported; it does not hold a place
+            if len(self._slots) >= MAX_DOCUMENTS:
+                raise EditorRefused("too_many_documents")
+            roomy = memory_budget.fits(DOCUMENT_NEED_BYTES, memory_budget.snapshot())
+            if self._slots and self._spare is None and not roomy:
+                raise EditorRefused("not_enough_memory")
+            previous = self._current()
             session = self._take_spare() or self._new_session()
-            self._session = session
-            self._state, self._reason, self._kind = "starting", "", kind
-            self._document, self._destination, self._digest, self._timings = None, None, "", {}
-            self._stop = threading.Event()
-        threading.Thread(target=self._open, args=(session, kind, region), daemon=True, name="embedded-open").start()
+            slot = self._add(kind)
+            slot.session = session
+            self._region, self._overlay = region, False  # the page is showing the new document now
+        if previous is not None:
+            self._park(previous)
+        opener = threading.Thread(
+            target=self._open, args=(slot, session, kind, region), daemon=True, name="embedded-open"
+        )
+        opener.start()
+        return slot.id
 
-    def _open(self, session: EmbeddedSession, kind: str, region: Region) -> None:
+    @staticmethod
+    def _park(slot: Slot) -> None:
+        """Hides a document's window. Nothing is closed, saved or discarded."""
+        session = slot.session
+        if session is not None and session.host is not None:
+            session.host.set_overlay_open(True)
+
+    def _unpark(self, slot: Slot) -> None:
+        session = slot.session
+        if session is None or session.host is None:
+            return
+        if self._region is not None:
+            session.set_region(self._region)
+        session.host.set_overlay_open(self._overlay)
+
+    def _open(self, slot: Slot, session: EmbeddedSession, kind: str, region: Region) -> None:
         try:
             try:
                 timings = session.open_untitled(kind, region)
@@ -175,28 +267,37 @@ class EmbeddedEditors:
                 session.close()
                 fresh = self._new_session()
                 with self._lock:
-                    if self._session is not session:
+                    if slot.session is not session:
                         return
-                    self._session = session = fresh
+                    slot.session = session = fresh
                 timings = session.open_untitled(kind, region)
         except SessionError as error:
             with self._lock:
-                if self._session is session:
-                    self._session, self._state, self._reason = None, "failed", error.code
+                if slot.session is session:
+                    slot.session, slot.state, slot.reason = None, "failed", error.code
             return
         with self._lock:
-            if self._session is not session:  # closed while it was opening
+            if slot.session is not session:  # closed while it was opening
                 session.close()
                 return
-            self._state = "ready"
-            self._timings = {
+            slot.state = "ready"
+            slot.timings = {
                 "total": timings.shown, "editor": timings.editor_started, "agent": timings.agent_ready,
                 "document": timings.document_created, "placed": timings.placed,
             }
-            self._poller = threading.Thread(
-                target=self._poll, args=(session, self._stop), daemon=True, name="embedded-poll"
+            parked = self._active != slot.id
+            slot.poller = threading.Thread(
+                target=self._poll, args=(session, slot.stop), daemon=True, name="embedded-poll"
             )
-            self._poller.start()
+            slot.poller.start()
+        if parked and session.host is not None:
+            session.host.set_overlay_open(True)  # the person switched away while it was still opening
+
+    def _slot_of(self, session: EmbeddedSession) -> Slot | None:
+        for slot in self._slots.values():
+            if slot.session is session:
+                return slot
+        return None
 
     def _poll(self, session: EmbeddedSession, stop: threading.Event) -> None:
         """Keeps the document state fresh so that `status()` never waits on the editor."""
@@ -208,10 +309,11 @@ class EmbeddedEditors:
                 agent.verify_running()
             except AgentError:
                 with self._lock:
-                    if self._session is not session or stop.is_set():
+                    slot = self._slot_of(session)
+                    if slot is None or stop.is_set():
                         return
-                    self._state, self._reason, self._document = "failed", "editor_not_isolated", None
-                    self._session = None
+                    slot.state, slot.reason, slot.document = "failed", "editor_not_isolated", None
+                    slot.session = None
                     stop.set()
                 session.stop_untrusted()
                 return
@@ -220,18 +322,32 @@ class EmbeddedEditors:
             except AgentError:
                 document = None  # unknown, which counts as unsaved
             with self._lock:
-                if self._session is not session or stop.is_set():
+                slot = self._slot_of(session)
+                if slot is None or stop.is_set():
                     return
-                self._document = document
+                slot.document = document
 
     def status(self) -> dict[str, Any]:
         with self._lock:
-            session, state, reason = self._session, self._state, self._reason
-            document, destination = self._document, self._destination
+            slot = self._current()
+            tabs = [
+                {
+                    "id": other.id, "kind": other.kind, "title": other.title, "state": other.state,
+                    "modified": None if other.document is None else bool(other.document["modified"]),
+                }
+                for other in self._slots.values()
+            ]
+            active = slot.id if slot is not None else ""
+            session = slot.session if slot is not None else None
+            state = slot.state if slot is not None else "none"
+            reason = slot.reason if slot is not None else ""
+            document = slot.document if slot is not None else None
         result: dict[str, Any] = {
-            "state": state, "reason": reason, "kind": self._kind, "timings": dict(self._timings),
-            "title": destination.name if destination is not None else "Untitled",
+            "state": state, "reason": reason, "kind": slot.kind if slot is not None else "",
+            "timings": dict(slot.timings) if slot is not None else {},
+            "title": slot.title if slot is not None else "Untitled",
             "modified": None if document is None else bool(document["modified"]),
+            "active": active, "documents": tabs,
         }
         agent = session.agent if session is not None and state == "ready" else None
         request = agent.take_request() if agent is not None else None
@@ -246,23 +362,40 @@ class EmbeddedEditors:
                 result.update(state="failed", reason=host.reason or "editor_ended")
         return result
 
+    def activate(self, identifier: str) -> None:
+        """Shows another open document. The one that was shown is parked, not closed, and nothing is saved."""
+        with self._lock:
+            target = self._slots.get(identifier)
+            if target is None:
+                raise EditorProblem("no_such_document", 404)
+            if self._active == identifier:
+                return
+            previous = self._current()
+            self._active = identifier
+        if previous is not None:
+            self._park(previous)
+        self._unpark(target)
+
     # --- what the page may ask ---------------------------------------------------------------------------------
 
-    def _ready(self) -> EmbeddedSession:
+    def _ready(self) -> tuple[Slot, EmbeddedSession]:
         with self._lock:
-            session = self._session
-            if session is None or self._state != "ready" or session.agent is None:
+            slot = self._current()
+            session = None if slot is None else slot.session
+            if slot is None or session is None or slot.state != "ready" or session.agent is None:
                 raise EditorProblem("no_document", 409)
-            return session
+            return slot, session
 
     def set_region(self, region: Region) -> None:
         with self._lock:
+            self._region = region
             session = self._session
         if session is not None:
             session.set_region(region)
 
     def set_overlay(self, overlay_open: bool) -> None:
         with self._lock:
+            self._overlay = bool(overlay_open)
             session = self._session
         if session is not None and session.host is not None:
             session.host.set_overlay_open(overlay_open)
@@ -270,7 +403,7 @@ class EmbeddedEditors:
     def command(self, name: str, arguments: dict[str, Any]) -> None:
         if name not in COMMANDS:
             raise EditorProblem("unknown_command", 400)
-        session = self._ready()
+        _, session = self._ready()
         agent = _agent_of(session)
         try:
             agent.call("dispatch", {"name": name, "arguments": arguments}, timeout=5.0)
@@ -306,14 +439,14 @@ class EmbeddedEditors:
 
         The editor writes into its private folder, the application moves the result into place atomically, and only
         then is the document told that it is saved: a failed or cancelled Save leaves it marked as unsaved."""
-        session = self._ready()
+        slot, session = self._ready()
         agent = _agent_of(session)
         suffix = SUFFIX[session.kind]
-        if not self._saving.acquire(blocking=False):
+        if not slot.saving.acquire(blocking=False):
             raise EditorProblem("save_in_progress", 409)
         try:
             with self._lock:
-                target, known = self._destination, self._digest
+                target, known = slot.destination, slot.digest
             new_destination = save_as or target is None
             if new_destination:
                 target = self._ask(session, picker, suffix)
@@ -329,8 +462,8 @@ class EmbeddedEditors:
             digest = self._publish(session.working / ("document" + suffix), target,
                                    expected=None if new_destination else known)
             with self._lock:
-                self._destination, self._digest = target, digest
-                self._document = None
+                slot.destination, slot.digest = target, digest
+                slot.document = None
             agent.call("mark_saved", timeout=5.0)
             self._register_recent(target)
             return "saved"
@@ -341,7 +474,7 @@ class EmbeddedEditors:
         except OSError as error:
             raise EditorProblem("write_failed", 500) from error
         finally:
-            self._saving.release()
+            slot.saving.release()
 
     @staticmethod
     def _register_recent(target: Path) -> None:
@@ -381,7 +514,7 @@ class EmbeddedEditors:
         return digest
 
     def export_pdf(self, picker: Picker | None) -> str:
-        session = self._ready()
+        _, session = self._ready()
         agent = _agent_of(session)
         try:
             target = self._ask(session, picker, ".pdf")
@@ -398,11 +531,17 @@ class EmbeddedEditors:
         except OSError as error:
             raise EditorProblem("write_failed", 500) from error
 
-    def close(self, discard: bool) -> None:
-        """Closes the document. With unsaved changes it refuses unless `discard` (the page asks the person first)."""
+    def close(self, discard: bool, identifier: str | None = None) -> None:
+        """Closes a document (the active one unless `identifier` names another). With unsaved changes it refuses unless
+        `discard` (the page asks the person first). Closing never touches another document."""
         with self._lock:
-            session, document = self._session, self._document
-        if session is None:
+            slot = self._slots.get(identifier) if identifier else self._current()
+            if slot is None:
+                return
+            session, document = slot.session, slot.document
+        if session is None:  # a failed start: nothing to save
+            with self._lock:
+                self._remove(slot)
             return
         if not discard and document is None and session.agent is not None:
             # The poller has not reported yet (a document closed right after opening): ask once, with a short bound.
@@ -412,21 +551,42 @@ class EmbeddedEditors:
             except AgentError:
                 document = None
         with self._lock:
-            if self._session is not session:
+            if slot.session is not session:
                 return
             if not discard and (document is None or document["modified"]):
                 raise EditorProblem("unsaved_changes", 409)
-            self._session, self._state, self._reason = None, "none", ""
-            self._stop.set()
+            slot.session = None
+            slot.stop.set()
+            successor = self._remove(slot)
         session.close()
+        if successor is not None:
+            self._unpark(successor)
+
+    def _remove(self, slot: Slot) -> Slot | None:
+        """Called with the lock held. Forgets the document. If it was the shown one, the neighbour to its left (else
+        to its right) is shown next; that one is returned so the caller can place it."""
+        order = list(self._slots)
+        index = order.index(slot.id)
+        self._slots.pop(slot.id, None)
+        if self._active != slot.id:
+            return None
+        remaining = list(self._slots)
+        self._active = remaining[min(max(index - 1, 0), len(remaining) - 1)] if remaining else None
+        return self._current()
 
     def shutdown(self) -> None:
         with self._lock:
             self._closing = True
             spare = self._take_spare()
-            session, self._session, self._state = self._session, None, "none"
-            self._stop.set()
+            sessions = []
+            for slot in self._slots.values():
+                slot.stop.set()
+                if slot.session is not None:
+                    sessions.append(slot.session)
+                slot.session, slot.state = None, "none"
+            self._slots.clear()
+            self._active = None
         if spare is not None:
             spare.close()
-        if session is not None:
+        for session in sessions:
             session.close()

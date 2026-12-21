@@ -83,5 +83,5 @@ def test_save_and_export_need_a_document(app: App) -> None:  # noqa: F811
     status, body = app.call("POST", "/api/v1/editor/export-pdf/", {})
     assert status == 409 and body["reason"] == "no_document"
     assert set(app.call("GET", "/api/v1/editor/status/")[1]) == {
-        "state", "reason", "kind", "timings", "title", "modified",
+        "state", "reason", "kind", "timings", "title", "modified", "active", "documents",
     }

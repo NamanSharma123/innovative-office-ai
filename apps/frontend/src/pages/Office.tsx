@@ -12,7 +12,7 @@ import {
 } from '../components/documents';
 import { Icon } from '../components/icons';
 import { Page, Section } from '../components/ui';
-import { apiGet, isEditorStatus, apiPost, isNothing } from '../lib/api';
+import { apiGet, isEditorStatus, apiPost, isNothing, type EditorTab } from '../lib/api';
 import { requestTask, type TaskId } from '../lib/assistantTasks';
 import { DOCUMENT_TYPES, type DocumentType } from '../lib/catalog';
 
@@ -40,16 +40,16 @@ export default function Office({ type, connected }: { type: DocumentType['id']; 
   const actions = useDocumentActions(recent.refresh);
   const own = recent.documents?.filter((item) => isKind(type, item.name)) ?? null;
   const [editing, setEditing] = useState(false);
-  const [elsewhere, setElsewhere] = useState('');
+  const [others, setOthers] = useState<EditorTab[]>([]);
   // A document that is already open (the person went to another screen and came back) is picked up again.
   useEffect(() => {
     if (!connected) return;
     const controller = new AbortController();
     apiGet('/api/v1/editor/status/', isEditorStatus, { signal: controller.signal }).then(
       ({ data }) => {
-        if (data.state === 'none') return;
-        if (data.kind === type) setEditing(true);
-        else setElsewhere(data.kind);
+        // A document of this kind that is open is shown again; documents of other kinds stay open and are listed.
+        if (data.documents.some((item) => item.kind === type && item.state !== 'failed')) setEditing(true);
+        setOthers(data.documents.filter((item) => item.kind !== type && item.state !== 'failed'));
       },
       () => undefined,
     );
@@ -58,9 +58,9 @@ export default function Office({ type, connected }: { type: DocumentType['id']; 
   // While a new document can be started here, the application may get an editor ready ahead of the click. It decides
   // by itself whether this computer has the memory for that.
   useEffect(() => {
-    if (!connected || editing || elsewhere || !protectedEditor) return;
+    if (!connected || editing || others.length > 0 || !protectedEditor) return;
     void apiPost('/api/v1/editor/warm/', isNothing, { timeoutMs: 60_000 }).catch(() => undefined);
-  }, [connected, editing, elsewhere, protectedEditor]);
+  }, [connected, editing, others.length, protectedEditor]);
   if (editing) {
     return (
       <div className="editor-page">
@@ -75,12 +75,20 @@ export default function Office({ type, connected }: { type: DocumentType['id']; 
       <Section title="New">
         {!(engine.state === 'available' && !protectedEditor) && <p className="status-note mb-3">{engineDescription(engine)}</p>}
         <FeedbackMessage feedback={actions.feedback} />
-        {elsewhere && (
+        {others.length > 0 && (
           <p role="status" className="status-note mb-3">
-            A {elsewhere} document is open. Go back to it and close it before starting another.
+            Still open, with nothing closed or saved:{' '}
+            {others.map((item, index) => (
+              <span key={item.id}>
+                {index > 0 && ', '}
+                <a className="link" href={`#/${item.kind}`}>{item.title} ({item.kind})</a>
+                {item.modified ? ' – unsaved changes' : ''}
+              </span>
+            ))}
+            .
           </p>
         )}
-        <DocumentTiles types={[document]} actions={actions} onNew={elsewhere ? undefined : () => setEditing(true)} />
+        <DocumentTiles types={[document]} actions={actions} onNew={() => setEditing(true)} />
         <div className="mt-3 flex flex-wrap gap-2">
           {canOpen && (
             <button type="button" className="button-quiet" disabled={actions.busy} onClick={() => void actions.open()}>

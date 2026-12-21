@@ -338,6 +338,15 @@ export const isCreateResult: Guard<{ selected: boolean; job_id: string | null }>
   isObject(value) && typeof value.selected === 'boolean' &&
   (value.job_id === null || (typeof value.job_id === 'string' && /^[0-9a-f]{32}$/.test(value.job_id)));
 
+/** One open document, as the tab bar shows it. */
+export interface EditorTab {
+  id: string;
+  kind: string;
+  title: string;
+  state: 'starting' | 'ready' | 'failed' | 'none';
+  modified: boolean | null;
+}
+
 export interface EditorStatus {
   state: 'none' | 'starting' | 'ready' | 'unresponsive' | 'failed';
   reason: string;
@@ -345,17 +354,30 @@ export interface EditorStatus {
   title: string;
   modified: boolean | null;
   timings: Record<string, number>;
+  /** The document that is shown (its identifier), or an empty string when none is open. */
+  active: string;
+  /** Every open document, in tab order. */
+  documents: EditorTab[];
   /** A file command the person gave inside the editor (Ctrl+S, File > Save As…), delivered once. */
   request?: EditorRequest;
 }
 
 export type EditorRequest = 'save' | 'save_as' | 'export_pdf' | 'close';
 
+const isEditorTab = (value: unknown): value is EditorTab =>
+  isObject(value) && typeof value.id === 'string' && typeof value.kind === 'string' &&
+  typeof value.title === 'string' && ['starting', 'ready', 'failed', 'none'].includes(value.state as string) &&
+  (value.modified === null || typeof value.modified === 'boolean');
+
 export const isEditorStatus: Guard<EditorStatus> = (value): value is EditorStatus =>
   isObject(value) && ['none', 'starting', 'ready', 'unresponsive', 'failed'].includes(value.state as string) &&
   typeof value.reason === 'string' && typeof value.kind === 'string' && typeof value.title === 'string' &&
   (value.modified === null || typeof value.modified === 'boolean') && isObject(value.timings) &&
+  typeof value.active === 'string' && Array.isArray(value.documents) && value.documents.every(isEditorTab) &&
   (value.request === undefined || ['save', 'save_as', 'export_pdf', 'close'].includes(value.request as string));
+
+export const isEditorStarted: Guard<{ document_id: string }> = (value): value is { document_id: string } =>
+  isObject(value) && typeof value.document_id === 'string';
 
 export const isEditorSaved: Guard<{ result: 'saved' | 'cancelled' }> = (
   value,
@@ -496,7 +518,7 @@ export interface RequestOptions {
   timeoutMs?: number;
   /** Small choices and document text only. The client never sends paths. */
   body?: {
-    type?: string; recent_id?: number; replace_modified_original?: boolean; confirm?: boolean;
+    type?: string; document_id?: string; recent_id?: number; replace_modified_original?: boolean; confirm?: boolean;
     /** The document edited in this window: where the editing area is, a named command, an overlay, a close choice. */
     region?: { x: number; y: number; width: number; height: number; viewport_width: number };
     x?: number; y?: number; width?: number; height?: number; viewport_width?: number;

@@ -6,9 +6,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
-  ApiError, apiGet, apiPost, isEditorSaved, isEditorStatus, isNothing, type EditorRequest, type EditorStatus,
+  ApiError, apiGet, apiPost, isEditorSaved, isEditorStarted, isEditorStatus, isNothing, type EditorRequest,
+  type EditorStatus, type EditorTab,
 } from '../lib/api';
-import type { DocumentType } from '../lib/catalog';
+import { DOCUMENT_TYPES, type DocumentType } from '../lib/catalog';
 import { useEditorOverlay } from '../lib/editorOverlay';
 import { REASON_TEXT } from '../lib/reasons';
 import { DIALOG_TIMEOUT_MS } from './documents';
@@ -104,10 +105,11 @@ export function EditorStage({ type, onClosed }: { type: DocumentType; onClosed: 
   const sent = useRef<Region | null>(null);
   const [status, setStatus] = useState<EditorStatus | null>(null);
   const [message, setMessage] = useState<{ kind: 'status' | 'alert'; text: string } | null>(null);
-  const [confirming, setConfirming] = useState(false);
+  const [confirming, setConfirming] = useState<string | null>(null); // the document waiting for an answer
+  const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
   const requested = useRef<(name: EditorRequest) => void>(() => undefined);
-  useEditorOverlay(confirming);
+  useEditorOverlay(confirming !== null);
 
   const sendRegion = useCallback(() => {
     const element = area.current;
@@ -128,15 +130,21 @@ export function EditorStage({ type, onClosed }: { type: DocumentType; onClosed: 
     (async () => {
       const { data } = await apiGet('/api/v1/editor/status/', isEditorStatus, { signal: controller.signal });
       if (controller.signal.aborted) return;
-      if (data.state === 'none' || data.state === 'failed') {
+      // A document of this kind that is already open is shown again (the newest one); otherwise a new one is started.
+      const own = [...data.documents].reverse().find((item) => item.kind === type.id && item.state !== 'failed');
+      const adopt = data.state !== 'none' && data.state !== 'failed' && (data.documents.length === 0 || own);
+      if (!adopt) {
         try {
-          await apiPost('/api/v1/editor/documents/', isNothing, {
+          await apiPost('/api/v1/editor/documents/', isEditorStarted, {
             body: { type: type.id, region: { ...measure(element) } }, timeoutMs: START_TIMEOUT_MS,
           });
         } catch (error) {
           setMessage({ kind: 'alert', text: refusal(error) });
         }
       } else {
+        if (own && own.id !== data.active) {
+          await apiPost('/api/v1/editor/activate/', isNothing, { body: { document_id: own.id } });
+        }
         sent.current = null;
         sendRegion();
         void apiPost('/api/v1/editor/overlay/', isNothing, { body: { open: false } }).catch(() => undefined);
@@ -221,18 +229,81 @@ export function EditorStage({ type, onClosed }: { type: DocumentType; onClosed: 
       if (data.result === 'saved') setMessage({ kind: 'status', text: 'PDF saved.' });
     });
 
-  const close = (discard: boolean) =>
+  const tabs: EditorTab[] = status?.documents ?? [];
+  const activeId = status?.active ?? '';
+
+  const activate = (id: string) =>
     act(async () => {
+      if (id === activeId) return;
+      await apiPost('/api/v1/editor/activate/', isNothing, { body: { document_id: id } });
+      sent.current = null;
+      sendRegion();
+    });
+
+  // Closes one document (the shown one unless an identifier is given). Another open document stays untouched; only when
+  // the last one is gone does the screen go back.
+  const close = (discard: boolean, id?: string) =>
+    act(async () => {
+      const target = id ?? activeId;
       try {
-        await apiPost('/api/v1/editor/close/', isNothing, { timeoutMs: 20_000, body: { discard } });
+        await apiPost('/api/v1/editor/close/', isNothing, {
+          timeoutMs: 20_000, body: id ? { discard, document_id: id } : { discard },
+        });
       } catch (error) {
         if (error instanceof ApiError && error.reason === 'unsaved_changes') {
-          setConfirming(true);
+          // The question is asked about the document it is about, so Save first saves that one.
+          if (target && target !== activeId) await apiPost('/api/v1/editor/activate/', isNothing, { body: { document_id: target } });
+          setConfirming(target || activeId);
           return;
         }
         throw error;
       }
-      setConfirming(false);
+      setConfirming(null);
+      if (tabs.length <= 1) onClosed();
+    });
+
+  const addDocument = (kind: DocumentType['id']) =>
+    act(async () => {
+      setAdding(false);
+      const element = area.current;
+      if (!element) return;
+      await apiPost('/api/v1/editor/documents/', isEditorStarted, {
+        body: { type: kind, region: { ...measure(element) } }, timeoutMs: START_TIMEOUT_MS,
+      });
+      sent.current = null;
+    });
+
+  // Save every document that has something to save, one after the other: each one shows its own Save dialog.
+  const saveAll = () =>
+    act(async () => {
+      for (const tab of tabs) {
+        if (tab.state !== 'ready' || tab.modified === false) continue;
+        await apiPost('/api/v1/editor/activate/', isNothing, { body: { document_id: tab.id } });
+        const { data } = await apiPost('/api/v1/editor/save/', isEditorSaved, { timeoutMs: DIALOG_TIMEOUT_MS });
+        if (data.result === 'cancelled') {
+          setMessage({ kind: 'status', text: 'Stopped. Documents after this one were not saved.' });
+          return;
+        }
+      }
+      setMessage({ kind: 'status', text: 'All documents saved.' });
+    });
+
+  // Closes every document that has no unsaved work. The first one that has some is shown and asked about; the person
+  // decides, and Close all can be used again for the rest. Nothing is discarded unasked.
+  const closeAll = () =>
+    act(async () => {
+      for (const tab of [...tabs].reverse()) {
+        try {
+          await apiPost('/api/v1/editor/close/', isNothing, { timeoutMs: 20_000, body: { discard: false, document_id: tab.id } });
+        } catch (error) {
+          if (error instanceof ApiError && error.reason === 'unsaved_changes') {
+            await apiPost('/api/v1/editor/activate/', isNothing, { body: { document_id: tab.id } });
+            setConfirming(tab.id);
+            return;
+          }
+          throw error;
+        }
+      }
       onClosed();
     });
 
@@ -259,9 +330,51 @@ export function EditorStage({ type, onClosed }: { type: DocumentType; onClosed: 
   });
 
   const state = status?.state ?? 'starting';
+  const kind = status?.kind || type.id;
   const ready = state === 'ready';
   return (
     <section className="editor-stage" aria-label={`${type.name} document`} data-editor-state={state}>
+      <div className="editor-tabs" role="tablist" aria-label="Open documents">
+        {tabs.map((tab, index) => (
+          <div className="editor-tab" data-active={tab.id === activeId} key={tab.id}>
+            <button type="button" role="tab" aria-selected={tab.id === activeId} tabIndex={tab.id === activeId ? 0 : -1}
+              className="editor-tab-label" disabled={busy} onClick={() => void activate(tab.id)}
+              onKeyDown={(event) => {
+                const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+                const jump = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : null;
+                const next = jump ?? (step ? (index + step + tabs.length) % tabs.length : null);
+                if (next === null) return;
+                event.preventDefault();
+                const target = tabs[next];
+                if (target) void activate(target.id);
+              }}>
+              <span className="editor-tab-kind" aria-hidden="true">{tab.kind.slice(0, 1).toUpperCase()}</span>
+              <span className="editor-tab-title">{tab.title}</span>
+              {tab.modified && <span className="editor-dot" role="img" aria-label="Has unsaved changes" />}
+            </button>
+            <button type="button" className="editor-tab-close" disabled={busy}
+              aria-label={`Close ${tab.title}`} onClick={() => void close(false, tab.id)}>×</button>
+          </div>
+        ))}
+        <div className="editor-tab-new">
+          <button type="button" className="button-quiet" aria-expanded={adding} disabled={busy}
+            onClick={() => setAdding((value) => !value)}>+ New</button>
+          {adding && (
+            <div className="editor-tab-menu" role="menu">
+              {DOCUMENT_TYPES.map((item) => (
+                <button type="button" role="menuitem" className="button-quiet" key={item.id}
+                  onClick={() => void addDocument(item.id)}>{item.name}</button>
+              ))}
+            </div>
+          )}
+        </div>
+        {tabs.length > 1 && (
+          <>
+            <button type="button" className="button-quiet" disabled={busy} onClick={() => void saveAll()}>Save all</button>
+            <button type="button" className="button-quiet" disabled={busy} onClick={() => void closeAll()}>Close all</button>
+          </>
+        )}
+      </div>
       <header className="editor-bar">
         <div className="editor-title">
           <span className="editor-name">{status?.title ?? 'Untitled'}</span>
@@ -282,7 +395,7 @@ export function EditorStage({ type, onClosed }: { type: DocumentType; onClosed: 
       </header>
       <div className="editor-tools" role="toolbar" aria-label="Formatting">
         {GROUPS.map((group) => {
-          const commands = group.commands.filter((item) => !item.kinds || item.kinds.includes(type.id));
+          const commands = group.commands.filter((item) => !item.kinds || item.kinds.includes(kind as DocumentType['id']));
           if (commands.length === 0) return null;
           return (
             <div className="editor-group" role="group" aria-label={group.label} key={group.label}>
@@ -312,15 +425,15 @@ export function EditorStage({ type, onClosed }: { type: DocumentType; onClosed: 
       <div className="editor-area" ref={area} data-testid="editor-area">
         {!ready && <p className="editor-placeholder" role="status">{PLACEHOLDER[state]}</p>}
       </div>
-      {confirming && (
+      {confirming !== null && (
         <div className="editor-confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
           <div className="panel p-5">
             <h3 id="confirm-title" className="text-lg">Close without saving?</h3>
             <p className="mt-2 text-sm text-muted">This document has changes that are not saved. They will be lost.</p>
             <div className="mt-4 flex flex-wrap gap-2">
-              <button type="button" className="button" onClick={() => { setConfirming(false); void save(); }}>Save first</button>
-              <button type="button" className="button-quiet" onClick={() => void close(true)}>Close without saving</button>
-              <button type="button" className="button-quiet" onClick={() => setConfirming(false)}>Keep editing</button>
+              <button type="button" className="button" onClick={() => { setConfirming(null); void save(); }}>Save first</button>
+              <button type="button" className="button-quiet" onClick={() => void close(true, confirming ?? undefined)}>Close without saving</button>
+              <button type="button" className="button-quiet" onClick={() => setConfirming(null)}>Keep editing</button>
             </div>
           </div>
         </div>
