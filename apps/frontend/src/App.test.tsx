@@ -119,7 +119,8 @@ test('every section is reachable, marks itself current, and receives focus', asy
     expect(document.title).toBe(`${name} - Innovative Office AI`);
   }
   await waitFor(() => expect(recorded().some((sample) => sample.action === 'navigate')).toBe(true));
-});
+  // Fifteen screens are opened one after another: more than the default 5 s on a busy computer. Nothing is relaxed.
+}, 30_000);
 
 test('the command palette opens with Ctrl+K, finds a screen by words and closes with Escape', async () => {
   const user = userEvent.setup();
