@@ -1,0 +1,171 @@
+<#
+ The INSTALLED application with Writer, Sheets and Slides open together as tabs. A person's route, with the real keyboard
+ and the real dialogs: type in Writer (not saved), go to Sheets (not saved), go to Slides (not saved), switch around,
+ save each, Save all, the close question and Cancel, Close all. The saved files are then read from disk. Synthetic
+ content only; nothing is mocked and no security gate is changed.
+   -App       the application exe (or a shortcut)     -Out  folder for the saved files    -Evidence  folder for screenshots/metrics
+   -Tag       names this run                           -KeepOpen leave the application open at the end
+   -Dy        extra pixels the tab bar adds above the editing area (click positions)
+ Prints PASS/FAIL lines; writes <Evidence>\multidoc-<Tag>.json. Exit 0 only when every check passed.
+#>
+param(
+    [Parameter(Mandatory)][string]$App, [Parameter(Mandatory)][string]$Out, [Parameter(Mandatory)][string]$Evidence,
+    [Parameter(Mandatory)][string]$Tag, [switch]$KeepOpen, [int]$Dy = 40
+)
+$ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'uia_common.ps1')
+New-Item -ItemType Directory -Force $Out, $Evidence | Out-Null
+$script:failures = 0; $metrics = [ordered]@{}
+function Check($name, $ok, $detail = '') { if (-not $ok) { $script:failures++ }; "{0} {1} {2}" -f $(if ($ok) { 'PASS' } else { 'FAIL' }), $name, $detail }
+$btn = [System.Windows.Automation.ControlType]::Button; $link = [System.Windows.Automation.ControlType]::Hyperlink
+$tabType = [System.Windows.Automation.ControlType]::TabItem
+$group = 'Innovative Office AI - engine network isolation'
+function Get-AppMB { [int]((Get-Process InnovativeOfficeAI, soffice.bin, msedgewebview2 -ErrorAction SilentlyContinue | Measure-Object WorkingSet64 -Sum).Sum / 1MB) }
+function Get-EditorCount { @(Get-Process soffice.bin -ErrorAction SilentlyContinue).Count }
+
+Check "rules_present_before_launch_$Tag" ((Get-NetFirewallRule -DisplayGroup $group -EA SilentlyContinue | Measure-Object).Count -eq 64) '64 expected'
+if (Get-Process InnovativeOfficeAI -EA SilentlyContinue) { throw 'The application is already running: close it first.' }
+$clock = [Diagnostics.Stopwatch]::StartNew()
+Start-Process -FilePath $App
+$process = Wait-Until { Get-Process InnovativeOfficeAI -EA SilentlyContinue | Select-Object -First 1 } 'the application process' 60
+$w = Get-AppWindow $process.Id 90
+$metrics.window_seconds = [math]::Round($clock.Elapsed.TotalSeconds, 1)
+Set-WindowMaximized $w; [UiaWin]::SetForegroundWindow([IntPtr]$w.Current.NativeWindowHandle) | Out-Null
+$r = $w.Current.BoundingRectangle
+function Click-At($x, $y) { [Kbd]::Click([int]($r.X + $x), [int]($r.Y + $y)) }
+Start-Sleep 3; $metrics.idle_mb = Get-AppMB
+
+function Get-Tabs { @($w.FindAll($script:tree::Descendants, (New-Object System.Windows.Automation.PropertyCondition($script:ae::ControlTypeProperty, $tabType)))) }
+function Select-Tab([int]$index) {
+    $tab = (Get-Tabs)[$index]
+    $pattern = $null
+    if ($tab.TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern, [ref]$pattern)) { $pattern.Select() }
+    else { $b = $tab.Current.BoundingRectangle; [Kbd]::Click([int]($b.X + $b.Width / 2), [int]($b.Y + $b.Height / 2)) }
+    Start-Sleep 2
+}
+function Selected-Index { $i = 0; foreach ($t in Get-Tabs) { $p = $null; if ($t.TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern, [ref]$p) -and $p.Current.IsSelected) { return $i }; $i++ }; -1 }
+function Unsaved-Marks { @($w.FindAll($script:tree::Descendants, (New-Object System.Windows.Automation.PropertyCondition($script:ae::NameProperty, 'Has unsaved changes')))).Count }
+function Open-Another($section, $button) {
+    Invoke-Control $w $section $link; Start-Sleep 2
+    $before = (Get-Tabs).Count
+    Invoke-Control $w $button $btn 120
+    $null = Wait-Until { (Get-Tabs).Count -eq $before + 1 } "tab for $section" 120
+    $null = Wait-Until { $s = Find-Control $w 'Save' $btn; if ($s -and $s.Current.IsEnabled) { $s } } "$section ready" 240
+    Start-Sleep 3
+}
+function Alert-Shown { $null = $null; $null -ne (Find-Control $w 'The request failed.' ([System.Windows.Automation.ControlType]::Text)) }
+$hindi = -join [char[]](0x0928,0x092E,0x0938,0x094D,0x0924,0x0947,0x0020,0x0926,0x0941,0x0928,0x093F,0x092F,0x093E)
+
+try {
+    # ---- three documents, none saved
+    $clockW = [Diagnostics.Stopwatch]::StartNew()
+    Invoke-Control $w 'Writer' $link; Start-Sleep 2
+    Invoke-Control $w 'New Writer document' $btn 120
+    $null = Wait-Until { $s = Find-Control $w 'Save' $btn; if ($s -and $s.Current.IsEnabled) { $s } } 'Writer ready' 240
+    Start-Sleep 3; $metrics.writer_ready_seconds = [math]::Round($clockW.Elapsed.TotalSeconds, 1)
+    Click-At 1080 (659 + $Dy); Start-Sleep 1
+    Send-Text "Multi writer $Tag. "; Send-Text $hindi; Send-Chord '{ENTER}'; Send-Text 'Writer stays unsaved while other documents open.'
+    Start-Sleep 2; $metrics.one_document_mb = Get-AppMB; $metrics.editors_1 = Get-EditorCount
+
+    $t = [Diagnostics.Stopwatch]::StartNew(); Open-Another 'Sheets' 'New Sheets document'; $metrics.sheets_ready_seconds = [math]::Round($t.Elapsed.TotalSeconds, 1)
+    Click-At 415 (421 + $Dy); Start-Sleep 1; Send-Chord '^{HOME}'
+    Send-Text 'Item'; Send-Chord '{TAB}'; Send-Text 'Amount'; Send-Chord '{ENTER}'; Send-Chord '{HOME}'
+    foreach ($row in @(@('Rent', 1200), @('Food', 850), @('Travel', 325.5))) { Send-Text $row[0]; Send-Chord '{TAB}'; Send-Text ([string]$row[1]); Send-Chord '{ENTER}'; Send-Chord '{HOME}' }
+    Send-Text 'Total'; Send-Chord '{TAB}'; Send-Text '=SUM(B2:B4)'; Send-Chord '{ENTER}'
+    Start-Sleep 2; $metrics.two_documents_mb = Get-AppMB; $metrics.editors_2 = Get-EditorCount
+
+    $t = [Diagnostics.Stopwatch]::StartNew(); Open-Another 'Slides' 'New Slides document'; $metrics.slides_ready_seconds = [math]::Round($t.Elapsed.TotalSeconds, 1)
+    Click-At 1000 (455 + $Dy); Start-Sleep 1; Send-Text "Multi slides $Tag"; Send-Chord '{ESC}'; Send-Chord '{ESC}'; Start-Sleep 1
+    Click-At 1000 (660 + $Dy); Start-Sleep 1; Send-Text 'Slides stay unsaved too'; Send-Chord '{ESC}'; Send-Chord '{ESC}'; Start-Sleep 1
+    Start-Sleep 3; $metrics.three_documents_mb = Get-AppMB; $metrics.editors_3 = Get-EditorCount
+
+    $tabs = Get-Tabs
+    Check "three_tabs_$Tag" ($tabs.Count -eq 3) "$($tabs.Count) tabs"
+    Check "three_separate_editors_$Tag" ($metrics.editors_3 -ge 3) "$($metrics.editors_3) editor processes"
+    Check "three_unsaved_marks_$Tag" ((Unsaved-Marks) -eq 3) "$(Unsaved-Marks) marks"
+    Check "no_failed_request_banner_$Tag" (-not (Alert-Shown))
+    Save-ScreenShot $w (Join-Path $Evidence "multidoc-three-tabs-$Tag.png")
+
+    # ---- switch around: nothing is saved, nothing closes
+    $switch = @()
+    foreach ($i in 0, 2, 1, 0, 1, 2, 0) {
+        $t = [Diagnostics.Stopwatch]::StartNew(); Select-Tab $i
+        $switch += [math]::Round($t.Elapsed.TotalSeconds - 2, 2)   # minus the fixed 2 s wait inside Select-Tab
+        Check "switch_to_$($i)_$Tag" ((Selected-Index) -eq $i) "selected $(Selected-Index)"
+    }
+    $metrics.switch_seconds_each = $switch
+    Check "switching_saved_nothing_$Tag" ((Unsaved-Marks) -eq 3 -and (Get-Tabs).Count -eq 3 -and (Get-EditorCount) -ge 3)
+    Select-Tab 0; Save-ScreenShot $w (Join-Path $Evidence "multidoc-writer-shown-$Tag.png")
+    Select-Tab 1; Save-ScreenShot $w (Join-Path $Evidence "multidoc-sheets-shown-$Tag.png")
+    Select-Tab 2; Save-ScreenShot $w (Join-Path $Evidence "multidoc-slides-shown-$Tag.png")
+
+    # ---- save each document on its own: Writer by itself, then Sheets and Slides with Save all
+    Select-Tab 0
+    Invoke-Control $w 'Save as'; Complete-FileDialog $w (Join-Path $Out "multi-writer-$Tag.docx")
+    $null = Wait-Until { Test-Path (Join-Path $Out "multi-writer-$Tag.docx") } 'writer file' 60; Start-Sleep 4
+    Check "only_writer_saved_$Tag" ((Unsaved-Marks) -eq 2) "$(Unsaved-Marks) unsaved marks left"
+    Invoke-Control $w 'Save all'
+    Complete-FileDialog $w (Join-Path $Out "multi-sheets-$Tag.xlsx")
+    $null = Wait-Until { Test-Path (Join-Path $Out "multi-sheets-$Tag.xlsx") } 'sheets file' 60; Start-Sleep 4
+    Complete-FileDialog $w (Join-Path $Out "multi-slides-$Tag.pptx")
+    $null = Wait-Until { Test-Path (Join-Path $Out "multi-slides-$Tag.pptx") } 'slides file' 60; Start-Sleep 5
+    Check "save_all_saved_the_rest_$Tag" ((Unsaved-Marks) -eq 0) "$(Unsaved-Marks) unsaved marks left"
+    Save-ScreenShot $w (Join-Path $Evidence "multidoc-all-saved-$Tag.png")
+
+    # ---- the close question, Cancel, then discard of one document only
+    Select-Tab 0; Click-At 1080 (659 + $Dy); Start-Sleep 1; Send-Chord '^{END}'; Send-Text ' EXTRA'; Start-Sleep 3
+    Check "writer_dirty_again_$Tag" ((Unsaved-Marks) -eq 1)
+    Invoke-Control $w "Close multi-writer-$Tag.docx"; Start-Sleep 2
+    $dialog = Find-Control $w 'Keep editing' $btn
+    Check "close_asks_first_$Tag" ($null -ne $dialog -and (Get-Tabs).Count -eq 3)
+    Invoke-Control $w 'Keep editing'; Start-Sleep 2
+    Check "cancel_keeps_everything_$Tag" ((Get-Tabs).Count -eq 3 -and (Unsaved-Marks) -eq 1 -and (Get-EditorCount) -ge 3)
+    Invoke-Control $w "Close multi-writer-$Tag.docx"; Start-Sleep 2
+    Invoke-Control $w 'Close without saving'; Start-Sleep 5
+    Check "discard_closed_only_writer_$Tag" ((Get-Tabs).Count -eq 2 -and (Get-EditorCount) -eq 2) "$((Get-Tabs).Count) tabs, $(Get-EditorCount) editors"
+    $metrics.after_close_mb = Get-AppMB
+    Invoke-Control $w 'Close all'; Start-Sleep 8
+    Check "close_all_closed_clean_documents_$Tag" ((Get-EditorCount) -eq 0) "$(Get-EditorCount) editors left"
+} catch {
+    Check "multidoc_$Tag" $false $_.Exception.Message
+    try { Save-ScreenShot $w (Join-Path $Evidence "multidoc-failure-$Tag.png") } catch { }
+}
+
+# ---- The saved files, read from disk (not through the application)
+$py = (Join-Path (Split-Path $PSScriptRoot -Parent | Split-Path -Parent) '.venv\Scripts\python.exe')
+$checker = @'
+import re, sys, zipfile, os
+out, tag = sys.argv[1], sys.argv[2]
+def p(name, ok, detail=""): print(("PASS " if ok else "FAIL ") + name + " " + detail)
+hindi = "नमस्ते दुनिया"
+try:
+    x = zipfile.ZipFile(os.path.join(out, f"multi-writer-{tag}.docx")).read("word/document.xml").decode()
+    t = "".join(re.findall(r"<w:t[^>]*>([^<]*)</w:t>", x))
+    p(f"docx_kept_its_text_{tag}", f"Multi writer {tag}." in t and hindi in t and "Writer stays unsaved while other documents open." in t and "EXTRA" not in t, "English + Hindi, discarded edit absent")
+except Exception as e: p(f"docx_kept_its_text_{tag}", False, str(e))
+try:
+    z = zipfile.ZipFile(os.path.join(out, f"multi-sheets-{tag}.xlsx")); sh = z.read("xl/worksheets/sheet1.xml").decode()
+    f = re.findall(r"<f[^>]*>([^<]*)</f>", sh); v = re.findall(r"<f[^>]*>[^<]*</f><v>([^<]*)</v>", sh)
+    p(f"xlsx_kept_its_formula_{tag}", f == ["SUM(B2:B4)"] and abs(float(v[0]) - 2375.5) < 1e-9, f"{f} -> {v}")
+except Exception as e: p(f"xlsx_kept_its_formula_{tag}", False, str(e))
+try:
+    z = zipfile.ZipFile(os.path.join(out, f"multi-slides-{tag}.pptx")); s = sorted(n for n in z.namelist() if re.fullmatch(r"ppt/slides/slide\d+\.xml", n))
+    texts = [re.findall(r"<a:t>([^<]*)</a:t>", z.read(n).decode()) for n in s]
+    flat = " ".join(" ".join(x) for x in texts)
+    p(f"pptx_kept_its_text_{tag}", f"Multi slides {tag}" in flat and "Slides stay unsaved too" in flat, f"{len(s)} slide(s)")
+except Exception as e: p(f"pptx_kept_its_text_{tag}", False, str(e))
+'@
+$checkFile = Join-Path $Evidence "check-multidoc-$Tag.py"; Set-Content $checkFile $checker -Encoding UTF8
+$env:PYTHONIOENCODING = 'utf-8'
+$lines = & $py -I $checkFile $Out $Tag
+$lines; $script:failures += @($lines | Where-Object { $_ -like 'FAIL*' }).Count
+
+if (-not $KeepOpen) {
+    $null = $process.CloseMainWindow(); $gone = $process.WaitForExit(30000)
+    Start-Sleep 3
+    Check "clean_shutdown_$Tag" ($gone -and -not (Get-Process InnovativeOfficeAI, soffice.bin, soffice -EA SilentlyContinue)) 'no application or editor process left'
+    Check "rules_present_after_close_$Tag" ((Get-NetFirewallRule -DisplayGroup $group -EA SilentlyContinue | Measure-Object).Count -eq 64)
+}
+$metrics.failures = $script:failures
+$metrics | ConvertTo-Json | Set-Content (Join-Path $Evidence "multidoc-$Tag.json")
+exit ([int]($script:failures -gt 0))
