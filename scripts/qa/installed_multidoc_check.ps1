@@ -98,9 +98,9 @@ function Open-Another($section, $button) {
     $before = (Get-Tabs).Count
     Invoke-Control $w $button $btn 120
     $asked = [Diagnostics.Stopwatch]::StartNew()
-    $null = Wait-Until { (Get-Tabs).Count -eq $before + 1 } "tab for $section" 300
-    $script:tabSeconds = [math]::Round($asked.Elapsed.TotalSeconds, 1)
     Start-Sleep 2; Wait-EditorReady $section
+    $script:tabSeconds = [math]::Round($asked.Elapsed.TotalSeconds, 1)
+    Check "tab_added_for_${section}_$Tag" ((Get-Tabs).Count -eq $before + 1) "$before -> $((Get-Tabs).Count) tabs"
 }
 function Alert-Shown { $null = $null; $null -ne (Find-Control $w 'The request failed.' ([System.Windows.Automation.ControlType]::Text)) }
 $hindi = -join [char[]](0x0928,0x092E,0x0938,0x094D,0x0924,0x0947,0x0020,0x0926,0x0941,0x0928,0x093F,0x092F,0x093E)
