@@ -69,12 +69,13 @@ function Select-Tab([int]$index) {
 }
 function Selected-Index { $i = 0; foreach ($t in Get-Tabs) { $p = $null; if ($t.TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern, [ref]$p) -and $p.Current.IsSelected) { return $i }; $i++ }; -1 }
 function Unsaved-Marks { @($w.FindAll($script:tree::Descendants, (New-Object System.Windows.Automation.PropertyCondition($script:ae::NameProperty, 'Has unsaved changes')))).Count }
-$text = [System.Windows.Automation.ControlType]::Text
-$opening = 'Opening your document' + [char]0x2026
-# Ready means the page no longer says "Opening your document..." AND Save is enabled AND the editing area has the shown
-# document. Typing before that goes to the page (Tab and Enter press its buttons), which is what an earlier run did.
-function Wait-EditorReady($what) {
-    $null = Wait-Until { if (-not (Find-Control $w $opening $text)) { $s = Find-Control $w 'Save' $btn; if ($s -and $s.Current.IsEnabled) { $s } } } $what 240
+# The toolbar belongs to the SHOWN document and is enabled only when that document's editor is ready. So "ready" is a
+# button that only this kind has (Sort for Sheets, New slide for Slides, Table for Writer) and that is enabled. Save alone
+# is not enough: the document that was shown before keeps it enabled while the new one is still starting, and typing too
+# early goes to the page (Tab and Enter press its buttons).
+$readyButton = @{ Writer = 'Table 3 ' + [char]0x00D7 + ' 3'; Sheets = 'Sort A' + [char]0x2013 + 'Z'; Slides = 'New slide' }
+function Wait-EditorReady($section) {
+    $null = Wait-Until { $b = Find-Control $w $readyButton[$section] $btn; if ($b -and $b.Current.IsEnabled) { $b } } "$section ready" 240
     Start-Sleep 4
 }
 function Open-Another($section, $button) {
@@ -82,7 +83,7 @@ function Open-Another($section, $button) {
     $before = (Get-Tabs).Count
     Invoke-Control $w $button $btn 120
     $null = Wait-Until { (Get-Tabs).Count -eq $before + 1 } "tab for $section" 120
-    Start-Sleep 2; Wait-EditorReady "$section ready"
+    Start-Sleep 2; Wait-EditorReady $section
 }
 function Alert-Shown { $null = $null; $null -ne (Find-Control $w 'The request failed.' ([System.Windows.Automation.ControlType]::Text)) }
 $hindi = -join [char[]](0x0928,0x092E,0x0938,0x094D,0x0924,0x0947,0x0020,0x0926,0x0941,0x0928,0x093F,0x092F,0x093E)
@@ -92,7 +93,7 @@ try {
     $clockW = [Diagnostics.Stopwatch]::StartNew()
     Invoke-Control $w 'Writer' $link; Start-Sleep 2
     Invoke-Control $w 'New Writer document' $btn 120
-    Start-Sleep 2; Wait-EditorReady 'Writer ready'; $metrics.writer_ready_seconds = [math]::Round($clockW.Elapsed.TotalSeconds, 1)
+    Start-Sleep 2; Wait-EditorReady 'Writer'; $metrics.writer_ready_seconds = [math]::Round($clockW.Elapsed.TotalSeconds, 1)
     Click-At 1080 (659 + $Dy); Start-Sleep 1
     Send-Text "Multi writer $Tag. "; Send-Text $hindi; Send-Chord '{ENTER}'; Send-Text 'Writer stays unsaved while other documents open.'
     Save-ScreenShot $w (Join-Path $Evidence "step-writer-typed-$Tag.png"); Start-Sleep 4; $metrics.one_document = Get-Tree; $metrics.one_document_cpu_percent = Get-CpuPercent 4; $metrics.editors_1 = Get-EditorCount
