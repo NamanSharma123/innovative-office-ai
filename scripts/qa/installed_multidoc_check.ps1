@@ -56,6 +56,9 @@ $w = Get-AppWindow $process.Id 90
 $metrics.window_seconds = [math]::Round($clock.Elapsed.TotalSeconds, 1)
 Set-WindowMaximized $w; [UiaWin]::SetForegroundWindow([IntPtr]$w.Current.NativeWindowHandle) | Out-Null
 $r = $w.Current.BoundingRectangle
+# Another program (this very session's editor, for one) can come in front while the editors start; the test brings the
+# application back so that the keyboard it sends goes to it.
+function Show-App { [UiaWin]::SetForegroundWindow([IntPtr]$w.Current.NativeWindowHandle) | Out-Null }
 function Click-At($x, $y) { [Kbd]::Click([int]($r.X + $x), [int]($r.Y + $y)) }
 Start-Sleep 5; $metrics.idle = Get-Tree; $metrics.idle_cpu_percent = Get-CpuPercent
 
@@ -75,7 +78,7 @@ function Unsaved-Marks { @($w.FindAll($script:tree::Descendants, (New-Object Sys
 # early goes to the page (Tab and Enter press its buttons).
 $readyButton = @{ Writer = 'Table 3 ' + [char]0x00D7 + ' 3'; Sheets = 'Sort A' + [char]0x2013 + 'Z'; Slides = 'New slide' }
 function Wait-EditorReady($section) {
-    $null = Wait-Until { $b = Find-Control $w $readyButton[$section] $btn; if ($b -and $b.Current.IsEnabled) { $b } } "$section ready" 240
+    $null = Wait-Until { Show-App; $b = Find-Control $w $readyButton[$section] $btn; if ($b -and $b.Current.IsEnabled) { $b } } "$section ready" 240
     Start-Sleep 4
 }
 function Open-Another($section, $button) {
@@ -96,19 +99,19 @@ try {
     Invoke-Control $w 'Writer' $link; Start-Sleep 2
     Invoke-Control $w 'New Writer document' $btn 120
     Start-Sleep 2; Wait-EditorReady 'Writer'; $metrics.writer_ready_seconds = [math]::Round($clockW.Elapsed.TotalSeconds, 1)
-    Click-At 1080 (659 + $Dy); Start-Sleep 1
+    Show-App; Click-At 1080 (659 + $Dy); Start-Sleep 1
     Send-Text "Multi writer $Tag. "; Send-Text $hindi; Send-Chord '{ENTER}'; Send-Text 'Writer stays unsaved while other documents open.'
     Save-ScreenShot $w (Join-Path $Evidence "step-writer-typed-$Tag.png"); Start-Sleep 4; $metrics.one_document = Get-Tree; $metrics.one_document_cpu_percent = Get-CpuPercent 4; $metrics.editors_1 = Get-EditorCount
 
     $t = [Diagnostics.Stopwatch]::StartNew(); Open-Another 'Sheets' 'New Sheets document'; $metrics.sheets_ready_seconds = [math]::Round($t.Elapsed.TotalSeconds, 1)
-    Click-At 415 (421 + $Dy); Start-Sleep 1; Send-Chord '^{HOME}'
+    Show-App; Click-At 415 (421 + $Dy); Start-Sleep 1; Send-Chord '^{HOME}'
     Send-Text 'Item'; Send-Chord '{TAB}'; Send-Text 'Amount'; Send-Chord '{ENTER}'; Send-Chord '{HOME}'
     foreach ($row in @(@('Rent', 1200), @('Food', 850), @('Travel', 325.5))) { Send-Text $row[0]; Send-Chord '{TAB}'; Send-Text ([string]$row[1]); Send-Chord '{ENTER}'; Send-Chord '{HOME}' }
     Send-Text 'Total'; Send-Chord '{TAB}'; Send-Text '=SUM(B2:B4)'; Send-Chord '{ENTER}'
     Save-ScreenShot $w (Join-Path $Evidence "step-sheets-typed-$Tag.png"); Start-Sleep 4; $metrics.two_documents = Get-Tree; $metrics.editors_2 = Get-EditorCount
 
     $t = [Diagnostics.Stopwatch]::StartNew(); Open-Another 'Slides' 'New Slides document'; $metrics.slides_ready_seconds = [math]::Round($t.Elapsed.TotalSeconds, 1); $metrics.slides_tab_seconds = $script:tabSeconds
-    Click-At 1000 (455 + $Dy); Start-Sleep 1; Send-Text "Multi slides $Tag"; Send-Chord '{ESC}'; Send-Chord '{ESC}'; Start-Sleep 1
+    Show-App; Click-At 1000 (455 + $Dy); Start-Sleep 1; Send-Text "Multi slides $Tag"; Send-Chord '{ESC}'; Send-Chord '{ESC}'; Start-Sleep 1
     Click-At 1000 (660 + $Dy); Start-Sleep 1; Send-Text 'Slides stay unsaved too'; Send-Chord '{ESC}'; Send-Chord '{ESC}'; Start-Sleep 1
     Save-ScreenShot $w (Join-Path $Evidence "step-slides-typed-$Tag.png"); Start-Sleep 4; $metrics.three_documents = Get-Tree; $metrics.three_documents_cpu_percent = Get-CpuPercent 4; $metrics.editors_3 = Get-EditorCount
 
