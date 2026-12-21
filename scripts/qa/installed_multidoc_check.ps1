@@ -20,7 +20,31 @@ function Check($name, $ok, $detail = '') { if (-not $ok) { $script:failures++ };
 $btn = [System.Windows.Automation.ControlType]::Button; $link = [System.Windows.Automation.ControlType]::Hyperlink
 $tabType = [System.Windows.Automation.ControlType]::TabItem
 $group = 'Innovative Office AI - engine network isolation'
-function Get-AppMB { [int]((Get-Process InnovativeOfficeAI, soffice.bin, msedgewebview2 -ErrorAction SilentlyContinue | Measure-Object WorkingSet64 -Sum).Sum / 1MB) }
+# Product memory: the application process and everything it started (its own WebView2 processes and the editors), never
+# another program's. Working set and private bytes in MB, split by role, plus CPU seconds used so far.
+function Get-Tree {
+    $app = Get-Process InnovativeOfficeAI -EA SilentlyContinue | Select-Object -First 1
+    $all = @(Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId, Name, WorkingSetSize, PrivatePageCount, UserModeTime, KernelModeTime)
+    $keep = @{}; if ($app) { $keep[[uint32]$app.Id] = $true }
+    do { $added = $false; foreach ($q in $all) { if (-not $keep.ContainsKey([uint32]$q.ProcessId) -and $keep.ContainsKey([uint32]$q.ParentProcessId)) { $keep[[uint32]$q.ProcessId] = $true; $added = $true } } } while ($added)
+    $mine = @($all | Where-Object { $keep.ContainsKey([uint32]$_.ProcessId) })
+    $role = { param($q) if ($q.Name -eq 'soffice.bin' -or $q.Name -eq 'soffice.exe') { 'editor' } elseif ($q.Name -eq 'msedgewebview2.exe') { 'webview' } else { 'app' } }
+    $r = [ordered]@{}
+    foreach ($g in 'app', 'webview', 'editor') {
+        $set = @($mine | Where-Object { (& $role $_) -eq $g })
+        $r["${g}_ws_mb"] = [int](($set | Measure-Object WorkingSetSize -Sum).Sum / 1MB)
+        $r["${g}_private_mb"] = [int](($set | Measure-Object PrivatePageCount -Sum).Sum / 1MB)
+        $r["${g}_procs"] = $set.Count
+    }
+    $r.total_ws_mb = $r.app_ws_mb + $r.webview_ws_mb + $r.editor_ws_mb
+    $r.total_private_mb = $r.app_private_mb + $r.webview_private_mb + $r.editor_private_mb
+    $r.cpu_seconds = [math]::Round((($mine | Measure-Object -Property UserModeTime -Sum).Sum + ($mine | Measure-Object -Property KernelModeTime -Sum).Sum) / 1e7, 1)
+    $r.free_mb = [int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1024)
+    [pscustomobject]$r
+}
+function Get-AppMB { (Get-Tree).total_ws_mb }
+# CPU of the product tree over a quiet interval, as a share of ONE core.
+function Get-CpuPercent([int]$Seconds = 6) { $a = (Get-Tree).cpu_seconds; Start-Sleep $Seconds; $b = (Get-Tree).cpu_seconds; [math]::Round(($b - $a) / $Seconds * 100, 1) }
 function Get-EditorCount { @(Get-Process soffice.bin -ErrorAction SilentlyContinue).Count }
 
 Check "rules_present_before_launch_$Tag" ((Get-NetFirewallRule -DisplayGroup $group -EA SilentlyContinue | Measure-Object).Count -eq 64) '64 expected'
@@ -33,7 +57,7 @@ $metrics.window_seconds = [math]::Round($clock.Elapsed.TotalSeconds, 1)
 Set-WindowMaximized $w; [UiaWin]::SetForegroundWindow([IntPtr]$w.Current.NativeWindowHandle) | Out-Null
 $r = $w.Current.BoundingRectangle
 function Click-At($x, $y) { [Kbd]::Click([int]($r.X + $x), [int]($r.Y + $y)) }
-Start-Sleep 3; $metrics.idle_mb = Get-AppMB
+Start-Sleep 5; $metrics.idle = Get-Tree; $metrics.idle_cpu_percent = Get-CpuPercent
 
 function Get-Tabs { @($w.FindAll($script:tree::Descendants, (New-Object System.Windows.Automation.PropertyCondition($script:ae::ControlTypeProperty, $tabType)))) }
 function Select-Tab([int]$index) {
@@ -65,19 +89,19 @@ try {
     Start-Sleep 3; $metrics.writer_ready_seconds = [math]::Round($clockW.Elapsed.TotalSeconds, 1)
     Click-At 1080 (659 + $Dy); Start-Sleep 1
     Send-Text "Multi writer $Tag. "; Send-Text $hindi; Send-Chord '{ENTER}'; Send-Text 'Writer stays unsaved while other documents open.'
-    Start-Sleep 2; $metrics.one_document_mb = Get-AppMB; $metrics.editors_1 = Get-EditorCount
+    Start-Sleep 4; $metrics.one_document = Get-Tree; $metrics.one_document_cpu_percent = Get-CpuPercent 4; $metrics.editors_1 = Get-EditorCount
 
     $t = [Diagnostics.Stopwatch]::StartNew(); Open-Another 'Sheets' 'New Sheets document'; $metrics.sheets_ready_seconds = [math]::Round($t.Elapsed.TotalSeconds, 1)
     Click-At 415 (421 + $Dy); Start-Sleep 1; Send-Chord '^{HOME}'
     Send-Text 'Item'; Send-Chord '{TAB}'; Send-Text 'Amount'; Send-Chord '{ENTER}'; Send-Chord '{HOME}'
     foreach ($row in @(@('Rent', 1200), @('Food', 850), @('Travel', 325.5))) { Send-Text $row[0]; Send-Chord '{TAB}'; Send-Text ([string]$row[1]); Send-Chord '{ENTER}'; Send-Chord '{HOME}' }
     Send-Text 'Total'; Send-Chord '{TAB}'; Send-Text '=SUM(B2:B4)'; Send-Chord '{ENTER}'
-    Start-Sleep 2; $metrics.two_documents_mb = Get-AppMB; $metrics.editors_2 = Get-EditorCount
+    Start-Sleep 4; $metrics.two_documents = Get-Tree; $metrics.editors_2 = Get-EditorCount
 
     $t = [Diagnostics.Stopwatch]::StartNew(); Open-Another 'Slides' 'New Slides document'; $metrics.slides_ready_seconds = [math]::Round($t.Elapsed.TotalSeconds, 1)
     Click-At 1000 (455 + $Dy); Start-Sleep 1; Send-Text "Multi slides $Tag"; Send-Chord '{ESC}'; Send-Chord '{ESC}'; Start-Sleep 1
     Click-At 1000 (660 + $Dy); Start-Sleep 1; Send-Text 'Slides stay unsaved too'; Send-Chord '{ESC}'; Send-Chord '{ESC}'; Start-Sleep 1
-    Start-Sleep 3; $metrics.three_documents_mb = Get-AppMB; $metrics.editors_3 = Get-EditorCount
+    Start-Sleep 4; $metrics.three_documents = Get-Tree; $metrics.three_documents_cpu_percent = Get-CpuPercent 4; $metrics.editors_3 = Get-EditorCount
 
     $tabs = Get-Tabs
     Check "three_tabs_$Tag" ($tabs.Count -eq 3) "$($tabs.Count) tabs"
@@ -123,7 +147,7 @@ try {
     Invoke-Control $w "Close multi-writer-$Tag.docx"; Start-Sleep 2
     Invoke-Control $w 'Close without saving'; Start-Sleep 5
     Check "discard_closed_only_writer_$Tag" ((Get-Tabs).Count -eq 2 -and (Get-EditorCount) -eq 2) "$((Get-Tabs).Count) tabs, $(Get-EditorCount) editors"
-    $metrics.after_close_mb = Get-AppMB
+    $metrics.after_close = Get-Tree
     Invoke-Control $w 'Close all'; Start-Sleep 8
     Check "close_all_closed_clean_documents_$Tag" ((Get-EditorCount) -eq 0) "$(Get-EditorCount) editors left"
 } catch {
@@ -167,5 +191,5 @@ if (-not $KeepOpen) {
     Check "rules_present_after_close_$Tag" ((Get-NetFirewallRule -DisplayGroup $group -EA SilentlyContinue | Measure-Object).Count -eq 64)
 }
 $metrics.failures = $script:failures
-$metrics | ConvertTo-Json | Set-Content (Join-Path $Evidence "multidoc-$Tag.json")
+$metrics | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $Evidence "multidoc-$Tag.json")
 exit ([int]($script:failures -gt 0))

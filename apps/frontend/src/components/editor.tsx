@@ -140,6 +140,13 @@ export function EditorStage({ type, onClosed }: { type: DocumentType; onClosed: 
           });
         } catch (error) {
           setMessage({ kind: 'alert', text: refusal(error) });
+          if (data.documents.length > 0) {
+            // Nothing was started (for example not enough memory): the document that is open is shown again, not a
+            // blank area.
+            sent.current = null;
+            sendRegion();
+            void apiPost('/api/v1/editor/overlay/', isNothing, { body: { open: false } }).catch(() => undefined);
+          }
         }
       } else {
         if (own && own.id !== data.active) {
