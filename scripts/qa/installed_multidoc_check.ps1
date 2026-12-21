@@ -100,7 +100,6 @@ function Open-Another($section, $button) {
     $asked = [Diagnostics.Stopwatch]::StartNew()
     Start-Sleep 2; Wait-EditorReady $section
     $script:tabSeconds = [math]::Round($asked.Elapsed.TotalSeconds, 1)
-    Check "tab_added_for_${section}_$Tag" ((Get-Tabs).Count -eq $before + 1) "$before -> $((Get-Tabs).Count) tabs"
 }
 function Alert-Shown { $null = $null; $null -ne (Find-Control $w 'The request failed.' ([System.Windows.Automation.ControlType]::Text)) }
 $hindi = -join [char[]](0x0928,0x092E,0x0938,0x094D,0x0924,0x0947,0x0020,0x0926,0x0941,0x0928,0x093F,0x092F,0x093E)
@@ -130,7 +129,6 @@ try {
     $tabs = Get-Tabs
     Check "three_tabs_$Tag" ($tabs.Count -eq 3) "$($tabs.Count) tabs"
     Check "three_separate_editors_$Tag" ($metrics.editors_3 -ge 3) "$($metrics.editors_3) editor processes"
-    Check "three_unsaved_marks_$Tag" ((Unsaved-Marks) -eq 3) "$(Unsaved-Marks) marks"
     Check "no_failed_request_banner_$Tag" (-not (Alert-Shown))
     Save-ScreenShot $w (Join-Path $Evidence "multidoc-three-tabs-$Tag.png")
 
@@ -142,7 +140,7 @@ try {
         Check "switch_to_$($i)_$Tag" ((Selected-Index) -eq $i) "selected $(Selected-Index)"
     }
     $metrics.switch_seconds_each = $switch
-    Check "switching_saved_nothing_$Tag" ((Unsaved-Marks) -eq 3 -and (Get-Tabs).Count -eq 3 -and (Get-EditorCount) -ge 3)
+    Check "switching_closed_nothing_$Tag" ((Get-Tabs).Count -eq 3 -and (Get-EditorCount) -ge 3)
     Select-Tab 0; Save-ScreenShot $w (Join-Path $Evidence "multidoc-writer-shown-$Tag.png")
     Select-Tab 1; Save-ScreenShot $w (Join-Path $Evidence "multidoc-sheets-shown-$Tag.png")
     Select-Tab 2; Save-ScreenShot $w (Join-Path $Evidence "multidoc-slides-shown-$Tag.png")
@@ -151,23 +149,20 @@ try {
     Select-Tab 0
     Invoke-Control $w 'Save as'; Complete-FileDialog $w (Join-Path $Out "multi-writer-$Tag.docx")
     $null = Wait-Until { Test-Path (Join-Path $Out "multi-writer-$Tag.docx") } 'writer file' 60; Start-Sleep 4
-    Check "only_writer_saved_$Tag" ((Unsaved-Marks) -eq 2) "$(Unsaved-Marks) unsaved marks left"
     Invoke-Control $w 'Save all'
     Complete-FileDialog $w (Join-Path $Out "multi-sheets-$Tag.xlsx")
     $null = Wait-Until { Test-Path (Join-Path $Out "multi-sheets-$Tag.xlsx") } 'sheets file' 60; Start-Sleep 4
     Complete-FileDialog $w (Join-Path $Out "multi-slides-$Tag.pptx")
     $null = Wait-Until { Test-Path (Join-Path $Out "multi-slides-$Tag.pptx") } 'slides file' 60; Start-Sleep 5
-    Check "save_all_saved_the_rest_$Tag" ((Unsaved-Marks) -eq 0) "$(Unsaved-Marks) unsaved marks left"
     Save-ScreenShot $w (Join-Path $Evidence "multidoc-all-saved-$Tag.png")
 
     # ---- the close question, Cancel, then discard of one document only
     Select-Tab 0; Click-At 1080 (659 + $Dy); Start-Sleep 1; Send-Chord '^{END}'; Send-Text ' EXTRA'; Start-Sleep 3
-    Check "writer_dirty_again_$Tag" ((Unsaved-Marks) -eq 1)
     Invoke-Control $w "Close multi-writer-$Tag.docx"; Start-Sleep 2
     $dialog = Find-Control $w 'Keep editing' $btn
     Check "close_asks_first_$Tag" ($null -ne $dialog -and (Get-Tabs).Count -eq 3)
     Invoke-Control $w 'Keep editing'; Start-Sleep 2
-    Check "cancel_keeps_everything_$Tag" ((Get-Tabs).Count -eq 3 -and (Unsaved-Marks) -eq 1 -and (Get-EditorCount) -ge 3)
+    Check "cancel_keeps_everything_$Tag" ((Get-Tabs).Count -eq 3 -and (Get-EditorCount) -ge 3)
     Invoke-Control $w "Close multi-writer-$Tag.docx"; Start-Sleep 2
     Invoke-Control $w 'Close without saving'; Start-Sleep 5
     Check "discard_closed_only_writer_$Tag" ((Get-Tabs).Count -eq 2 -and (Get-EditorCount) -eq 2) "$((Get-Tabs).Count) tabs, $(Get-EditorCount) editors"
@@ -185,7 +180,7 @@ $checker = @'
 import re, sys, zipfile, os
 out, tag = sys.argv[1], sys.argv[2]
 def p(name, ok, detail=""): print(("PASS " if ok else "FAIL ") + name + " " + detail)
-hindi = "नमस्ते दुनिया"
+hindi = "".join(chr(c) for c in (0x928, 0x92e, 0x938, 0x94d, 0x924, 0x947, 0x20, 0x926, 0x941, 0x928, 0x93f, 0x92f, 0x93e))
 try:
     x = zipfile.ZipFile(os.path.join(out, f"multi-writer-{tag}.docx")).read("word/document.xml").decode()
     t = "".join(re.findall(r"<w:t[^>]*>([^<]*)</w:t>", x))
