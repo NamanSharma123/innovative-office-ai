@@ -27,6 +27,9 @@ class FakeSession:
         self.agent.call.side_effect = lambda name, *a, **k: {"modified": self.modified} if name == "state" else {}
         self.modified = modified
 
+    def _editor_pid(self) -> int | None:
+        return None
+
     def open_untitled(self, kind: str, region: Region | None = None) -> Any:
         self.kind = kind
         return SimpleNamespace(shown=1.0, editor_started=0.5, agent_ready=0.6, document_created=0.7, placed=0.9)
@@ -228,3 +231,34 @@ def test_shutdown_ends_every_editor(monkeypatch: pytest.MonkeyPatch) -> None:
     assert all(session.closed.is_set() for session in made) and editors.status()["documents"] == []
     with pytest.raises(module.EditorRefused):
         editors.start("writer", REGION)
+
+
+def test_the_need_for_another_document_follows_the_editors_that_run_and_stays_inside_its_bounds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """TEST-EMB-61: measured, not guessed; never below the floor, never above the ceiling; the reserve is untouched."""
+    editors, made = make(monkeypatch)
+    wait_ready(editors, editors.start("writer", REGION))
+    made[0]._editor_pid = lambda: 4242  # type: ignore[attr-defined]
+    mb = memory_budget.MB
+    for private, expected in ((50 * mb, module.DOCUMENT_FLOOR_BYTES), (200 * mb, 300 * mb),
+                              (900 * mb, module.DOCUMENT_CEILING_BYTES)):
+        info = SimpleNamespace(private=private)
+        monkeypatch.setattr(module.psutil, "Process", lambda pid, info=info: SimpleNamespace(memory_info=lambda: info))
+        with editors._lock:
+            assert editors._document_need() == expected
+    assert memory_budget.reserve(8 * 1024 * mb) == 512 * mb  # not lowered
+
+
+def test_an_editor_that_cannot_be_measured_gives_the_floor(monkeypatch: pytest.MonkeyPatch) -> None:
+    """TEST-EMB-62"""
+    editors, made = make(monkeypatch)
+    wait_ready(editors, editors.start("writer", REGION))
+    made[0]._editor_pid = lambda: 4242  # type: ignore[attr-defined]
+
+    def gone(pid: int) -> Any:
+        raise module.psutil.NoSuchProcess(pid)
+
+    monkeypatch.setattr(module.psutil, "Process", gone)
+    with editors._lock:
+        assert editors._document_need() == module.DOCUMENT_FLOOR_BYTES

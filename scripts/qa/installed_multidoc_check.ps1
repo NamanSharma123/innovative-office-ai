@@ -89,19 +89,19 @@ try {
     Start-Sleep 3; $metrics.writer_ready_seconds = [math]::Round($clockW.Elapsed.TotalSeconds, 1)
     Click-At 1080 (659 + $Dy); Start-Sleep 1
     Send-Text "Multi writer $Tag. "; Send-Text $hindi; Send-Chord '{ENTER}'; Send-Text 'Writer stays unsaved while other documents open.'
-    Start-Sleep 4; $metrics.one_document = Get-Tree; $metrics.one_document_cpu_percent = Get-CpuPercent 4; $metrics.editors_1 = Get-EditorCount
+    Save-ScreenShot $w (Join-Path $Evidence "step-writer-typed-$Tag.png"); Start-Sleep 4; $metrics.one_document = Get-Tree; $metrics.one_document_cpu_percent = Get-CpuPercent 4; $metrics.editors_1 = Get-EditorCount
 
     $t = [Diagnostics.Stopwatch]::StartNew(); Open-Another 'Sheets' 'New Sheets document'; $metrics.sheets_ready_seconds = [math]::Round($t.Elapsed.TotalSeconds, 1)
     Click-At 415 (421 + $Dy); Start-Sleep 1; Send-Chord '^{HOME}'
     Send-Text 'Item'; Send-Chord '{TAB}'; Send-Text 'Amount'; Send-Chord '{ENTER}'; Send-Chord '{HOME}'
     foreach ($row in @(@('Rent', 1200), @('Food', 850), @('Travel', 325.5))) { Send-Text $row[0]; Send-Chord '{TAB}'; Send-Text ([string]$row[1]); Send-Chord '{ENTER}'; Send-Chord '{HOME}' }
     Send-Text 'Total'; Send-Chord '{TAB}'; Send-Text '=SUM(B2:B4)'; Send-Chord '{ENTER}'
-    Start-Sleep 4; $metrics.two_documents = Get-Tree; $metrics.editors_2 = Get-EditorCount
+    Save-ScreenShot $w (Join-Path $Evidence "step-sheets-typed-$Tag.png"); Start-Sleep 4; $metrics.two_documents = Get-Tree; $metrics.editors_2 = Get-EditorCount
 
     $t = [Diagnostics.Stopwatch]::StartNew(); Open-Another 'Slides' 'New Slides document'; $metrics.slides_ready_seconds = [math]::Round($t.Elapsed.TotalSeconds, 1)
     Click-At 1000 (455 + $Dy); Start-Sleep 1; Send-Text "Multi slides $Tag"; Send-Chord '{ESC}'; Send-Chord '{ESC}'; Start-Sleep 1
     Click-At 1000 (660 + $Dy); Start-Sleep 1; Send-Text 'Slides stay unsaved too'; Send-Chord '{ESC}'; Send-Chord '{ESC}'; Start-Sleep 1
-    Start-Sleep 4; $metrics.three_documents = Get-Tree; $metrics.three_documents_cpu_percent = Get-CpuPercent 4; $metrics.editors_3 = Get-EditorCount
+    Save-ScreenShot $w (Join-Path $Evidence "step-slides-typed-$Tag.png"); Start-Sleep 4; $metrics.three_documents = Get-Tree; $metrics.three_documents_cpu_percent = Get-CpuPercent 4; $metrics.editors_3 = Get-EditorCount
 
     $tabs = Get-Tabs
     Check "three_tabs_$Tag" ($tabs.Count -eq 3) "$($tabs.Count) tabs"

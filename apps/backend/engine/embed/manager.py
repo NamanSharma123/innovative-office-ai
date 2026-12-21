@@ -21,6 +21,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+import psutil
+
 from core import memory_budget
 from core.atomic import atomic_output
 from core.document_access import AccessError, validate_document_path, validate_output_path
@@ -39,7 +41,13 @@ POLL_TIMEOUT = 3.0
 # A spare editor, started ahead of the next new document. It is kept only while the computer can spare its memory and
 # only for a while; it has never held a document, and it is used for one document at most.
 SPARE_NEED_BYTES = 450 * memory_budget.MB
-DOCUMENT_NEED_BYTES = 450 * memory_budget.MB  # an estimate of one more editor; to be re-measured
+# What one more editor needs is taken from the editors already running (their private bytes, measured on this
+# computer), with a margin, inside fixed bounds. First measurement (installed alpha, Windows 11, LibreOffice 26.8.3):
+# a Writer editor held 179 MB private and 231 MB working set. The bounds are not a promise, and the reserve that is
+# always left to Windows and the person's other programs (`memory_budget.reserve`) is not reduced by this.
+DOCUMENT_FLOOR_BYTES = 250 * memory_budget.MB
+DOCUMENT_CEILING_BYTES = 450 * memory_budget.MB
+OBSERVED_MARGIN = 1.5
 MAX_DOCUMENTS = 4
 SPARE_IDLE_SECONDS = 240.0
 SPARE_CHECK_SECONDS = 5.0
@@ -225,7 +233,7 @@ class EmbeddedEditors:
                 self._slots.pop(dead.id)  # a failed start was reported; it does not hold a place
             if len(self._slots) >= MAX_DOCUMENTS:
                 raise EditorRefused("too_many_documents")
-            roomy = memory_budget.fits(DOCUMENT_NEED_BYTES, memory_budget.snapshot())
+            roomy = memory_budget.fits(self._document_need(), memory_budget.snapshot())
             if self._slots and self._spare is None and not roomy:
                 raise EditorRefused("not_enough_memory")
             previous = self._current()
@@ -240,6 +248,19 @@ class EmbeddedEditors:
         )
         opener.start()
         return slot.id
+
+    def _document_need(self) -> int:
+        """Called with the lock held. Bytes to expect for one more editor, from the largest one running now."""
+        largest = 0
+        for slot in self._slots.values():
+            pid = slot.session._editor_pid() if slot.session is not None else None
+            if pid is None:
+                continue
+            try:
+                largest = max(largest, int(psutil.Process(pid).memory_info().private))
+            except (psutil.Error, AttributeError, OSError):
+                continue
+        return min(max(int(largest * OBSERVED_MARGIN), DOCUMENT_FLOOR_BYTES), DOCUMENT_CEILING_BYTES)
 
     @staticmethod
     def _park(slot: Slot) -> None:
