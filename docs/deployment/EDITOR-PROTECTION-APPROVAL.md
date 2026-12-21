@@ -1,6 +1,6 @@
 # Editor protection on the owner's laptop: approval request (2026-12-21)
 
-Status: **NOT APPROVED, NOT EXECUTED.** Nothing privileged has been run. Rules on this laptop today: 0.
+Status: **APPROVED by the owner (Option B) and EXECUTED 2026-12-21 11:52** through the application's own button (one UAC prompt, accepted on the second attempt; the first was not accepted and changed nothing). 64 rules now present. Independent isolated acceptance remains PENDING. Results: `docs/progress.md` 2026-12-21 (2).
 
 ## Root cause of "Protection is not set up yet"
 The product's own check reports `missing`: 0 of 32 LibreOffice programs have a block rule. Nothing else is wrong.

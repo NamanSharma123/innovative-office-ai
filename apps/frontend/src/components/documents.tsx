@@ -94,7 +94,7 @@ export function createBlockedReason(engine: EngineState): string {
 export function engineDescription(engine: EngineState): string {
   switch (engine.state) {
     case 'available':
-      return `LibreOffice ${engine.version ?? ''} found. Documents open in its own window.`.replace('  ', ' ');
+      return `LibreOffice ${engine.version ?? ''} found. Documents open inside this window.`.replace('  ', ' ');
     case 'missing':
       if (window.location.protocol === 'ioaiapp:') {
         return 'Writer, Sheets and Slides editing is unavailable in this macOS development build.';
