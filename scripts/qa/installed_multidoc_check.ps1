@@ -81,8 +81,20 @@ function Wait-EditorReady($section) {
     $null = Wait-Until { Show-App; $b = Find-Control $w $readyButton[$section] $btn; if ($b -and $b.Current.IsEnabled) { $b } } "$section ready" 240
     Start-Sleep 4
 }
+# The sidebar link must really have taken us to that kind's own page: the Home page offers all three "New ... document"
+# tiles (its old create-first flow opens a Save dialog), the kind's page offers only its own.
+function Go-To($section) {
+    $other = @{ Writer = 'New Sheets document'; Sheets = 'New Writer document'; Slides = 'New Writer document' }[$section]
+    for ($try = 0; $try -lt 6; $try++) {
+        Show-App; Invoke-Control $w $section $link; Start-Sleep 3
+        $own = Find-Control $w "New $section document" $btn
+        if ($own -and -not (Find-Control $w $other $btn)) { return }
+        Start-Sleep 2
+    }
+    throw "could not open the $section page (still on another page)"
+}
 function Open-Another($section, $button) {
-    Invoke-Control $w $section $link; Start-Sleep 2
+    Go-To $section
     $before = (Get-Tabs).Count
     Invoke-Control $w $button $btn 120
     $asked = [Diagnostics.Stopwatch]::StartNew()
@@ -96,7 +108,7 @@ $hindi = -join [char[]](0x0928,0x092E,0x0938,0x094D,0x0924,0x0947,0x0020,0x0926,
 try {
     # ---- three documents, none saved
     $clockW = [Diagnostics.Stopwatch]::StartNew()
-    Invoke-Control $w 'Writer' $link; Start-Sleep 2
+    Go-To 'Writer'
     Invoke-Control $w 'New Writer document' $btn 120
     Start-Sleep 2; Wait-EditorReady 'Writer'; $metrics.writer_ready_seconds = [math]::Round($clockW.Elapsed.TotalSeconds, 1)
     Show-App; Click-At 1080 (659 + $Dy); Start-Sleep 1
