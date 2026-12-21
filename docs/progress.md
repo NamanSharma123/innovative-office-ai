@@ -577,3 +577,9 @@ Owner instruction: independent P1-11 to P1-14 work while P1-10 external checks a
 - Installed-window run (`installed_app_check.ps1 -LiteOnly`, synthetic files): PASS window opens, PDF merge, OCR text, offline translation, protection panel, originals unchanged, clean close, no working folders left. NOT RUN: assistant (paused by the owner).
 - Not done: Writer, Sheets, Slides in the installed window (blocked until the firewall acceptance passes), real-engine B22, B19 pipe race, DNS/SMB, macOS tests on a Mac, tests/native on this laptop (Temp SID), documents tabs/autosave/recovery UI, scheduler, upgrade/rollback/uninstall acceptance beyond verify_alpha.
 - Private handover package: `D:\InnovativeOfficeAI_Data\collaborator-firewall-package-7a388f8` (app zip, engine zip, acceptance scripts, HANDOVER.md, BUILD-INFO.txt, SHA256SUMS.txt). Do not publish it.
+
+## 2026-12-21 (1) - editor blocked: diagnosis (read-only) and current build beside the old one
+
+- Root cause: 0 of 32 required firewall rules (product state `missing`, correct and strict). No defect in detection, hashes or elevation command length (20,443 < 32,767). The 17 Dec installed app carried an older firewall script (`0B6DB58D...`); the pinned collaborator-hardened one is `CB9571CF...`.
+- Done: `Setup.ps1 -Action Repair -Edition Core` into `D:\InnovativeOfficeAI_Data\installed-20261221` (no UAC, engine not reinstalled, old folder untouched). Checks: packaged script hash matches the pin, SHA256SUMS OK, `--check --isolation` ready in 0.97 s, PDF and OCR isolation true. Script `Status` exit 12, `Plan` 32 programs / 64 rules (reports/firewall-plan-20261221.txt).
+- Not done: no firewall change, no Writer/Sheets/Slides (gate stays closed). Approval request and rollback: `docs/deployment/EDITOR-PROTECTION-APPROVAL.md`. Real enforcement acceptance NOT RUN (no lab).
