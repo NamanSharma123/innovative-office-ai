@@ -4,6 +4,7 @@ The pure evaluation is driven with data shaped like the real PowerShell output. 
 machine without changing them. Whether traffic is really blocked is NOT shown here: it needs the capture procedure.
 """
 
+import json
 import sys
 import threading
 import time
@@ -363,3 +364,49 @@ def test_remote_rule_never_causes_path_resolution(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setattr(netguard, "canonical", observe)
     assert not evaluate(data([rule(r"\\canary.lab.test\share\editor.exe")]), PROGRAMS).protected
     assert resolved == PROGRAMS
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows Firewall")
+def test_the_bulk_query_gives_exactly_what_the_per_rule_query_gives(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The firewall is read with seven bulk queries for speed; the per-rule query it replaced must agree on every field.
+
+    Forcing every lookup into the per-rule fallback (empty maps) runs the old query unchanged. Runs on the product's own
+    rules when they exist, else on Windows' own outbound rules of one small group; changes nothing.
+    """
+    import re
+    import subprocess
+
+    legacy = re.sub(
+        r"(?m)^\$(apps|addresses|ports|types|aliases|services|securities) = Get-ById .*$",
+        r"$\1 = @{}",
+        netguard._SCRIPT,
+    )
+    assert legacy != netguard._SCRIPT and "Get-ById (" not in legacy
+    if netguard.fetch_windows_rules().get("rules"):
+        group = netguard.DISPLAY_GROUP
+    else:
+        group = "Core Networking Diagnostics"
+        monkeypatch.setattr(netguard, "DISPLAY_GROUP", group)
+        if not netguard.fetch_windows_rules().get("rules"):
+            pytest.skip("NOT RUN: no product rules and no 'Core Networking Diagnostics' rules on this computer")
+    system_root = netguard.system_directory()
+    shell = Path(system_root) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
+    environment = {
+        "SYSTEMROOT": system_root, "PATH": str(Path(system_root) / "System32"), "IOAI_FIREWALL_GROUP": group,
+        "PSModulePath": str(Path(system_root) / "System32" / "WindowsPowerShell" / "v1.0" / "Modules"),
+    }
+
+    def run(script: str) -> dict[str, Any]:
+        done = subprocess.run(  # noqa: S603 - fixed program, fixed script
+            [str(shell), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script],
+            capture_output=True, text=True, timeout=180, check=True, env=environment, stdin=subprocess.DEVNULL,
+        )
+        return dict(json.loads(done.stdout))
+
+    bulk, per_rule = run(netguard._SCRIPT), run(legacy)
+
+    def ordered(data: dict[str, Any]) -> list[dict[str, str]]:
+        return sorted(netguard._as_list(data["rules"]), key=lambda item: item["name"])
+
+    assert ordered(bulk) and ordered(bulk) == ordered(per_rule)
+    assert bulk["profiles"] == per_rule["profiles"] and bulk["other_firewalls"] == per_rule["other_firewalls"]

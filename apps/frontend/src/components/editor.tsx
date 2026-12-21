@@ -14,6 +14,9 @@ import { REASON_TEXT } from '../lib/reasons';
 import { DIALOG_TIMEOUT_MS } from './documents';
 
 const POLL_MS = 400;
+// Starting asks the server to check the firewall first, which takes several seconds on a busy computer (the page shows
+// "Starting..." meanwhile). The ordinary 5 s limit made a slow but successful start look like a failure.
+const START_TIMEOUT_MS = 60_000;
 const REGION_MS = 40;
 
 interface Region {
@@ -127,7 +130,9 @@ export function EditorStage({ type, onClosed }: { type: DocumentType; onClosed: 
       if (controller.signal.aborted) return;
       if (data.state === 'none' || data.state === 'failed') {
         try {
-          await apiPost('/api/v1/editor/documents/', isNothing, { body: { type: type.id, region: { ...measure(element) } } });
+          await apiPost('/api/v1/editor/documents/', isNothing, {
+            body: { type: type.id, region: { ...measure(element) } }, timeoutMs: START_TIMEOUT_MS,
+          });
         } catch (error) {
           setMessage({ kind: 'alert', text: refusal(error) });
         }

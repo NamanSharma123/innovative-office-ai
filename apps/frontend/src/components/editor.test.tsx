@@ -105,3 +105,31 @@ test('an editor that stops answering is reported and the rest of the screen stay
   await user.click(screen.getByRole('button', { name: 'Close document' }));
   expect(posts('/api/v1/editor/close/')).toHaveLength(1);
 });
+
+test('a start that takes longer than the ordinary 5 seconds is not shown as a failed request', async () => {
+  // The server checks the firewall before it starts the editor; on a busy computer that took 10 to 20 seconds.
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  try {
+    let startSignal: AbortSignal | undefined;
+    fetchMock.mockImplementation(async (input, init) => {
+      const path = String(input);
+      if (path === '/api/v1/editor/documents/') {
+        startSignal = init?.signal ?? undefined;
+        return new Promise<Response>((resolve, reject) => {
+          startSignal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+          setTimeout(() => resolve(reply({}, 202)), 20_000);
+        });
+      }
+      return path === '/api/v1/editor/status/' ? reply(current) : reply({});
+    });
+    render(<EditorStage type={WRITER} onClosed={() => undefined} />);
+    await vi.advanceTimersByTimeAsync(8_000);
+    expect(startSignal).toBeDefined();
+    expect(startSignal?.aborted).toBe(false);
+    expect(screen.queryByText('The request failed.')).toBeNull();
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(screen.queryByText('The request failed.')).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});

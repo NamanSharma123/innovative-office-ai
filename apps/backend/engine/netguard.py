@@ -25,7 +25,7 @@ from pathlib import Path
 
 DISPLAY_GROUP = "Innovative Office AI - engine network isolation"
 CACHE_SECONDS = 30.0
-# Six lookups for each rule: 29 rules took about 7 s on the development computer, more when it is busy.
+# The firewall is read with seven bulk queries: about 7 s for 32 rules on a busy computer (14 s per rule and kind).
 POWERSHELL_TIMEOUT_SECONDS = 60
 
 # soffice.bin is the process that makes the requests; the others can be started by it or by the user.
@@ -37,17 +37,32 @@ $group = $env:IOAI_FIREWALL_GROUP
 # ActiveStore is the EFFECTIVE policy (local rules merged with Group Policy), not only the local store (review H6).
 $store = 'ActiveStore'
 # Only outbound rules are judged, and skipping the inbound ones halves the time this takes.
-$rules = @(Get-NetFirewallRule -DisplayGroup $group -PolicyStore $store -ErrorAction SilentlyContinue |
+$rules = @(Get-NetFirewallRule -DisplayGroup $group -Direction Outbound -PolicyStore $store `
+    -ErrorAction SilentlyContinue |
     Where-Object { $_.Direction -eq 'Outbound' })
+# One query per kind of filter for ALL rules at once (a query per rule and kind took about 14 s for 32 rules), matched
+# to their rule by InstanceID. A rule without a match for some kind is read again alone with the per-rule query, so a
+# lookup that fails here can never turn into an empty (looser) value.
+function Get-ById($filters) { $map = @{}; foreach ($f in @($filters)) { $map[[string]$f.InstanceID] = $f }; $map }
+$apps = Get-ById ($rules | Get-NetFirewallApplicationFilter)
+$addresses = Get-ById ($rules | Get-NetFirewallAddressFilter)
+$ports = Get-ById ($rules | Get-NetFirewallPortFilter)
+$types = Get-ById ($rules | Get-NetFirewallInterfaceTypeFilter)
+$aliases = Get-ById ($rules | Get-NetFirewallInterfaceFilter)
+$services = Get-ById ($rules | Get-NetFirewallServiceFilter)
+$securities = Get-ById ($rules | Get-NetFirewallSecurityFilter)
 $out = @()
 foreach ($rule in $rules) {
-    $app = $rule | Get-NetFirewallApplicationFilter
-    $address = $rule | Get-NetFirewallAddressFilter
-    $port = $rule | Get-NetFirewallPortFilter
-    $interface = $rule | Get-NetFirewallInterfaceTypeFilter
-    $alias = $rule | Get-NetFirewallInterfaceFilter
-    $service = $rule | Get-NetFirewallServiceFilter
-    $security = $rule | Get-NetFirewallSecurityFilter
+    $id = [string]$rule.InstanceID
+    $app = $apps[$id]; $address = $addresses[$id]; $port = $ports[$id]; $interface = $types[$id]
+    $alias = $aliases[$id]; $service = $services[$id]; $security = $securities[$id]
+    if ($null -eq $app) { $app = $rule | Get-NetFirewallApplicationFilter }
+    if ($null -eq $address) { $address = $rule | Get-NetFirewallAddressFilter }
+    if ($null -eq $port) { $port = $rule | Get-NetFirewallPortFilter }
+    if ($null -eq $interface) { $interface = $rule | Get-NetFirewallInterfaceTypeFilter }
+    if ($null -eq $alias) { $alias = $rule | Get-NetFirewallInterfaceFilter }
+    if ($null -eq $service) { $service = $rule | Get-NetFirewallServiceFilter }
+    if ($null -eq $security) { $security = $rule | Get-NetFirewallSecurityFilter }
     $out += [pscustomobject]@{
         name = [string]$rule.Name; enabled = [string]$rule.Enabled; direction = [string]$rule.Direction
         action = [string]$rule.Action; profile = [string]$rule.Profile; program = [string]$app.Program

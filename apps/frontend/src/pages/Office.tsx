@@ -59,7 +59,7 @@ export default function Office({ type, connected }: { type: DocumentType['id']; 
   // by itself whether this computer has the memory for that.
   useEffect(() => {
     if (!connected || editing || elsewhere || !protectedEditor) return;
-    void apiPost('/api/v1/editor/warm/', isNothing).catch(() => undefined);
+    void apiPost('/api/v1/editor/warm/', isNothing, { timeoutMs: 60_000 }).catch(() => undefined);
   }, [connected, editing, elsewhere, protectedEditor]);
   if (editing) {
     return (
