@@ -1,4 +1,4 @@
-import { hasPendingOpen, kindOfFile, takeOpen } from '../lib/pendingOpen';
+import { hasPendingNew, hasPendingOpen, kindOfFile, takeNew, takeOpen } from '../lib/pendingOpen';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -6,11 +6,6 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import Home from '../pages/Home';
 import { EngineProvider } from './documents';
 
-const JOB_ID = 'b'.repeat(32);
-const job = (state: string, extra: object = {}) => ({
-  id: JOB_ID, kind: 'document_create', state, cancel_requested: false, progress: 0, error_code: '', notice: '',
-  created_at: '2026-11-27T10:00:00Z', started_at: null, finished_at: null, ...extra,
-});
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const fetchMock = vi.fn<typeof fetch>();
 
@@ -51,35 +46,23 @@ test.each([
   expect(await screen.findByText('पत्र.docx')).toBeTruthy();
 });
 
-test('creating sends only the type and reports success after the job succeeds', async () => {
-  let polls = 0;
-  service({
-    '/api/v1/documents/create/': () => reply({ selected: true, job_id: JOB_ID }, 202),
-    [`/api/v1/jobs/${JOB_ID}/`]: () => reply(job(++polls < 2 ? 'running' : 'succeeded')),
-  });
-  const user = userEvent.setup();
-  show();
-  await user.click(await screen.findByRole('button', { name: 'New Sheets document' }));
-  expect(await screen.findByText(/Document saved/, {}, { timeout: 4000 })).toBeTruthy();
-  expect(posts()[0]?.[1]?.body).toBe('{"type":"sheets"}');
-});
-
-test.each([
-  [job('failed', { error_code: 'target_exists' }), 'Nothing was replaced'],
-  [job('failed', { error_code: 'engine_error' }), 'not created (engine_error)'],
-  [job('succeeded', { notice: 'editor_not_started' }), 'could not be started'],
-  [job('cancelled'), 'was cancelled'],
-])('a job that ends %o is reported truthfully', async (final, text) => {
-  service({
-    '/api/v1/documents/create/': () => reply({ selected: true, job_id: JOB_ID }, 202),
-    [`/api/v1/jobs/${JOB_ID}/`]: () => reply(final),
-  });
-  const user = userEvent.setup();
-  show();
-  await user.click(await screen.findByRole('button', { name: 'New Writer document' }));
-  expect(await screen.findByText(new RegExp(text.replace(/[()]/g, '\\$&')), {}, { timeout: 4000 })).toBeTruthy();
-  expect(screen.queryByText(/LibreOffice is opening it/)).toBeNull();
-});
+test.each([['writer', 'Writer'], ['sheets', 'Sheets'], ['slides', 'Slides']])(
+  'New %s document from Home goes straight to the editing area as an untitled document: no Save dialog, no job, no separate window',
+  async (kind, name) => {
+    takeNew('writer'); takeNew('sheets'); takeNew('slides');
+    service({ '/api/v1/documents/create/': () => reply({ code: 'conflict', message: 'x' }, 409) });
+    const user = userEvent.setup();
+    show();
+    await user.click(await screen.findByRole('button', { name: `New ${name} document` }));
+    expect(window.location.hash).toBe(`#/${kind}`);
+    expect(hasPendingNew(kind as 'writer' | 'sheets' | 'slides')).toBe(true);
+    // The old create-then-open route (Save As first, then a standalone LibreOffice window) is not used any more.
+    expect(posts().some(([url]) => String(url).includes('/api/v1/documents/create/'))).toBe(false);
+    expect(screen.queryByText(/LibreOffice is opening it/)).toBeNull();
+    expect(takeNew(kind as 'writer' | 'sheets' | 'slides')).toBe(true);
+    expect(takeNew(kind as 'writer' | 'sheets' | 'slides')).toBe(false);
+  },
+);
 
 test('opening a file hands the request to the editing screen, never starts a separate editor window', async () => {
   service({ '/api/v1/documents/create/': () => reply({ code: 'conflict', message: 'x' }, 409) });
@@ -89,8 +72,6 @@ test('opening a file hands the request to the editing screen, never starts a sep
   expect(hasPendingOpen()).toBe(true);
   expect(takeOpen()).toEqual({});
   expect(window.location.hash).toBe('#/writer');
-  await user.click(screen.getByRole('button', { name: 'New Writer document' }));
-  expect((await screen.findByRole('alert')).textContent).toContain('never replaced');
   await user.click(screen.getByRole('button', { name: 'Open पत्र.docx' }));
   expect(takeOpen()).toEqual({ recentId: 7 });
   // The old route that opened a standalone LibreOffice window is not used any more.

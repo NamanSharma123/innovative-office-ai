@@ -8,6 +8,7 @@ import { AutosaveNotice } from '../components/recovery';
 import { RecoveryNotice } from '../components/sessions';
 import { Section, ToolGrid, useHeading } from '../components/ui';
 import { requestTask, type TaskId } from '../lib/assistantTasks';
+import { requestNew } from '../lib/pendingOpen';
 import { AI_TOOLS, DOCUMENT_TOOLS, DOCUMENT_TYPES } from '../lib/catalog';
 import { TEMPLATES, pickTemplate } from '../lib/templates';
 
@@ -53,7 +54,8 @@ export default function Home({ connected }: { connected: boolean }) {
           </button>
         )}
         {protectedEditor && !canOpen && <p className="status-note mb-3">{OPENING_OFF}</p>}
-        <DocumentTiles types={DOCUMENT_TYPES} actions={actions} />
+        <DocumentTiles types={DOCUMENT_TYPES} actions={actions}
+          onNew={(type) => { requestNew(type.id); window.location.hash = `#/${type.id}`; }} />
       </Section>
 
       <div className="grid items-start gap-6 xl:grid-cols-2">

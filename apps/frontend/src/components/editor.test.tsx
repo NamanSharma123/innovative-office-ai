@@ -2,7 +2,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
-import { requestOpen, takeOpen } from '../lib/pendingOpen';
+import { requestNew, requestOpen, takeNew, takeOpen } from '../lib/pendingOpen';
 import { EngineProvider } from './documents';
 import { EditorStage } from './editor';
 
@@ -268,6 +268,19 @@ test('a screen for a kind that is already open shows that document instead of st
   render(<EditorStage type={{ id: 'sheets', name: 'Sheets', summary: '', formats: 'XLSX' }} onClosed={() => undefined} />);
   await waitFor(() => expect(posts('/api/v1/editor/activate/')).toEqual([{ document_id: 'doc-0000000000000002' }]));
   expect(posts('/api/v1/editor/documents/')).toHaveLength(0);
+});
+
+test('New document from Home starts a fresh untitled document even when one of that kind is already open', async () => {
+  takeNew('sheets');
+  current = withTabs('doc-0000000000000003', 'slides');
+  overrides['/api/v1/editor/documents/'] = () => reply({ document_id: 'doc-0000000000000009' }, 202);
+  requestNew('sheets');
+  render(<EditorStage type={{ id: 'sheets', name: 'Sheets', summary: '', formats: 'XLSX' }} onClosed={() => undefined} />);
+  await waitFor(() => expect(posts('/api/v1/editor/documents/')).toHaveLength(1));
+  expect(posts('/api/v1/editor/documents/')[0]).toMatchObject({ type: 'sheets' });
+  expect(posts('/api/v1/editor/activate/')).toHaveLength(0);
+  expect(posts('/api/v1/editor/save-as/')).toHaveLength(0);
+  expect(posts('/api/v1/editor/close/')).toHaveLength(0);
 });
 
 test('a screen for a kind that is not open starts a new one and leaves the others open', async () => {

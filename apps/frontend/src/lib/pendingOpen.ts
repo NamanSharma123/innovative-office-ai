@@ -17,6 +17,22 @@ export function requestOpen(request: OpenRequest = {}): void {
   pending = request;
 }
 
+let freshKind: DocumentType['id'] | null = null;
+
+/** "Start a new untitled document of this kind" (Home tiles): the editor screen starts one even if another is open. */
+export function requestNew(kind: DocumentType['id']): void {
+  freshKind = kind;
+}
+
+/** Hands over a waiting new-document request once; true when one was waiting for this kind. */
+export function takeNew(kind: DocumentType['id']): boolean {
+  const wanted = freshKind === kind;
+  freshKind = null;
+  return wanted;
+}
+
+export const hasPendingNew = (kind: DocumentType['id']): boolean => freshKind === kind;
+
 /** Hands over the waiting request once. */
 export function takeOpen(): OpenRequest | null {
   const request = pending;

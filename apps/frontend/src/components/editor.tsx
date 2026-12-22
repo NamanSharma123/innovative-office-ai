@@ -12,7 +12,7 @@ import {
 import { DOCUMENT_TYPES, type DocumentType } from '../lib/catalog';
 import { useEditorOverlay } from '../lib/editorOverlay';
 import { REASON_TEXT } from '../lib/reasons';
-import { takeOpen, type OpenRequest } from '../lib/pendingOpen';
+import { takeNew, takeOpen, type OpenRequest } from '../lib/pendingOpen';
 import { DIALOG_TIMEOUT_MS, useOpeningEnabled } from './documents';
 
 const POLL_MS = 400;
@@ -142,7 +142,9 @@ export function EditorStage({ type, onClosed }: { type: DocumentType; onClosed: 
       if (controller.signal.aborted) return;
       // A document of this kind that is already open is shown again (the newest one); otherwise a new one is started.
       const own = [...data.documents].reverse().find((item) => item.kind === type.id && item.state !== 'failed');
-      const adopt = data.state !== 'none' && data.state !== 'failed' && (data.documents.length === 0 || own);
+      // A "New ... document" request always starts a fresh untitled document; coming back to a screen shows the open one.
+      const fresh = takeNew(type.id);
+      const adopt = !fresh && data.state !== 'none' && data.state !== 'failed' && (data.documents.length === 0 || own);
       const wanted = takeOpen();
       if (wanted) {
         // A file was chosen on another screen (or Open was pressed): it opens in its own tab, nothing else is started.
