@@ -192,9 +192,9 @@
   .alert { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin: 1rem 1.25rem 0; padding: 0.875rem 1rem; background: var(--surface); border: 1px solid var(--warn); border-left-width: 5px; border-radius: 0.5rem; overflow-wrap: anywhere; }
 
   /* ---- home ----------------------------------------------------------------------------------------------------- */
-  .hero { position: relative; overflow: hidden; border-radius: 1rem; padding: 1.5rem 1.75rem; color: #fff; background: var(--aurora); box-shadow: var(--shadow); }
+  .hero { position: relative; overflow: hidden; border-radius: 1rem; padding: 1.5rem 1.75rem; color: #fff; background-color: #635bdf; background-image: var(--aurora); box-shadow: var(--shadow); }
   .hero-line { max-width: 28ch; font-family: var(--font-display); font-size: 1.875rem; font-weight: 700; line-height: 1.12; letter-spacing: -0.02em; }
-  .hero-sub { max-width: 52ch; margin-top: 0.375rem; color: #e6e9ff; font-size: 0.9375rem; }
+  .hero-sub { max-width: 52ch; margin-top: 0.375rem; color: #f6f7ff; font-size: 0.9375rem; }
   .hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.625rem; margin-top: 1rem; }
   .hero-button { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.55rem 1rem; border-radius: 0.625rem; border: 1px solid transparent; background: #fff; color: #29235c; font-weight: 700; cursor: pointer; }
   .hero-button:hover:not(:disabled) { background: #f0eeff; }

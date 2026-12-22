@@ -23,12 +23,18 @@ MAX_FRAMES = 12
 EXTRA_KEY = "ioai_fields"
 
 _CODE = re.compile(r"[a-z0-9_.]{1,64}")
-_NUMBER_FIELDS = frozenset({"status", "duration_ms", "db_ms", "db_queries", "response_bytes", "count", "port"})
+_NUMBER_FIELDS = frozenset({
+    "status", "duration_ms", "db_ms", "db_queries", "response_bytes", "count", "port",
+    # editor start-up phases in milliseconds, the number of open documents and a retry counter (no names, no paths)
+    "editor_ms", "agent_ms", "document_ms", "placed_ms", "documents", "attempt",
+})
 _TEXT_FIELDS = {
     "request_id": re.compile(r"[0-9a-f]{32}"),
     "route": re.compile(r"unmatched|[A-Za-z0-9_\-/<>:]{0,128}"),
     "method": re.compile(r"GET|HEAD|POST|OTHER"),
     "error_code": _CODE,
+    "kind": re.compile(r"writer|sheets|slides"),
+    "origin": re.compile(r"new|opened"),
 }
 
 

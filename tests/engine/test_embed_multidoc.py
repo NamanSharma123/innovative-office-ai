@@ -1,6 +1,7 @@
 """TEST-EMB-50..60: several documents open at once. Fake sessions: no LibreOffice is started here. The real behaviour
 (three editors in one window, switching, memory) is measured separately in the installed application."""
 
+import json
 import threading
 import time
 from types import SimpleNamespace
@@ -274,7 +275,12 @@ def test_the_time_to_a_ready_editor_is_logged_without_names_or_paths(
         wait_ready(editors, identifier)
     events = [record for record in caplog.records if record.getMessage() == "editor_ready"]
     assert len(events) == 1
-    fields = getattr(events[0], "ioai_fields", None) or {}
-    text = str(fields) + events[0].getMessage()
-    assert "writer" in text and "total" in text
-    assert "\\" not in text and ".docx" not in text
+    from core.logging_config import SafeJsonFormatter
+
+    written = json.loads(SafeJsonFormatter().format(events[0]))
+    # what reaches the log file after the redaction filter: the phases as numbers and the kind, nothing else
+    assert written["kind"] == "writer" and written["duration_ms"] == 1000 and written["editor_ms"] == 500
+    assert written["agent_ms"] == 600 and written["document_ms"] == 700 and written["placed_ms"] == 900
+    assert written["documents"] == 1
+    assert set(written) == {"ts", "level", "module", "event", "kind", "duration_ms", "editor_ms", "agent_ms",
+                            "document_ms", "placed_ms", "documents"}

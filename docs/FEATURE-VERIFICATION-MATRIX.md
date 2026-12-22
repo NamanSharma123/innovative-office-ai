@@ -37,9 +37,9 @@ A phase is complete only when every mandatory feature in it is Verified `PASS`.
 
 | Status | PASS | PARTIAL | FAIL | BLOCKED | NOT TESTED |
 |---|---|---|---|---|---|
-| Implemented | 46 | 13 | 4 | 0 | 0 |
+| Implemented | 45 | 13 | 5 | 0 | 0 |
 | Working | 24 | 18 | 0 | 14 | 7 |
-| Verified | 5 | 50 | 0 | 2 | 6 |
+| Verified | 5 | 49 | 0 | 2 | 7 |
 
 ### Non-generative-AI scope (59 features)
 
@@ -47,9 +47,9 @@ The owner paused the AI Assistant and every contextual generative-AI feature. Th
 
 | Status | PASS | PARTIAL | FAIL | BLOCKED | NOT TESTED |
 |---|---|---|---|---|---|
-| Implemented | 43 | 13 | 3 | 0 | 0 |
+| Implemented | 42 | 13 | 4 | 0 | 0 |
 | Working | 24 | 16 | 0 | 13 | 6 |
-| Verified | 5 | 47 | 0 | 2 | 5 |
+| Verified | 5 | 46 | 0 | 2 | 6 |
 
 | Phase section | Features | Working PASS | Verified PASS |
 |---|---|---|---|
@@ -59,7 +59,7 @@ The owner paused the AI Assistant and every contextual generative-AI feature. Th
 | Phase 4 | 6 | 1 | 0 |
 | Phase 5 | 3 | 1 | 0 |
 | Phase 6 | 5 | 0 | 0 |
-| Integrated editor | 16 | 6 | 0 |
+| Integrated editor | 16 | 5 | 0 |
 
 No phase gate is passed: each still has mandatory features that are not Verified `PASS`.
 
@@ -109,7 +109,7 @@ Working is `PARTIAL` at most here: the runs were in the real window in developme
 | Recovery of an unsaved untitled document (the editor's own copy when the application disappears) | PARTIAL | NOT TESTED | NOT TESTED | TEST-EMB-26: a recovery copy is written when the application disappears | Superseded for the user by the autosave row below; the old copy is not offered by the Recovery screen |
 | Autosave and crash recovery of unsaved documents (several at once; Recovery screen, Recover and Remove, Home notice, settings) | PASS | PASS | PARTIAL | `tests/engine/test_autosave.py` (62 tests, store and manager with a fake editor; real validator), editor/recovery/storage vitest, contract tests; INSTALLED: `scripts/qa/installed_recovery_check.ps1` real keyboard, forced end of the application's own process tree, relaunch, Recover, Save As, file read from disk (English + Hindi): build 33cc300 6 of 6 runs PASS (14 checks each, `reports/recovery-s1..s6.txt`); on the earlier build da5fcd8 7 of 17 runs failed or were unusable: 3 harness mistakes (fixed) and 4 unexplained (see progress.md 2026-12-22 (4)) | Loss window = the autosave interval (default 5 minutes, 1 to 60, 0 = off); no content preview (nothing is parsed to make one); a snapshot of a document that came from a user file is restorable only when opening is enabled (gate closed); autosave covers Writer, Sheets and Slides only; no independent review; blank-editor flake on da5fcd8 not root-caused |
 | Home New Writer / Sheets / Slides tiles and banner open an untitled document inside the window (no Save As first, no separate editor window; a second New starts a second document) | PASS | PASS | PARTIAL | vitest (`documents.test.tsx`, `editor.test.tsx`); INSTALLED build 4739eef/2080208: `scripts/qa/installed_home_new_check.ps1` 1 run on 2080208, 8 checks PASS (`reports/home-new-h1.txt`): Writer, Sheets, second Writer = 3 tabs, no Save/Open dialog, 3 editor processes, no standalone LibreOffice window. One run only; readiness there was 13-15 s as seen through UI Automation with about 1 GB free RAM (the application's own `editor_ready` log is the measurement to use, see progress.md) |
-| Blank editing area: detect a shown editor frame that draws nothing and ask the editor to show itself again (3 tries) | PASS | NOT TESTED | PARTIAL | `test_embed_host.py` (TEST-EMB-70), `test_embed_multidoc.py` (TEST-EMB-71), `test_editor_dispatch_security.py` (`reshow` is allowlisted, touches nothing but the window); the detector was checked on a real Windows window (visible frame, all children hidden => not painted). NOT reproduced on the installed application, so the heal itself has never been seen working there and the root cause is still unconfirmed |
+| No blank editing area (intermittent: 4 of the 17 early crash-recovery runs on build da5fcd8 showed an empty editing area while the application reported the editor ready; 0 of the later runs) | FAIL | NOT TESTED | NOT TESTED | NOTHING FIXED. A detector and self-heal (child windows hidden => ask the editor to show itself again) was built and then REMOVED (commit 34cfe55): on the installed build a healthy editor has exactly the same window tree (frame visible, every `SALSUBFRAME` child invisible: LibreOffice draws the document on the frame itself), so it reported every healthy editor as blank. The window dumps taken at the earlier failures show the same tree and therefore say nothing about the cause. A real detector needs a pixel check of the frame, which needs a reproduction to validate against; none exists yet. The application's own autosave limits the loss to one interval |
 | Aurora Elite visual identity, batch 1 and the Home banner: Crystal White default, Aurora Midnight, System; local system fonts; tokens with checked contrast | PARTIAL | PARTIAL | PARTIAL | `src/lib/tokens.test.ts` (contrast of text, links, module colours, buttons and navigation on every surface, both themes; signature palette present), vitest; INSTALLED 4739eef: Home and Settings screenshots in all three themes (`reports/theme-shots-t2.txt`, screenshots private in `D:\InnovativeOfficeAI_Data\evidence-aurora`), the saved choice restored. NOT done: shell/tab/ribbon batches, other screens still use the old layout with the new colours, 100/125/150 % DPI not checked, native editor surface does not follow the theme |
 | Document tabs | FAIL | NOT TESTED | NOT TESTED | - | One document at a time |
 | AI panel inside the editors | FAIL | NOT TESTED | NOT TESTED | - | Assistant is a separate screen |

@@ -149,17 +149,19 @@ def test_the_real_file_dialog_grants_an_id_without_revealing_the_path(run: dict[
     assert "चुनी" not in run["log"] and "docx" not in run["log"]
 
 
-def test_creating_a_document_through_the_real_dialog_and_editor(run: dict[str, Any]) -> None:
-    """TEST-ENG-08"""
+def test_a_new_document_from_home_opens_inside_the_window_without_a_save_dialog(run: dict[str, Any]) -> None:
+    """TEST-ENG-08 (ADDENDUM-002): the tile starts an untitled document in the application's own window."""
     from engine.detect import detect
 
     if detect().state != "available":
         pytest.skip("NOT RUN: supported LibreOffice not installed")
     flow = run["create_flow"]
-    assert flow["message"] == "Document saved. LibreOffice is opening it in a separate window."
-    assert flow["file_exists"] and flow["recent_listed"]
-    assert "मेरा पत्र" in flow["editor_title"] and "Writer" in flow["editor_title"]
-    assert "मेरा" not in run["log"] and "docx" not in run["log"]
+    assert flow["hash"] == "#/writer"
+    assert flow["dialog_seen"] is False  # no Save As before editing begins
+    assert flow["editor_ready_ms"] is not None, "the in-window editor never reported ready"
+    assert flow["old_message_shown"] is False  # "LibreOffice is opening it in a separate window" is gone
+    assert flow["files_created"] == []  # nothing is written until the person saves
+    assert "docx" not in run["log"]
 
 
 def test_closing_the_window_cleans_up(run: dict[str, Any]) -> None:

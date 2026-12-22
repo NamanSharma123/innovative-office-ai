@@ -202,39 +202,39 @@ def _file_dialog_checks(js: Any, wait: Any, data: Path) -> dict[str, Any]:
 
 
 def _create_flow(state: Any, js: Any, wait: Any, data: Path, out: Path) -> dict[str, Any]:
-    """The whole product path: dashboard button, real Windows save dialog, real engine, real editor window."""
-    target = data.parent / "नया दस्तावेज़" / "मेरा पत्र.docx"
-    target.parent.mkdir(parents=True, exist_ok=True)
+    """The product path since ADDENDUM-002: the Home tile starts an untitled document INSIDE the window. No save dialog
+    comes first, no file exists yet and no separate editor window is started; the editor reports ready in the page."""
     button = "[...document.querySelectorAll('button')].find((b) => b.textContent === 'New Writer document')"
+    folder = data.parent / "नया दस्तावेज़"
     js("location.hash = '#/home'; true")
     wait(lambda: js(f"!!{button}"), "create button")
     _capture(state, out / "desktop-home-engine.png")
-    js(f"{button}.click(); true")
-    dialog = wait(_find_dialog, "save dialog")
-    time.sleep(1.0)
+    editor = data / "editor-profiles"
     started = time.monotonic()
-    _answer_dialog(dialog, str(target), suggested="Untitled.docx")
+    js(f"{button}.click(); true")
     try:
-        message = wait(
-            lambda: js(
-                "[...document.querySelectorAll('main [role]')].map((e) => e.textContent)"
-                ".find((t) => /Document saved|not created|could not|cannot/.test(t)) ?? null"
-            ),
-            "creation result",
-            150,
+        wait(lambda: js("location.hash === '#/writer'"), "editing screen", 30)
+        dialog_seen = False
+        ready = None
+        deadline = time.monotonic() + 150
+        # "ready" is the Table button of Writer's own toolbar, enabled only when the document's editor is ready
+        probe = (
+            "(() => { const b = [...document.querySelectorAll('button')]"
+            ".find((x) => x.textContent.includes('Table 3')); return !!b && !b.disabled; })()"
         )
-        elapsed = (time.monotonic() - started) * 1000
-        editor = data / "editor-profiles"
-        listed = "document.querySelector('main').textContent.includes('मेरा पत्र.docx')"
-        title = wait(lambda: _editor_title(editor, "मेरा पत्र"), "editor window", 90)
+        while time.monotonic() < deadline and ready is None:
+            if _find_dialog():
+                dialog_seen = True
+            if js(probe):
+                ready = round((time.monotonic() - started) * 1000)
+            else:
+                time.sleep(0.25)
         _capture(state, out / "desktop-home-created.png")
-        result = {
-            "message": message, "file_exists": target.is_file(), "editor_title": title,
-            "click_to_message_ms": round(elapsed),
-            "editor_visible_ms": round((time.monotonic() - started) * 1000),
-            "recent_listed": bool(wait(lambda: js(listed), "recent entry")),
+        return {
+            "hash": js("location.hash"), "dialog_seen": dialog_seen, "editor_ready_ms": ready,
+            "old_message_shown": bool(js("document.body.textContent.includes('separate window')")),
+            "files_created": [p.name for p in folder.glob("*")] if folder.exists() else [],
         }
-        return result
     finally:
         _kill_processes(editor)
 
