@@ -24,3 +24,4 @@ Valid for SHA-256 `4592dfac…f8ea`. If the contract changes, rebuild this map.
 | V3-TEST | 111-115 | Tests, security scans, CI |
 | V3-LAYOUT | 117-131 | Extra paths, P1 documents |
 | ADD-001 | (separate file `ADDENDUM-001-MACROS.md`) | Owner-authorised scope addendum: macro support. Adds a requirement; does not change the contract or its hash |
+| ADD-002 | (separate file `ADDENDUM-002-INTEGRATED-SUITE.md`) | Owner-authorised acceptance addendum: one integrated suite, every supported document opens inside the application. Adds requirements; does not change the contract or its hash |
