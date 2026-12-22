@@ -52,7 +52,7 @@ test('recovery copies are listed with metadata only; Recover hands the opaque id
   render(<AutosavePanel connected />);
   expect(await screen.findByText('Accounts')).toBeTruthy();
   expect(screen.getByText(/Sheets · kept/)).toBeTruthy();
-  const link = screen.getByRole('link', { name: 'Recover Accounts' });
+  const link = screen.getByRole('link', { name: 'Recover Accounts (Sheets)' });
   expect(link.getAttribute('href')).toBe('#/sheets');
   await user.click(link);
   expect(takeOpen()).toEqual({ recoverId: SNAP.id });
@@ -70,11 +70,11 @@ test('removing a recovery copy asks first and sends only its id and the confirma
   const { AutosavePanel } = await import('./recovery');
   const user = userEvent.setup();
   render(<AutosavePanel connected />);
-  await user.click(await screen.findByRole('button', { name: /Remove recovery copy of Accounts/ }));
+  await user.click(await screen.findByRole('button', { name: /Remove recovery copy of Accounts \(Sheets\)/ }));
   expect(sent).toHaveLength(0);
   await user.click(screen.getByRole('button', { name: 'Keep' }));
   expect(sent).toHaveLength(0);
-  await user.click(screen.getByRole('button', { name: /Remove recovery copy of Accounts/ }));
+  await user.click(screen.getByRole('button', { name: /Remove recovery copy of Accounts \(Sheets\)/ }));
   await user.click(screen.getByRole('button', { name: 'Remove' }));
   expect(sent).toEqual([['/api/v1/editor/recovery/discard/', { id: SNAP.id, confirm: true }]]);
 });

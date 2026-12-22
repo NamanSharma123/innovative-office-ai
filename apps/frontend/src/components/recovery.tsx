@@ -196,9 +196,9 @@ export function AutosavePanel({ connected }: { connected: boolean }) {
                 </div>
               ) : (
                 <div className="flex flex-wrap gap-2">
-                  <a className="button" href={`#/${item.kind}`} aria-label={`Recover ${item.title}`}
+                  <a className="button" href={`#/${item.kind}`} aria-label={`Recover ${item.title} (${KIND_NAME[item.kind]})`}
                     onClick={() => requestOpen({ recoverId: item.id })}>Recover</a>
-                  <button type="button" className="button-quiet" disabled={busy} aria-label={`Remove recovery copy of ${item.title}`}
+                  <button type="button" className="button-quiet" disabled={busy} aria-label={`Remove recovery copy of ${item.title} (${KIND_NAME[item.kind]})`}
                     onClick={() => setAsking(item.id)}>Remove…</button>
                 </div>
               )}
