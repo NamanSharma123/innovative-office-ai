@@ -30,6 +30,7 @@ ATTACH_TIMEOUT_SECONDS = 90.0
 WORKER_STALL_SECONDS = 3.0
 REPOST_SECONDS = 0.25  # at most this often is a move posted to an editor that has not yet applied the last one
 TOLERANCE_PIXELS = 2
+PAINT_GRACE_SECONDS = 3.0  # a shown, placed frame without any visible child this long is reported as not painted
 
 _GWL_STYLE, _GWL_EXSTYLE = -16, -20
 _STRIPPED_STYLE = 0x00C00000 | 0x00040000 | 0x00080000 | 0x00020000 | 0x00010000  # caption, frame, menu, min, max
@@ -58,6 +59,7 @@ class Native(Protocol):
     def raise_shell(self, shell: int, below: int) -> None: ...
     def place(self, handle: int, shell: int, x: int, y: int, width: int, height: int, show: bool) -> None: ...
     def hide(self, handle: int) -> None: ...
+    def painted(self, handle: int) -> bool: ...
 
 
 class Win32Native:
@@ -72,6 +74,7 @@ class Win32Native:
         user32.IsIconic.argtypes = [hwnd]
         user32.GetForegroundWindow.restype = hwnd
         user32.IsWindowVisible.argtypes = [hwnd]
+        user32.EnumChildWindows.argtypes = [hwnd, ctypes.c_void_p, wintypes.LPARAM]
         user32.GetWindowRect.argtypes = [hwnd, ctypes.POINTER(wintypes.RECT)]
         user32.IsWindow.argtypes = [hwnd]
         user32.GetClientRect.argtypes = [hwnd, ctypes.POINTER(wintypes.RECT)]
@@ -172,6 +175,25 @@ class Win32Native:
         flags = _SWP_NOACTIVATE | _SWP_ASYNCWINDOWPOS | (_SWP_SHOWWINDOW if show else 0)
         self._user32.SetWindowPos(wintypes.HWND(handle), above or None, x, y, width, height, flags)
 
+    def painted(self, handle: int) -> bool:
+        """True when the editor frame has at least one visible child window with an area (something is drawn in it)."""
+        found = False
+
+        def visit(child: int, _: int) -> bool:
+            nonlocal found
+            if self._user32.IsWindowVisible(wintypes.HWND(child)):
+                rect = wintypes.RECT()
+                if self._user32.GetWindowRect(wintypes.HWND(child), ctypes.byref(rect)) and (
+                    rect.right - rect.left > 0 and rect.bottom - rect.top > 0
+                ):
+                    found = True
+                    return False
+            return True
+
+        callback = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)(visit)
+        self._user32.EnumChildWindows(wintypes.HWND(handle), callback, 0)
+        return found
+
     def hide(self, handle: int) -> None:
         flags = _SWP_NOMOVE | _SWP_NOSIZE | _SWP_NOZORDER | _SWP_NOACTIVATE | _SWP_HIDEWINDOW | _SWP_ASYNCWINDOWPOS
         self._user32.SetWindowPos(wintypes.HWND(handle), None, 0, 0, 0, 0, flags)
@@ -187,6 +209,7 @@ class _Shared:
     worker_tick: float = 0.0
     placed: bool = False
     seen_shown: bool = False
+    unpainted_since: float | None = None
 
 
 class WindowsEditorHost(EditorHost):
@@ -236,8 +259,10 @@ class WindowsEditorHost(EditorHost):
                 since = shared.unresponsive_since if shared.unresponsive_since is not None else shared.worker_tick
                 return HostStatus(HostState.UNRESPONSIVE, "editor_not_answering", now - since, shared.placed)
             seconds = 0.0 if shared.unresponsive_since is None else now - shared.unresponsive_since
+            painted = shared.unpainted_since is None or now - shared.unpainted_since < PAINT_GRACE_SECONDS
             return HostStatus(
-                shared.state, shared.reason, seconds if shared.state is HostState.UNRESPONSIVE else 0.0, shared.placed
+                shared.state, shared.reason, seconds if shared.state is HostState.UNRESPONSIVE else 0.0, shared.placed,
+                painted,
             )
 
     def stop(self) -> None:
@@ -352,6 +377,13 @@ class WindowsEditorHost(EditorHost):
             self._shared.seen_shown = self._shared.seen_shown or shown
             was_shown = self._shared.seen_shown
         in_place = shown and positioned
+        if in_place and not overlay:
+            drawn = self._native.painted(handle)
+            with self._lock:
+                if drawn:
+                    self._shared.unpainted_since = None
+                elif self._shared.unpainted_since is None:
+                    self._shared.unpainted_since = now
         # The window above the application is part of the key: another program coming in front must be followed.
         # A window that was shown before and is hidden now (an overlay just closed) is shown again here; a window that
         # has never been shown is revealed by the editor itself, once it lies in the right place.

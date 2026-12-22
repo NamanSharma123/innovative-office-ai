@@ -36,6 +36,9 @@ class HostStatus:
     reason: str = ""
     unresponsive_seconds: float = 0.0
     placed: bool = False  # the editor window is adopted and lies exactly over the editing area (shown or not)
+    # False when the editor frame is shown in place but none of its own child windows is visible for a few seconds
+    # (the editing area would be blank although the editor answers).
+    painted: bool = True
 
 
 class RegionError(ValueError):
