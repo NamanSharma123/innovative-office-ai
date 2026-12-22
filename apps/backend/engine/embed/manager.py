@@ -10,6 +10,7 @@ longer than a fixed bound, and `status()` never waits on it: the document state 
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import logging
 import os
@@ -18,6 +19,7 @@ import shutil
 import threading
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -26,16 +28,22 @@ import psutil
 from core import memory_budget
 from core.atomic import atomic_output
 from core.document_access import AccessError, validate_document_path, validate_output_path
+from core.logging_config import log_event
 from engine.editor_agent import DISPATCH
 from engine.embed.agent import AgentError, EditorAgent
 from engine.embed.host import EditorHost, HostState, Region
 from engine.embed.session import KINDS, EmbeddedSession, SessionError
 from engine.embed.windows import WindowsEditorHost
 from engine.service import EngineService
+from engine.validator import validate_isolated
+from engine.workcopy import SessionError as WorkcopyError
+from engine.workcopy import SessionRejected
 from jobs import recent
 
 logger = logging.getLogger("ioai.embed")
 SUFFIX = {"writer": ".docx", "sheets": ".xlsx", "slides": ".pptx"}
+KIND_OF_SUFFIX = {suffix: kind for kind, suffix in SUFFIX.items()}
+OPEN_SUFFIXES = tuple(KIND_OF_SUFFIX)
 POLL_SECONDS = 1.0
 POLL_TIMEOUT = 3.0
 # A spare editor, started ahead of the next new document. It is kept only while the computer can spare its memory and
@@ -65,6 +73,14 @@ class EditorRefused(Exception):
         self.code = code
 
 
+class DocumentRefused(Exception):
+    """The file was read and judged unsafe or unsupported. `reasons` are fixed sentences for the person."""
+
+    def __init__(self, reasons: list[str]) -> None:
+        super().__init__("document_refused")
+        self.reasons = reasons
+
+
 class EditorProblem(Exception):
     """A fixed reason for the page: `code` is one of a short list, never a path or text from a document."""
 
@@ -85,6 +101,16 @@ def _digest(path: Path) -> str:
         return hashlib.file_digest(handle, "sha256").hexdigest()
 
 
+@dataclass(frozen=True)
+class Opened:
+    """A file the person chose, after it was copied once and validated. Only the private copy is ever opened."""
+
+    original: Path
+    copy: Path
+    sha256: str
+    session_id: str
+
+
 class Slot:
     """Everything that belongs to one open document. Nothing here is shared with another document."""
 
@@ -101,6 +127,7 @@ class Slot:
         self.stop = threading.Event()
         self.saving = threading.Lock()
         self.number = 0  # for "Untitled 2"
+        self.workcopy = ""  # the private working-copy record of a document that was opened from a file
 
     @property
     def title(self) -> str:
@@ -216,8 +243,9 @@ class EmbeddedEditors:
 
     # --- start and status --------------------------------------------------------------------------------------
 
-    def start(self, kind: str, region: Region) -> str:
-        """Opens a new untitled document and makes it the active one. Returns its identifier."""
+    def start(self, kind: str, region: Region, *, opened: Opened | None = None) -> str:
+        """Opens a new untitled document, or the validated private copy in `opened`, and makes it the active one.
+        Returns its identifier."""
         if kind not in KINDS:
             raise EditorProblem("bad_kind", 400)
         service = self._service
@@ -240,14 +268,78 @@ class EmbeddedEditors:
             session = self._take_spare() or self._new_session()
             slot = self._add(kind)
             slot.session = session
+            if opened is not None:
+                slot.destination, slot.digest, slot.workcopy = opened.original, opened.sha256, opened.session_id
             self._region, self._overlay = region, False  # the page is showing the new document now
         if previous is not None:
             self._park(previous)
         opener = threading.Thread(
-            target=self._open, args=(slot, session, kind, region), daemon=True, name="embedded-open"
+            target=self._open, args=(slot, session, kind, region, opened), daemon=True, name="embedded-open"
         )
         opener.start()
         return slot.id
+
+    def open_file(self, chosen: Path, region: Region) -> str:
+        """Opens an existing DOCX, XLSX or PPTX in its own tab, through the full gate: opening must be enabled, the
+        network protection verified, the path real and local, the file copied once into a private folder and validated
+        in a limited process, macro-bearing files refused. The original is only read. Returns the document id."""
+        service = self._service
+        if not service.opening_enabled:
+            raise EditorRefused("opening_disabled")
+        if service.engine.state != "available" or service.engine.program is None:
+            raise EditorRefused("engine_unavailable")
+        if not service.network_protection().protected:
+            raise EditorRefused("network_protection_missing")
+        try:
+            path = validate_document_path(str(chosen), tuple(OPEN_SUFFIXES))
+        except AccessError as error:
+            raise EditorProblem(error.code, 404 if error.code == "not_found" else 400) from error
+        with self._lock:
+            for other in self._slots.values():
+                same = other.destination is not None and (
+                    os.path.normcase(str(other.destination)) == os.path.normcase(str(path)))
+                if same:
+                    again = other.id  # one tab per file: opening it twice could only produce two diverging copies
+                    break
+            else:
+                again = ""
+        if again:
+            self.activate(again)
+            return again
+        # Admission is decided before anything is copied: a refusal leaves nothing behind.
+        with self._lock:
+            if len(self._slots) >= MAX_DOCUMENTS:
+                raise EditorRefused("too_many_documents")
+            roomy = memory_budget.fits(self._document_need(), memory_budget.snapshot())
+            if self._slots and not roomy:
+                raise EditorRefused("not_enough_memory")
+        try:
+            session_id = service.workcopies.open(path)
+        except SessionRejected as rejected:
+            log_event(logger, "document_rejected", logging.WARNING, count=len(rejected.result.findings))
+            raise DocumentRefused(rejected.result.reasons()) from None
+        except WorkcopyError as error:
+            raise EditorProblem(error.code, 409) from error
+        try:
+            inventory = service.workcopies.macro_inventory(session_id)
+            if inventory["bearing"] or inventory["parts"] or inventory["events"]:
+                raise EditorProblem("macros_refused", 422)
+            opened = Opened(
+                path, service.workcopies.copy_path(session_id), service.workcopies.copy_sha256(session_id), session_id,
+            )
+            return self.start(KIND_OF_SUFFIX[path.suffix.lower()], region, opened=opened)
+        except BaseException:
+            with contextlib.suppress(WorkcopyError):
+                service.workcopies.discard(session_id, confirm=True)
+            raise
+
+    def _drop_workcopy(self, slot: Slot) -> None:
+        """Forgets the private working copy of a document that is closed. Called only when its work is saved or the
+        person chose to discard it."""
+        if slot.workcopy:
+            identifier, slot.workcopy = slot.workcopy, ""
+            with contextlib.suppress(WorkcopyError, OSError):
+                self._service.workcopies.discard(identifier, confirm=True)
 
     def _document_need(self) -> int:
         """Called with the lock held. Bytes to expect for one more editor, from the largest one running now."""
@@ -277,10 +369,15 @@ class EmbeddedEditors:
             session.set_region(self._region)
         session.host.set_overlay_open(self._overlay)
 
-    def _open(self, slot: Slot, session: EmbeddedSession, kind: str, region: Region) -> None:
+    def _open(self, slot: Slot, session: EmbeddedSession, kind: str, region: Region, opened: Opened | None) -> None:
+        def load(target: EmbeddedSession) -> Any:
+            if opened is None:
+                return target.open_untitled(kind, region)
+            return target.open_untitled(kind, region, existing=opened.copy, expected_sha256=opened.sha256)
+
         try:
             try:
-                timings = session.open_untitled(kind, region)
+                timings = load(session)
             except SessionError as error:
                 if error.code != "editor_ended":
                     raise
@@ -291,11 +388,12 @@ class EmbeddedEditors:
                     if slot.session is not session:
                         return
                     slot.session = session = fresh
-                timings = session.open_untitled(kind, region)
+                timings = load(session)
         except SessionError as error:
             with self._lock:
                 if slot.session is session:
                     slot.session, slot.state, slot.reason = None, "failed", error.code
+            self._drop_workcopy(slot)
             return
         with self._lock:
             if slot.session is not session:  # closed while it was opening
@@ -480,7 +578,11 @@ class EmbeddedEditors:
                 raise EditorProblem("read_only", 409)
             agent.call("store_copy", {"name": "document"}, timeout=60.0)
             agent.verify_running()
-            digest = self._publish(session.working / ("document" + suffix), target,
+            stored = session.working / ("document" + suffix)
+            if slot.workcopy and not validate_isolated(stored, session.folder, allow_macros=False).accepted:
+                # What the editor wrote is checked like what it was given: an unsafe result is not put in place.
+                raise EditorProblem("save_refused", 422)
+            digest = self._publish(stored, target,
                                    expected=None if new_destination else known)
             with self._lock:
                 slot.destination, slot.digest = target, digest
@@ -580,6 +682,7 @@ class EmbeddedEditors:
             slot.stop.set()
             successor = self._remove(slot)
         session.close()
+        self._drop_workcopy(slot)
         if successor is not None:
             self._unpark(successor)
 
@@ -611,3 +714,4 @@ class EmbeddedEditors:
             spare.close()
         for session in sessions:
             session.close()
+        # The private working copies stay on disk on purpose: they are the recovery data of documents that were open.

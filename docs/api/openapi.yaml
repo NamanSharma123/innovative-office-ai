@@ -553,6 +553,29 @@ paths:
       responses:
         '200':
           description: No response body
+  /api/v1/editor/open/:
+    post:
+      operationId: editor_open_create
+      description: |-
+        Opens an existing file in its own tab: chosen in the operating system dialog, or a Recent entry. The page never
+        sends a path. Refused before any dialog is shown or any stored path is read while opening is off.
+      tags:
+      - editor
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Opened'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Opened'
+          description: ''
   /api/v1/editor/overlay/:
     post:
       operationId: editor_overlay_create
@@ -2195,6 +2218,16 @@ components:
           nullable: true
       required:
       - name
+      - opened
+    Opened:
+      type: object
+      properties:
+        opened:
+          type: boolean
+        document_id:
+          type: string
+      required:
+      - document_id
       - opened
     OriginalEnum:
       enum:

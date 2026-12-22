@@ -9,6 +9,7 @@ holds nothing until the first Save.
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import secrets
 import shutil
@@ -110,8 +111,10 @@ class EmbeddedSession:
     def alive(self) -> bool:
         return self.agent is not None and self._editor_pid() is not None
 
-    def open_untitled(self, kind: str, region: Region | None = None) -> Timings:
-        """New document, shown inside the window. Raises SessionError; on any failure nothing is left running."""
+    def open_untitled(self, kind: str, region: Region | None = None, *, existing: Path | None = None,
+                      expected_sha256: str = "") -> Timings:
+        """New document, or with `existing` a private copy that the application already validated, shown inside the
+        window. Raises SessionError; on any failure nothing is left running."""
         if kind not in KINDS:
             raise SessionError("bad_kind")
         began = time.monotonic()
@@ -126,7 +129,20 @@ class EmbeddedSession:
             agent = self.agent
             if agent is None:
                 raise SessionError("editor_ended")
-            agent.call("new", {"kind": kind}, timeout=60)
+            if existing is None:
+                agent.call("new", {"kind": kind}, timeout=60)
+            else:
+                name = "opened" + existing.suffix.lower()
+                destination = self.working / name
+                digest = hashlib.sha256()
+                with existing.open("rb") as source, destination.open("xb") as target:
+                    while chunk := source.read(1 << 20):
+                        digest.update(chunk)
+                        target.write(chunk)
+                if expected_sha256 and digest.hexdigest() != expected_sha256:
+                    raise SessionError("copy_changed")  # the bytes that were checked are the bytes that are opened
+                if agent.call("open", {"name": name}, timeout=120) != kind:
+                    raise SessionError("input_did_not_open")
             self.timings.document_created = since()
             handle = agent.call("window")
             with self._lock:

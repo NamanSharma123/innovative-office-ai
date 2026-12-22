@@ -379,6 +379,11 @@ export const isEditorStatus: Guard<EditorStatus> = (value): value is EditorStatu
 export const isEditorStarted: Guard<{ document_id: string }> = (value): value is { document_id: string } =>
   isObject(value) && typeof value.document_id === 'string';
 
+export const isEditorOpened: Guard<{ opened: boolean; document_id: string }> = (
+  value,
+): value is { opened: boolean; document_id: string } =>
+  isObject(value) && typeof value.opened === 'boolean' && typeof value.document_id === 'string';
+
 export const isEditorSaved: Guard<{ result: 'saved' | 'cancelled' }> = (
   value,
 ): value is { result: 'saved' | 'cancelled' } =>

@@ -69,6 +69,30 @@ A recent entry grants nothing. Reopening runs layers 1 to 6 again from the begin
 
 SR-10 in V2-SEC requires native parsing to run in OS-appropriate restricted processes. A job object is not that, and a low-integrity token meets it only for writes. The owner cannot make a missing control exist by accepting it; G6 records which residual risk is accepted and for whom.
 
+## Implementation status behind the gate (2026-12-22, branch feature/secure-reopen-multidoc)
+`OPENING_USER_FILES_ENABLED` stays `False` (code constant in `engine/service.py`; nothing sets it True outside unit tests). While it is off, `POST /api/v1/editor/open/` answers 403 `opening_disabled` before any dialog, and the screen shows no Open button and Ctrl+O does nothing.
+
+Built and unit-tested (real validator, real `WorkCopies`, fake editor session; `tests/engine/test_embed_open.py` TEST-EMB-70..82, `tests/engine/test_editor_dispatch_security.py` open tests, `apps/frontend` editor and documents tests):
+- Native file dialog or a Recent number; the page never sends or sees a path.
+- Layer 1 path grant (`validate_document_path`), layer 2 validation in an isolated process, private working copy with SHA-256, macro inventory (macro-bearing files and VBA smuggled into a DOCX are refused), one tab per file, admission by tab count and memory **before** anything is copied.
+- Editor-side `open` command: plain file name inside the working folder only, three Office Open XML suffixes only, forced import filter, hidden, `MacroExecutionMode 0`, `UpdateDocMode 0`, one document per editor; refused for paths, UNC, URLs, device names, other suffixes.
+- Save-back: external-change detection (hash of the original), the edited output is validated again before it may replace anything (`save_refused`), the original is never written in place by the editor; Save As writes elsewhere.
+- Working copies of open documents stay on disk when the application shuts down, as recovery data.
+
+Not yet done, and why the gate stays closed:
+| Gate | Status | What it needs |
+|---|---|---|
+| G1 validator fixtures and fuzz | tests exist (`test_validator*.py`); not re-run against the final editor path with a fuzz campaign | independent review of fixture coverage |
+| G2 macro fixtures in the visible editor | NOT RUN with the real installed editor | installed-window run once opening may be enabled on a lab machine |
+| G3 second half (validator bypassed, no traffic) | NOT RUN: needs the isolated lab | lab machine |
+| G4 packet capture on a clean VM | NOT RUN: no lab available on this laptop (Windows 11 Home, no Hyper-V) | one authorised disposable Windows 11 machine; collaborator package |
+| G5 second-account test (R-071) | NOT RUN | a second Windows account, independent tester |
+| G6 owner decision on SR-10 | OPEN: the owner decides after G1-G4 evidence exists | owner |
+| G7 security review | OPEN: no independent reviewer yet; the author's own review is not acceptance | independent reviewer |
+| G8 fidelity of normal documents | NOT RUN for real DOCX/XLSX/PPTX through the installed editor | installed run once enabled |
+
+Not implemented yet: external documents other than DOCX/XLSX/PPTX (ODF, legacy formats), a "file changed outside, keep mine / reload" dialog, a visible Save As for opened files in the UI beyond the existing button.
+
 ## Order of work (not started)
 1. Validator and its fixtures (G1, G3 first half). No new dependency without approval.
 2. Network control decision and prototype (G3 second half, G4). Needs approval: it requires administrator setup.

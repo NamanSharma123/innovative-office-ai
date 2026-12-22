@@ -2,9 +2,10 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import {
-  ApiError, apiGet, apiPost, isCreateResult, isEngine, isJob, isOpenResult, isRecentList,
+  ApiError, apiGet, apiPost, isCreateResult, isEngine, isJob, isRecentList,
   type ApiPath, type Engine, type NetworkProtection, type RecentDocument, type RequestOptions,
 } from '../lib/api';
+import { kindOfFile, requestOpen } from '../lib/pendingOpen';
 import { REASON_TEXT } from '../lib/reasons';
 import type { DocumentType } from '../lib/catalog';
 import { PageArt } from './icons';
@@ -115,11 +116,6 @@ export function engineDescription(engine: EngineState): string {
 
 type Feedback = { kind: 'status' | 'alert'; text: string } | null;
 
-const OPEN_FAILURES: Record<string, string> = {
-  not_found: 'That file is no longer there.',
-  bad_request: 'That file cannot be opened. Choose a document stored on this computer.',
-  unavailable: 'The office editor could not be started.',
-};
 const CREATE_FAILURES: Record<string, string> = {
   conflict: 'A file with that name already exists. Choose a new name; existing files are never replaced.',
   bad_request: 'That location or text cannot be used. Choose a folder on this computer and check the text.',
@@ -198,15 +194,12 @@ export function useDocumentActions(onChanged: () => void) {
   const generate = (title: string, body: string) =>
     make('/api/v1/generate/document/', { title, body }, 'Creating the document from your text');
 
-  const open = (recentId?: number) =>
-    run(async () => {
-      const { data } = await apiPost('/api/v1/documents/open/', isOpenResult, {
-        timeoutMs: DIALOG_TIMEOUT_MS, body: recentId === undefined ? {} : { recent_id: recentId },
-      });
-      return data.opened
-        ? { kind: 'status', text: `LibreOffice is opening a private working copy of ${data.name}. Your file is not changed until you save back.` }
-        : null;
-    }, OPEN_FAILURES);
+  // A file opens in its own tab inside this window: the editor screen carries the request out (it knows where the
+  // editing area is). Nothing is read or shown here, and no separate editor window is ever started.
+  const open = async (recentId?: number, name?: string) => {
+    requestOpen(recentId === undefined ? {} : { recentId });
+    window.location.hash = `#/${kindOfFile(name)}`;
+  };
 
   return { busy, feedback, create, generate, open };
 }
@@ -299,7 +292,7 @@ export function RecentList({ documents, failed, actions, limit, onForget }: {
             <p className="status-note">{new Date(item.opened_at).toLocaleString()}</p>
           </div>
           {canOpen && (
-            <button type="button" className="button" disabled={actions.busy} onClick={() => void actions.open(item.id)}
+            <button type="button" className="button" disabled={actions.busy} onClick={() => void actions.open(item.id, item.name)}
               aria-label={`Open ${item.name}`}>
               Open
             </button>

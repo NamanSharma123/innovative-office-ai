@@ -322,7 +322,7 @@ class EditorAgent:
             while not self._replies.empty():  # a late answer to an earlier call that timed out
                 self._replies.get_nowait()
             with self._lock:
-                if command == "new":
+                if command in ("new", "open"):
                     # A prewarmed editor may have been idle since its initial check.
                     self._check_isolation()
                 writer = self._writer

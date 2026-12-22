@@ -33,6 +33,13 @@ FACTORIES = {
     "sheets": ("private:factory/scalc", "Calc MS Excel 2007 XML", ".xlsx", "calc_pdf_Export"),
     "slides": ("private:factory/simpress", "Impress MS PowerPoint 2007 XML", ".pptx", "impress_pdf_Export"),
 }
+# What may be opened from the private working folder, by extension: the kind and the input filter that is FORCED, so the
+# format is never guessed from content (ADR 0003, layer 1 and the 2026-12-02 addendum). Nothing else can be opened.
+OPEN_FILTERS = {
+    ".docx": ("writer", "MS Word 2007 XML"),
+    ".xlsx": ("sheets", "Calc MS Excel 2007 XML"),
+    ".pptx": ("slides", "Impress MS PowerPoint 2007 XML"),
+}
 _FILE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._ -]{0,99}")
 
 # command -> (UNO command, {argument name: (UNO property name, kind)}). Nothing outside this table can be dispatched.
@@ -209,6 +216,8 @@ class Commands:
             return True
         if command == "new":
             return self.new(params.get("kind"))
+        if command == "open":
+            return self.open(params.get("name"))
         if command == "show":
             controller = self.require_document().getCurrentController()
             controller.getFrame().getContainerWindow().setVisible(True)
@@ -246,6 +255,33 @@ class Commands:
         self.document, self.kind = document, str(kind)
         self.refuse_shortcuts(document)
         return True
+
+    def open(self, name: Any) -> str:
+        """Opens a file that the application placed in the working folder, by plain name. The filter comes from the
+        extension and is forced; macros never run and links are not updated. Returns the kind."""
+        if self.document is not None:
+            raise Failure("document_exists")
+        if not isinstance(name, str) or not _FILE_NAME.fullmatch(name):
+            raise Failure("bad_name")
+        suffix = Path(name).suffix.lower()
+        if suffix not in OPEN_FILTERS:
+            raise Failure("bad_name")
+        kind, filter_name = OPEN_FILTERS[suffix]
+        path = self.target(name, suffix)
+        if not path.is_file():
+            raise Failure("input_did_not_open")
+        options = (
+            _property("Hidden", True), _property("MacroExecutionMode", 0), _property("UpdateDocMode", 0),
+            _property("FilterName", filter_name), _property("ReadOnly", False),
+        )
+        document = self.desktop.loadComponentFromURL(path.as_uri(), "_blank", 0, options)
+        if document is None:
+            raise Failure("input_did_not_open")
+        self.interceptor = _interceptor(self.say)
+        document.getCurrentController().getFrame().registerDispatchProviderInterceptor(self.interceptor)
+        self.document, self.kind = document, kind
+        self.refuse_shortcuts(document)
+        return kind
 
     @staticmethod
     def tidy(document: Any) -> None:

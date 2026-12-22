@@ -42,7 +42,8 @@ class FakeContext:
 
 
 class FakeFrame:
-    pass
+    def registerDispatchProviderInterceptor(self, interceptor: Any) -> None:  # noqa: N802
+        self.interceptor = interceptor
 
 
 class FakeController:
@@ -196,6 +197,7 @@ def test_a_dispatch_without_a_document_does_nothing(commands: Any) -> None:
 def test_the_agent_offers_no_command_that_takes_a_url_a_path_or_a_script() -> None:
     allowed = {
         "ping", "new", "show", "window", "state", "store_copy", "mark_saved", "export_pdf", "dispatch", "shutdown",
+        "open",  # takes a plain file name inside the working folder only: see the open_* tests below
     }
     source = (ENGINE / "editor_agent.py").read_text(encoding="utf-8")
     handled = set(re.findall(r'command == "([a-z_]+)"', source))
@@ -219,3 +221,71 @@ def test_device_names_are_never_output_files(commands: Any, name: str) -> None:
     instance, _ = commands
     with pytest.raises(editor_agent.Failure, match="bad_name"):
         instance.target(name, ".docx")
+
+
+class _Loader:
+    """Stands in for the desktop: records what the editor would be asked to load."""
+
+    def __init__(self, document: Any = None) -> None:
+        self.calls: list[tuple[Any, ...]] = []
+        self.document = document
+
+    def loadComponentFromURL(self, *arguments: Any) -> Any:  # noqa: N802 - the UNO name
+        self.calls.append(arguments)
+        return self.document
+
+
+@pytest.mark.parametrize("name", [
+    "..\\secret.docx", "../secret.docx", "sub/x.docx", "sub\\x.docx", "C:\\x.docx", "C:x.docx", "x:y.docx",
+    "\\\\canary.lab.test\\share\\x.docx", "//canary.lab.test/x.docx", "https://canary.lab.test/x.docx",
+    "file:///C:/x.docx", "x.docx.", "x.docx ", ".docx", "NUL.docx", "COM1.xlsx", "con .pptx", "",
+    "a" * 101 + ".docx", None, 5,
+])
+def test_open_takes_only_a_plain_file_name_and_never_reaches_the_desktop(
+    commands: Any, name: Any,
+) -> None:
+    instance, _ = commands
+    instance.document = None
+    instance.desktop = _Loader()
+    with pytest.raises(editor_agent.Failure, match="bad_name"):
+        instance.handle("open", {"name": name})
+    assert instance.desktop.calls == []
+
+
+@pytest.mark.parametrize("name", ["x.doc", "x.rtf", "x.html", "x.odt", "x.docm", "x.xlsm", "x.exe", "x.lnk", "x"])
+def test_open_accepts_only_the_three_office_open_xml_suffixes(commands: Any, name: str) -> None:
+    instance, _ = commands
+    instance.document = None
+    instance.desktop = _Loader()
+    with pytest.raises(editor_agent.Failure, match="bad_name"):
+        instance.handle("open", {"name": name})
+    assert instance.desktop.calls == []
+
+
+def test_open_refuses_when_a_document_is_already_loaded_or_the_file_is_missing(commands: Any) -> None:
+    instance, _ = commands
+    instance.desktop = _Loader()
+    with pytest.raises(editor_agent.Failure, match="document_exists"):
+        instance.handle("open", {"name": "x.docx"})
+    instance.document = None
+    with pytest.raises(editor_agent.Failure, match="input_did_not_open"):
+        instance.handle("open", {"name": "absent.docx"})
+    assert instance.desktop.calls == []
+
+
+def test_open_loads_hidden_with_macros_and_link_updates_off_and_a_forced_filter(
+    commands: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    instance, _ = commands
+    instance.document = None
+    (tmp_path / "x.xlsx").write_bytes(b"PK")
+    loaded = FakeDocument()
+    instance.desktop = _Loader(loaded)
+    monkeypatch.setattr(editor_agent, "_interceptor", lambda say: object())
+    monkeypatch.setattr(instance, "refuse_shortcuts", lambda document: None, raising=False)
+    assert instance.handle("open", {"name": "x.xlsx"}) == "sheets"
+    [call] = instance.desktop.calls
+    options = dict(call[3])
+    assert call[0] == (tmp_path / "x.xlsx").as_uri() and call[1] == "_blank"
+    assert options["Hidden"] is True and options["MacroExecutionMode"] == 0 and options["UpdateDocMode"] == 0
+    assert options["FilterName"] == "Calc MS Excel 2007 XML"

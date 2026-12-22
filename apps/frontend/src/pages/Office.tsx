@@ -14,6 +14,7 @@ import { Icon } from '../components/icons';
 import { Page, Section } from '../components/ui';
 import { apiGet, isEditorStatus, apiPost, isNothing, type EditorTab } from '../lib/api';
 import { requestTask, type TaskId } from '../lib/assistantTasks';
+import { hasPendingOpen, requestOpen } from '../lib/pendingOpen';
 import { DOCUMENT_TYPES, type DocumentType } from '../lib/catalog';
 
 export const EXTENSIONS: Record<DocumentType['id'], readonly string[]> = {
@@ -39,7 +40,8 @@ export default function Office({ type, connected }: { type: DocumentType['id']; 
   const recent = useRecentDocuments(connected);
   const actions = useDocumentActions(recent.refresh);
   const own = recent.documents?.filter((item) => isKind(type, item.name)) ?? null;
-  const [editing, setEditing] = useState(false);
+  // A file chosen elsewhere (Recent, Home) goes straight to the editing area, where it opens in its own tab.
+  const [editing, setEditing] = useState(hasPendingOpen);
   const [others, setOthers] = useState<EditorTab[]>([]);
   // A document that is already open (the person went to another screen and came back) is picked up again.
   useEffect(() => {
@@ -91,7 +93,7 @@ export default function Office({ type, connected }: { type: DocumentType['id']; 
         <DocumentTiles types={[document]} actions={actions} onNew={() => setEditing(true)} />
         <div className="mt-3 flex flex-wrap gap-2">
           {canOpen && (
-            <button type="button" className="button-quiet" disabled={actions.busy} onClick={() => void actions.open()}>
+            <button type="button" className="button-quiet" disabled={actions.busy} onClick={() => { requestOpen(); setEditing(true); }}>
               <Icon name="open" className="size-4" />
               Open a file
             </button>

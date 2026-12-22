@@ -1,4 +1,5 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { hasPendingOpen, kindOfFile, takeOpen } from '../lib/pendingOpen';
+import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
@@ -80,22 +81,27 @@ test.each([
   expect(screen.queryByText(/LibreOffice is opening it/)).toBeNull();
 });
 
-test('a cancelled dialog says nothing, refusals are explained, and recent files reopen by id', async () => {
-  service({
-    '/api/v1/documents/create/': () => reply({ code: 'conflict', message: 'x' }, 409),
-    '/api/v1/documents/open/': () => reply({ opened: false, name: null }),
-  });
+test('opening a file hands the request to the editing screen, never starts a separate editor window', async () => {
+  service({ '/api/v1/documents/create/': () => reply({ code: 'conflict', message: 'x' }, 409) });
   const user = userEvent.setup();
   show();
   await user.click(await screen.findByRole('button', { name: 'Open a file' }));
-  await waitFor(() => expect(posts()).toHaveLength(1));
-  expect(posts()[0]?.[1]?.body).toBe('{}');
-  expect(screen.queryByRole('alert')).toBeNull();
+  expect(hasPendingOpen()).toBe(true);
+  expect(takeOpen()).toEqual({});
+  expect(window.location.hash).toBe('#/writer');
   await user.click(screen.getByRole('button', { name: 'New Writer document' }));
   expect((await screen.findByRole('alert')).textContent).toContain('never replaced');
   await user.click(screen.getByRole('button', { name: 'Open पत्र.docx' }));
-  await waitFor(() => expect(posts().at(-1)?.[1]?.body).toBe('{"recent_id":7}'));
+  expect(takeOpen()).toEqual({ recentId: 7 });
+  // The old route that opened a standalone LibreOffice window is not used any more.
+  expect(posts().some(([url]) => String(url).includes('/api/v1/documents/open/'))).toBe(false);
 });
+
+test.each([['a.xlsx', 'sheets'], ['b.PPTX', 'slides'], ['c.docx', 'writer'], ['d.odp', 'slides'], ['e', 'writer']])(
+  'a recent file %s is shown on the %s screen', (name, kind) => {
+    expect(kindOfFile(name)).toBe(kind);
+  },
+);
 
 test('while opening is off there is no way to open a file, and the screen says why', async () => {
   service({}, { ...OPEN_ENGINE, opening_enabled: false });

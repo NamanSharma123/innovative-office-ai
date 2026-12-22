@@ -2,6 +2,8 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
+import { requestOpen, takeOpen } from '../lib/pendingOpen';
+import { EngineProvider } from './documents';
 import { EditorStage } from './editor';
 
 const WRITER = { id: 'writer', name: 'Writer', summary: 'Letters', formats: 'DOCX' } as const;
@@ -19,6 +21,7 @@ const status = (state: string, extra: Record<string, unknown> = {}) => {
 };
 let current = status('none');
 let overrides: Record<string, () => Response> = {};
+let engine: Record<string, unknown> = {};
 
 const posts = (path: string) =>
   fetchMock.mock.calls.filter(([url, init]) => String(url) === path && init?.method === 'POST')
@@ -28,9 +31,12 @@ beforeEach(() => {
   fetchMock.mockReset();
   current = status('none');
   overrides = {};
+  engine = { state: 'available', version: '26.8.3.1', opening_enabled: true, network_protection: 'protected' };
+  takeOpen();
   fetchMock.mockImplementation(async (input) => {
     const path = String(input);
     if (overrides[path]) return overrides[path]();
+    if (path === '/api/v1/engine/') return reply(engine);
     if (path === '/api/v1/editor/status/') return reply(current);
     return reply({});
   });
@@ -169,7 +175,11 @@ test('the arrow keys move between tabs', async () => {
   const [first] = await screen.findAllByRole('tab');
   (first as HTMLElement).focus();
   await user.keyboard('{ArrowRight}');
+  // While a switch is under way the tabs ignore keys (they stay focusable, so the keyboard is not lost).
+  await waitFor(() => expect(first?.getAttribute('aria-disabled')).toBe('false'));
+  expect(document.activeElement).toBe(first);
   await user.keyboard('{End}');
+  await waitFor(() => expect(posts('/api/v1/editor/activate/')).toHaveLength(2));
   expect(posts('/api/v1/editor/activate/')).toEqual([
     { document_id: 'doc-0000000000000002' }, { document_id: 'doc-0000000000000003' },
   ]);
@@ -276,4 +286,64 @@ test('a refused start (not enough memory) leaves the open document visible and s
   expect((await screen.findByText(/does not have enough free memory/)).textContent).toMatch(/Save and close one first/);
   await waitFor(() => expect(posts('/api/v1/editor/overlay/').some((body) => body.open === false)).toBe(true));
   expect(posts('/api/v1/editor/close/')).toHaveLength(0);
+});
+
+const stage = () => render(<EngineProvider connected><EditorStage type={WRITER} onClosed={() => undefined} /></EngineProvider>);
+
+test('a file chosen on another screen opens in its own tab and no blank document is started', async () => {
+  requestOpen({ recentId: 7 });
+  stage();
+  await waitFor(() => expect(posts('/api/v1/editor/open/')).toHaveLength(1));
+  const [body] = posts('/api/v1/editor/open/');
+  expect(body.recent_id).toBe(7);
+  expect(Object.keys(body.region).sort()).toEqual(['height', 'viewport_width', 'width', 'x', 'y']);
+  // the page never sends a path
+  expect(JSON.stringify(body)).not.toMatch(/path|\\|:\//);
+  expect(posts('/api/v1/editor/documents/')).toHaveLength(0);
+});
+
+test('Open and Ctrl+O ask for the system file dialog, only while the service allows opening', async () => {
+  current = status('ready');
+  overrides['/api/v1/editor/open/'] = () => reply({ opened: true, document_id: 'doc-0000000000000002' });
+  const user = userEvent.setup();
+  stage();
+  await user.click(await screen.findByRole('button', { name: 'Open…' }));
+  await waitFor(() => expect(posts('/api/v1/editor/open/')).toHaveLength(1));
+  expect(posts('/api/v1/editor/open/')[0].recent_id).toBeUndefined();
+  await user.keyboard('{Control>}o{/Control}');
+  await waitFor(() => expect(posts('/api/v1/editor/open/')).toHaveLength(2));
+});
+
+test('while opening is off there is no Open button and Ctrl+O does nothing', async () => {
+  engine = { state: 'available', version: '26.8.3.1', opening_enabled: false, network_protection: 'protected' };
+  current = status('ready');
+  const user = userEvent.setup();
+  stage();
+  await screen.findByRole('button', { name: 'Save' });
+  expect(screen.queryByRole('button', { name: 'Open…' })).toBeNull();
+  await user.keyboard('{Control>}o{/Control}');
+  expect(posts('/api/v1/editor/open/')).toHaveLength(0);
+});
+
+test('a refused file says why, a cancelled dialog says nothing, and the open document stays', async () => {
+  current = status('ready');
+  overrides['/api/v1/editor/open/'] = () => reply({ code: 'unprocessable', message: 'x', reason: 'macros_refused' }, 422);
+  const user = userEvent.setup();
+  stage();
+  await user.click(await screen.findByRole('button', { name: 'Open…' }));
+  expect((await screen.findByRole('alert')).textContent).toMatch(/macros/);
+  overrides['/api/v1/editor/open/'] = () => reply({ opened: false, document_id: '' });
+  await user.click(screen.getByRole('button', { name: 'Open…' }));
+  await waitFor(() => expect(posts('/api/v1/editor/open/')).toHaveLength(2));
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(posts('/api/v1/editor/close/')).toHaveLength(0);
+});
+
+test('a cancelled dialog with nothing else open leaves the editing screen', async () => {
+  requestOpen({});
+  overrides['/api/v1/editor/open/'] = () => reply({ opened: false, document_id: '' });
+  const onClosed = vi.fn();
+  render(<EngineProvider connected><EditorStage type={WRITER} onClosed={onClosed} /></EngineProvider>);
+  await waitFor(() => expect(onClosed).toHaveBeenCalled());
+  expect(posts('/api/v1/editor/documents/')).toHaveLength(0);
 });

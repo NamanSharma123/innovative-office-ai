@@ -6,13 +6,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
-  ApiError, apiGet, apiPost, isEditorSaved, isEditorStarted, isEditorStatus, isNothing, type EditorRequest,
+  ApiError, apiGet, apiPost, isEditorOpened, isEditorSaved, isEditorStarted, isEditorStatus, isNothing, type EditorRequest,
   type EditorStatus, type EditorTab,
 } from '../lib/api';
 import { DOCUMENT_TYPES, type DocumentType } from '../lib/catalog';
 import { useEditorOverlay } from '../lib/editorOverlay';
 import { REASON_TEXT } from '../lib/reasons';
-import { DIALOG_TIMEOUT_MS } from './documents';
+import { takeOpen, type OpenRequest } from '../lib/pendingOpen';
+import { DIALOG_TIMEOUT_MS, useOpeningEnabled } from './documents';
 
 const POLL_MS = 400;
 // Starting asks the server to check the firewall first, which takes several seconds on a busy computer (the page shows
@@ -36,6 +37,13 @@ const refusal = (error: unknown): string =>
   error instanceof ApiError && error.reason && REASON_TEXT[error.reason]
     ? REASON_TEXT[error.reason] as string
     : 'The request failed.';
+
+const openRefusal = (error: unknown): string => {
+  if (error instanceof ApiError && error.reasons.length > 0 && !(error.reason && REASON_TEXT[error.reason])) {
+    return `This file cannot be opened: ${error.reasons.join(' ')}`;
+  }
+  return refusal(error);
+};
 
 interface Command {
   name: string; label: string; hint: string; arguments?: Record<string, number | string>; kinds?: DocumentType['id'][];
@@ -109,6 +117,8 @@ export function EditorStage({ type, onClosed }: { type: DocumentType; onClosed: 
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
   const requested = useRef<(name: EditorRequest) => void>(() => undefined);
+  const leave = useRef(onClosed);
+  useEffect(() => { leave.current = onClosed; });
   useEditorOverlay(confirming !== null);
 
   const sendRegion = useCallback(() => {
@@ -133,7 +143,17 @@ export function EditorStage({ type, onClosed }: { type: DocumentType; onClosed: 
       // A document of this kind that is already open is shown again (the newest one); otherwise a new one is started.
       const own = [...data.documents].reverse().find((item) => item.kind === type.id && item.state !== 'failed');
       const adopt = data.state !== 'none' && data.state !== 'failed' && (data.documents.length === 0 || own);
-      if (!adopt) {
+      const wanted = takeOpen();
+      if (wanted) {
+        // A file was chosen on another screen (or Open was pressed): it opens in its own tab, nothing else is started.
+        const result = await openFile(wanted, element);
+        if (!result && data.documents.length === 0) leave.current();
+        else if (!result) {
+          sent.current = null;
+          sendRegion();
+          void apiPost('/api/v1/editor/overlay/', isNothing, { body: { open: false } }).catch(() => undefined);
+        }
+      } else if (!adopt) {
         try {
           await apiPost('/api/v1/editor/documents/', isEditorStarted, {
             body: { type: type.id, region: { ...measure(element) } }, timeoutMs: START_TIMEOUT_MS,
@@ -163,6 +183,22 @@ export function EditorStage({ type, onClosed }: { type: DocumentType; onClosed: 
       void apiPost('/api/v1/editor/overlay/', isNothing, { body: { open: true } }).catch(() => undefined);
     };
   }, [type.id, sendRegion]);
+
+  // Opens an existing file as a new tab. The application shows the system's own file dialog (or uses the Recent entry);
+  // this page never sees a path. Returns false when nothing was opened (dialog cancelled or refused).
+  async function openFile(request: OpenRequest, element: HTMLElement): Promise<boolean> {
+    try {
+      const { data } = await apiPost('/api/v1/editor/open/', isEditorOpened, {
+        timeoutMs: DIALOG_TIMEOUT_MS + START_TIMEOUT_MS,
+        body: { region: { ...measure(element) }, ...(request.recentId === undefined ? {} : { recent_id: request.recentId }) },
+      });
+      sent.current = null;
+      return data.opened;
+    } catch (error) {
+      setMessage({ kind: 'alert', text: openRefusal(error) });
+      return false;
+    }
+  }
 
   // Keeps the application's idea of the editing area exact: size, window moves, scrolling and zoom.
   useEffect(() => {
@@ -269,6 +305,20 @@ export function EditorStage({ type, onClosed }: { type: DocumentType; onClosed: 
       if (tabs.length <= 1) onClosed();
     });
 
+  const openExisting = () =>
+    act(async () => {
+      const element = area.current;
+      if (!element) return;
+      // The editor window covers the page while a dialog is open, so it is hidden first and shown again afterwards.
+      await apiPost('/api/v1/editor/overlay/', isNothing, { body: { open: true } }).catch(() => undefined);
+      const opened = await openFile({}, element);
+      sent.current = null;
+      sendRegion();
+      if (opened || tabs.length > 0) {
+        await apiPost('/api/v1/editor/overlay/', isNothing, { body: { open: false } }).catch(() => undefined);
+      }
+    });
+
   const addDocument = (kind: DocumentType['id']) =>
     act(async () => {
       setAdding(false);
@@ -330,12 +380,16 @@ export function EditorStage({ type, onClosed }: { type: DocumentType; onClosed: 
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
         event.preventDefault();
         if (!busy) void save(event.shiftKey);
+      } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'o' && canOpen) {
+        event.preventDefault();
+        if (!busy) void openExisting();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
 
+  const canOpen = useOpeningEnabled();
   const state = status?.state ?? 'starting';
   const kind = status?.kind || type.id;
   const ready = state === 'ready';
@@ -345,7 +399,7 @@ export function EditorStage({ type, onClosed }: { type: DocumentType; onClosed: 
         {tabs.map((tab, index) => (
           <div className="editor-tab" data-active={tab.id === activeId} key={tab.id}>
             <button type="button" role="tab" aria-selected={tab.id === activeId} tabIndex={tab.id === activeId ? 0 : -1}
-              className="editor-tab-label" disabled={busy} onClick={() => void activate(tab.id)}
+              className="editor-tab-label" aria-disabled={busy} onClick={() => { if (!busy) void activate(tab.id); }}
               onKeyDown={(event) => {
                 const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
                 const jump = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : null;
@@ -353,7 +407,7 @@ export function EditorStage({ type, onClosed }: { type: DocumentType; onClosed: 
                 if (next === null) return;
                 event.preventDefault();
                 const target = tabs[next];
-                if (target) void activate(target.id);
+                if (target && !busy) void activate(target.id);
               }}>
               <span className="editor-tab-kind" aria-hidden="true">{tab.kind.slice(0, 1).toUpperCase()}</span>
               <span className="editor-tab-title">{tab.title}</span>
@@ -375,6 +429,10 @@ export function EditorStage({ type, onClosed }: { type: DocumentType; onClosed: 
             </div>
           )}
         </div>
+        {canOpen && (
+          <button type="button" className="button-quiet" disabled={busy} onClick={() => void openExisting()}
+            title="Open a file (Ctrl+O)">Open…</button>
+        )}
         {tabs.length > 1 && (
           <>
             <button type="button" className="button-quiet" disabled={busy} onClick={() => void saveAll()}>Save all</button>

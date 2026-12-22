@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import logging
 import threading
+from pathlib import Path
 from typing import Any
 
 from rest_framework import serializers
@@ -13,13 +14,14 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from core import document_views, editions
-from core.errors import error_response, reason_response
+from core.errors import error_response, reason_response, rejection_response
 from core.logging_config import log_event
 from engine import views as engine_views
 from engine.embed import registry
 from engine.embed.host import MAX_COORDINATE, Region, RegionError
 from engine.embed.manager import (
     COMMANDS,
+    DocumentRefused,
     EditorBusy,
     EditorProblem,
     EditorRefused,
@@ -29,6 +31,13 @@ from engine.embed.manager import (
 from engine.embed.session import KINDS
 
 logger = logging.getLogger("ioai.embed")
+
+
+def recent_path(identifier: int) -> Path | None:
+    from jobs.models import RecentFile
+
+    entry = RecentFile.objects.filter(pk=identifier).first()
+    return None if entry is None else Path(str(entry.path))
 _manager: EmbeddedEditors | None = None
 _manager_lock = threading.Lock()
 
@@ -81,6 +90,16 @@ _IDENTIFIER = r"^doc-[0-9a-f]{16}$"
 class CloseSerializer(serializers.Serializer[Any]):
     discard = serializers.BooleanField()
     document_id = serializers.RegexField(_IDENTIFIER, required=False)
+
+
+class OpenSerializer(serializers.Serializer[Any]):
+    region = RegionSerializer()
+    recent_id = serializers.IntegerField(required=False, min_value=1)
+
+
+class OpenedSerializer(serializers.Serializer[Any]):
+    opened = serializers.BooleanField()
+    document_id = serializers.CharField(allow_blank=True)
 
 
 class ActivateSerializer(serializers.Serializer[Any]):
@@ -328,3 +347,57 @@ class EditorActivateView(_EditorView):
         except EditorProblem as problem:
             return _problem(request, problem)
         return Response({})
+
+
+class EditorOpenView(_EditorView):
+    """Opens an existing file in its own tab: chosen in the operating system dialog, or a Recent entry. The page never
+    sends a path. Refused before any dialog is shown or any stored path is read while opening is off."""
+
+    serializer_class = OpenedSerializer
+
+    def post(self, request: Request) -> Any:
+        data = _data(OpenSerializer, request)
+        region = _region(data["region"]) if data else None
+        if data is None or region is None:
+            return error_response(request._request, 400)
+        refused = editions.refusal(request, "office")
+        if refused is not None:
+            return refused
+        manager = self.manager(request)
+        service = engine_views.current_service()
+        if manager is None or service is None:
+            return error_response(request._request, 503)
+        if not service.opening_enabled:
+            log_event(logger, "document_refused", logging.WARNING, error_code="opening_disabled")
+            return reason_response(request._request, 403, "opening_disabled")
+        chosen = None
+        if "recent_id" in data:
+            entry = recent_path(int(data["recent_id"]))
+            if entry is None:
+                return reason_response(request._request, 404, "unknown_document")
+            chosen = entry
+        else:
+            picker = document_views.file_picker()
+            if picker is None:
+                return error_response(request._request, 503)
+            if not document_views.dialog_lock.acquire(blocking=False):
+                return error_response(request._request, 429)
+            try:
+                raw = picker()
+            finally:
+                document_views.dialog_lock.release()
+            if raw is None:
+                return Response({"opened": False, "document_id": ""})
+            chosen = Path(raw)
+        try:
+            identifier = manager.open_file(chosen, region)
+        except DocumentRefused as refusal:
+            return rejection_response(request._request, refusal.reasons)
+        except EditorBusy:
+            return reason_response(request._request, 409, "editor_busy")
+        except EditorRefused as refusal:
+            log_event(logger, "editor_refused", logging.WARNING, error_code=refusal.code)
+            return reason_response(request._request, 503, refusal.code)
+        except EditorProblem as problem:
+            return _problem(request, problem)
+        return Response({"opened": True, "document_id": identifier}, status=202)
