@@ -33,13 +33,23 @@ A phase is complete only when every mandatory feature in it is Verified `PASS`.
 | PS | Protection setup, 2026-12-08, `reports/p0-setup-ui/`: panel in the normal window, desktop audit, package verification 30 checks, installed program 10 checks (PDF merge, recognition, translation, protection panel), full check `reports/checks/20261208T064112Z/` and frontend rerun |
 | UP | Offline update, 2026-12-08: `scripts/qa/installed_update_check.py`, `reports/m6-update/` (9 checks), full check `reports/checks/20261208T081644Z/` |
 
-## Summary (60 features, recounted 2026-12-22 by script from the rows below)
+## Summary (63 features, recounted 2026-12-22 by script from the rows below)
 
 | Status | PASS | PARTIAL | FAIL | BLOCKED | NOT TESTED |
 |---|---|---|---|---|---|
-| Implemented | 44 | 12 | 4 | 0 | 0 |
-| Working | 23 | 17 | 0 | 14 | 6 |
-| Verified | 5 | 47 | 0 | 2 | 6 |
+| Implemented | 46 | 13 | 4 | 0 | 0 |
+| Working | 24 | 18 | 0 | 14 | 7 |
+| Verified | 5 | 50 | 0 | 2 | 6 |
+
+### Non-generative-AI scope (59 features)
+
+The owner paused the AI Assistant and every contextual generative-AI feature. The four rows that are generative AI (AI panel inside the editors, Offline AI, Lite AI add-on and routing, Offline model packs) are excluded here so that they do not distort the current delivery scope; they stay in the tables below with their own statuses and are not deleted or hidden. The shared memory-admission row stays in scope because the scheduler serves PDF, OCR and translation as well.
+
+| Status | PASS | PARTIAL | FAIL | BLOCKED | NOT TESTED |
+|---|---|---|---|---|---|
+| Implemented | 43 | 13 | 3 | 0 | 0 |
+| Working | 24 | 16 | 0 | 13 | 6 |
+| Verified | 5 | 47 | 0 | 2 | 5 |
 
 | Phase section | Features | Working PASS | Verified PASS |
 |---|---|---|---|
@@ -49,7 +59,7 @@ A phase is complete only when every mandatory feature in it is Verified `PASS`.
 | Phase 4 | 6 | 1 | 0 |
 | Phase 5 | 3 | 1 | 0 |
 | Phase 6 | 5 | 0 | 0 |
-| Integrated editor | 13 | 5 | 0 |
+| Integrated editor | 16 | 6 | 0 |
 
 No phase gate is passed: each still has mandatory features that are not Verified `PASS`.
 
@@ -98,6 +108,9 @@ Working is `PARTIAL` at most here: the runs were in the real window in developme
 | Fast new document (prepared editor) | PASS | PARTIAL | PARTIAL | `scripts/qa/embedded_startup_timings.py`, 25+25 runs: warm p50 0.56 s, p95 0.60 s; cold p50 3.61 s; TEST-EMB-40..43 | Measured in the test host, not from a click in the installed product; 8 GB reference machine NOT RUN |
 | Recovery of an unsaved untitled document (the editor's own copy when the application disappears) | PARTIAL | NOT TESTED | NOT TESTED | TEST-EMB-26: a recovery copy is written when the application disappears | Superseded for the user by the autosave row below; the old copy is not offered by the Recovery screen |
 | Autosave and crash recovery of unsaved documents (several at once; Recovery screen, Recover and Remove, Home notice, settings) | PASS | PASS | PARTIAL | `tests/engine/test_autosave.py` (62 tests, store and manager with a fake editor; real validator), editor/recovery/storage vitest, contract tests; INSTALLED: `scripts/qa/installed_recovery_check.ps1` real keyboard, forced end of the application's own process tree, relaunch, Recover, Save As, file read from disk (English + Hindi): build 33cc300 6 of 6 runs PASS (14 checks each, `reports/recovery-s1..s6.txt`); on the earlier build da5fcd8 7 of 17 runs failed or were unusable: 3 harness mistakes (fixed) and 4 unexplained (see progress.md 2026-12-22 (4)) | Loss window = the autosave interval (default 5 minutes, 1 to 60, 0 = off); no content preview (nothing is parsed to make one); a snapshot of a document that came from a user file is restorable only when opening is enabled (gate closed); autosave covers Writer, Sheets and Slides only; no independent review; blank-editor flake on da5fcd8 not root-caused |
+| Home New Writer / Sheets / Slides tiles and banner open an untitled document inside the window (no Save As first, no separate editor window; a second New starts a second document) | PASS | PASS | PARTIAL | vitest (`documents.test.tsx`, `editor.test.tsx`); INSTALLED build 4739eef/2080208: `scripts/qa/installed_home_new_check.ps1` 1 run on 2080208, 8 checks PASS (`reports/home-new-h1.txt`): Writer, Sheets, second Writer = 3 tabs, no Save/Open dialog, 3 editor processes, no standalone LibreOffice window. One run only; readiness there was 13-15 s as seen through UI Automation with about 1 GB free RAM (the application's own `editor_ready` log is the measurement to use, see progress.md) |
+| Blank editing area: detect a shown editor frame that draws nothing and ask the editor to show itself again (3 tries) | PASS | NOT TESTED | PARTIAL | `test_embed_host.py` (TEST-EMB-70), `test_embed_multidoc.py` (TEST-EMB-71), `test_editor_dispatch_security.py` (`reshow` is allowlisted, touches nothing but the window); the detector was checked on a real Windows window (visible frame, all children hidden => not painted). NOT reproduced on the installed application, so the heal itself has never been seen working there and the root cause is still unconfirmed |
+| Aurora Elite visual identity, batch 1 and the Home banner: Crystal White default, Aurora Midnight, System; local system fonts; tokens with checked contrast | PARTIAL | PARTIAL | PARTIAL | `src/lib/tokens.test.ts` (contrast of text, links, module colours, buttons and navigation on every surface, both themes; signature palette present), vitest; INSTALLED 4739eef: Home and Settings screenshots in all three themes (`reports/theme-shots-t2.txt`, screenshots private in `D:\InnovativeOfficeAI_Data\evidence-aurora`), the saved choice restored. NOT done: shell/tab/ribbon batches, other screens still use the old layout with the new colours, 100/125/150 % DPI not checked, native editor surface does not follow the theme |
 | Document tabs | FAIL | NOT TESTED | NOT TESTED | - | One document at a time |
 | AI panel inside the editors | FAIL | NOT TESTED | NOT TESTED | - | Assistant is a separate screen |
 
