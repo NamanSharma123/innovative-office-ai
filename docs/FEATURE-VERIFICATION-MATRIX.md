@@ -33,13 +33,13 @@ A phase is complete only when every mandatory feature in it is Verified `PASS`.
 | PS | Protection setup, 2026-12-08, `reports/p0-setup-ui/`: panel in the normal window, desktop audit, package verification 30 checks, installed program 10 checks (PDF merge, recognition, translation, protection panel), full check `reports/checks/20261208T064112Z/` and frontend rerun |
 | UP | Offline update, 2026-12-08: `scripts/qa/installed_update_check.py`, `reports/m6-update/` (9 checks), full check `reports/checks/20261208T081644Z/` |
 
-## Summary (56 features, recounted 2026-12-17 from the rows below)
+## Summary (60 features, recounted 2026-12-22 by script from the rows below)
 
 | Status | PASS | PARTIAL | FAIL | BLOCKED | NOT TESTED |
 |---|---|---|---|---|---|
-| Implemented | 40 | 12 | 4 | 0 | 0 |
-| Working | 18 | 17 | 0 | 15 | 6 |
-| Verified | 5 | 42 | 0 | 2 | 7 |
+| Implemented | 44 | 12 | 4 | 0 | 0 |
+| Working | 23 | 17 | 0 | 14 | 6 |
+| Verified | 5 | 47 | 0 | 2 | 6 |
 
 | Phase section | Features | Working PASS | Verified PASS |
 |---|---|---|---|
@@ -49,7 +49,7 @@ A phase is complete only when every mandatory feature in it is Verified `PASS`.
 | Phase 4 | 6 | 1 | 0 |
 | Phase 5 | 3 | 1 | 0 |
 | Phase 6 | 5 | 0 | 0 |
-| Integrated editor | 9 | 0 | 0 |
+| Integrated editor | 13 | 5 | 0 |
 
 No phase gate is passed: each still has mandatory features that are not Verified `PASS`.
 
@@ -96,7 +96,8 @@ Working is `PARTIAL` at most here: the runs were in the real window in developme
 | Product Save, Save As, PDF, including shortcuts inside the editor | PASS | PARTIAL | PARTIAL | TEST-EMB-23, 24; `scripts/qa/embedded_editor_dev_mode.py` (real window, real restricted LibreOffice, 34/34 on 2026-12-17; network gate and save dialogs replaced in that process) | Every native menu item not clicked individually; read-only destination not run interactively |
 | Editor control channel closed to other programs of the same user | PASS | PARTIAL | PARTIAL | TEST-EMB-22 (attack refused), TEST-EMB-25 (control: attack works without the lock) | Short window before the lock is applied; code injection by same-user malware not defended; independent review NOT RUN |
 | Fast new document (prepared editor) | PASS | PARTIAL | PARTIAL | `scripts/qa/embedded_startup_timings.py`, 25+25 runs: warm p50 0.56 s, p95 0.60 s; cold p50 3.61 s; TEST-EMB-40..43 | Measured in the test host, not from a click in the installed product; 8 GB reference machine NOT RUN |
-| Recovery of an unsaved untitled document | PARTIAL | NOT TESTED | NOT TESTED | TEST-EMB-26: a recovery copy is written when the application disappears | Not yet offered in the Recovery screen; editor crash not covered |
+| Recovery of an unsaved untitled document (the editor's own copy when the application disappears) | PARTIAL | NOT TESTED | NOT TESTED | TEST-EMB-26: a recovery copy is written when the application disappears | Superseded for the user by the autosave row below; the old copy is not offered by the Recovery screen |
+| Autosave and crash recovery of unsaved documents (several at once; Recovery screen, Recover and Remove, Home notice, settings) | PASS | PASS | PARTIAL | `tests/engine/test_autosave.py` (62 tests, store and manager with a fake editor; real validator), editor/recovery/storage vitest, contract tests; INSTALLED: `scripts/qa/installed_recovery_check.ps1` real keyboard, forced end of the application's own process tree, relaunch, Recover, Save As, file read from disk (English + Hindi): build 33cc300 6 of 6 runs PASS (14 checks each, `reports/recovery-s1..s6.txt`); on the earlier build da5fcd8 7 of 17 runs failed or were unusable: 3 harness mistakes (fixed) and 4 unexplained (see progress.md 2026-12-22 (4)) | Loss window = the autosave interval (default 5 minutes, 1 to 60, 0 = off); no content preview (nothing is parsed to make one); a snapshot of a document that came from a user file is restorable only when opening is enabled (gate closed); autosave covers Writer, Sheets and Slides only; no independent review; blank-editor flake on da5fcd8 not root-caused |
 | Document tabs | FAIL | NOT TESTED | NOT TESTED | - | One document at a time |
 | AI panel inside the editors | FAIL | NOT TESTED | NOT TESTED | - | Assistant is a separate screen |
 
