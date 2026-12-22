@@ -326,7 +326,7 @@ def launch_embedded_editor(engine: Engine, profiles_root: Path, working: Path) -
     locked as soon as it appears (see `engine/embed/agent.py`). Returns the editor and its agent.
     """
     from engine import isolation
-    from engine.embed.agent import AgentError, EditorAgent, profile_additions
+    from engine.embed.agent import AgentError, EditorAgent, profile_additions, settle_seconds_for
 
     if engine.state != "available" or engine.program is None:
         raise JobFailed("engine_unavailable")
@@ -340,13 +340,13 @@ def launch_embedded_editor(engine: Engine, profiles_root: Path, working: Path) -
         agent: EditorAgent | None = None
         try:
             profile.mkdir()
-            seed(profiles_root.with_name("engine-template"), engine.version, profile)
+            seeded = seed(profiles_root.with_name("engine-template"), engine.version, profile)
             write_hardened_profile(profile, (*EDITOR_SETTINGS, (_WORK_PATH, "WritePath", working.as_uri())))
             # No `--norestore`: AutoRecovery must run (see editor_command).
             arguments = profile_additions(profile, engine.program, [
                 f"-env:UserInstallation={profile.as_uri()}", "--nologo", "--invisible", "--nodefault", "--nolockcheck",
             ])
-            agent = EditorAgent(profile, working)
+            agent = EditorAgent(profile, working, settle_seconds=settle_seconds_for(seeded))
             editor = isolation.start_visible_editor(
                 engine.program, arguments, profile, working, EDITOR_MEMORY_LIMIT, before_resume=agent.attach,
                 # The agent is imported by name from the profile folder: by path, LibreOffice's Python loader needs

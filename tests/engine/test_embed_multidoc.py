@@ -279,8 +279,9 @@ def test_the_time_to_a_ready_editor_is_logged_without_names_or_paths(
 
     written = json.loads(SafeJsonFormatter().format(events[0]))
     # what reaches the log file after the redaction filter: the phases as numbers and the kind, nothing else
-    assert written["kind"] == "writer" and written["duration_ms"] == 1000 and written["editor_ms"] == 500
-    assert written["agent_ms"] == 600 and written["document_ms"] == 700 and written["placed_ms"] == 900
+    # the session timings are milliseconds already; the fake session reports 1.0 / 0.5 / 0.6 / 0.7 / 0.9 of them
+    assert written["kind"] == "writer" and written["duration_ms"] == 1 and written["editor_ms"] == 0
+    assert written["agent_ms"] == 1 and written["document_ms"] == 1 and written["placed_ms"] == 1
     assert written["documents"] == 1
     assert set(written) == {"ts", "level", "module", "event", "kind", "duration_ms", "editor_ms", "agent_ms",
                             "document_ms", "placed_ms", "documents"}

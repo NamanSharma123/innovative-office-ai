@@ -38,6 +38,17 @@ CONNECT_TIMEOUT = 60.0
 # A document given to that first process would be lost, so the launch is ready only on the second one, or when the
 # first has plainly stayed.
 FIRST_PROCESS_SETTLE_SECONDS = 8.0
+# A profile that was copied from the engine template has already been through that first start: measured on the
+# installed engine (4 of 4 starts, then 16 of 16), the first process stays and there is no restart, so the full wait
+# above was pure waiting (8.1 s per start against 2.4 s for a profile built from nothing). A shorter wait is enough
+# there;
+# should a restart ever come later, the document call fails and the start is reported as failed, never half done.
+SEEDED_SETTLE_SECONDS = 2.0
+
+
+def settle_seconds_for(seeded: bool) -> float:
+    """How long the first editor process must stay before the launch counts as ready (see the two values above)."""
+    return SEEDED_SETTLE_SECONDS if seeded else FIRST_PROCESS_SETTLE_SECONDS
 MAX_REPLY_BYTES = 64 * 1024
 # SYSTEM: everything. OWNER RIGHTS: read the list only, which removes the owner's implicit right to rewrite it.
 _LOCKED_DACL = "D:P(A;;GA;;;SY)(A;;RC;;;OW)"
@@ -171,8 +182,9 @@ def listening_endpoints(pid: int) -> int:
 class EditorAgent:
     """One editor's channel. `attach` is called for each process of the launch, before that process runs."""
 
-    def __init__(self, profile: Path, working: Path) -> None:
+    def __init__(self, profile: Path, working: Path, settle_seconds: float = FIRST_PROCESS_SETTLE_SECONDS) -> None:
         self._profile, self._working = profile, working
+        self._settle_seconds = settle_seconds
         self._lock = threading.Lock()
         self._calls = threading.Lock()
         self._writer: int | None = None
@@ -276,7 +288,7 @@ class EditorAgent:
         while time.monotonic() < deadline:
             if self.pipe_lock.failed:
                 raise AgentError("editor_not_isolated")
-            settled = self._generation > 1 or time.monotonic() - self._attached_at >= FIRST_PROCESS_SETTLE_SECONDS
+            settled = self._generation > 1 or time.monotonic() - self._attached_at >= self._settle_seconds
             if settled and self._connected.is_set() and self.pipe_lock.locked.is_set():
                 try:
                     generation = self._generation

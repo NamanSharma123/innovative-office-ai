@@ -587,9 +587,9 @@ class EmbeddedEditors:
             }
             parked = self._active != slot.id
             log_event(
-                logger, "editor_ready", logging.INFO, kind=slot.kind, duration_ms=round(timings.shown * 1000),
-                editor_ms=round(timings.editor_started * 1000), agent_ms=round(timings.agent_ready * 1000),
-                document_ms=round(timings.document_created * 1000), placed_ms=round(timings.placed * 1000),
+                logger, "editor_ready", logging.INFO, kind=slot.kind, duration_ms=round(timings.shown),
+                editor_ms=round(timings.editor_started), agent_ms=round(timings.agent_ready),
+                document_ms=round(timings.document_created), placed_ms=round(timings.placed),
                 documents=len(self._slots),
             )
             slot.poller = threading.Thread(
