@@ -4,6 +4,7 @@ import {
 } from '../components/documents';
 import { Icon, Orbit, type IconName } from '../components/icons';
 import { useOpenPalette } from '../components/palette';
+import { AutosaveNotice } from '../components/recovery';
 import { RecoveryNotice } from '../components/sessions';
 import { Section, ToolGrid, useHeading } from '../components/ui';
 import { requestTask, type TaskId } from '../lib/assistantTasks';
@@ -40,6 +41,7 @@ export default function Home({ connected }: { connected: boolean }) {
         </button>
       </div>
 
+      <AutosaveNotice connected={connected} />
       <RecoveryNotice connected={connected} />
       <Section title="Create">
         {!(engine.state === 'available' && !protectedEditor) && <p className="status-note mb-3">{engineDescription(engine)}</p>}

@@ -7,6 +7,8 @@ import type { DocumentType } from './catalog';
 
 export interface OpenRequest {
   recentId?: number;
+  /** An autosave snapshot to bring back (an opaque identifier from the service, never a path). */
+  recoverId?: string;
 }
 
 let pending: OpenRequest | null = null;

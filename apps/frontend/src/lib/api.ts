@@ -58,6 +58,8 @@ export interface Preferences {
   theme: 'system' | 'light' | 'dark';
   retention_hours: number;
   low_disk_gb: number;
+  /** 0 = autosave is off. */
+  autosave_minutes?: number;
 }
 
 export interface StorageCategory {
@@ -346,6 +348,8 @@ export interface EditorTab {
   title: string;
   state: 'starting' | 'ready' | 'failed' | 'none';
   modified: boolean | null;
+  /** When the last recovery copy was made (empty if none). */
+  autosaved_at?: string;
 }
 
 export interface EditorStatus {
@@ -489,6 +493,23 @@ export interface RecoveryItem {
   preserved_at: string;
 }
 
+/** A document that had unsaved work when an earlier session ended. Metadata only: no path, no content. */
+export interface AutosaveItem {
+  id: string;
+  kind: 'writer' | 'sheets' | 'slides';
+  title: string;
+  saved_at: string;
+  size: number;
+  origin: 'new' | 'opened';
+  source_name: string;
+}
+
+export const isAutosaveList: Guard<AutosaveItem[]> = (value): value is AutosaveItem[] =>
+  Array.isArray(value) && value.every((item: unknown) =>
+    isObject(item) && typeof item.id === 'string' && ['writer', 'sheets', 'slides'].includes(item.kind as string) &&
+    typeof item.title === 'string' && typeof item.saved_at === 'string' && typeof item.size === 'number' &&
+    ['new', 'opened'].includes(item.origin as string) && typeof item.source_name === 'string');
+
 export const isRecoveryList: Guard<RecoveryItem[]> = (value): value is RecoveryItem[] =>
   Array.isArray(value) && value.every((item: unknown) =>
     isObject(item) && typeof item.set_id === 'string' && typeof item.name === 'string' &&
@@ -531,7 +552,7 @@ export interface RequestOptions {
     open?: boolean; arguments?: Record<string, number | string>; discard?: boolean;
     /** Text for a new document. */
     title?: string; body?: string;
-    theme?: string; retention_hours?: number; low_disk_gb?: number;
+    theme?: string; retention_hours?: number; low_disk_gb?: number; autosave_minutes?: number;
     /** PDF tools: opaque file IDs and small choices. */
     kind?: string; document?: string; documents?: string[]; page?: number; pages?: string;
     operation?: string; angle?: number; every?: number; quality?: number;

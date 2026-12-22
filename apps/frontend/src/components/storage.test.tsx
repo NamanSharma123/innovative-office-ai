@@ -69,7 +69,7 @@ test('low space is announced and changed limits are saved', async () => {
   await user.type(hours, '72');
   await user.click(screen.getByRole('button', { name: 'Save limits' }));
   expect(await screen.findByText('Saved.')).toBeTruthy();
-  expect(sent('/api/v1/settings/')).toEqual([{ theme: 'system', retention_hours: 72, low_disk_gb: 2 }]);
+  expect(sent('/api/v1/settings/')).toEqual([{ theme: 'system', retention_hours: 72, low_disk_gb: 2, autosave_minutes: 5 }]);
 });
 
 test('unread settings are not presented as saved', async () => {

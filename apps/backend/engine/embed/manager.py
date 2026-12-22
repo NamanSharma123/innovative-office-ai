@@ -24,11 +24,13 @@ from pathlib import Path
 from typing import Any
 
 import psutil
+from django.conf import settings
 
-from core import memory_budget
+from core import app_settings, memory_budget
 from core.atomic import atomic_output
 from core.document_access import AccessError, validate_document_path, validate_output_path
 from core.logging_config import log_event
+from engine.autosave import AutosaveError, AutosaveStore, Item
 from engine.editor_agent import DISPATCH
 from engine.embed.agent import AgentError, EditorAgent
 from engine.embed.host import EditorHost, HostState, Region
@@ -128,11 +130,19 @@ class Slot:
         self.saving = threading.Lock()
         self.number = 0  # for "Untitled 2"
         self.workcopy = ""  # the private working-copy record of a document that was opened from a file
+        self.origin = "new"  # "opened" for a file the person chose: recovery then needs opening to be enabled
+        self.autosaved_at = ""
+        self.autosaved_mono = 0.0
+        self.unsaved_recovery = False  # restored from a snapshot: unsaved until it is saved under a name
+        self.recovered_from = ""  # the snapshot kept until this document has a snapshot or a saved file of its own
+        self.title_override = ""
 
     @property
     def title(self) -> str:
         if self.destination is not None:
             return self.destination.name
+        if self.title_override:
+            return self.title_override
         return "Untitled" if self.number <= 1 else f"Untitled {self.number}"
 
 
@@ -152,6 +162,9 @@ class EmbeddedEditors:
         self._spare: EmbeddedSession | None = None
         self._spare_stop = threading.Event()
         self._closing = False
+        self._autosave: AutosaveStore | None = None
+        self._autosave_stop = threading.Event()
+        self._autosave_thread: threading.Thread | None = None
 
     # --- the active document, under the names the single-document code and its tests use ------------------------
 
@@ -190,7 +203,162 @@ class EmbeddedEditors:
         slot.number = sum(1 for other in self._slots.values() if other.kind == kind and other.destination is None) + 1
         self._slots[slot.id] = slot
         self._active = slot.id
+        self._ensure_autosave()
         return slot
+
+    # --- autosave and recovery ----------------------------------------------------------------------------------
+
+    AUTOSAVE_TICK = 5.0
+    SHUTDOWN_SNAPSHOT_SECONDS = 8.0
+
+    def store(self) -> AutosaveStore:
+        with self._lock:
+            if self._autosave is None:
+                profiles = self._service.editor_profiles
+                self._autosave = AutosaveStore(profiles.with_name(profiles.name + "-autosave"))
+            return self._autosave
+
+    @staticmethod
+    def autosave_seconds() -> int:
+        return app_settings.load(Path(settings.IOAI_DATA_DIR)).autosave_minutes * 60
+
+    def _ensure_autosave(self) -> None:
+        """Called with the lock held when a document is added: one background thread for all documents."""
+        if self._autosave_thread is None and not self._closing:
+            self._autosave_thread = threading.Thread(target=self._autosave_loop, daemon=True, name="autosave")
+            self._autosave_thread.start()
+
+    def _autosave_loop(self) -> None:
+        while not self._autosave_stop.wait(self.AUTOSAVE_TICK):
+            try:
+                interval = self.autosave_seconds()
+            except Exception:  # an unreadable settings file never stops the documents
+                interval = 0
+            if interval <= 0:
+                continue
+            with self._lock:
+                due = [
+                    slot for slot in self._slots.values()
+                    if slot.state == "ready" and slot.session is not None and self._unsaved(slot)
+                    and time.monotonic() - slot.autosaved_mono >= interval
+                ]
+            for slot in due:  # one at a time: the editors are never asked to write together
+                if self._autosave_stop.is_set():
+                    return
+                self.snapshot(slot)
+
+    @staticmethod
+    def _unsaved(slot: Slot) -> bool:
+        return slot.unsaved_recovery or bool(slot.document is not None and slot.document["modified"])
+
+    def snapshot(self, slot: Slot, timeout: float = 30.0) -> bool:
+        """Copies the document, as it is now, into the recovery store. The document itself is not saved, not marked
+        saved and not moved; its Save destination and the file it was opened from are never written. Returns whether a
+        snapshot was made. A failure is logged and never reaches the person."""
+        with self._lock:
+            session = slot.session
+        if session is None or session.agent is None or slot.state != "ready":
+            return False
+        if not slot.saving.acquire(blocking=False):
+            return False  # a Save is under way: it is the better copy
+        try:
+            agent = _agent_of(session)
+            suffix = SUFFIX[session.kind]
+            agent.call("store_copy", {"name": "autosave"}, timeout=timeout)
+            agent.verify_running()
+            stored = session.working / ("autosave" + suffix)
+            if validate_document_path(str(stored)) != stored:
+                raise AccessError("special_file")
+            source = slot.destination.name if slot.destination is not None and slot.origin == "opened" else ""
+            self.store().write(slot.id, stored, title=slot.title, origin=slot.origin, source_name=source)
+            stored.unlink(missing_ok=True)
+            with self._lock:
+                slot.autosaved_mono = time.monotonic()
+                slot.autosaved_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+            self._release_recovered(slot)
+            return True
+        except (AgentError, AutosaveError, AccessError, OSError, SessionError) as error:
+            code = getattr(error, "code", type(error).__name__)
+            log_event(logger, "autosave_failed", logging.WARNING, error_code=code)
+            return False
+        finally:
+            slot.saving.release()
+
+    def _release_recovered(self, slot: Slot) -> None:
+        """The snapshot a document was restored from is removed only once the document has a snapshot or a saved file
+        of its own, so there is never a moment when the work exists nowhere else."""
+        if slot.recovered_from:
+            identifier, slot.recovered_from = slot.recovered_from, ""
+            with contextlib.suppress(AutosaveError, OSError):
+                self.store().discard(identifier)
+
+    def _forget(self, slot: Slot) -> None:
+        """The document was saved or closed on purpose: its snapshot is not recovery data any more."""
+        self._release_recovered(slot)
+        if self._autosave is not None:
+            with contextlib.suppress(OSError):
+                self._autosave.forget(slot.id)
+        slot.autosaved_at = ""
+
+    def recoverable(self) -> list[Item]:
+        return self.store().recoverable()
+
+    def discard_recovery(self, item_id: str) -> None:
+        try:
+            self.store().discard(item_id)
+        except AutosaveError as error:
+            raise EditorProblem(error.code, 404) from error
+
+    def restore(self, item_id: str, region: Region) -> str:
+        """Opens a snapshot of an earlier session in a new tab, as an UNTITLED document: Save asks for a name, so no
+        file is overwritten. The snapshot goes through the same checks as a file the person opens: path rules, a private
+        copy, validation in a limited process, macro refusal. A snapshot of a document that came from a user file needs
+        opening to be enabled; one of a document made in the application does not."""
+        service = self._service
+        if service.engine.state != "available" or service.engine.program is None:
+            raise EditorRefused("engine_unavailable")
+        if not service.network_protection().protected:
+            raise EditorRefused("network_protection_missing")
+        with self._lock:
+            for other in self._slots.values():
+                if other.recovered_from == item_id:
+                    again = other.id
+                    break
+            else:
+                again = ""
+        if again:
+            self.activate(again)
+            return again
+        try:
+            item, path = self.store().get(item_id)
+        except AutosaveError as error:
+            raise EditorProblem(error.code, 404 if error.code == "unknown_recovery" else 409) from error
+        if item.origin == "opened" and not service.opening_enabled:
+            raise EditorRefused("opening_disabled")
+        with self._lock:
+            if len(self._slots) >= MAX_DOCUMENTS:
+                raise EditorRefused("too_many_documents")
+            if self._slots and not memory_budget.fits(self._document_need(), memory_budget.snapshot()):
+                raise EditorRefused("not_enough_memory")
+        try:
+            session_id = service.workcopies.open(path)
+        except SessionRejected as rejected:
+            log_event(logger, "recovery_rejected", logging.WARNING, count=len(rejected.result.findings))
+            raise DocumentRefused(rejected.result.reasons()) from None
+        except WorkcopyError as error:
+            raise EditorProblem(error.code, 409) from error
+        try:
+            inventory = service.workcopies.macro_inventory(session_id)
+            if inventory["bearing"] or inventory["parts"] or inventory["events"]:
+                raise EditorProblem("macros_refused", 422)
+            opened = Opened(
+                path, service.workcopies.copy_path(session_id), service.workcopies.copy_sha256(session_id), session_id,
+            )
+            return self.start(KIND_OF_SUFFIX[path.suffix.lower()], region, opened=opened, recovered=item)
+        except BaseException:
+            with contextlib.suppress(WorkcopyError):
+                service.workcopies.discard(session_id, confirm=True)
+            raise
 
     # --- the spare editor --------------------------------------------------------------------------------------
 
@@ -243,7 +411,7 @@ class EmbeddedEditors:
 
     # --- start and status --------------------------------------------------------------------------------------
 
-    def start(self, kind: str, region: Region, *, opened: Opened | None = None) -> str:
+    def start(self, kind: str, region: Region, *, opened: Opened | None = None, recovered: Item | None = None) -> str:
         """Opens a new untitled document, or the validated private copy in `opened`, and makes it the active one.
         Returns its identifier."""
         if kind not in KINDS:
@@ -270,6 +438,12 @@ class EmbeddedEditors:
             slot.session = session
             if opened is not None:
                 slot.destination, slot.digest, slot.workcopy = opened.original, opened.sha256, opened.session_id
+                slot.origin = "opened"
+            if recovered is not None:
+                # Untitled and unsaved: Save asks for a name, and closing asks first.
+                slot.destination, slot.digest = None, ""
+                slot.origin, slot.recovered_from, slot.unsaved_recovery = recovered.origin, recovered.id, True
+                slot.title_override = f"Recovered {recovered.title}"[:120]
             self._region, self._overlay = region, False  # the page is showing the new document now
         if previous is not None:
             self._park(previous)
@@ -452,7 +626,9 @@ class EmbeddedEditors:
             tabs = [
                 {
                     "id": other.id, "kind": other.kind, "title": other.title, "state": other.state,
-                    "modified": None if other.document is None else bool(other.document["modified"]),
+                    "modified": True if other.unsaved_recovery else (
+                        None if other.document is None else bool(other.document["modified"])),
+                    "autosaved_at": other.autosaved_at,
                 }
                 for other in self._slots.values()
             ]
@@ -465,7 +641,8 @@ class EmbeddedEditors:
             "state": state, "reason": reason, "kind": slot.kind if slot is not None else "",
             "timings": dict(slot.timings) if slot is not None else {},
             "title": slot.title if slot is not None else "Untitled",
-            "modified": None if document is None else bool(document["modified"]),
+            "modified": True if (slot is not None and slot.unsaved_recovery) else (
+                None if document is None else bool(document["modified"])),
             "active": active, "documents": tabs,
         }
         agent = session.agent if session is not None and state == "ready" else None
@@ -587,7 +764,9 @@ class EmbeddedEditors:
             with self._lock:
                 slot.destination, slot.digest = target, digest
                 slot.document = None
+                slot.unsaved_recovery, slot.title_override = False, ""
             agent.call("mark_saved", timeout=5.0)
+            self._forget(slot)
             self._register_recent(target)
             return "saved"
         except AccessError as error:
@@ -676,13 +855,14 @@ class EmbeddedEditors:
         with self._lock:
             if slot.session is not session:
                 return
-            if not discard and (document is None or document["modified"]):
+            if not discard and (document is None or document["modified"] or slot.unsaved_recovery):
                 raise EditorProblem("unsaved_changes", 409)
             slot.session = None
             slot.stop.set()
             successor = self._remove(slot)
         session.close()
         self._drop_workcopy(slot)
+        self._forget(slot)
         if successor is not None:
             self._unpark(successor)
 
@@ -699,7 +879,17 @@ class EmbeddedEditors:
         return self._current()
 
     def shutdown(self) -> None:
+        # A last snapshot of every document with unsaved work, bounded in time, before the editors are ended.
+        self._autosave_stop.set()
         with self._lock:
+            pending = [slot for slot in self._slots.values() if slot.state == "ready" and self._unsaved(slot)]
+        kept: set[str] = set()
+        for slot in pending:
+            if self.snapshot(slot, timeout=self.SHUTDOWN_SNAPSHOT_SECONDS) or slot.autosaved_at:
+                kept.add(slot.id)
+        with self._lock:
+            # A document whose state is unknown keeps whatever snapshot it has: unsaved work is never dropped here.
+            kept |= {slot.id for slot in self._slots.values() if slot.document is None and slot.autosaved_at}
             self._closing = True
             spare = self._take_spare()
             sessions = []
@@ -715,3 +905,6 @@ class EmbeddedEditors:
         for session in sessions:
             session.close()
         # The private working copies stay on disk on purpose: they are the recovery data of documents that were open.
+        if self._autosave is not None:
+            with contextlib.suppress(OSError):
+                self._autosave.close_session(kept)

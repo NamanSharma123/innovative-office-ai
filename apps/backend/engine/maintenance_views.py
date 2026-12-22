@@ -29,6 +29,9 @@ class SettingsSerializer(serializers.Serializer[Any]):
     low_disk_gb = serializers.IntegerField(
         min_value=app_settings.LOW_DISK_GB[0], max_value=app_settings.LOW_DISK_GB[1]
     )
+    autosave_minutes = serializers.IntegerField(
+        min_value=app_settings.AUTOSAVE_MINUTES[0], max_value=app_settings.AUTOSAVE_MINUTES[1], required=False
+    )
 
 
 class CategorySerializer(serializers.Serializer[Any]):
@@ -68,7 +71,8 @@ class SettingsView(GenericAPIView[Any]):
         payload = self.get_serializer(data=request.data)
         if not payload.is_valid():
             return error_response(request._request, 400)
-        chosen = app_settings.AppSettings(**payload.validated_data)
+        # A field the page did not send keeps its current value.
+        chosen = app_settings.AppSettings(**{**asdict(app_settings.load(_data())), **payload.validated_data})
         try:
             app_settings.save(_data(), chosen)
         except OSError:

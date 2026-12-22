@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import logging
 import threading
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
@@ -102,6 +103,26 @@ class OpenedSerializer(serializers.Serializer[Any]):
     document_id = serializers.CharField(allow_blank=True)
 
 
+class AutosaveItemSerializer(serializers.Serializer[Any]):
+    id = serializers.CharField()
+    kind = serializers.CharField()
+    title = serializers.CharField()
+    saved_at = serializers.CharField()
+    size = serializers.IntegerField()
+    origin = serializers.CharField()
+    source_name = serializers.CharField(allow_blank=True)
+
+
+class RecoveryRestoreSerializer(serializers.Serializer[Any]):
+    id = serializers.RegexField(r"^o[0-9]{1,10}-[0-9a-f]{8}\.doc-[0-9a-f]{16}$")
+    region = RegionSerializer()
+
+
+class RecoveryDiscardSerializer(serializers.Serializer[Any]):
+    id = serializers.RegexField(r"^o[0-9]{1,10}-[0-9a-f]{8}\.doc-[0-9a-f]{16}$")
+    confirm = serializers.BooleanField()
+
+
 class ActivateSerializer(serializers.Serializer[Any]):
     document_id = serializers.RegexField(_IDENTIFIER)
 
@@ -112,6 +133,7 @@ class TabSerializer(serializers.Serializer[Any]):
     title = serializers.CharField()
     state = serializers.ChoiceField(choices=["starting", "ready", "failed", "none"])
     modified = serializers.BooleanField(allow_null=True)
+    autosaved_at = serializers.CharField(allow_blank=True)
 
 
 class _Empty(serializers.Serializer[Any]):
@@ -401,3 +423,65 @@ class EditorOpenView(_EditorView):
         except EditorProblem as problem:
             return _problem(request, problem)
         return Response({"opened": True, "document_id": identifier}, status=202)
+
+
+class EditorRecoveryListView(_EditorView):
+    """Documents that had unsaved work when an earlier session ended (a crash, a forced end or an exit). Metadata
+    only: no content is read or parsed to show them."""
+
+    serializer_class = AutosaveItemSerializer
+
+    def get(self, request: Request) -> Any:
+        manager = self.manager(request)
+        if manager is None:
+            return error_response(request._request, 503)
+        try:
+            items = manager.recoverable()
+        except OSError:
+            return error_response(request._request, 503)
+        return Response([asdict(item) for item in items])
+
+
+class EditorRecoveryRestoreView(_EditorView):
+    """Opens one snapshot in a new tab as an untitled, unsaved document. It is never written back anywhere by itself."""
+
+    serializer_class = OpenedSerializer
+
+    def post(self, request: Request) -> Any:
+        data = _data(RecoveryRestoreSerializer, request)
+        region = _region(data["region"]) if data else None
+        if data is None or region is None:
+            return error_response(request._request, 400)
+        manager = self.manager(request)
+        if manager is None:
+            return error_response(request._request, 503)
+        try:
+            identifier = manager.restore(str(data["id"]), region)
+        except DocumentRefused as refusal:
+            return rejection_response(request._request, refusal.reasons)
+        except EditorRefused as refusal:
+            log_event(logger, "editor_refused", logging.WARNING, error_code=refusal.code)
+            status = 403 if refusal.code == "opening_disabled" else 503
+            return reason_response(request._request, status, refusal.code)
+        except EditorProblem as problem:
+            return _problem(request, problem)
+        return Response({"opened": True, "document_id": identifier}, status=202)
+
+
+class EditorRecoveryDiscardView(_EditorView):
+    """Removes one snapshot. Only after the person confirmed."""
+
+    serializer_class = _Empty
+
+    def post(self, request: Request) -> Any:
+        data = _data(RecoveryDiscardSerializer, request)
+        if data is None or data["confirm"] is not True:
+            return error_response(request._request, 400)
+        manager = self.manager(request)
+        if manager is None:
+            return error_response(request._request, 503)
+        try:
+            manager.discard_recovery(str(data["id"]))
+        except EditorProblem as problem:
+            return _problem(request, problem)
+        return Response({})

@@ -38,8 +38,15 @@ def test_settings_and_storage_requests(running: tuple[runtime.Session, Path]) ->
     """TEST-SET-03"""
     session, data = running
     assert call(session, "GET", "/api/v1/settings/") == (200, {"theme": "system", "retention_hours": 24,
-                                                              "low_disk_gb": 2})
-    chosen = {"theme": "dark", "retention_hours": 72, "low_disk_gb": 3}
+                                                              "low_disk_gb": 2, "autosave_minutes": 5})
+    chosen = {"theme": "dark", "retention_hours": 72, "low_disk_gb": 3, "autosave_minutes": 5}
+    # A request without the autosave field keeps the current value; it never silently resets it.
+    assert call(session, "POST", "/api/v1/settings/", {"theme": "dark", "retention_hours": 72, "low_disk_gb": 3}) == (
+        200, chosen)
+    assert call(session, "POST", "/api/v1/settings/", {**chosen, "autosave_minutes": 0})[1]["autosave_minutes"] == 0
+    assert call(session, "POST", "/api/v1/settings/", {**chosen, "autosave_minutes": 61})[0] == 400
+    assert call(session, "POST", "/api/v1/settings/", {**chosen, "autosave_minutes": True})[0] == 400
+    assert call(session, "GET", "/api/v1/settings/")[1]["autosave_minutes"] == 0
     assert call(session, "POST", "/api/v1/settings/", chosen) == (200, chosen)
     assert call(session, "GET", "/api/v1/settings/")[1] == chosen
     assert call(session, "POST", "/api/v1/settings/", {**chosen, "retention_hours": 0})[0] == 400

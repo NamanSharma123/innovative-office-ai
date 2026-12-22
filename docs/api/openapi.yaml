@@ -596,6 +596,56 @@ paths:
               schema:
                 $ref: '#/components/schemas/Overlay'
           description: ''
+  /api/v1/editor/recovery/:
+    get:
+      operationId: editor_recovery_retrieve
+      description: |-
+        Documents that had unsaved work when an earlier session ended (a crash, a forced end or an exit). Metadata
+        only: no content is read or parsed to show them.
+      tags:
+      - editor
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AutosaveItem'
+          description: ''
+  /api/v1/editor/recovery/discard/:
+    post:
+      operationId: editor_recovery_discard_create
+      description: Removes one snapshot. Only after the person confirmed.
+      tags:
+      - editor
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          description: No response body
+  /api/v1/editor/recovery/restore/:
+    post:
+      operationId: editor_recovery_restore_create
+      description: Opens one snapshot in a new tab as an untitled, unsaved document.
+        It is never written back anywhere by itself.
+      tags:
+      - editor
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Opened'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Opened'
+          description: ''
   /api/v1/editor/region/:
     post:
       operationId: editor_region_create
@@ -1510,6 +1560,31 @@ components:
       - id
       - name
       - truncated
+    AutosaveItem:
+      type: object
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+        title:
+          type: string
+        saved_at:
+          type: string
+        size:
+          type: integer
+        origin:
+          type: string
+        source_name:
+          type: string
+      required:
+      - id
+      - kind
+      - origin
+      - saved_at
+      - size
+      - source_name
+      - title
     Category:
       type: object
       properties:
@@ -2523,6 +2598,10 @@ components:
           type: integer
           maximum: 100
           minimum: 1
+        autosave_minutes:
+          type: integer
+          maximum: 60
+          minimum: 0
       required:
       - low_disk_gb
       - retention_hours
@@ -2659,7 +2738,10 @@ components:
         modified:
           type: boolean
           nullable: true
+        autosaved_at:
+          type: string
       required:
+      - autosaved_at
       - id
       - kind
       - modified

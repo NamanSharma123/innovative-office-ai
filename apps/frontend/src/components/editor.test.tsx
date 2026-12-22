@@ -347,3 +347,38 @@ test('a cancelled dialog with nothing else open leaves the editing screen', asyn
   await waitFor(() => expect(onClosed).toHaveBeenCalled());
   expect(posts('/api/v1/editor/documents/')).toHaveLength(0);
 });
+
+test('a recovery copy is restored through its own endpoint, with only its id and the measured area', async () => {
+  requestOpen({ recoverId: 'o12-0a1b2c3d.doc-0123456789abcdef' });
+  overrides['/api/v1/editor/recovery/restore/'] = () => reply({ opened: true, document_id: 'doc-0000000000000009' }, 202);
+  stage();
+  await waitFor(() => expect(posts('/api/v1/editor/recovery/restore/')).toHaveLength(1));
+  const [body] = posts('/api/v1/editor/recovery/restore/');
+  expect(Object.keys(body).sort()).toEqual(['id', 'region']);
+  expect(body.id).toBe('o12-0a1b2c3d.doc-0123456789abcdef');
+  expect(posts('/api/v1/editor/documents/')).toHaveLength(0);
+  expect(posts('/api/v1/editor/open/')).toHaveLength(0);
+});
+
+test('a refused restore stays on screen with its reason and a way back, instead of vanishing', async () => {
+  requestOpen({ recoverId: 'o12-0a1b2c3d.doc-0123456789abcdef' });
+  overrides['/api/v1/editor/recovery/restore/'] = () => reply({ code: 'forbidden', message: 'x', reason: 'opening_disabled' }, 403);
+  const onClosed = vi.fn();
+  const user = userEvent.setup();
+  render(<EngineProvider connected><EditorStage type={WRITER} onClosed={onClosed} /></EngineProvider>);
+  const alert = await screen.findByRole('alert');
+  expect(alert.textContent).toMatch(/turned off/);
+  expect(onClosed).not.toHaveBeenCalled();
+  await user.click(screen.getByRole('button', { name: 'Back' }));
+  expect(onClosed).toHaveBeenCalled();
+});
+
+test('a tab with unsaved work says whether a recovery copy is kept', async () => {
+  current = {
+    ...status('ready', { modified: true }),
+    documents: [{ id: 'doc-0000000000000001', kind: 'writer', title: 'Untitled', state: 'ready', modified: true, autosaved_at: '2026-12-22T10:00:00Z' }],
+  } as unknown as typeof current;
+  render(<EditorStage type={WRITER} onClosed={() => undefined} />);
+  const dots = await screen.findAllByRole('img', { name: /recovery copy is kept/ });
+  expect(dots.length).toBeGreaterThan(0);
+});

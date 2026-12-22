@@ -14,6 +14,7 @@ _MAX_BYTES = 4096
 THEMES = ("system", "light", "dark")
 RETENTION_HOURS = (1, 720)
 LOW_DISK_GB = (1, 100)
+AUTOSAVE_MINUTES = (0, 60)  # 0 turns autosave off
 
 
 @dataclass(frozen=True)
@@ -22,6 +23,8 @@ class AppSettings:
     # Age at which temporary files and unchanged working copies may be removed.
     retention_hours: int = 24
     low_disk_gb: int = 2
+    # How often a document with unsaved changes is copied to a private recovery snapshot. 0 = never.
+    autosave_minutes: int = 5
 
 
 def _number(value: object, bounds: tuple[int, int], default: int) -> int:
@@ -47,6 +50,7 @@ def load(data_directory: Path, application: Path | None = None) -> AppSettings:
         theme=theme if theme in THEMES else default.theme,
         retention_hours=_number(data.get("retention_hours"), RETENTION_HOURS, default.retention_hours),
         low_disk_gb=_number(data.get("low_disk_gb"), LOW_DISK_GB, default.low_disk_gb),
+        autosave_minutes=_number(data.get("autosave_minutes"), AUTOSAVE_MINUTES, default.autosave_minutes),
     )
 
 

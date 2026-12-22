@@ -33,6 +33,7 @@ function Limits() {
     const form = new FormData(event.currentTarget);
     void savePreferences({
       retention_hours: Number(form.get('retention')), low_disk_gb: Number(form.get('lowdisk')),
+      autosave_minutes: Number(form.get('autosave')),
     }).then((saved) => setStatus(saved ? 'Saved.' : 'Not saved. Try again.'));
   };
   return (
@@ -46,6 +47,15 @@ function Limits() {
         <span className="font-semibold">Warn when free space is below (GB)</span>
         <input className="field mt-1" name="lowdisk" type="number" min={1} max={100} required
           defaultValue={preferences.low_disk_gb} />
+      </label>
+      <label className="block">
+        <span className="font-semibold">Keep a recovery copy of unsaved work</span>
+        <select className="field mt-1" name="autosave" defaultValue={preferences.autosave_minutes ?? 5}>
+          <option value={0}>Never</option>
+          {[1, 2, 5, 10, 15, 30].map((minutes) => (
+            <option key={minutes} value={minutes}>Every {minutes} {minutes === 1 ? 'minute' : 'minutes'}</option>
+          ))}
+        </select>
       </label>
       <button type="submit" className="button">Save limits</button>
       <p role="status" className="status-note">{status}</p>

@@ -147,8 +147,9 @@ export function EditorStage({ type, onClosed }: { type: DocumentType; onClosed: 
       if (wanted) {
         // A file was chosen on another screen (or Open was pressed): it opens in its own tab, nothing else is started.
         const result = await openFile(wanted, element);
-        if (!result && data.documents.length === 0) leave.current();
-        else if (!result) {
+        // Nothing chosen and nothing else open: back to the previous screen. A refusal stays on screen, with its reason.
+        if (result === 'cancelled' && data.documents.length === 0) leave.current();
+        else if (result !== 'opened' && data.documents.length > 0) {
           sent.current = null;
           sendRegion();
           void apiPost('/api/v1/editor/overlay/', isNothing, { body: { open: false } }).catch(() => undefined);
@@ -186,17 +187,22 @@ export function EditorStage({ type, onClosed }: { type: DocumentType; onClosed: 
 
   // Opens an existing file as a new tab. The application shows the system's own file dialog (or uses the Recent entry);
   // this page never sees a path. Returns false when nothing was opened (dialog cancelled or refused).
-  async function openFile(request: OpenRequest, element: HTMLElement): Promise<boolean> {
+  async function openFile(request: OpenRequest, element: HTMLElement): Promise<'opened' | 'cancelled' | 'refused'> {
     try {
-      const { data } = await apiPost('/api/v1/editor/open/', isEditorOpened, {
-        timeoutMs: DIALOG_TIMEOUT_MS + START_TIMEOUT_MS,
-        body: { region: { ...measure(element) }, ...(request.recentId === undefined ? {} : { recent_id: request.recentId }) },
-      });
+      const region = { ...measure(element) };
+      const { data } = request.recoverId
+        ? await apiPost('/api/v1/editor/recovery/restore/', isEditorOpened, {
+          timeoutMs: START_TIMEOUT_MS, body: { id: request.recoverId, region },
+        })
+        : await apiPost('/api/v1/editor/open/', isEditorOpened, {
+          timeoutMs: DIALOG_TIMEOUT_MS + START_TIMEOUT_MS,
+          body: { region, ...(request.recentId === undefined ? {} : { recent_id: request.recentId }) },
+        });
       sent.current = null;
-      return data.opened;
+      return data.opened ? 'opened' : 'cancelled';
     } catch (error) {
       setMessage({ kind: 'alert', text: openRefusal(error) });
-      return false;
+      return 'refused';
     }
   }
 
@@ -311,7 +317,7 @@ export function EditorStage({ type, onClosed }: { type: DocumentType; onClosed: 
       if (!element) return;
       // The editor window covers the page while a dialog is open, so it is hidden first and shown again afterwards.
       await apiPost('/api/v1/editor/overlay/', isNothing, { body: { open: true } }).catch(() => undefined);
-      const opened = await openFile({}, element);
+      const opened = (await openFile({}, element)) === 'opened';
       sent.current = null;
       sendRegion();
       if (opened || tabs.length > 0) {
@@ -411,7 +417,10 @@ export function EditorStage({ type, onClosed }: { type: DocumentType; onClosed: 
               }}>
               <span className="editor-tab-kind" aria-hidden="true">{tab.kind.slice(0, 1).toUpperCase()}</span>
               <span className="editor-tab-title">{tab.title}</span>
-              {tab.modified && <span className="editor-dot" role="img" aria-label="Has unsaved changes" />}
+              {tab.modified && (
+                <span className="editor-dot" role="img" title={tab.autosaved_at ? `Recovery copy kept ${new Date(tab.autosaved_at).toLocaleTimeString()}` : 'No recovery copy yet'}
+                  aria-label={tab.autosaved_at ? 'Has unsaved changes; a recovery copy is kept' : 'Has unsaved changes'} />
+              )}
             </button>
             <button type="button" className="editor-tab-close" disabled={busy}
               aria-label={`Close ${tab.title}`} onClick={() => void close(false, tab.id)}>×</button>
@@ -474,7 +483,14 @@ export function EditorStage({ type, onClosed }: { type: DocumentType; onClosed: 
           );
         })}
       </div>
-      {message && <p role={message.kind} className={message.kind === 'alert' ? 'alert !mx-0 !my-1' : 'status-note'}>{message.text}</p>}
+      {message && (
+        <p role={message.kind} className={message.kind === 'alert' ? 'alert !mx-0 !my-1' : 'status-note'}>
+          {message.text}
+          {message.kind === 'alert' && tabs.length === 0 && (
+            <>{' '}<button type="button" className="link" onClick={onClosed}>Back</button></>
+          )}
+        </p>
+      )}
       {state === 'unresponsive' && (
         <p role="alert" className="alert !mx-0 !my-1">
           The editor is not answering. This application is not affected and your document is kept.{' '}
