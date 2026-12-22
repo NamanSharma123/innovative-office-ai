@@ -48,8 +48,6 @@ KIND_OF_SUFFIX = {suffix: kind for kind, suffix in SUFFIX.items()}
 OPEN_SUFFIXES = tuple(KIND_OF_SUFFIX)
 POLL_SECONDS = 1.0
 POLL_TIMEOUT = 3.0
-REPAINT_ATTEMPTS = 3  # how often a frame that is shown but draws nothing is asked to show itself again
-REPAINT_SPACING_SECONDS = 5.0
 # A spare editor, started ahead of the next new document. It is kept only while the computer can spare its memory and
 # only for a while; it has never held a document, and it is used for one document at most.
 SPARE_NEED_BYTES = 450 * memory_budget.MB
@@ -609,27 +607,10 @@ class EmbeddedEditors:
 
     def _poll(self, session: EmbeddedSession, stop: threading.Event) -> None:
         """Keeps the document state fresh so that `status()` never waits on the editor."""
-        repaints, last_repaint = 0, float("-inf")
         while not stop.wait(POLL_SECONDS):
             agent = session.agent
             if agent is None:
                 return
-            host = session.host
-            if host is not None and host.status().painted:
-                repaints = 0
-            elif (
-                host is not None and repaints < REPAINT_ATTEMPTS
-                and time.monotonic() - last_repaint >= REPAINT_SPACING_SECONDS
-            ):
-                # The editor answers and its frame is in place, but nothing is drawn in it (a blank editing area): the
-                # editor is asked to show its own window again. Nothing in the document is touched.
-                repaints += 1
-                last_repaint = time.monotonic()
-                try:
-                    agent.call("reshow", timeout=POLL_TIMEOUT * 2)
-                    log_event(logger, "editor_reshown", logging.WARNING, attempt=repaints)
-                except AgentError:
-                    log_event(logger, "editor_reshow_failed", logging.WARNING, attempt=repaints)
             try:
                 agent.verify_running()
             except AgentError:

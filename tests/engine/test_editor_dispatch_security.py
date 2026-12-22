@@ -197,7 +197,7 @@ def test_a_dispatch_without_a_document_does_nothing(commands: Any) -> None:
 def test_the_agent_offers_no_command_that_takes_a_url_a_path_or_a_script() -> None:
     allowed = {
         "ping", "new", "show", "window", "state", "store_copy", "mark_saved", "export_pdf", "dispatch", "shutdown",
-        "open", "reshow",  # open takes a plain file name inside the working folder only: see the open_* tests below
+        "open",  # takes a plain file name inside the working folder only: see the open_* tests below
     }
     source = (ENGINE / "editor_agent.py").read_text(encoding="utf-8")
     handled = set(re.findall(r'command == "([a-z_]+)"', source))
@@ -289,37 +289,3 @@ def test_open_loads_hidden_with_macros_and_link_updates_off_and_a_forced_filter(
     assert call[0] == (tmp_path / "x.xlsx").as_uri() and call[1] == "_blank"
     assert options["Hidden"] is True and options["MacroExecutionMode"] == 0 and options["UpdateDocMode"] == 0
     assert options["FilterName"] == "Calc MS Excel 2007 XML"
-
-
-def test_reshow_hides_and_shows_the_editor_window_and_touches_nothing_else(commands: tuple[Any, FakeHelper]) -> None:
-    instance, helper = commands
-    seen: list[bool] = []
-
-    class Window:
-        def setVisible(self, visible: bool) -> None:  # noqa: N802
-            seen.append(visible)
-
-    class Frame:
-        def getContainerWindow(self) -> Window:  # noqa: N802
-            return Window()
-
-    class Controller:
-        def getFrame(self) -> Frame:  # noqa: N802
-            return Frame()
-
-    class Document:
-        def getCurrentController(self) -> Controller:  # noqa: N802
-            return Controller()
-
-    instance.document = Document()
-    instance.tidy = lambda document: None
-    assert instance.handle("reshow", {"ignored": "parameters are not read"}) is True
-    assert seen == [False, True]
-    assert helper.calls == []  # no dispatch of any command
-
-
-def test_reshow_without_a_document_is_refused(commands: tuple[Any, FakeHelper]) -> None:
-    instance, _ = commands
-    instance.document = None
-    with pytest.raises(editor_agent.Failure, match="no_document"):
-        instance.handle("reshow", {})

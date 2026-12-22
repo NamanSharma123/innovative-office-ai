@@ -223,14 +223,6 @@ class Commands:
             controller.getFrame().getContainerWindow().setVisible(True)
             self.tidy(self.document)  # after showing: LibreOffice builds its toolbars with the visible window
             return True
-        if command == "reshow":
-            # The frame is shown but nothing is drawn in it: hide and show the editor's own window once more so that
-            # LibreOffice lays out and paints its child windows. Nothing is saved, loaded or changed in the document.
-            window = self.require_document().getCurrentController().getFrame().getContainerWindow()
-            window.setVisible(False)
-            window.setVisible(True)
-            self.tidy(self.document)
-            return True
         if command == "window":
             window = self.require_document().getCurrentController().getFrame().getContainerWindow()
             return int(window.getWindowHandle((), 1))  # com.sun.star.lang.SystemDependent.SYSTEM_WIN32

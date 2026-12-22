@@ -26,7 +26,6 @@ class FakeNative:
         self.front = 0
         self.raised: list[tuple[int, int]] = []
         self.rect, self.shown, self.ignore_posts = (0, 0, 800, 600), True, False
-        self.drawn = True
 
     def editor_windows(self, pid: int) -> list[int]:
         return [h for h, (owner, _, _) in self.windows.items() if owner == pid]
@@ -76,9 +75,6 @@ class FakeNative:
         if not self.ignore_posts:
             self.rect = (x, y, width, height)
             self.shown = self.shown or show
-
-    def painted(self, handle: int) -> bool:
-        return self.drawn
 
     def hide(self, handle: int) -> None:
         self.calls.append(("hide", (handle,)))
@@ -301,35 +297,4 @@ def test_the_application_window_comes_forward_with_the_editor() -> None:
     native.above = 555
     time.sleep(0.4)
     assert native.raised == [(SHELL, EDITOR)]
-    host.stop()
-
-
-def test_a_frame_shown_in_place_that_draws_nothing_is_reported_as_not_painted(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """TEST-EMB-70: the blank editing area seen on the installed build: frame visible, every child window hidden."""
-    monkeypatch.setattr("engine.embed.windows.PAINT_GRACE_SECONDS", 0.2)
-    native = FakeNative()
-    native.drawn = False
-    host = host_for(native)
-    host.set_region(REGION)
-    host.start()
-    assert until(lambda: host.status().state is HostState.READY)
-    assert until(lambda: not host.status().painted)
-    native.drawn = True  # the editor draws after all (for example after it was asked to show itself again)
-    assert until(lambda: host.status().painted)
-    host.stop()
-
-
-def test_a_hidden_editor_is_not_judged_by_what_it_draws(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("engine.embed.windows.PAINT_GRACE_SECONDS", 0.1)
-    native = FakeNative()
-    host = host_for(native)
-    host.set_region(REGION)
-    host.start()
-    assert until(lambda: host.status().state is HostState.READY)
-    host.set_overlay_open(True)
-    native.drawn = False
-    time.sleep(0.4)
-    assert host.status().painted
     host.stop()

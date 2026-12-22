@@ -264,41 +264,6 @@ def test_an_editor_that_cannot_be_measured_gives_the_floor(monkeypatch: pytest.M
         assert editors._document_need() == module.DOCUMENT_FLOOR_BYTES
 
 
-def test_an_editor_that_draws_nothing_is_asked_to_show_itself_again_a_bounded_number_of_times(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """TEST-EMB-71: the blank editing area is healed by the editor's own re-show, never by touching the document."""
-    editors, made = make(monkeypatch)  # make() parks the poller; it is started again here
-    monkeypatch.setattr(module, "POLL_SECONDS", 0.01)
-    monkeypatch.setattr(module, "REPAINT_SPACING_SECONDS", 0.02)
-    made_host_unpainted = SimpleNamespace(painted=False)
-    original = FakeSession.__init__
-
-    def unpainted(self: FakeSession, modified: bool = False) -> None:
-        original(self, modified)
-        self.host.status.return_value = made_host_unpainted
-
-    monkeypatch.setattr(FakeSession, "__init__", unpainted)
-    editors.start("writer", REGION)
-    deadline = time.monotonic() + 5
-    while time.monotonic() < deadline and not any(
-        call.args[0] == "reshow" for session in made for call in session.agent.call.call_args_list
-    ):
-        time.sleep(0.01)
-    time.sleep(0.4)
-    names = [call.args[0] for call in made[0].agent.call.call_args_list]
-    assert names.count("reshow") == module.REPAINT_ATTEMPTS  # tried, then left alone
-    assert "save" not in names and "dispatch" not in names and "store_copy" not in names
-
-
-def test_an_editor_that_draws_is_never_asked_to_show_itself_again(monkeypatch: pytest.MonkeyPatch) -> None:
-    editors, made = make(monkeypatch)
-    monkeypatch.setattr(module, "POLL_SECONDS", 0.01)
-    editors.start("writer", REGION)
-    time.sleep(0.3)
-    assert made and "reshow" not in [call.args[0] for call in made[0].agent.call.call_args_list]
-
-
 def test_the_time_to_a_ready_editor_is_logged_without_names_or_paths(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
