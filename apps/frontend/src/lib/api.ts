@@ -30,6 +30,7 @@ export interface Health {
   status: 'ok';
   version: string;
   api_version: string;
+  build?: string;
 }
 
 export interface Latency {

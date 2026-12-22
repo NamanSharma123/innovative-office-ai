@@ -10,7 +10,7 @@ from rest_framework.generics import GenericAPIView
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from core import __version__, metrics, resources, runtime
+from core import __version__, build_info, metrics, resources, runtime
 from core.errors import error_response
 from core.logging_config import BoundedFileHandler
 
@@ -21,6 +21,7 @@ class HealthSerializer(serializers.Serializer[Any]):
     status = serializers.ChoiceField(choices=["ok"])
     version = serializers.CharField()
     api_version = serializers.CharField()
+    build = serializers.CharField()
 
 
 class HealthView(GenericAPIView[Any]):
@@ -29,7 +30,9 @@ class HealthView(GenericAPIView[Any]):
     serializer_class = HealthSerializer
 
     def get(self, request: Request) -> Response:
-        payload = {"status": "ok", "version": __version__, "api_version": API_VERSION}
+        payload = {
+            "status": "ok", "version": __version__, "api_version": API_VERSION, "build": build_info.read()["label"],
+        }
         return Response(self.get_serializer(payload).data)
 
 

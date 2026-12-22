@@ -22,7 +22,9 @@ def test_health_reports_versions(session: runtime.Session) -> None:
     """TEST-API-01"""
     response = Client().get("/api/v1/health/", **authorized(session))
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "version": __version__, "api_version": "v1"}
+    body = response.json()
+    assert body.pop("build")  # which source this is: "development (...)" when run from source
+    assert body == {"status": "ok", "version": __version__, "api_version": "v1"}
     assert response["Content-Type"] == "application/json"
 
 

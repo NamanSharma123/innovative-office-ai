@@ -271,6 +271,7 @@ export default function Settings({ connection }: { connection: Connection }) {
                 items={[
                   ['Application version', connected ? connection.health.version : UNKNOWN],
                   ['Local service version', connected ? connection.health.api_version : UNKNOWN],
+                  ['Build', connected ? (connection.health.build ?? UNKNOWN) : UNKNOWN],
                 ]}
               />
             </div>

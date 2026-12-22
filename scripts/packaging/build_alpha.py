@@ -16,6 +16,7 @@ import shutil
 import subprocess
 import sys
 import zipfile
+from datetime import UTC, datetime
 from importlib.util import find_spec
 from pathlib import Path
 
@@ -255,6 +256,19 @@ def trusted_keys(source: Path) -> bytes:
     return json.dumps(raw, indent=1).encode()
 
 
+def write_build_info(internal: Path) -> None:
+    """Records the exact source commit and whether the tree was clean, so the application can say what it is."""
+    def git(*arguments: str) -> str:
+        return subprocess.run(["git", *arguments], cwd=ROOT, check=True, capture_output=True, text=True).stdout.strip()  # noqa: S603, S607
+
+    commit = git("rev-parse", "HEAD")
+    dirty = bool(git("status", "--porcelain", "--untracked-files=no"))
+    (internal / "build_info.json").write_text(json.dumps({
+        "commit": commit, "dirty": dirty, "built_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }), encoding="utf-8")
+    print(f"build identity: {commit[:7]}{' (uncommitted changes in the tree)' if dirty else ''}")
+
+
 def main() -> int:
     options = argparse.ArgumentParser(description=__doc__)
     options.add_argument("--trusted-keys", type=Path, help="public keys to include; without it nothing can be imported")
@@ -304,6 +318,7 @@ def main() -> int:
     if package.exists():
         shutil.rmtree(package)
     shutil.copytree(BUILD / "dist" / APP, package / "app")
+    write_build_info(package / "app" / "_internal")
     add_recognition(package / "app" / "_internal", package)
     # The editor-protection setup runs exactly this script (its hash is checked by the application).
     (package / "app" / "_internal" / "security").mkdir()

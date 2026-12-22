@@ -1677,8 +1677,11 @@ components:
           type: string
         api_version:
           type: string
+        build:
+          type: string
       required:
       - api_version
+      - build
       - status
       - version
     HealthStatusEnum:
