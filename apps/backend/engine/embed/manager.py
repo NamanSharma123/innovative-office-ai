@@ -231,21 +231,27 @@ class EmbeddedEditors:
     def _autosave_loop(self) -> None:
         while not self._autosave_stop.wait(self.AUTOSAVE_TICK):
             try:
-                interval = self.autosave_seconds()
-            except Exception:  # an unreadable settings file never stops the documents
-                interval = 0
-            if interval <= 0:
-                continue
-            with self._lock:
-                due = [
-                    slot for slot in self._slots.values()
-                    if slot.state == "ready" and slot.session is not None and self._unsaved(slot)
-                    and time.monotonic() - slot.autosaved_mono >= interval
-                ]
-            for slot in due:  # one at a time: the editors are never asked to write together
-                if self._autosave_stop.is_set():
-                    return
-                self.snapshot(slot)
+                self._autosave_round()
+            except Exception as error:  # nothing here may end the loop: the next round tries again
+                log_event(logger, "autosave_round_failed", logging.WARNING, error_code=type(error).__name__)
+
+    def _autosave_round(self) -> None:
+        try:
+            interval = self.autosave_seconds()
+        except Exception:  # an unreadable settings file never stops the documents
+            interval = 0
+        if interval <= 0:
+            return
+        with self._lock:
+            due = [
+                slot for slot in self._slots.values()
+                if slot.state == "ready" and slot.session is not None and self._unsaved(slot)
+                and time.monotonic() - slot.autosaved_mono >= interval
+            ]
+        for slot in due:  # one at a time: the editors are never asked to write together
+            if self._autosave_stop.is_set():
+                return
+            self.snapshot(slot)
 
     @staticmethod
     def _unsaved(slot: Slot) -> bool:
@@ -276,8 +282,9 @@ class EmbeddedEditors:
                 slot.autosaved_mono = time.monotonic()
                 slot.autosaved_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
             self._release_recovered(slot)
+            log_event(logger, "autosave_written", logging.INFO, kind=slot.kind, origin=slot.origin)
             return True
-        except (AgentError, AutosaveError, AccessError, OSError, SessionError) as error:
+        except (AgentError, AutosaveError, AccessError, OSError, SessionError, EditorProblem) as error:
             code = getattr(error, "code", type(error).__name__)
             log_event(logger, "autosave_failed", logging.WARNING, error_code=code)
             return False

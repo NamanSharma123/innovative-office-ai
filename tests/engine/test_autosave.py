@@ -460,3 +460,28 @@ def test_discarding_a_recovery_item_and_unknown_items(monkeypatch: pytest.Monkey
     with pytest.raises(module.EditorProblem) as unknown:
         editors.discard_recovery(item.id)
     assert unknown.value.status == 404
+
+
+def test_an_unexpected_error_in_one_round_never_ends_the_autosave_loop(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+) -> None:
+    """TEST-AUTO-24"""
+    editors, made, _ = rig(monkeypatch, tmp_path)
+    monkeypatch.setattr(module.EmbeddedEditors, "AUTOSAVE_TICK", 0.05)
+    monkeypatch.setattr(module.EmbeddedEditors, "autosave_seconds", staticmethod(lambda: 0.01))
+    real = module.EmbeddedEditors.snapshot
+    calls = {"count": 0}
+
+    def flaky(self: Any, slot: Any, timeout: float = 30.0) -> bool:
+        calls["count"] += 1
+        if calls["count"] == 1:
+            raise RuntimeError("unexpected")
+        return real(self, slot, timeout)
+
+    monkeypatch.setattr(module.EmbeddedEditors, "snapshot", flaky)
+    identifier = start(editors, made)
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline and not editors._slots[identifier].autosaved_at:
+        time.sleep(0.05)
+    assert calls["count"] >= 2 and editors._slots[identifier].autosaved_at  # the loop survived the error
+    editors.shutdown()
