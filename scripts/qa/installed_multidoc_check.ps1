@@ -115,7 +115,8 @@ try {
     Save-ScreenShot $w (Join-Path $Evidence "step-writer-typed-$Tag.png"); Start-Sleep 4; $metrics.one_document = Get-Tree; $metrics.one_document_cpu_percent = Get-CpuPercent 4; $metrics.editors_1 = Get-EditorCount
 
     $t = [Diagnostics.Stopwatch]::StartNew(); Open-Another 'Sheets' 'New Sheets document'; $metrics.sheets_ready_seconds = [math]::Round($t.Elapsed.TotalSeconds, 1)
-    Show-App; Click-At 415 (421 + $Dy); Start-Sleep 1; Send-Chord '^{HOME}'
+    Show-App; Save-ScreenShot $w (Join-Path $Evidence "step-sheets-before-click-$Tag.png"); Check "sheets_tab_present_$Tag" ((Get-Tabs).Count -eq 2) "$((Get-Tabs).Count) tabs before typing"
+    Click-At 415 (421 + $Dy); Start-Sleep 1; Send-Chord '^{HOME}'
     Send-Text 'Item'; Send-Chord '{TAB}'; Send-Text 'Amount'; Send-Chord '{ENTER}'; Send-Chord '{HOME}'
     foreach ($row in @(@('Rent', 1200), @('Food', 850), @('Travel', 325.5))) { Send-Text $row[0]; Send-Chord '{TAB}'; Send-Text ([string]$row[1]); Send-Chord '{ENTER}'; Send-Chord '{HOME}' }
     Send-Text 'Total'; Send-Chord '{TAB}'; Send-Text '=SUM(B2:B4)'; Send-Chord '{ENTER}'
