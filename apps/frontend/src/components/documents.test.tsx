@@ -122,3 +122,22 @@ test('a slow engine check is waited for, not reported as failed', async () => {
     vi.useRealTimers();
   }
 });
+
+test('the Home banner starts an untitled Writer document at once and offers Open file only while opening is allowed', async () => {
+  takeNew('writer');
+  service({});
+  const user = userEvent.setup();
+  show();
+  expect(await screen.findByText('Create something great.')).toBeTruthy();
+  expect(screen.getByText(/Your private workspace/)).toBeTruthy();
+  await user.click(await screen.findByRole('button', { name: 'New document' }));
+  expect(window.location.hash).toBe('#/writer');
+  expect(takeNew('writer')).toBe(true);
+  expect(screen.getByRole('button', { name: 'Open file' })).toBeTruthy();
+  expect(posts().some(([url]) => String(url).includes('/api/v1/documents/create/'))).toBe(false);
+  cleanup();
+  service({}, { ...OPEN_ENGINE, opening_enabled: false });
+  show();
+  await screen.findByText('Create something great.');
+  expect(screen.queryByRole('button', { name: 'Open file' })).toBeNull();
+});

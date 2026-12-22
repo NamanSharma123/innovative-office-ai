@@ -69,6 +69,18 @@ export function Orbit() {
   );
 }
 
+/** Static aurora-inspired curves for the Home banner: plain strokes, nothing animated, nothing rendered live. */
+export function AuroraArcs() {
+  return (
+    <svg className="aurora-arcs" viewBox="0 0 420 160" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" focusable="false">
+      <path d="M-20 140 C 90 20, 210 20, 320 90 S 430 150, 470 60" strokeWidth="1.5" opacity="0.5" />
+      <path d="M-20 160 C 110 50, 230 50, 340 115 S 440 160, 480 90" strokeWidth="1" opacity="0.35" />
+      <path d="M40 160 C 140 70, 250 80, 350 40 S 430 30, 470 0" strokeWidth="2.5" opacity="0.28" />
+      <path d="M120 160 C 200 100, 290 110, 380 70" strokeWidth="1" opacity="0.4" />
+    </svg>
+  );
+}
+
 /** A miniature page that shows the structure of each document type. */
 export function PageArt({ type }: { type: 'writer' | 'sheets' | 'slides' }) {
   return (

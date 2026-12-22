@@ -37,7 +37,7 @@ def running(tmp_path: Path) -> Iterator[tuple[runtime.Session, Path]]:
 def test_settings_and_storage_requests(running: tuple[runtime.Session, Path]) -> None:
     """TEST-SET-03"""
     session, data = running
-    assert call(session, "GET", "/api/v1/settings/") == (200, {"theme": "system", "retention_hours": 24,
+    assert call(session, "GET", "/api/v1/settings/") == (200, {"theme": "light", "retention_hours": 24,
                                                               "low_disk_gb": 2, "autosave_minutes": 5})
     chosen = {"theme": "dark", "retention_hours": 72, "low_disk_gb": 3, "autosave_minutes": 5}
     # A request without the autosave field keeps the current value; it never silently resets it.

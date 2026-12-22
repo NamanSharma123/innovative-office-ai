@@ -7,7 +7,8 @@ import { useSyncExternalStore } from 'react';
 export const THEMES = ['system', 'light', 'dark'] as const;
 export type Theme = (typeof THEMES)[number];
 
-let current: Theme = 'system';
+/** Crystal White until a saved choice arrives (a valid saved choice, including System, replaces it). */
+let current: Theme = 'light';
 const listeners = new Set<() => void>();
 
 export function setTheme(theme: Theme): void {
@@ -25,3 +26,6 @@ function subscribe(listener: () => void): () => void {
 export function useTheme(): Theme {
   return useSyncExternalStore(subscribe, () => current);
 }
+
+// The first paint is already Crystal White: no flash of the other theme while the saved choice is loaded.
+if (typeof document !== 'undefined' && !document.documentElement.dataset.theme) document.documentElement.dataset.theme = 'light';

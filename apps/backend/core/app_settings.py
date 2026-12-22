@@ -19,7 +19,7 @@ AUTOSAVE_MINUTES = (0, 60)  # 0 turns autosave off
 
 @dataclass(frozen=True)
 class AppSettings:
-    theme: str = "system"
+    theme: str = "light"  # Crystal White unless the person chose otherwise (an existing valid choice is kept)
     # Age at which temporary files and unchanged working copies may be removed.
     retention_hours: int = 24
     low_disk_gb: int = 2

@@ -1,8 +1,8 @@
 import {
-  DocumentTiles, FeedbackMessage, OPENING_OFF, RecentList, engineDescription, useDocumentActions, useEngine,
-  useOpeningEnabled, useRecentDocuments,
+  DocumentTiles, FeedbackMessage, OPENING_OFF, RecentList, engineDescription, useDocumentActions, useEditorReady,
+  useEngine, useOpeningEnabled, useRecentDocuments,
 } from '../components/documents';
-import { Icon, Orbit, type IconName } from '../components/icons';
+import { AuroraArcs, Icon, type IconName } from '../components/icons';
 import { useOpenPalette } from '../components/palette';
 import { AutosaveNotice } from '../components/recovery';
 import { RecoveryNotice } from '../components/sessions';
@@ -29,17 +29,34 @@ export default function Home({ connected }: { connected: boolean }) {
   const protectedEditor = engine.state === 'available' && engine.network_protection === 'protected';
   const recent = useRecentDocuments(connected);
   const actions = useDocumentActions(recent.refresh);
+  const editorAvailable = useEditorReady();
+  const startNew = (kind: 'writer' | 'sheets' | 'slides') => { requestNew(kind); window.location.hash = `#/${kind}`; };
   return (
     <div className="page space-y-6">
       <div className="hero">
-        <Orbit />
+        <AuroraArcs />
         <h1 ref={heading} tabIndex={-1} className="sr-only">Home</h1>
-        <p className="hero-line">Your documents stay on this computer.</p>
-        <button type="button" className="command-open" onClick={openPalette}>
-          <Icon name="search" className="size-5" />
-          <span>What do you want to do?</span>
-          <kbd>Ctrl K</kbd>
-        </button>
+        <p className="hero-line">Create something great.</p>
+        <p className="hero-sub">Your private workspace. Everything you need to do your best work.</p>
+        <div className="hero-actions">
+          {editorAvailable && (
+            <button type="button" className="hero-button" disabled={actions.busy} onClick={() => startNew('writer')}>
+              <Icon name="plus" className="size-4" />
+              New document
+            </button>
+          )}
+          {canOpen && (
+            <button type="button" className="hero-button hero-button-quiet" disabled={actions.busy} onClick={() => void actions.open()}>
+              <Icon name="open" className="size-4" />
+              Open file
+            </button>
+          )}
+          <button type="button" className="command-open" onClick={openPalette}>
+            <Icon name="search" className="size-5" />
+            <span>What do you want to do?</span>
+            <kbd>Ctrl K</kbd>
+          </button>
+        </div>
       </div>
 
       <AutosaveNotice connected={connected} />
@@ -55,7 +72,7 @@ export default function Home({ connected }: { connected: boolean }) {
         )}
         {protectedEditor && !canOpen && <p className="status-note mb-3">{OPENING_OFF}</p>}
         <DocumentTiles types={DOCUMENT_TYPES} actions={actions}
-          onNew={(type) => { requestNew(type.id); window.location.hash = `#/${type.id}`; }} />
+          onNew={(type) => startNew(type.id)} />
       </Section>
 
       <div className="grid items-start gap-6 xl:grid-cols-2">
