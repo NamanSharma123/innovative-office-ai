@@ -122,8 +122,9 @@ try {
     Save-ScreenShot $w (Join-Path $Evidence "step-sheets-typed-$Tag.png"); Start-Sleep 4; $metrics.two_documents = Get-Tree; $metrics.editors_2 = Get-EditorCount
 
     $t = [Diagnostics.Stopwatch]::StartNew(); Open-Another 'Slides' 'New Slides document'; $metrics.slides_ready_seconds = [math]::Round($t.Elapsed.TotalSeconds, 1); $metrics.slides_tab_seconds = $script:tabSeconds
-    Show-App; Click-At 1000 (455 + $Dy); Start-Sleep 1; Send-Text "Multi slides $Tag"; Send-Chord '{ESC}'; Send-Chord '{ESC}'; Start-Sleep 1
-    Click-At 1000 (660 + $Dy); Start-Sleep 1; Send-Text 'Slides stay unsaved too'; Send-Chord '{ESC}'; Send-Chord '{ESC}'; Start-Sleep 1
+    Start-Sleep 3; Show-App; Start-Sleep 1
+    Click-At 1000 (455 + $Dy); Start-Sleep 2; Send-Text "Multi slides $Tag"; Send-Chord '{ESC}'; Send-Chord '{ESC}'; Start-Sleep 2
+    Click-At 1000 (660 + $Dy); Start-Sleep 2; Send-Text 'Slides stay unsaved too'; Send-Chord '{ESC}'; Send-Chord '{ESC}'; Start-Sleep 2
     Save-ScreenShot $w (Join-Path $Evidence "step-slides-typed-$Tag.png"); Start-Sleep 4; $metrics.three_documents = Get-Tree; $metrics.three_documents_cpu_percent = Get-CpuPercent 4; $metrics.editors_3 = Get-EditorCount
 
     $tabs = Get-Tabs
