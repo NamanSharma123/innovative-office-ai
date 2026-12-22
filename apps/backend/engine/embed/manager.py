@@ -588,6 +588,12 @@ class EmbeddedEditors:
                 "document": timings.document_created, "placed": timings.placed,
             }
             parked = self._active != slot.id
+            log_event(
+                logger, "editor_ready", logging.INFO, kind=slot.kind, total=round(timings.shown, 2),
+                editor=round(timings.editor_started, 2), agent=round(timings.agent_ready, 2),
+                document=round(timings.document_created, 2), placed=round(timings.placed, 2),
+                documents=len(self._slots),
+            )
             slot.poller = threading.Thread(
                 target=self._poll, args=(session, slot.stop), daemon=True, name="embedded-poll"
             )

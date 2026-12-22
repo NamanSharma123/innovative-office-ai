@@ -91,7 +91,7 @@ def main() -> int:
                     seconds[mode].append(round(time.monotonic() - began, 2))
                     open_mb.append(memory_of(session))
                 except Exception as error:
-                    failures.append(f"{mode}: {type(error).__name__}: {getattr(error, 'code', '')}")
+                    failures.append(f"{mode}: {type(error).__name__}: {getattr(error, 'code', '') or error}")
                 finally:
                     session.close()
     finally:

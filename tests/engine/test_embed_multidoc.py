@@ -297,3 +297,19 @@ def test_an_editor_that_draws_is_never_asked_to_show_itself_again(monkeypatch: p
     editors.start("writer", REGION)
     time.sleep(0.3)
     assert made and "reshow" not in [call.args[0] for call in made[0].agent.call.call_args_list]
+
+
+def test_the_time_to_a_ready_editor_is_logged_without_names_or_paths(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """TEST-EMB-72: the measurements p50/p95/p99 of the installed application come from these events."""
+    editors, _ = make(monkeypatch)
+    with caplog.at_level("INFO", logger="ioai.embed"):
+        identifier = editors.start("writer", REGION)
+        wait_ready(editors, identifier)
+    events = [record for record in caplog.records if record.getMessage() == "editor_ready"]
+    assert len(events) == 1
+    fields = getattr(events[0], "ioai_fields", None) or {}
+    text = str(fields) + events[0].getMessage()
+    assert "writer" in text and "total" in text
+    assert "\\" not in text and ".docx" not in text
