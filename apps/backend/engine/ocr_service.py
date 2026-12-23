@@ -159,5 +159,8 @@ class OcrService:
         with self._results_lock:
             return self._results.get(job_id)
 
-    def submit(self, manager: JobManager, source: Path, language: str, columns: bool) -> Job:
-        return manager.submit(OCR_KIND, {"image": str(source), "language": language, "columns": columns})
+    def submit(self, manager: JobManager, source: Path, language: str, columns: bool, pages: str = "") -> Job:
+        params: dict[str, Any] = {"image": str(source), "language": language, "columns": columns}
+        if pages.strip():
+            params["pages"] = pages.strip()
+        return manager.submit(OCR_KIND, params)

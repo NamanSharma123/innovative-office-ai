@@ -21,6 +21,7 @@ export const OCR_ERRORS: Record<string, string> = {
   damaged_pdf: 'This file is damaged and could not be read.',
   encrypted: 'This file is password protected. It was not changed.',
   too_many_pages: 'The file has more pages than can be read at once.',
+  invalid_pages: 'The page list does not match this file. Write it like 1-3, 5.',
   target_exists: 'A file with that name already exists. Nothing was replaced.',
   file_changed: 'The file changed after you chose it. Choose it again.',
   save_failed: 'The file could not be saved.',
@@ -28,6 +29,7 @@ export const OCR_ERRORS: Record<string, string> = {
 
 const LANGUAGE_NAMES: Record<string, string> = { eng: 'English', hin: 'Hindi', 'hin+eng': 'Hindi and English' };
 const DIALOG_MS = 30 * 60 * 1000;
+const isPdfName = (name: string) => name.toLowerCase().endsWith('.pdf');
 const FINISHED = ['succeeded', 'failed', 'cancelled'];
 
 function problemText(error: unknown): string {
@@ -98,6 +100,7 @@ function TablePreview({ text }: { text: string }) {
 function Reader({ languages }: { languages: string[] }) {
   const [language, setLanguage] = useState(languages[languages.length - 1] ?? 'eng');
   const [columns, setColumns] = useState(false);
+  const [pages, setPages] = useState('');
   const [file, setFile] = useState<Chosen | null>(null);
   const [jobId, setJobId] = useState<string | null>(null);
   const [job, setJob] = useState<Job | null>(null);
@@ -155,6 +158,7 @@ function Reader({ languages }: { languages: string[] }) {
     const { data } = await apiPost('/api/v1/ocr/pick/', isPdfPick, { body: { kind }, timeoutMs: DIALOG_MS });
     if (!data.document) return;
     setFile(data.document);
+    setPages('');
     setText(null);
     setJob(null);
     setJobId(null);
@@ -166,7 +170,7 @@ function Reader({ languages }: { languages: string[] }) {
     setJob(null);
     setJobId(null);
     const { data } = await apiPost('/api/v1/ocr/run/', isOcrRun, {
-      body: { document: file.id, language, columns },
+      body: { document: file.id, language, columns, ...(pages.trim() && isPdfName(file.name) ? { pages: pages.trim() } : {}) },
     });
     setJobId(data.job_id);
   });
@@ -209,6 +213,13 @@ function Reader({ languages }: { languages: string[] }) {
           <>
             <p className="font-semibold break-all">{file.name}</p>
             <Preview key={file.id} document={file} />
+            {isPdfName(file.name) && (
+              <label className="block">
+                <span className="font-semibold">Pages to read</span>
+                <input className="field mt-1" value={pages} maxLength={500} placeholder="All pages. Or write 1-3, 5"
+                  onChange={(event) => setPages(event.target.value)} />
+              </label>
+            )}
             <div className="flex flex-wrap gap-2">
               <button type="button" className="button" disabled={busy || running} onClick={() => void read()}>
                 Read text

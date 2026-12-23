@@ -64,6 +64,7 @@ class OcrRunSerializer(serializers.Serializer[Any]):
     document = serializers.CharField(max_length=64)
     language = serializers.ChoiceField(choices=list(CHOICES))
     columns = serializers.BooleanField(default=False)
+    pages = serializers.RegexField(r"^[0-9, -]{0,500}$", required=False, allow_blank=True)
 
 
 class OcrRunResultSerializer(serializers.Serializer[Any]):
@@ -186,7 +187,9 @@ class OcrRunView(GenericAPIView[Any]):
         if manager is None:
             return error_response(request._request, 503)
         try:
-            job = service.submit(manager, path, data["language"], data.get("columns", False))
+            job = service.submit(
+                manager, path, data["language"], data.get("columns", False), data.get("pages", "")
+            )
         except QueueFull:
             return error_response(request._request, 429)
         return Response({"job_id": job.pk}, status=202)

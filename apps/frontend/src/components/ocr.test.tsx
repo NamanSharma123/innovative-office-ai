@@ -6,13 +6,13 @@ import { OcrTool } from './ocr';
 
 const JOB = 'b'.repeat(32);
 
-function serve(enabled: boolean) {
+function serve(enabled: boolean, name = 'page.png') {
   const sent: { path: string; body: unknown }[] = [];
   vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
     sent.push({ path, body: init?.body ? JSON.parse(init.body as string) : null });
     const reply = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
     if (path === '/api/v1/ocr/') return reply({ enabled, test_only: false, languages: ['eng', 'hin', 'hin+eng'] });
-    if (path === '/api/v1/ocr/pick/') return reply({ selected: true, document: { id: 'id1', name: 'page.png' } });
+    if (path === '/api/v1/ocr/pick/') return reply({ selected: true, document: { id: 'id1', name } });
     if (path === '/api/v1/ocr/look/') return reply({ pages: 1, page: 1, png: 'iVBORw0KGgo=' });
     if (path === '/api/v1/ocr/run/') return reply({ job_id: JOB });
     if (path === `/api/v1/ocr/result/${JOB}/`) return reply({ text: 'a\tb', truncated: false, pages: 1 });
@@ -50,4 +50,22 @@ test('the text can be edited and the edited text is what gets saved', async () =
   expect(sent.find((item) => item.path === '/api/v1/ocr/run/')?.body)
     .toEqual({ document: 'id1', language: 'hin+eng', columns: false });
   expect(sent.find((item) => item.path === '/api/v1/ocr/save/')?.body).toEqual({ format: 'xlsx', text: 'a\tb c' });
+});
+
+test('a scanned PDF can be read for chosen pages only; a picture offers no page list', async () => {
+  const sent = serve(true, 'scan.pdf');
+  const user = userEvent.setup();
+  render(<OcrTool />);
+  await user.click(await screen.findByRole('button', { name: 'Choose a scanned PDF' }));
+  await user.type(await screen.findByLabelText('Pages to read'), '2-3');
+  await user.click(await screen.findByRole('button', { name: 'Read text' }));
+  await screen.findByRole('textbox');
+  expect(sent.find((item) => item.path === '/api/v1/ocr/run/')?.body)
+    .toEqual({ document: 'id1', language: 'hin+eng', columns: false, pages: '2-3' });
+  cleanup();
+  serve(true, 'page.png');
+  render(<OcrTool />);
+  await user.click(await screen.findByRole('button', { name: 'Choose a picture' }));
+  await screen.findByRole('button', { name: 'Read text' });
+  expect(screen.queryByLabelText('Pages to read')).toBeNull();
 });

@@ -60,6 +60,27 @@ def test_a_scanned_pdf_is_read_page_by_page(tmp_path: Path) -> None:
 
 
 @needs_tesseract
+def test_only_the_chosen_pages_of_a_scan_are_read_in_the_order_written(tmp_path: Path) -> None:
+    """TEST-OCR-31: page selection, checked on the recognised text of a three-page scan."""
+    pages = []
+    for number in ("alpha", "bravo", "charlie"):
+        image = Image.new("L", (1200, 400), 255)
+        ImageDraw.Draw(image).text((80, 150), f"This is the {number} page", font=FONT, fill=0)
+        pages.append(image)
+    source = tmp_path / "three.pdf"
+    pages[0].save(source, "PDF", save_all=True, append_images=pages[1:], resolution=150)
+    chosen = run(source, tmp_path, pages="3, 1")
+    text = str(chosen["text"])
+    assert chosen["pages"] == 2 and "bravo" not in text and text.index("charlie") < text.index("alpha")
+    one = run(source, tmp_path, pages="2")
+    assert one["pages"] == 1 and "bravo" in str(one["text"]) and "alpha" not in str(one["text"])
+    for bad in ("4", "0", "1-", "x", "1;2"):
+        with pytest.raises(JobFailed) as caught:
+            run(source, tmp_path, pages=bad)
+        assert caught.value.code == "invalid_pages"
+
+
+@needs_tesseract
 def test_columns_keep_the_cells_of_a_clean_grid_apart(tmp_path: Path) -> None:
     """TEST-OCR-06: one clean synthetic grid. It does not show that real tables are reconstructed."""
     result = run(table(tmp_path / "table.png"), tmp_path, columns=True)

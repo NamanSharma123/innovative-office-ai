@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from core.trusted_path import is_protected_program
+from engine.pdf import parse_pages
 from jobs.process_runner import run_process_job
 from jobs.registry import JobFailed, JobKind
 
@@ -209,8 +210,9 @@ def _checked_picture(data: bytes) -> str:
     return suffix
 
 
-def _pages(data: bytes, workdir: Path) -> Iterator[tuple[int, int, Path]]:
-    """(number, count, picture file) for each page: the picture itself, or each PDF page rendered by PDFium."""
+def _pages(data: bytes, workdir: Path, wanted: str = "") -> Iterator[tuple[int, int, Path]]:
+    """(position, how many, picture file) for each page read: the picture itself, or each PDF page rendered by
+    PDFium. `wanted` ('2, 4-6') limits a PDF to those pages, in the order written."""
     if not data.startswith(b"%PDF-"):
         suffix = _checked_picture(data)
         copy = workdir / f"input{suffix}"
@@ -227,7 +229,8 @@ def _pages(data: bytes, workdir: Path) -> Iterator[tuple[int, int, Path]]:
         count = len(document)
         if not 1 <= count <= MAX_PDF_PAGES:
             raise JobFailed("too_many_pages" if count else "damaged_pdf")
-        for index in range(count):
+        indexes = parse_pages(wanted, count) if wanted.strip() else list(range(count))
+        for position, index in enumerate(indexes, start=1):
             page = document[index]
             width, height = page.get_size()
             if width <= 0 or height <= 0:
@@ -236,7 +239,7 @@ def _pages(data: bytes, workdir: Path) -> Iterator[tuple[int, int, Path]]:
             scale = min(PDF_DPI / 72, (MAX_PIXELS / 4 / (width * height)) ** 0.5, MAX_SIDE / max(width, height))
             target = workdir / "page.png"
             page.render(scale=scale, grayscale=True).to_pil().save(target, "PNG")
-            yield index + 1, count, target
+            yield position, len(indexes), target
     finally:
         document.close()
 
@@ -270,7 +273,7 @@ def recognize(params: dict[str, Any], workdir: Path, report: Callable[[int], Non
     texts: list[str] = []
     length = count = 0
     report(5)
-    for number, count, picture in _pages(data, workdir):
+    for number, count, picture in _pages(data, workdir, str(params.get("pages") or "")):
         best: tuple[float, str] | None = None
         for candidate in variants(picture, workdir):
             if sys.platform == "darwin":
