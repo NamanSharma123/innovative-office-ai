@@ -211,10 +211,16 @@ class EditorStartView(_EditorView):
             return reason_response(request._request, 409, "editor_busy")
         except EditorRefused as refusal:
             log_event(logger, "editor_refused", logging.WARNING, error_code=refusal.code)
-            return reason_response(request._request, 503, refusal.code)
+            return reason_response(request._request, _refusal_status(refusal.code), refusal.code)
         except EditorProblem as problem:
             return _problem(request, problem)
         return Response({"document_id": identifier}, status=202)
+
+
+def _refusal_status(code: str) -> int:
+    """A refusal the person can act on (close a document) is a client error, not a server fault: it must not be
+    logged as one. Anything else stays 'unavailable'."""
+    return {"opening_disabled": 403, "not_enough_memory": 409}.get(code, 503)
 
 
 class EditorWarmView(_EditorView):
@@ -419,7 +425,7 @@ class EditorOpenView(_EditorView):
             return reason_response(request._request, 409, "editor_busy")
         except EditorRefused as refusal:
             log_event(logger, "editor_refused", logging.WARNING, error_code=refusal.code)
-            return reason_response(request._request, 503, refusal.code)
+            return reason_response(request._request, _refusal_status(refusal.code), refusal.code)
         except EditorProblem as problem:
             return _problem(request, problem)
         return Response({"opened": True, "document_id": identifier}, status=202)
@@ -461,8 +467,7 @@ class EditorRecoveryRestoreView(_EditorView):
             return rejection_response(request._request, refusal.reasons)
         except EditorRefused as refusal:
             log_event(logger, "editor_refused", logging.WARNING, error_code=refusal.code)
-            status = 403 if refusal.code == "opening_disabled" else 503
-            return reason_response(request._request, status, refusal.code)
+            return reason_response(request._request, _refusal_status(refusal.code), refusal.code)
         except EditorProblem as problem:
             return _problem(request, problem)
         return Response({"opened": True, "document_id": identifier}, status=202)

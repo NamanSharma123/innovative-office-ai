@@ -85,3 +85,23 @@ def test_save_and_export_need_a_document(app: App) -> None:  # noqa: F811
     assert set(app.call("GET", "/api/v1/editor/status/")[1]) == {
         "state", "reason", "kind", "timings", "title", "modified", "active", "documents",
     }
+
+
+def test_a_memory_refusal_is_a_controlled_client_response_not_a_server_error(
+    app: App, monkeypatch: pytest.MonkeyPatch,  # noqa: F811
+) -> None:
+    """TEST-EMB-75: 'close a document first' is 409 with a fixed reason (not logged as a server fault); other
+    refusals keep their own statuses."""
+    from unittest.mock import Mock
+
+    from engine.embed.manager import EditorRefused
+
+    assert views._service is not None
+    views._service.engine = Engine("available", program=app.work)
+    views._service.network_protection = lambda: NetworkProtection("verified")  # type: ignore[method-assign]
+    manager = Mock()
+    monkeypatch.setattr(embed_views, "current_manager", lambda: manager)
+    for code, expected in (("not_enough_memory", 409), ("too_many_documents", 503), ("opening_disabled", 403)):
+        manager.start.side_effect = EditorRefused(code)
+        status, body = app.call("POST", "/api/v1/editor/documents/", {"type": "writer", "region": REGION})
+        assert (status, body["reason"]) == (expected, code), code

@@ -294,7 +294,7 @@ test('a screen for a kind that is not open starts a new one and leaves the other
 test('a refused start (not enough memory) leaves the open document visible and says why', async () => {
   current = { ...withTabs('doc-0000000000000003', 'slides'), documents: [THREE[2] as (typeof THREE)[number]] };
   overrides['/api/v1/editor/documents/'] = () =>
-    reply({ code: 'unavailable', message: 'x', reason: 'not_enough_memory' }, 503);
+    reply({ code: 'conflict', message: 'x', reason: 'not_enough_memory' }, 409);
   render(<EditorStage type={WRITER} onClosed={() => undefined} />);
   expect((await screen.findByText(/does not have enough free memory/)).textContent).toMatch(/Save and close one first/);
   await waitFor(() => expect(posts('/api/v1/editor/overlay/').some((body) => body.open === false)).toBe(true));
