@@ -49,7 +49,7 @@ def main(folder: Path) -> None:
     document = Document()
     document.add_paragraph("Synthetic locker content 7319 — उदाहरण")
     document.save(folder / "vault-sample.docx")
-    (folder / "vault-big.txt").write_bytes(random.Random(7).randbytes(300_000)  # noqa: S311 - a fixed synthetic test file.hex().encode())
+    (folder / "vault-big.txt").write_bytes(random.Random(7).randbytes(300_000).hex().encode())  # noqa: S311 - a fixed synthetic file
 
 
 if __name__ == "__main__":
