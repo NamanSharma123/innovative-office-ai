@@ -26,7 +26,8 @@ def text_pdf(path: Path, pages: int, word: str) -> None:
         stream = DecodedStreamObject()
         stream.set_data(f"BT /F1 20 Tf 30 150 Td ({word} page {number} synthetic) Tj ET".encode())
         page[NameObject("/Contents")] = writer._add_object(stream)
-        page[NameObject("/Resources")] = DictionaryObject({NameObject("/Font"): DictionaryObject({NameObject("/F1"): font})})
+        fonts = DictionaryObject({NameObject("/F1"): font})
+        page[NameObject("/Resources")] = DictionaryObject({NameObject("/Font"): fonts})
     with path.open("wb") as handle:
         writer.write(handle)
 
@@ -48,7 +49,7 @@ def main(folder: Path) -> None:
     document = Document()
     document.add_paragraph("Synthetic locker content 7319 — उदाहरण")
     document.save(folder / "vault-sample.docx")
-    (folder / "vault-big.txt").write_bytes(random.Random(7).randbytes(300_000).hex().encode())
+    (folder / "vault-big.txt").write_bytes(random.Random(7).randbytes(300_000)  # noqa: S311 - a fixed synthetic test file.hex().encode())
 
 
 if __name__ == "__main__":

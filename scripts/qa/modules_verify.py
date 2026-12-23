@@ -30,10 +30,12 @@ def main(work: Path) -> None:
     check("pdf_text_has_every_page", all(f"Invoice page {n} synthetic" in one for n in (1, 2, 3)))
     merged = out / "merged.pdf"
     reader = pypdf.PdfReader(merged)
-    check("merged_pdf_has_five_pages_in_order", [int(p.mediabox.width) for p in reader.pages] == [401, 402, 403, 401, 402])
+    widths = [int(page.mediabox.width) for page in reader.pages]
+    check("merged_pdf_has_five_pages_in_order", widths == [401, 402, 403, 401, 402])
     document = pypdfium2.PdfDocument(str(merged))
     texts = [document[i].get_textpage().get_text_range() for i in range(len(document))]
-    check("merged_pdf_text_from_both_files", "Invoice page 1" in texts[0] and "Ledger page 2" in texts[4], texts[4].strip())
+    both = "Invoice page 1" in texts[0] and "Ledger page 2" in texts[4]
+    check("merged_pdf_text_from_both_files", both, texts[4].strip())
     scan = (out / "scan.txt").read_text(encoding="utf-8-sig")
     check("ocr_english_text", "Installed check 4821" in scan, scan.strip())
     recognised = words(out / "hindi.docx")
@@ -46,10 +48,10 @@ def main(work: Path) -> None:
         same = hashlib.sha256((out / name).read_bytes()).digest() == hashlib.sha256((work / name).read_bytes()).digest()
         check(f"locker_export_matches_original_{name}", same)
     stored = [path for path in (work / "data" / "locker-vault").rglob("*") if path.is_file()]
-    secret = "Synthetic locker content 7319".encode()
-    check("locker_storage_holds_no_readable_content_or_names",
-          all(secret not in p.read_bytes() and b"vault-" not in p.read_bytes() and "vault-" not in p.name for p in stored),
-          f"{len(stored)} files")
+    secret = b"Synthetic locker content 7319"
+    hidden = all(secret not in p.read_bytes() and b"vault-" not in p.read_bytes() and "vault-" not in p.name
+                 for p in stored)
+    check("locker_storage_holds_no_readable_content_or_names", hidden, f"{len(stored)} files")
     translated = out / "translation.docx"
     if translated.exists():
         check("translation_saved_as_word", bool(words(translated).strip()), words(translated).strip())
