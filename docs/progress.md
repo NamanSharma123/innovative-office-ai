@@ -699,3 +699,15 @@ Totals on 164e35d multi-document runs: PASS m2, m4, m5, q2; FAIL m1, m3, q1, q3,
 
 `pytest tests -q` (AI real-model test deselected, NOT RUN by the AI pause), 35 min 29 s, `reports/full-regression-1853164.txt`: **1352 passed, 1 failed, 53 skipped, 16 xfailed, 12 subtests passed.**
 Failure: `tests/engine/test_document_editing.py::test_create_edit_save_and_reopen[writer]` — `JobFailed: fixture_com_sun_star_lang_disposedexception` (the real LibreOffice instance was disposed during the long run). Re-run alone three times: 3 passed each. Status: intermittent under the full run, cause NOT established; not seen in the earlier full regression on 7861021. Open item, not hidden.
+
+## 2026-12-23 (7) — Functional completion of PDF Studio, OCR, Locker vault, Translator (installed 2760844)
+
+**Implemented (commits dc62103, a87ee7d, 51a60fa, translator and refusal commits, 2760844):**
+- PDF Studio viewer: page thumbnails, zoom (4 sizes), word search (new worker operation, answer checked at the parser boundary: only page and count pass), view a saved result in the same window. TEST-PDF-30..32.
+- Document OCR: read chosen pages of a scanned PDF. TEST-OCR-31.
+- Secure Locker vault (ADR 0012): create, lock/unlock, import, list, save a copy (SHA-256 checked), verify, remove with confirmation, idle auto-lock, attempt throttling, encrypted index. TEST-VLT-01..07. The single-file lock tool stays.
+- Translator: swap languages, clear, save as text or Word. TEST-TRN-20.
+- Memory refusal of a further document is now a controlled 409 (was 503, logged as a server error). TEST-EMB-75.
+**Working (installed 2760844, real window and dialogs, `reports/modules-r5.txt`):** 26 checks PASS; independent read-back `scripts/qa/modules_verify.py` 10 PASS: merged PDF has the five pages in order with both files' text; English OCR "Installed check 4821"; Hindi OCR similarity 0.88 (conjunct errors); chosen OCR pages 3 then 1 only; vault exports equal the originals by hash; vault folder holds no readable text or names; vault still locked after a restart and unlocks with the password; translation en->hi->en saved as Word. Originals unchanged (hash).
+**Multi-document on 2760844:** e2, e3 PASS (22/22); e1 FAIL: the third document was refused by memory admission (`editor_refused not_enough_memory`, about 1.5 GB free after the previous test). Admission/scheduler rework still open.
+**Not done / blocked:** secure existing-file opening (gate stays closed: G4 packet capture, G5 second account, G7 independent review, B19/B22 real-engine checks need a disposable Windows lab or the Windows collaborator; G6 owner decision received); open the Word result of OCR/Translator inside the application (waits for the gate); full regression on the final source NOT RUN yet in this entry; shared resource scheduler; the intermittent `DisposedException` in `test_create_edit_save_and_reopen[writer]` not reproduced.
