@@ -720,3 +720,9 @@ Failure: `tests/engine/test_document_editing.py::test_create_edit_save_and_reope
 - Earlier regression on the pre-openapi source: 1366 passed, 1 failed (openapi schema outdated, fixed in 6dfb381 and contract tests re-run). A full regression on the final commit has NOT been re-run after the last two QA-script commits (scripts only, no product code).
 - Shortcuts: Desktop "Innovative Office AI.lnk" and Start Menu "Innovative Office AI (alpha).lnk" now point to the 6dfb381 exe.
 - Still gated/blocked: existing-file opening (OPENING_USER_FILES_ENABLED stays False; G2/G3b/G4/G5/G7/G8 need a disposable Windows lab, a second account and an independent reviewer). Opening OCR/Translator/Locker outputs in Writer waits for that gate. Not yet re-run installed: PDF split/rotate/reorder/extract pages/images/from-images/compress.
+
+## 2026-12-23 (9) Remaining PDF Studio operations in the installed window (build 6dfb381)
+
+- New `scripts/qa/installed_pdf_ops_check.ps1` (real window, real file dialogs) + `scripts/qa/pdf_ops_verify.py` (reads outputs with pypdf/pypdfium2/PIL) + `pictures.pdf` fixture in `modules_fixtures.py`.
+- Window run: 16 PASS, 0 FAIL (`reports/pdf-ops-2.txt`; the first run `pdf-ops-1.txt` failed only because the script could not find the number box of Split, fixed in the script). Independent verifier: 10 PASS: rotate page 2 by 90 only (rotations 0/90/0, text kept); pages "3, 1" saved in that order; split into three one-page parts in page order; pictures extracted (2 x 900x700); pictures to PDF (2 pages, first page pixel-identical to scan.png); compress 767283 -> 568035 bytes, readable; originals unchanged (hashes).
+- Not covered: encrypted/corrupted PDF handling in the window (unit tests only), cancel of a running PDF job in the window, rotated result viewed only as thumbnails (no angle check in the view).

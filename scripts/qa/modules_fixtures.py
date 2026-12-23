@@ -46,6 +46,10 @@ def main(folder: Path) -> None:
     line_image(HINDI, NIRMALA).save(folder / "hindi.png")
     pages = [line_image(f"This is the {name} page", ARIAL) for name in ("alpha", "bravo", "charlie")]
     pages[0].save(folder / "scan3.pdf", "PDF", save_all=True, append_images=pages[1:], resolution=150)
+    noise = random.Random(11)  # noqa: S311 - a fixed synthetic picture
+    # Two pages that are mostly picture, so that Compress has something to reduce.
+    big = [Image.frombytes("RGB", (900, 700), noise.randbytes(900 * 700 * 3)) for _ in range(2)]  # noqa: S311
+    big[0].save(folder / "pictures.pdf", "PDF", save_all=True, append_images=big[1:], resolution=100)
     document = Document()
     document.add_paragraph("Synthetic locker content 7319 — उदाहरण")
     document.save(folder / "vault-sample.docx")
