@@ -184,7 +184,7 @@ function Preview({ document }: { document: Chosen }) {
         <button type="button" className="button-quiet" disabled={zoom <= 0} onClick={() => setZoom(zoom - 1)}>
           Zoom out
         </button>
-        <span className="status-note">Zoom {Math.round(((ZOOMS[zoom] ?? 900) / 900) * 100)}%</span>
+        <span className="status-note">{`Zoom ${Math.round(((ZOOMS[zoom] ?? 900) / 900) * 100)}%`}</span>
         <button type="button" className="button-quiet" disabled={zoom >= ZOOMS.length - 1}
           onClick={() => setZoom(zoom + 1)}>Zoom in</button>
         <form className="flex items-center gap-2" onSubmit={(event) => { event.preventDefault(); void search(); }}>

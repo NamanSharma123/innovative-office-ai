@@ -60,5 +60,6 @@ def main(work: Path) -> None:
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
     main(Path(sys.argv[1]))
     sys.exit(1 if failures else 0)

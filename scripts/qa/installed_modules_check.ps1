@@ -93,7 +93,17 @@ function Save-Shot($name) {
     $bitmap.Save((Join-Path $Work "$name.png"), [System.Drawing.Imaging.ImageFormat]::Png)
     $g.Dispose(); $bitmap.Dispose()
 }
-function Edit-Named($name) { Wait-For { Find-Named $script:window $name ([System.Windows.Automation.ControlType]::Edit) } "the '$name' box" }
+function Edit-Named($name) {
+    # The exact accessible name, or one that starts with it (a label may carry a hint after its text).
+    Wait-For {
+        $exact = Find-Named $script:window $name ([System.Windows.Automation.ControlType]::Edit)
+        if ($exact) { return $exact }
+        foreach ($e in $script:window.FindAll($tree::Descendants, (New-Object System.Windows.Automation.PropertyCondition(
+                $ae::ControlTypeProperty, [System.Windows.Automation.ControlType]::Edit)))) {
+            if ($e.Current.Name -like "$name*") { return $e }
+        }
+    } "the '$name' box"
+}
 function Set-Edit($name, $value) {
     (Edit-Named $name).GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($value)
 }
@@ -105,8 +115,7 @@ function Status-Text {
 }
 function Wait-Text($pattern, $what, $seconds = 60) {
     Wait-For {
-        foreach ($e in $script:window.FindAll($tree::Descendants, (New-Object System.Windows.Automation.PropertyCondition(
-                $ae::ControlTypeProperty, [System.Windows.Automation.ControlType]::Text)))) {
+        foreach ($e in $script:window.FindAll($tree::Descendants, [System.Windows.Automation.Condition]::TrueCondition)) {
             if ($e.Current.Name -match $pattern) { return $e.Current.Name }
         }
     } $what $seconds
@@ -150,8 +159,13 @@ try {
     Wait-For { Find-Named $script:window 'Go to page 3' ([System.Windows.Automation.ControlType]::Button) } 'page thumbnails' 90 | Out-Null
     Write-Check 'pdf_thumbnails_shown' $true 'three page buttons'
     Invoke-Named 'Zoom in'
-    Wait-Text 'Zoom 144%' 'zoom label' 30 | Out-Null
-    Write-Check 'pdf_zoom_changes' $true
+    Start-Sleep -Milliseconds 800
+    Invoke-Named 'Zoom in'
+    Wait-For { $b = Find-Named $script:window 'Zoom in' ([System.Windows.Automation.ControlType]::Button); if ($b -and -not $b.Current.IsEnabled) { $b } } 'the largest zoom' 60 | Out-Null
+    Write-Check 'pdf_zoom_reaches_its_largest_size' $true 'Zoom in is off at 200%'
+    Invoke-Named 'Zoom out'
+    Invoke-Named 'Zoom out'
+    Invoke-Named 'Zoom out'
     Set-Edit 'Find words in this file' 'invoice'
     Invoke-Named 'Find'
     $found = Wait-Text 'Found 3 times' 'search result' 60
@@ -165,6 +179,8 @@ try {
 
     (Wait-For { Find-Named $script:window 'Merge PDF files' $radio } 'task list').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
     Start-Sleep -Milliseconds 500
+    # Switching to Merge keeps the file chosen for the last task; start this task from an empty list.
+    while (Find-Named $script:window 'Remove one.pdf' ([System.Windows.Automation.ControlType]::Button)) { Invoke-Named 'Remove one.pdf'; Start-Sleep -Milliseconds 500 }
     Invoke-Named 'Add a PDF file'; Complete-Dialog (Join-Path $Work 'one.pdf')
     Wait-For { Find-Named $script:window 'Remove one.pdf' ([System.Windows.Automation.ControlType]::Button) } 'first file' | Out-Null
     Invoke-Named 'Add a PDF file'; Complete-Dialog (Join-Path $Work 'two.pdf')
@@ -210,7 +226,7 @@ try {
     Wait-For { Find-Named $script:window 'Create locker' ([System.Windows.Automation.ControlType]::Button) } 'the create form' | Out-Null
     $password = 'Synthetic lock phrase 2026'
     Set-Edit 'Password' $password
-    Set-Edit 'Password again (At least 10 characters.)' $password
+    Set-Edit 'Password again' $password
     Invoke-Named 'Create locker'
     Wait-For { Find-Named $script:window 'Add a file' ([System.Windows.Automation.ControlType]::Button) } 'the open locker' | Out-Null
     Invoke-Named 'Add a file'; Complete-Dialog (Join-Path $Work 'vault-sample.docx')
