@@ -137,6 +137,19 @@ function Stop-App {
 }
 $link = [System.Windows.Automation.ControlType]::Hyperlink
 $radio = [System.Windows.Automation.ControlType]::RadioButton
+function Go-Page($linkName, [string[]]$expected) {
+    # The first click right after a cold start can be lost: click again until the page itself is there.
+    for ($try = 0; $try -lt 8; $try++) {
+        Invoke-Named $linkName $link
+        Start-Sleep -Seconds 3
+        foreach ($name in $expected) {
+            foreach ($type in ([System.Windows.Automation.ControlType]::Button), $radio, ([System.Windows.Automation.ControlType]::Edit)) {
+                if (Find-Named $script:window $name $type) { return }
+            }
+        }
+    }
+    throw "could not open the $linkName page"
+}
 
 $inputs = 'one.pdf', 'two.pdf', 'scan.png', 'hindi.png', 'scan3.pdf', 'vault-sample.docx', 'vault-big.txt'
 $before = @{}
@@ -152,7 +165,7 @@ try {
     Write-Check 'window_opens' $true $script:window.Current.Name
 
     # ---- PDF Studio: view (thumbnails, zoom, find), merge, read the result in the same window
-    Invoke-Named 'PDF Studio' $link
+    Go-Page 'PDF Studio' @('Extract text')
     (Wait-For { Find-Named $script:window 'Extract text' $radio } 'task list').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
     Invoke-Named 'Choose a PDF file'
     Complete-Dialog (Join-Path $Work 'one.pdf')
@@ -196,7 +209,7 @@ try {
     Save-Shot 'modules-pdf-result'
 
     # ---- Document OCR: English and Hindi pictures, then chosen pages of a scanned PDF
-    Invoke-Named 'Document OCR' $link
+    Go-Page 'Document OCR' @('Choose a picture')
     Invoke-Named 'Choose a picture'; Complete-Dialog (Join-Path $Work 'scan.png')
     Invoke-Named 'Read text'
     Wait-For { Edit-Named 'Recognised text' } 'recognised text' 120 | Out-Null
@@ -222,7 +235,7 @@ try {
     Write-Check 'ocr_outputs_saved' $true
 
     # ---- Secure Locker vault: create, add, lock, wrong password, unlock, save a copy, close the program, come back
-    Invoke-Named 'Secure Locker' $link
+    Go-Page 'Secure Locker' @('Create locker', 'Unlock', 'Add a file')
     Wait-For { Find-Named $script:window 'Create locker' ([System.Windows.Automation.ControlType]::Button) } 'the create form' | Out-Null
     $password = 'Synthetic lock phrase 2026'
     Set-Edit 'Password' $password
@@ -246,7 +259,7 @@ try {
     Write-Check 'locker_files_on_disk' ((Get-ChildItem -LiteralPath $vaultDir -Recurse -File).Count -eq 4) ((Get-ChildItem -LiteralPath $vaultDir -Recurse -File).Name -join ', ')
 
     Start-App
-    Invoke-Named 'Secure Locker' $link
+    Go-Page 'Secure Locker' @('Create locker', 'Unlock', 'Add a file')
     Wait-For { Find-Named $script:window 'Unlock' ([System.Windows.Automation.ControlType]::Button) } 'the locker after a restart' | Out-Null
     Write-Check 'locker_is_locked_after_restart' (-not (Has-Name 'Add a file'))
     Set-Edit 'Password' $password
@@ -268,7 +281,7 @@ try {
 
     # ---- Translator (only when the optional add-on is installed beside this program)
     if (Test-Path -LiteralPath (Join-Path (Split-Path $Exe) '_internal\translation-models')) {
-        Invoke-Named 'Translator' $link
+        Go-Page 'Translator' @('English text')
         Set-Edit 'English text' 'The office is closed on Sunday.'
         Invoke-Named 'Translate'
         $hi = Wait-For { $v = Get-Edit 'Hindi translation'; if ($v) { $v } } 'the Hindi translation' 180
