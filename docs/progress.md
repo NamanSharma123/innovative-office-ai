@@ -694,3 +694,8 @@ Totals on 164e35d multi-document runs: PASS m2, m4, m5, q2; FAIL m1, m3, q1, q3,
 **Fix:** a held-back move is not remembered, so it is requested again. Test TEST-EMB-74 (fails without the fix: confirmed; passes with it). `tests/engine/test_embed_host.py` 12 passed.
 **Installed build 253d592 (clean tree, 64 firewall rules reused):** 8 of 8 multi-document runs PASS (d1-d8, 22 checks each: three documents, switching, saves read back from disk, close question, Close all, clean shutdown). The script now also checks the editing area pixels after each editor is ready and dumps window state if blank; none occurred.
 **Not run:** full regression on 253d592; low-memory behaviour (Slides refused by admission in q1, plus a 500-level log entry on refusal still to examine).
+
+### 2026-12-23 (6d) — Full regression on 1853164 (source of installed 253d592 plus docs)
+
+`pytest tests -q` (AI real-model test deselected, NOT RUN by the AI pause), 35 min 29 s, `reports/full-regression-1853164.txt`: **1352 passed, 1 failed, 53 skipped, 16 xfailed, 12 subtests passed.**
+Failure: `tests/engine/test_document_editing.py::test_create_edit_save_and_reopen[writer]` — `JobFailed: fixture_com_sun_star_lang_disposedexception` (the real LibreOffice instance was disposed during the long run). Re-run alone three times: 3 passed each. Status: intermittent under the full run, cause NOT established; not seen in the earlier full regression on 7861021. Open item, not hidden.
