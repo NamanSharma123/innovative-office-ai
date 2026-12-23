@@ -59,7 +59,7 @@ from engine.ocr_views import (
 )
 from engine.pdf_views import PdfLookView, PdfOpenResultView, PdfPickView, PdfRunView, PdfStateView
 from engine.protection_views import ProtectionCheckView, ProtectionSetupView, ProtectionView
-from engine.translate_views import TranslateRunView, TranslateStateView, TranslateTextView
+from engine.translate_views import TranslateRunView, TranslateSaveView, TranslateStateView, TranslateTextView
 from engine.views import (
     DocumentCreateView,
     DocumentOpenView,
@@ -159,6 +159,7 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("api/v1/translate/", TranslateStateView.as_view(), name="translate"),
     path("api/v1/translate/run/", TranslateRunView.as_view(), name="translate-run"),
     path("api/v1/translate/result/<slug:job_id>/", TranslateTextView.as_view(), name="translate-result"),
+    path("api/v1/translate/save/", TranslateSaveView.as_view(), name="translate-save"),
     path("api/v1/locker/pick/", LockerPickView.as_view(), name="locker-pick"),
     path("api/v1/locker/run/", LockerRunView.as_view(), name="locker-run"),
     path("api/v1/vault/", VaultStatusView.as_view(), name="vault"),

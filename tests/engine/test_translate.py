@@ -123,3 +123,34 @@ def test_hindi_to_english_and_cancel(client: Client) -> None:
     assert client.finish(started["job_id"]).state == "cancelled"
     assert client.call("GET", f"/api/v1/translate/result/{started['job_id']}/")[0] == 404
     assert threading.active_count() < 50
+
+
+def test_a_translation_is_saved_as_text_or_word_and_never_replaces_a_file(client: Client) -> None:
+    """TEST-TRN-20: saved files are read back with other libraries; Hindi survives; bad requests are refused."""
+    from docx import Document
+
+    from core import document_views
+
+    text = "यह एक परीक्षण है।\nSecond line 42"
+    for suffix, name in ((".txt", "out.txt"), (".docx", "out.docx")):
+        target = client.folder / name
+        document_views.set_save_picker(lambda wanted, target=target: str(target))
+        status, reply = client.call("POST", "/api/v1/translate/save/", {"format": suffix[1:], "text": text})
+        assert (status, reply) == (200, {"saved": True, "name": name})
+        if suffix == ".txt":
+            assert "यह एक परीक्षण है।" in target.read_text(encoding="utf-8-sig")
+        else:
+            body = "\n".join(paragraph.text for paragraph in Document(str(target)).paragraphs)
+            assert "यह एक परीक्षण है।" in body and "Second line 42" in body
+        before = target.read_bytes()
+        assert client.call("POST", "/api/v1/translate/save/", {"format": suffix[1:], "text": text})[0] == 409
+        assert target.read_bytes() == before
+    for body in (
+        {"format": "xlsx", "text": text}, {"format": "txt", "text": "   "}, {"format": "txt"},
+        {"format": "txt", "text": text, "path": "C:/x.txt"},
+    ):
+        assert client.call("POST", "/api/v1/translate/save/", body)[0] == 400, body
+    document_views.set_save_picker(lambda suffix: None)
+    assert client.call("POST", "/api/v1/translate/save/", {"format": "txt", "text": text})[1] == {
+        "saved": False, "name": None,
+    }

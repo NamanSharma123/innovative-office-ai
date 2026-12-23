@@ -13,6 +13,7 @@ function serve(directions: string[], differ = false) {
     const reply = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
     if (path === '/api/v1/translate/') return reply({ directions, max_characters: 5000 });
     if (path === '/api/v1/translate/run/') return reply({ job_id: JOB });
+    if (path === '/api/v1/translate/save/') return reply({ saved: true, name: 'out.docx' });
     if (path === `/api/v1/translate/result/${JOB}/`) return reply({ text: 'अनुवाद', numbers_differ: differ });
     return reply({
       id: JOB, kind: 'translate_task', state: 'succeeded', cancel_requested: false, progress: 100, error_code: '',
@@ -46,4 +47,24 @@ test('shows what the service returned, with the direction sent, and warns when n
   await waitFor(() => expect(output.value).toBe('अनुवाद'));
   expect(screen.getByRole('alert').textContent).toContain('numbers do not match');
   expect(sent.find((item) => item.path === '/api/v1/translate/run/')?.body).toEqual({ direction: 'hi-en', text: 'शब्द' });
+});
+
+test('swap moves the translation into the source box for the other direction; clear empties both; save sends the edited text', async () => {
+  const sent = serve(['en-hi', 'hi-en']);
+  const user = userEvent.setup();
+  render(<TranslatorTool />);
+  await user.type(await screen.findByRole('textbox', { name: 'English text' }), 'word');
+  await user.click(screen.getByRole('button', { name: 'Translate' }));
+  const output = screen.getByRole('textbox', { name: 'Hindi translation' }) as HTMLTextAreaElement;
+  await waitFor(() => expect(output.value).toBe('अनुवाद'));
+  await user.click(screen.getByRole('button', { name: 'Save as Word' }));
+  await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Saved out.docx.'));
+  expect(sent.find((item) => item.path === '/api/v1/translate/save/')?.body).toEqual({ format: 'docx', text: 'अनुवाद' });
+
+  await user.click(screen.getByRole('button', { name: 'Swap languages' }));
+  expect((screen.getByRole('textbox', { name: 'Hindi text' }) as HTMLTextAreaElement).value).toBe('अनुवाद');
+  expect((screen.getByRole('radio', { name: 'Hindi to English' }) as HTMLInputElement).checked).toBe(true);
+  await user.click(screen.getByRole('button', { name: 'Clear' }));
+  expect((screen.getByRole('textbox', { name: 'Hindi text' }) as HTMLTextAreaElement).value).toBe('');
+  expect((screen.getByRole('button', { name: 'Save as text' }) as HTMLButtonElement).disabled).toBe(true);
 });

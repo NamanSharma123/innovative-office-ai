@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 
 import {
-  ApiError, apiGet, apiPost, isJob, isOcrRun, isTranslateState, isTranslation, type Job, type TranslateState,
+  ApiError, apiGet, apiPost, isJob, isOcrRun, isOcrSave, isTranslateState, isTranslation, type Job, type TranslateState,
 } from '../lib/api';
 import { Notice } from './ui';
 
@@ -67,6 +67,32 @@ function Workbench({ directions, limit }: { directions: string[]; limit: number 
     };
   }, [jobId]);
 
+  const startOver = () => {
+    setText('');
+    clear();
+  };
+
+  // Turns the direction around and moves the translation into the source box, ready to translate back.
+  const swap = () => {
+    const other = directions.find((id) => id !== direction);
+    if (!other || running) return;
+    const carried = result ?? '';
+    setDirection(other);
+    clear();
+    setText(carried.slice(0, limit));
+  };
+
+  const save = async (format: 'txt' | 'docx') => {
+    try {
+      const { data } = await apiPost('/api/v1/translate/save/', isOcrSave, {
+        body: { format, text: result ?? '' }, timeoutMs: 30 * 60 * 1000,
+      });
+      if (data.saved) setMessage(`Saved ${data.name}.`);
+    } catch (error) {
+      setMessage(problemText(error));
+    }
+  };
+
   const clear = () => {
     setResult(null);
     setNumbersDiffer(false);
@@ -109,6 +135,12 @@ function Workbench({ directions, limit }: { directions: string[]; limit: number 
             <button type="button" className="button" disabled={running || !text.trim()} onClick={() => void run()}>
               Translate
             </button>
+            <button type="button" className="button-quiet" disabled={running || directions.length < 2} onClick={swap}>
+              Swap languages
+            </button>
+            <button type="button" className="button-quiet" disabled={running || (!text && !result)} onClick={startOver}>
+              Clear
+            </button>
             {running && (
               <button type="button" className="button-quiet"
                 onClick={() => void apiPost(`/api/v1/jobs/${jobId}/cancel/`, isJob).catch((error: unknown) => setMessage(problemText(error)))}>
@@ -130,6 +162,12 @@ function Workbench({ directions, limit }: { directions: string[]; limit: number 
             onClick={() => void navigator.clipboard.writeText(result ?? '').then(
               () => setMessage('Copied.'), () => setMessage('The text could not be copied.'))}>
             Copy translation
+          </button>
+          <button type="button" className="button-quiet" disabled={!result?.trim()} onClick={() => void save('txt')}>
+            Save as text
+          </button>
+          <button type="button" className="button-quiet" disabled={!result?.trim()} onClick={() => void save('docx')}>
+            Save as Word
           </button>
           {running && <progress className="job-progress" max={100} value={job?.progress ?? 0} aria-label="Progress" />}
           <p role="status" className="status-note">{running ? 'Translating' : message}</p>
