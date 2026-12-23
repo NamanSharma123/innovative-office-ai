@@ -7,6 +7,18 @@ from core import ui_assets
 from core.document_views import DocumentPickView
 from core.locker_views import LockerPickView, LockerRunView
 from core.offline_views import ModelRemoveView, OfflineImportView, OfflineStateView, UpdateInstallView
+from core.vault_views import (
+    VaultCreateView,
+    VaultExportView,
+    VaultImportView,
+    VaultItemsView,
+    VaultLockView,
+    VaultRemoveView,
+    VaultSettingsView,
+    VaultStatusView,
+    VaultUnlockView,
+    VaultVerifyView,
+)
 from core.views import HealthView, SystemResourcesView, launch, metrics_exposition
 from engine.assistant_views import (
     AssistantAttachView,
@@ -149,6 +161,16 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("api/v1/translate/result/<slug:job_id>/", TranslateTextView.as_view(), name="translate-result"),
     path("api/v1/locker/pick/", LockerPickView.as_view(), name="locker-pick"),
     path("api/v1/locker/run/", LockerRunView.as_view(), name="locker-run"),
+    path("api/v1/vault/", VaultStatusView.as_view(), name="vault"),
+    path("api/v1/vault/create/", VaultCreateView.as_view(), name="vault-create"),
+    path("api/v1/vault/unlock/", VaultUnlockView.as_view(), name="vault-unlock"),
+    path("api/v1/vault/lock/", VaultLockView.as_view(), name="vault-lock"),
+    path("api/v1/vault/items/", VaultItemsView.as_view(), name="vault-items"),
+    path("api/v1/vault/import/", VaultImportView.as_view(), name="vault-import"),
+    path("api/v1/vault/export/", VaultExportView.as_view(), name="vault-export"),
+    path("api/v1/vault/verify/", VaultVerifyView.as_view(), name="vault-verify"),
+    path("api/v1/vault/remove/", VaultRemoveView.as_view(), name="vault-remove"),
+    path("api/v1/vault/settings/", VaultSettingsView.as_view(), name="vault-settings"),
     path("api/v1/offline/", OfflineStateView.as_view(), name="offline"),
     path("api/v1/offline/import/", OfflineImportView.as_view(), name="offline-import"),
     path("api/v1/offline/update/install/", UpdateInstallView.as_view(), name="offline-update-install"),

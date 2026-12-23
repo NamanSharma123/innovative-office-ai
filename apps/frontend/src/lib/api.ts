@@ -146,6 +146,29 @@ export interface PdfLook {
   total?: number;
 }
 
+export interface VaultState {
+  exists: boolean;
+  unlocked: boolean;
+  count: number;
+  idle_minutes: number;
+  seconds_left: number;
+  retry_after: number;
+}
+
+export interface VaultItem { id: string; name: string; size: number; added: number }
+
+export const isVaultState: Guard<VaultState> = (value): value is VaultState =>
+  isObject(value) && typeof value.exists === 'boolean' && typeof value.unlocked === 'boolean' &&
+  typeof value.count === 'number' && typeof value.idle_minutes === 'number' &&
+  typeof value.seconds_left === 'number' && typeof value.retry_after === 'number';
+
+export const isVaultItems: Guard<{ items: VaultItem[] }> = (value): value is { items: VaultItem[] } =>
+  isObject(value) && Array.isArray(value.items) && value.items.every((item) =>
+    isObject(item) && typeof item.id === 'string' && typeof item.name === 'string' &&
+    typeof item.size === 'number' && typeof item.added === 'number');
+
+export const isVaultDone: Guard<Record<string, unknown>> = (value): value is Record<string, unknown> => isObject(value);
+
 export const isPdfState: Guard<{ enabled: boolean; test_only?: boolean }> = (
   value,
 ): value is { enabled: boolean; test_only?: boolean } =>
@@ -568,6 +591,8 @@ export interface RequestOptions {
     language?: string; columns?: boolean; format?: string; text?: string;
     /** Translation. */
     direction?: string;
+    /** Secure Locker vault: the time without use before it locks itself. */
+    idle_minutes?: number;
     /** Writing assistant: choices and opaque identifiers. */
     task?: string; conversation?: string; attachment?: string; regenerate?: boolean;
     /** Exact formula builder. */

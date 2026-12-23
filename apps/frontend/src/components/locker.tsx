@@ -2,6 +2,7 @@
 import { useState } from 'react';
 
 import { ApiError, apiPost, isOcrSave, isPdfPick } from '../lib/api';
+import { Vault } from './vault';
 
 export const LOCKER_ERRORS: Record<string, string> = {
   password_too_short: 'Use at least 10 characters.',
@@ -19,6 +20,18 @@ const MIN_PASSWORD = 10;
 const DIALOG_MS = 30 * 60 * 1000;
 
 export function Locker() {
+  return (
+    <div className="space-y-6">
+      <Vault />
+      <section aria-label="Lock one file" className="space-y-2">
+        <h2 className="font-semibold">Lock or unlock a single file</h2>
+        <SingleFile />
+      </section>
+    </div>
+  );
+}
+
+export function SingleFile() {
   const [operation, setOperation] = useState<'lock' | 'unlock'>('lock');
   const [file, setFile] = useState<{ id: string; name: string } | null>(null);
   const [password, setPassword] = useState('');
