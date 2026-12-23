@@ -40,7 +40,7 @@ def set_vault(vault: Vault | None) -> None:
         _vault = vault
 
 
-class StatusSerializer(serializers.Serializer[Any]):
+class VaultStatusSerializer(serializers.Serializer[Any]):
     exists = serializers.BooleanField()
     unlocked = serializers.BooleanField()
     count = serializers.IntegerField()
@@ -49,23 +49,23 @@ class StatusSerializer(serializers.Serializer[Any]):
     retry_after = serializers.IntegerField()
 
 
-class PasswordSerializer(serializers.Serializer[Any]):
+class VaultPasswordSerializer(serializers.Serializer[Any]):
     password = serializers.CharField(max_length=200, trim_whitespace=False)
 
 
-class ItemSerializer(serializers.Serializer[Any]):
+class VaultItemSerializer(serializers.Serializer[Any]):
     id = serializers.RegexField(r"^[0-9a-f]{32}$")
 
 
-class RemoveSerializer(ItemSerializer):
+class VaultRemoveSerializer(VaultItemSerializer):
     confirm = serializers.BooleanField()
 
 
-class SettingsSerializer(serializers.Serializer[Any]):
+class VaultSettingsSerializer(serializers.Serializer[Any]):
     idle_minutes = serializers.ChoiceField(choices=list(IDLE_CHOICES))
 
 
-class EmptySerializer(serializers.Serializer[Any]):
+class VaultEmptySerializer(serializers.Serializer[Any]):
     pass
 
 
@@ -98,17 +98,17 @@ def _status(vault: Vault) -> dict[str, Any]:
 
 
 class VaultStatusView(GenericAPIView[Any]):
-    serializer_class = StatusSerializer
+    serializer_class = VaultStatusSerializer
 
     def get(self, request: Request) -> Any:
         return Response(_status(current_vault()))
 
 
 class VaultCreateView(GenericAPIView[Any]):
-    serializer_class = StatusSerializer
+    serializer_class = VaultStatusSerializer
 
     def post(self, request: Request) -> Any:
-        data = _data(PasswordSerializer, request)
+        data = _data(VaultPasswordSerializer, request)
         if data is None:
             return error_response(request._request, 400)
         refused = editions.refusal(request, "locker")
@@ -126,10 +126,10 @@ class VaultCreateView(GenericAPIView[Any]):
 
 
 class VaultUnlockView(GenericAPIView[Any]):
-    serializer_class = StatusSerializer
+    serializer_class = VaultStatusSerializer
 
     def post(self, request: Request) -> Any:
-        data = _data(PasswordSerializer, request)
+        data = _data(VaultPasswordSerializer, request)
         if data is None:
             return error_response(request._request, 400)
         vault = current_vault()
@@ -143,10 +143,10 @@ class VaultUnlockView(GenericAPIView[Any]):
 
 
 class VaultLockView(GenericAPIView[Any]):
-    serializer_class = StatusSerializer
+    serializer_class = VaultStatusSerializer
 
     def post(self, request: Request) -> Any:
-        if _data(EmptySerializer, request) is None:
+        if _data(VaultEmptySerializer, request) is None:
             return error_response(request._request, 400)
         vault = current_vault()
         vault.lock()
@@ -155,7 +155,7 @@ class VaultLockView(GenericAPIView[Any]):
 
 
 class VaultItemsView(GenericAPIView[Any]):
-    serializer_class = EmptySerializer
+    serializer_class = VaultEmptySerializer
 
     def get(self, request: Request) -> Any:
         try:
@@ -167,10 +167,10 @@ class VaultItemsView(GenericAPIView[Any]):
 class VaultImportView(GenericAPIView[Any]):
     """Asks which file, then encrypts it into the vault. The original is only read."""
 
-    serializer_class = EmptySerializer
+    serializer_class = VaultEmptySerializer
 
     def post(self, request: Request) -> Any:
-        if _data(EmptySerializer, request) is None:
+        if _data(VaultEmptySerializer, request) is None:
             return error_response(request._request, 400)
         refused = editions.refusal(request, "locker")
         if refused is not None:
@@ -205,10 +205,10 @@ class VaultImportView(GenericAPIView[Any]):
 class VaultExportView(GenericAPIView[Any]):
     """Asks where to save, then writes the decrypted file there after checking it against its recorded SHA-256."""
 
-    serializer_class = EmptySerializer
+    serializer_class = VaultEmptySerializer
 
     def post(self, request: Request) -> Any:
-        data = _data(ItemSerializer, request)
+        data = _data(VaultItemSerializer, request)
         if data is None:
             return error_response(request._request, 400)
         vault = current_vault()
@@ -245,10 +245,10 @@ class VaultExportView(GenericAPIView[Any]):
 
 
 class VaultVerifyView(GenericAPIView[Any]):
-    serializer_class = EmptySerializer
+    serializer_class = VaultEmptySerializer
 
     def post(self, request: Request) -> Any:
-        data = _data(ItemSerializer, request)
+        data = _data(VaultItemSerializer, request)
         if data is None:
             return error_response(request._request, 400)
         try:
@@ -261,10 +261,10 @@ class VaultVerifyView(GenericAPIView[Any]):
 
 
 class VaultRemoveView(GenericAPIView[Any]):
-    serializer_class = EmptySerializer
+    serializer_class = VaultEmptySerializer
 
     def post(self, request: Request) -> Any:
-        data = _data(RemoveSerializer, request)
+        data = _data(VaultRemoveSerializer, request)
         if data is None or data["confirm"] is not True:
             return error_response(request._request, 400)
         try:
@@ -278,10 +278,10 @@ class VaultRemoveView(GenericAPIView[Any]):
 
 
 class VaultSettingsView(GenericAPIView[Any]):
-    serializer_class = StatusSerializer
+    serializer_class = VaultStatusSerializer
 
     def post(self, request: Request) -> Any:
-        data = _data(SettingsSerializer, request)
+        data = _data(VaultSettingsSerializer, request)
         if data is None:
             return error_response(request._request, 400)
         vault = current_vault()

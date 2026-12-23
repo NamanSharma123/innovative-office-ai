@@ -1168,6 +1168,28 @@ paths:
               schema:
                 $ref: '#/components/schemas/PickResult'
           description: ''
+  /api/v1/pdf/result/:
+    post:
+      operationId: pdf_result_create
+      description: Lets the page show a PDF that a finished job saved, without asking
+        the person to pick it again.
+      tags:
+      - pdf
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PickResult'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PickResult'
+          description: ''
   /api/v1/pdf/run/:
     post:
       operationId: pdf_run_create
@@ -1412,6 +1434,176 @@ paths:
               schema:
                 $ref: '#/components/schemas/TranslateRunResult'
           description: ''
+  /api/v1/translate/save/:
+    post:
+      operationId: translate_save_create
+      description: Saves the (possibly edited) translation where the person chooses.
+        An existing file is never replaced.
+      tags:
+      - translate
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TranslateSave'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TranslateSave'
+          description: ''
+  /api/v1/vault/:
+    get:
+      operationId: vault_retrieve
+      tags:
+      - vault
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VaultStatus'
+          description: ''
+  /api/v1/vault/create/:
+    post:
+      operationId: vault_create_create
+      tags:
+      - vault
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VaultStatus'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VaultStatus'
+          description: ''
+  /api/v1/vault/export/:
+    post:
+      operationId: vault_export_create
+      description: Asks where to save, then writes the decrypted file there after
+        checking it against its recorded SHA-256.
+      tags:
+      - vault
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          description: No response body
+  /api/v1/vault/import/:
+    post:
+      operationId: vault_import_create
+      description: Asks which file, then encrypts it into the vault. The original
+        is only read.
+      tags:
+      - vault
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          description: No response body
+  /api/v1/vault/items/:
+    get:
+      operationId: vault_items_retrieve
+      tags:
+      - vault
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          description: No response body
+  /api/v1/vault/lock/:
+    post:
+      operationId: vault_lock_create
+      tags:
+      - vault
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VaultStatus'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VaultStatus'
+          description: ''
+  /api/v1/vault/remove/:
+    post:
+      operationId: vault_remove_create
+      tags:
+      - vault
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          description: No response body
+  /api/v1/vault/settings/:
+    post:
+      operationId: vault_settings_create
+      tags:
+      - vault
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VaultStatus'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VaultStatus'
+          description: ''
+  /api/v1/vault/unlock/:
+    post:
+      operationId: vault_unlock_create
+      tags:
+      - vault
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VaultStatus'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VaultStatus'
+          description: ''
+  /api/v1/vault/verify/:
+    post:
+      operationId: vault_verify_create
+      tags:
+      - vault
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          description: No response body
 components:
   schemas:
     Activate:
@@ -1726,6 +1918,14 @@ components:
           minimum: 1
         confirm:
           type: boolean
+    FormatEnum:
+      enum:
+      - txt
+      - docx
+      type: string
+      description: |-
+        * `txt` - txt
+        * `docx` - docx
     FormulaResult:
       type: object
       properties:
@@ -2339,6 +2539,14 @@ components:
             type: string
         png:
           type: string
+        matches:
+          type: array
+          items:
+            type: object
+            additionalProperties:
+              type: integer
+        total:
+          type: integer
       required:
       - pages
     PdfRunResult:
@@ -2776,6 +2984,17 @@ components:
           type: string
       required:
       - job_id
+    TranslateSave:
+      type: object
+      properties:
+        format:
+          $ref: '#/components/schemas/FormatEnum'
+        text:
+          type: string
+          maxLength: 20000
+      required:
+      - format
+      - text
     TranslateState:
       type: object
       properties:
@@ -2830,6 +3049,28 @@ components:
         * `writer` - writer
         * `sheets` - sheets
         * `slides` - slides
+    VaultStatus:
+      type: object
+      properties:
+        exists:
+          type: boolean
+        unlocked:
+          type: boolean
+        count:
+          type: integer
+        idle_minutes:
+          type: integer
+        seconds_left:
+          type: integer
+        retry_after:
+          type: integer
+      required:
+      - count
+      - exists
+      - idle_minutes
+      - retry_after
+      - seconds_left
+      - unlocked
   securitySchemes:
     launchToken:
       type: http
