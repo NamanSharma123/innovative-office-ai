@@ -47,6 +47,7 @@ export const PDF_ERRORS: Record<string, string> = {
   image_too_large: 'The picture is too large.',
   unsupported_image: 'Only PNG and JPEG pictures can be used.',
   no_text: 'No text was found. The pages may be scanned pictures.',
+  invalid_query: 'Type the words to find (up to 100 characters).',
   no_images: 'No pictures were found in this file.',
   image_not_extractable: 'A picture in this file could not be extracted.',
   not_smaller: 'No smaller copy could be made, so nothing was saved.',
@@ -70,6 +71,8 @@ interface Chosen {
 // A dialog stays open for as long as the user needs.
 const DIALOG_MS = 30 * 60 * 1000;
 const FINISHED = ['succeeded', 'failed', 'cancelled'];
+// Tasks that save a PDF: the saved file can be read here without choosing it again.
+const PDF_RESULTS: Operation[] = ['merge', 'pages', 'rotate', 'from_images', 'compress'];
 
 export function resultText(job: Job): string {
   if (job.state === 'cancelled') return 'Cancelled. Nothing was saved.';
@@ -82,11 +85,57 @@ export function resultText(job: Job): string {
   return parts.join(' ');
 }
 
+const ZOOMS = [600, 900, 1300, 1800];   // the longer side of the page picture, in pixels
+const THUMBNAILS = 40;                  // pages that get a small picture; the rest are reached with the page buttons
+
+function Thumbnails({ document, pages, current, onPick }: {
+  document: Chosen; pages: number; current: number; onPick: (page: number) => void;
+}) {
+  const [pictures, setPictures] = useState<Record<number, string>>({});
+  useEffect(() => {
+    const controller = new AbortController();
+    const load = async () => {
+      // One at a time: the protected reader answers one request at a time anyway.
+      for (let page = 1; page <= Math.min(pages, THUMBNAILS); page += 1) {
+        try {
+          const { data } = await apiPost('/api/v1/pdf/look/', isPdfLook, {
+            body: { document: document.id, page, side: 140 }, signal: controller.signal, timeoutMs: 60_000,
+          });
+          if (data.png) setPictures((now) => ({ ...now, [page]: data.png as string }));
+        } catch {
+          return;
+        }
+      }
+    };
+    void load();
+    return () => controller.abort();
+  }, [document.id, pages]);
+  return (
+    <ol className="flex max-h-[34rem] w-28 shrink-0 flex-col gap-2 overflow-y-auto" aria-label="Pages">
+      {Array.from({ length: Math.min(pages, THUMBNAILS) }, (_, index) => index + 1).map((page) => (
+        <li key={page}>
+          <button type="button" className="button-quiet w-full p-1" aria-current={page === current ? 'page' : undefined}
+            aria-label={`Go to page ${page}`} data-selected={page === current} onClick={() => onPick(page)}>
+            {pictures[page]
+              ? <img src={`data:image/png;base64,${pictures[page]}`} alt="" className="mx-auto max-h-32" />
+              : <span className="status-note">…</span>}
+            <span className="status-note block">{page}</span>
+          </button>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 function Preview({ document }: { document: Chosen }) {
   const [page, setPage] = useState(1);
+  const [zoom, setZoom] = useState(1);
   const [look, setLook] = useState<PdfLook | null>(null);
   const [info, setInfo] = useState<PdfLook | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [found, setFound] = useState<PdfLook | null>(null);
+  const [searching, setSearching] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -99,12 +148,28 @@ function Preview({ document }: { document: Chosen }) {
 
   useEffect(() => {
     const controller = new AbortController();
-    apiPost('/api/v1/pdf/look/', isPdfLook, { body: { document: document.id, page }, signal: controller.signal,
-      timeoutMs: 60_000 })
+    apiPost('/api/v1/pdf/look/', isPdfLook, { body: { document: document.id, page, side: ZOOMS[zoom] ?? 900 },
+      signal: controller.signal, timeoutMs: 60_000 })
       .then(({ data }) => setLook(data))
       .catch((error: unknown) => { if (!controller.signal.aborted) setProblem(pdfProblem(error)); });
     return () => controller.abort();
-  }, [document.id, page]);
+  }, [document.id, page, zoom]);
+
+  const search = async () => {
+    if (!query.trim()) return;
+    setSearching(true);
+    try {
+      const { data } = await apiPost('/api/v1/pdf/look/', isPdfLook, {
+        body: { document: document.id, query: query.trim() }, timeoutMs: 120_000,
+      });
+      setFound(data);
+      if (data.matches?.[0]) setPage(data.matches[0].page);
+    } catch (error) {
+      setProblem(pdfProblem(error));
+    } finally {
+      setSearching(false);
+    }
+  };
 
   if (problem) return <p role="alert" className="status-note">{problem}</p>;
   const pages = info?.pages ?? look?.pages;
@@ -115,11 +180,44 @@ function Preview({ document }: { document: Chosen }) {
         {info?.bytes !== undefined && `, ${formatSize(info.bytes)}`}
         {Object.entries(info?.metadata ?? {}).map(([key, value]) => `. ${key}: ${value}`)}
       </p>
-      {look?.png && (
-        <div className="canvas">
-          <img src={`data:image/png;base64,${look.png}`} alt={`Page ${look.page} of ${document.name}`} />
-        </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className="button-quiet" disabled={zoom <= 0} onClick={() => setZoom(zoom - 1)}>
+          Zoom out
+        </button>
+        <span className="status-note">Zoom {Math.round(((ZOOMS[zoom] ?? 900) / 900) * 100)}%</span>
+        <button type="button" className="button-quiet" disabled={zoom >= ZOOMS.length - 1}
+          onClick={() => setZoom(zoom + 1)}>Zoom in</button>
+        <form className="flex items-center gap-2" onSubmit={(event) => { event.preventDefault(); void search(); }}>
+          <input type="search" className="field" value={query} maxLength={100} aria-label="Find words in this file"
+            placeholder="Find words" onChange={(event) => setQuery(event.target.value)} />
+          <button type="submit" className="button-quiet" disabled={searching || !query.trim()}>Find</button>
+        </form>
+      </div>
+      {found && (
+        <p role="status" className="status-note">
+          {found.total
+            ? `Found ${found.total} ${found.total === 1 ? 'time' : 'times'} on page${(found.matches?.length ?? 0) === 1 ? '' : 's'} `
+            : 'Not found. Scanned pages hold a picture, not text; use Document OCR for those.'}
+          {found.matches?.map((hit, index) => (
+            <span key={hit.page}>
+              {index > 0 && ', '}
+              <button type="button" className="button-quiet px-1 py-0" onClick={() => setPage(hit.page)}>
+                {hit.page}
+              </button>
+            </span>
+          ))}
+        </p>
       )}
+      <div className="flex gap-3">
+        {pages !== undefined && pages > 1 && <Thumbnails document={document} pages={pages} current={page} onPick={setPage} />}
+        <div className="min-w-0 flex-1">
+          {look?.png && (
+            <div className="canvas overflow-auto">
+              <img src={`data:image/png;base64,${look.png}`} alt={`Page ${look.page} of ${document.name}`} />
+            </div>
+          )}
+        </div>
+      </div>
       {pages !== undefined && pages > 1 && (
         <div className="flex items-center gap-2">
           <button type="button" className="button-quiet" disabled={page <= 1} onClick={() => setPage(page - 1)}>
@@ -148,6 +246,7 @@ function Workbench() {
   const [jobId, setJobId] = useState<string | null>(null);
   const [dragged, setDragged] = useState<number | null>(null);
   const [over, setOver] = useState<number | null>(null);
+  const [result, setResult] = useState<Chosen | null>(null);
 
   const chosen = OPERATIONS.find((item) => item.id === operation) ?? OPERATIONS[0];
   const many = operation === 'merge' || operation === 'from_images';
@@ -195,9 +294,15 @@ function Workbench() {
     if (document) setFiles((current) => (many ? [...current, document] : [document]));
   });
 
+  const showResult = () => act(async () => {
+    const { data } = await apiPost('/api/v1/pdf/result/', isPdfPick, { body: { job_id: jobId ?? undefined } });
+    if (data.document) setResult(data.document);
+  });
+
   const run = () => act(async () => {
     setJob(null);
     setJobId(null);
+    setResult(null);
     const body = {
       operation,
       documents: files.map((file) => file.id),
@@ -229,6 +334,7 @@ function Workbench() {
     setMessage(null);
     setJob(null);
     setJobId(null);
+    setResult(null);
   };
 
   return (
@@ -329,6 +435,17 @@ function Workbench() {
         <p role="status" className="status-note">
           {message ?? (running ? `Working${job ? `: ${job.progress}%` : ''}` : job ? resultText(job) : '')}
         </p>
+        {job?.state === 'succeeded' && PDF_RESULTS.includes(operation) && !result && (
+          <button type="button" className="button-quiet" disabled={busy} onClick={() => void showResult()}>
+            View the result here
+          </button>
+        )}
+        {result && (
+          <section aria-label="Result" className="space-y-2">
+            <h3 className="font-semibold">Result: {result.name}</h3>
+            <Preview key={result.id} document={result} />
+          </section>
+        )}
       </div>
     </div>
   );

@@ -14,7 +14,15 @@ from core import document_views, editions
 from core.document_access import GRANTS, AccessError, validate_output_path
 from core.errors import error_response, reason_response
 from core.logging_config import log_event
-from engine.pdf import IMAGE_SUFFIXES, MAX_INPUTS, MAX_PAGES, OUTPUT_SUFFIXES
+from engine.pdf import (
+    IMAGE_SUFFIXES,
+    MAX_INPUTS,
+    MAX_PAGES,
+    MAX_QUERY,
+    OUTPUT_SUFFIXES,
+    PREVIEW_MAX_SIDE,
+    PREVIEW_MIN_SIDE,
+)
 from engine.pdf_service import PdfService
 from jobs import views as job_views
 from jobs.manager import QueueFull
@@ -46,6 +54,8 @@ class PdfPickSerializer(serializers.Serializer[Any]):
 class PdfLookSerializer(serializers.Serializer[Any]):
     document = serializers.CharField(max_length=64)
     page = serializers.IntegerField(min_value=1, max_value=MAX_PAGES, required=False)
+    side = serializers.IntegerField(min_value=PREVIEW_MIN_SIDE, max_value=PREVIEW_MAX_SIDE, required=False)
+    query = serializers.CharField(max_length=MAX_QUERY, required=False, allow_blank=False)
 
 
 class PdfLookResultSerializer(serializers.Serializer[Any]):
@@ -54,6 +64,12 @@ class PdfLookResultSerializer(serializers.Serializer[Any]):
     bytes = serializers.IntegerField(required=False)
     metadata = serializers.DictField(child=serializers.CharField(), required=False)
     png = serializers.CharField(required=False)
+    matches = serializers.ListField(child=serializers.DictField(child=serializers.IntegerField()), required=False)
+    total = serializers.IntegerField(required=False)
+
+
+class PdfResultSerializer(serializers.Serializer[Any]):
+    job_id = serializers.CharField(max_length=64)
 
 
 class PdfRunSerializer(serializers.Serializer[Any]):
@@ -147,7 +163,7 @@ class PdfLookView(GenericAPIView[Any]):
 
     def post(self, request: Request) -> Any:
         data = validated(PdfLookSerializer, request)
-        if data is None:
+        if data is None or ("query" in data and ("page" in data or "side" in data)):
             return error_response(request._request, 400)
         service = _ready(request)
         if not isinstance(service, PdfService):
@@ -156,7 +172,7 @@ class PdfLookView(GenericAPIView[Any]):
         if not isinstance(path, Path):
             return path
         try:
-            return Response(service.look(path, data.get("page")))
+            return Response(service.look(path, data.get("page"), data.get("side"), data.get("query")))
         except JobFailed as failure:
             return reason_response(request._request, 422, failure.code)
 
@@ -214,3 +230,27 @@ class PdfRunView(GenericAPIView[Any]):
         except QueueFull:
             return error_response(request._request, 429)
         return Response({"selected": True, "job_id": job.pk}, status=202)
+
+
+class PdfOpenResultView(GenericAPIView[Any]):
+    """Lets the page show a PDF that a finished job saved, without asking the person to pick it again."""
+
+    serializer_class = document_views.PickResultSerializer
+
+    def post(self, request: Request) -> Any:
+        data = validated(PdfResultSerializer, request)
+        if data is None:
+            return error_response(request._request, 400)
+        service = _ready(request)
+        if not isinstance(service, PdfService):
+            return service
+        saved = service.saved_file(data["job_id"])
+        if saved is None:
+            return error_response(request._request, 404)
+        if saved.suffix.lower() != ".pdf":
+            return reason_response(request._request, 400, "unsupported_type")
+        try:
+            grant = GRANTS.grant(str(saved), (".pdf",))
+        except AccessError as error:
+            return reason_response(request._request, 404 if error.code == "unknown_document" else 400, error.code)
+        return Response({"selected": True, "document": {"id": grant.document_id, "name": grant.name}})

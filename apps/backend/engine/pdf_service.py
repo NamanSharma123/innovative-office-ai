@@ -44,6 +44,7 @@ class PdfService:
         # Only tests, with files they generate themselves, set `enabled` on an instance.
         self._forced: bool | None = None
         self._quick_lock = threading.Lock()
+        self._saved: dict[str, Path] = {}   # job id -> the file a finished job saved (newest 50), to view it in place
 
     @property
     def enabled(self) -> bool:
@@ -72,8 +73,11 @@ class PdfService:
     def _staging(self, job_id: str) -> Path:
         return ensure_private_directory(self.temp_root / f"pdf-{job_id}")
 
-    def look(self, source: Path, page: int | None = None) -> dict[str, Any]:
-        """Page count and properties, or one page as a PNG. One at a time, so previews cannot pile up workers."""
+    def look(
+        self, source: Path, page: int | None = None, side: int | None = None, query: str | None = None,
+    ) -> dict[str, Any]:
+        """Page count and properties, one page as a PNG (any size from a thumbnail to a zoomed page), or the pages
+        that hold some words. One at a time, so previews cannot pile up workers."""
         if not self.enabled:
             raise JobFailed("pdf_disabled")
         if not self._quick_lock.acquire(timeout=QUICK_TIMEOUT_SECONDS):
@@ -82,21 +86,29 @@ class PdfService:
         staging = None
         try:
             staging = self._staging(job_id)
-            params = {
-                "operation": "info" if page is None else "preview", "inputs": [str(source)],
-                "staging": str(staging), "options": {} if page is None else {"page": page},
+            operation: str = "info"
+            options: dict[str, Any] = {}
+            if query is not None:
+                operation, options = "search", {"query": query}
+            elif page is not None:
+                operation, options = "preview", {"page": page, **({} if side is None else {"side": side})}
+            params: dict[str, Any] = {
+                "operation": operation, "inputs": [str(source)], "staging": str(staging), "options": options,
             }
             try:
                 result = self._worker(job_id, params, threading.Event(), QUICK_TIMEOUT_SECONDS, lambda _: None)
             except JobStopped:
                 raise JobFailed("timeout") from None
-            if page is not None:
+            if operation == "preview":
                 result["png"] = base64.b64encode((staging / "page.png").read_bytes()).decode("ascii")
             return result
         finally:
             if staging is not None:
                 remove_workdir(staging)
             self._quick_lock.release()
+
+    def saved_file(self, job_id: str) -> Path | None:
+        return self._saved.get(job_id)
 
     def job_kind(self) -> JobKind:
         def handler(context: JobContext) -> dict[str, Any]:
@@ -114,6 +126,9 @@ class PdfService:
                 context.check()
                 with atomic_output(target) as temporary:
                     shutil.copyfile(staging / f"result{OUTPUT_SUFFIXES[operation]}", temporary)
+                self._saved[context.job_id] = target
+                while len(self._saved) > 50:
+                    self._saved.pop(next(iter(self._saved)))
             except FileExistsError as error:
                 raise JobFailed("target_exists") from error
             except OSError as error:

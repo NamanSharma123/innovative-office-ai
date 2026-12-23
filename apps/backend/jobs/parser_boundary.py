@@ -40,7 +40,8 @@ JOB_DISK_BYTES = 1024 * 1024 * 1024
 _DISK_CHECK_SECONDS = 0.25
 # A failed check is tried again after this long; a passing check is kept for the run.
 RETRY_SECONDS = 30
-_NUMBERS = frozenset({"pages", "page", "files", "bytes", "input_bytes", "output_bytes"})
+_NUMBERS = frozenset({"pages", "page", "files", "bytes", "input_bytes", "output_bytes", "total"})
+_MAX_MATCHES = 500   # search hits: page and count per page, nothing else
 _PROPERTIES = frozenset({"title", "author", "subject", "creator", "producer"})
 _WORKER_ARGUMENTS = ("-s", "-P", "-B", "-m", "jobs.worker_main")
 # What the probe must report as true. `child_refused` is added for parsers that get no child processes.
@@ -111,7 +112,12 @@ def checked_result(result: dict[str, Any]) -> dict[str, Any]:
         properties = key == "metadata" and isinstance(value, dict) and all(
             name in _PROPERTIES and isinstance(text, str) and len(text) <= 500 for name, text in value.items()
         )
-        if not (number or properties):
+        matches = key == "matches" and isinstance(value, list) and len(value) <= _MAX_MATCHES and all(
+            isinstance(hit, dict) and set(hit) == {"page", "count"}
+            and all(type(part) is int and 0 < part < 2**31 for part in hit.values())
+            for hit in value
+        )
+        if not (number or properties or matches):
             raise JobFailed("worker_protocol")
         clean[key] = value
     return clean

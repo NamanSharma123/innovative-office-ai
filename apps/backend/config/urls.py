@@ -45,7 +45,7 @@ from engine.ocr_views import (
     OcrStateView,
     OcrTextView,
 )
-from engine.pdf_views import PdfLookView, PdfPickView, PdfRunView, PdfStateView
+from engine.pdf_views import PdfLookView, PdfOpenResultView, PdfPickView, PdfRunView, PdfStateView
 from engine.protection_views import ProtectionCheckView, ProtectionSetupView, ProtectionView
 from engine.translate_views import TranslateRunView, TranslateStateView, TranslateTextView
 from engine.views import (
@@ -121,6 +121,7 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("api/v1/pdf/pick/", PdfPickView.as_view(), name="pdf-pick"),
     path("api/v1/pdf/look/", PdfLookView.as_view(), name="pdf-look"),
     path("api/v1/pdf/run/", PdfRunView.as_view(), name="pdf-run"),
+    path("api/v1/pdf/result/", PdfOpenResultView.as_view(), name="pdf-result"),
     path("api/v1/ocr/", OcrStateView.as_view(), name="ocr"),
     path("api/v1/ocr/pick/", OcrPickView.as_view(), name="ocr-pick"),
     path("api/v1/ocr/look/", OcrLookView.as_view(), name="ocr-look"),

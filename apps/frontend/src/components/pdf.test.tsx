@@ -18,6 +18,13 @@ function serve(enabled: boolean) {
       return reply({ selected: true, document: { id: `id${picked}`, name: `file${picked}.pdf` } });
     }
     if (path === '/api/v1/pdf/run/') return reply({ selected: true, job_id: JOB });
+    if (path === '/api/v1/pdf/result/') return reply({ selected: true, document: { id: 'result1', name: 'joined.pdf' } });
+    if (path === '/api/v1/pdf/look/') {
+      const body = init?.body ? JSON.parse(init.body as string) : {};
+      if (body.query) return reply({ pages: 3, total: 3, matches: [{ page: 2, count: 2 }, { page: 3, count: 1 }] });
+      if (body.page) return reply({ pages: 3, page: body.page, png: 'iVBORw0KGgo=' });
+      return reply({ pages: 3, bytes: 2048, metadata: {} });
+    }
     return reply({
       id: JOB, kind: 'pdf_task', state: 'succeeded', cancel_requested: false, progress: 100, error_code: '',
       created_at: '2026-12-05T00:00:00Z', started_at: null, finished_at: null,
@@ -64,4 +71,34 @@ test('the development test mode is labelled as one', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ enabled: true, test_only: true }))));
   render(<PdfTools />);
   expect((await screen.findByRole('note')).textContent).toContain('Development test mode');
+});
+
+test('a chosen file is shown with thumbnails, zoom and a word search that jumps to the pages found', async () => {
+  const sent = serve(true);
+  const user = userEvent.setup();
+  render(<PdfTools />);
+  await user.click(await screen.findByRole('radio', { name: /Extract text/ }));
+  await user.click(screen.getByRole('button', { name: 'Choose a PDF file' }));
+  expect(await screen.findByRole('button', { name: 'Go to page 3' })).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Zoom in' }));
+  await waitFor(() => expect(sent.some((item) => (item.body as { side?: number } | null)?.side === 1300)).toBe(true));
+  await user.type(screen.getByLabelText('Find words in this file'), 'invoice');
+  await user.click(screen.getByRole('button', { name: 'Find' }));
+  await waitFor(() => expect(screen.getByText(/Found 3 times/)).toBeTruthy());
+  expect(sent.some((item) => (item.body as { query?: string } | null)?.query === 'invoice')).toBe(true);
+  await waitFor(() => expect(screen.getByText('Page 2 of 3')).toBeTruthy());
+});
+
+test('a saved PDF result can be read in the same window', async () => {
+  const sent = serve(true);
+  const user = userEvent.setup();
+  render(<PdfTools />);
+  const add = await screen.findByRole('button', { name: 'Add a PDF file' });
+  await user.click(add);
+  await user.click(add);
+  await user.click(screen.getByRole('button', { name: 'Merge' }));
+  await user.click(await screen.findByRole('button', { name: 'View the result here' }));
+  expect(await screen.findByText('Result: joined.pdf')).toBeTruthy();
+  const shown = sent.find((item) => item.path === '/api/v1/pdf/result/');
+  expect(shown?.body).toEqual({ job_id: JOB });
 });

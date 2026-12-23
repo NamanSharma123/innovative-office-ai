@@ -141,6 +141,9 @@ export interface PdfLook {
   bytes?: number;
   metadata?: Record<string, string>;
   png?: string;
+  /** Pages that hold the searched words, and how many times each. */
+  matches?: { page: number; count: number }[];
+  total?: number;
 }
 
 export const isPdfState: Guard<{ enabled: boolean; test_only?: boolean }> = (
@@ -157,7 +160,10 @@ export const isPdfPick: Guard<{ selected: boolean; document: { id: string; name:
 
 export const isPdfLook: Guard<PdfLook> = (value): value is PdfLook =>
   isObject(value) && typeof value.pages === 'number' &&
-  (value.png === undefined || (typeof value.png === 'string' && /^[A-Za-z0-9+/=]*$/.test(value.png)));
+  (value.png === undefined || (typeof value.png === 'string' && /^[A-Za-z0-9+/=]*$/.test(value.png))) &&
+  (value.total === undefined || typeof value.total === 'number') &&
+  (value.matches === undefined || (Array.isArray(value.matches) && value.matches.every((hit) =>
+    isObject(hit) && typeof hit.page === 'number' && typeof hit.count === 'number')));
 
 export interface OcrState {
   enabled: boolean;
@@ -545,6 +551,8 @@ export interface RequestOptions {
   timeoutMs?: number;
   /** Small choices and document text only. The client never sends paths. */
   body?: {
+    /** PDF viewer: a picture size, words to find, or the job whose saved file is to be shown. */
+    side?: number; query?: string; job_id?: string;
     type?: string; document_id?: string; recent_id?: number; replace_modified_original?: boolean; confirm?: boolean;
     /** The document edited in this window: where the editing area is, a named command, an overlay, a close choice. */
     region?: { x: number; y: number; width: number; height: number; viewport_width: number };

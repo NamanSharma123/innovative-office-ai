@@ -23,6 +23,9 @@ MAX_ENTRIES = 2_000
 MAX_PIXELS = 40_000_000
 MAX_TEXT = 5_000_000
 PREVIEW_SIDE = 900
+PREVIEW_MIN_SIDE, PREVIEW_MAX_SIDE = 120, 2_000   # thumbnail to zoomed page; any claimed page size stays bounded
+MAX_QUERY = 100
+MAX_HITS = 500
 IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg")
 # operation: the suffix of the file it makes.
 OUTPUT_SUFFIXES = {
@@ -118,9 +121,10 @@ def _info(data: bytes) -> dict[str, Any]:
     return {"pages": len(reader.pages), "metadata": metadata, "bytes": len(data)}
 
 
-def _preview(data: bytes, page: int, target: Path) -> dict[str, Any]:
+def _preview(data: bytes, page: int, target: Path, side: int = PREVIEW_SIDE) -> dict[str, Any]:
     import pypdfium2
 
+    side = max(PREVIEW_MIN_SIDE, min(PREVIEW_MAX_SIDE, side))
     count = len(_reader(data).pages)
     if not 1 <= page <= count:
         raise JobFailed("invalid_pages")
@@ -131,10 +135,33 @@ def _preview(data: bytes, page: int, target: Path) -> dict[str, Any]:
         if width <= 0 or height <= 0:
             raise JobFailed("damaged_pdf")
         # The longer side is fixed, so a page of any claimed size cannot ask for a huge bitmap.
-        selected.render(scale=PREVIEW_SIDE / max(width, height)).to_pil().save(target, "PNG")
+        selected.render(scale=side / max(width, height)).to_pil().save(target, "PNG")
     finally:
         document.close()
     return {"pages": count, "page": page}
+
+
+def _search(data: bytes, query: str) -> dict[str, Any]:
+    """Pages that hold the words, and how many times each (case ignored). Scanned pages hold no text to find."""
+    import pypdfium2
+
+    needle = query.strip().casefold()
+    if not needle or len(needle) > MAX_QUERY:
+        raise JobFailed("invalid_query")
+    count = len(_reader(data).pages)
+    document = pypdfium2.PdfDocument(data)
+    hits: list[dict[str, int]] = []
+    total = 0
+    try:
+        for index in range(count):
+            found = document[index].get_textpage().get_text_range().casefold().count(needle)
+            if found:
+                total += found
+                if len(hits) < MAX_HITS:
+                    hits.append({"page": index + 1, "count": found})
+    finally:
+        document.close()
+    return {"pages": count, "matches": hits, "total": total}
 
 
 def _text(data: bytes, target: Path, report: Callable[[int], None]) -> int:
@@ -312,7 +339,10 @@ def run(params: dict[str, Any], workdir: Path, report: Callable[[int], None]) ->
         if operation == "info":
             return _info(inputs[0])
         if operation == "preview":
-            return _preview(inputs[0], int(options.get("page", 1)), staging / "page.png")
+            side = int(options.get("side", PREVIEW_SIDE))
+            return _preview(inputs[0], int(options.get("page", 1)), staging / "page.png", side)
+        if operation == "search":
+            return _search(inputs[0], str(options.get("query", "")))
         suffix = OUTPUT_SUFFIXES.get(operation)
         if suffix is None:
             raise JobFailed("unknown_operation")

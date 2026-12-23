@@ -361,6 +361,70 @@ def test_the_whole_flow_over_http(client: Client) -> None:
     assert status == 400 and reply["reason"] == "file_changed"
 
 
+@pytest.mark.usefixtures("where")
+def test_thumbnails_zoom_and_text_search(tmp_path: Path) -> None:
+    """TEST-PDF-30: a page at several sizes, and the pages that hold some words, read back independently."""
+    source = make_pdf(tmp_path / "find.pdf", [300, 310], text="Synthetic invoice 2026 invoice")
+    for side in (120, 400, 1800):
+        _, staging = work("preview", [source], tmp_path, page=1, side=side)
+        with Image.open(staging / "page.png") as picture:
+            assert max(picture.size) in range(side - 1, side + 2)
+    _, staging = work("preview", [source], tmp_path, page=1, side=50_000)   # a huge ask is cut to the limit
+    with Image.open(staging / "page.png") as picture:
+        assert max(picture.size) <= 2001
+    found, _ = work("search", [source], tmp_path, query="INVOICE")
+    assert found["total"] == 4 and found["matches"] == [{"page": 1, "count": 2}, {"page": 2, "count": 2}]
+    none, _ = work("search", [source], tmp_path, query="absent words")
+    assert none["total"] == 0 and none["matches"] == []
+    assert failure("search", [source], tmp_path, query="   ") == "invalid_query"
+    assert failure("search", [source], tmp_path, query="x" * 101) == "invalid_query"
+
+
+def test_a_worker_answer_with_odd_search_hits_is_refused() -> None:
+    """TEST-PDF-31: the search answer comes from a parser that read a hostile file: only page and count pass."""
+    from jobs.parser_boundary import checked_result
+
+    assert checked_result({"pages": 3, "total": 2, "matches": [{"page": 1, "count": 2}]})["total"] == 2
+    for bad in (
+        [{"page": 1, "count": 2, "text": "x"}], [{"page": "1", "count": 2}], [{"page": 0, "count": 2}],
+        [{"page": 1, "count": True}], "x", [{"page": 1, "count": 1}] * 501, [None],
+    ):
+        with pytest.raises(JobFailed):
+            checked_result({"pages": 1, "matches": bad})
+
+
+def test_zoom_search_and_viewing_a_result_over_http(client: Client) -> None:
+    """TEST-PDF-32"""
+    service = pdf_views.current_pdf_service()
+    assert service is not None
+    service.enabled = True
+    first = make_pdf(client.folder / "view.pdf", [100, 130], text="Synthetic invoice 2026")
+    identifier = client.pick(first)
+    status, look = client.call("POST", "/api/v1/pdf/look/", {"document": identifier, "page": 2, "side": 160})
+    assert status == 200 and look["png"].startswith("iVBOR")
+    status, found = client.call("POST", "/api/v1/pdf/look/", {"document": identifier, "query": "invoice"})
+    assert status == 200 and found["total"] == 2 and [hit["page"] for hit in found["matches"]] == [1, 2]
+    for body in (
+        {"document": identifier, "side": 119, "page": 1}, {"document": identifier, "side": 2001, "page": 1},
+        {"document": identifier, "query": "x", "page": 1}, {"document": identifier, "query": ""},
+        {"document": identifier, "query": "x" * 101},
+    ):
+        assert client.call("POST", "/api/v1/pdf/look/", body)[0] == 400, body
+
+    target = client.folder / "copy.pdf"
+    document_views.set_save_picker(lambda suffix: str(target))
+    body = {"operation": "pages", "documents": [identifier], "pages": "2"}
+    status, reply = client.call("POST", "/api/v1/pdf/run/", body)
+    job = client.finish(reply["job_id"])
+    assert job.state == JobState.SUCCEEDED
+    status, shown = client.call("POST", "/api/v1/pdf/result/", {"job_id": job.pk})
+    assert status == 200 and shown["document"]["name"] == "copy.pdf"
+    status, look = client.call("POST", "/api/v1/pdf/look/", {"document": shown["document"]["id"]})
+    assert status == 200 and look["pages"] == 1
+    assert client.call("POST", "/api/v1/pdf/result/", {"job_id": "nope"})[0] == 404
+    assert client.call("POST", "/api/v1/pdf/result/", {"job_id": job.pk, "path": "C:/x.pdf"})[0] == 400
+
+
 def test_the_developer_test_mode_takes_only_its_own_fixtures(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """The audit tool's service: not part of the product, and no product code refers to it."""
     monkeypatch.syspath_prepend(str(ROOT / "scripts" / "qa"))
