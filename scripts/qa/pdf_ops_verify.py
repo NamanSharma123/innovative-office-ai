@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pypdf
 import pypdfium2
-from PIL import Image
+from PIL import Image, ImageChops, ImageStat
 
 failures = 0
 
@@ -59,8 +59,12 @@ def main(work: Path) -> None:
     check("pictures_to_pdf_two_pages_in_order", two_pages, str(image_sizes))
     scan = Image.open(work / "scan.png").convert("RGB")
     first = made.pages[0].images[0].image.convert("RGB")
-    same = first.size == scan.size and first.tobytes() == scan.tobytes()
-    check("pictures_to_pdf_first_page_is_scan_png", same)
+    # The program stores pictures as JPEG, so the page is close to the picture, not identical to it.
+    difference = ImageChops.difference(first, scan)
+    mean = sum(ImageStat.Stat(difference).mean) / 3
+    same = first.size == scan.size and mean < 2
+    detail = f"mean difference {mean:.3f} of 255 (JPEG)"
+    check("pictures_to_pdf_first_page_is_scan_png", same, detail)
 
     compressed = out / "compressed.pdf"
     before = (work / "pictures.pdf").stat().st_size
