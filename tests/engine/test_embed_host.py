@@ -298,3 +298,22 @@ def test_the_application_window_comes_forward_with_the_editor() -> None:
     time.sleep(0.4)
     assert native.raised == [(SHELL, EDITOR)]
     host.stop()
+
+
+def test_a_move_held_back_by_the_post_limit_is_asked_for_again_when_the_editor_lies_behind_the_application() -> None:
+    """TEST-EMB-74: an editor that showed itself in place but BEHIND the application window (a blank editing area on
+    screen) must still be brought forward when the first request for that was held back by the post limit."""
+    native = FakeNative()
+    native.above = 0                      # the application window is topmost: the editor lies behind it
+    clock = [100.0]
+    host = WindowsEditorHost(lambda: SHELL, lambda: PID, native, clock=lambda: clock[0])
+    host.set_region(REGION)
+    native.rect = (10 + 100 * 2, 20 + 50 * 2, 1600, 1200)  # already where it belongs, and shown
+    native.shown = True
+    host._shared.seen_shown = True
+    host._last_post = clock[0]            # a post was made a moment ago: the limit holds the next one back
+    last = host._step(EDITOR, None)
+    assert "place" not in native.names()
+    clock[0] += windows.REPOST_SECONDS + 0.05
+    host._step(EDITOR, last)
+    assert "place" in native.names(), "the editor was left behind the application window"

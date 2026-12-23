@@ -93,6 +93,69 @@ function Go-To($section) {
     }
     throw "could not open the $section page (still on another page)"
 }
+Add-Type -TypeDefinition @"
+using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;
+public static class WinDump {
+    delegate bool EnumProc(IntPtr h, IntPtr l);
+    [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr p, EnumProc cb, IntPtr l);
+    [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc cb, IntPtr l);
+    [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint cmd);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+    [DllImport("user32.dll")] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    [DllImport("user32.dll")] static extern IntPtr GetParent(IntPtr h);
+    struct RECT { public int L, T, R, B; }
+    // Editor windows are top-level windows of the editor processes, placed above the application window.
+    public static string[] Top(uint[] pids, IntPtr shell) {
+        var rows = new List<string>(); int z = 0; var set = new HashSet<uint>(pids);
+        EnumWindows((h, l) => { z++; uint pid; GetWindowThreadProcessId(h, out pid);
+            if (set.Contains(pid) || h == shell) { var c = new StringBuilder(80); GetClassName(h, c, 80); RECT r; GetWindowRect(h, out r);
+                rows.Add(string.Format("z={0}|{1}|{2}|visible={3}|{4},{5},{6}|{7}|pid={8}|{9}", z, h.ToInt64(), c, IsWindowVisible(h), r.L, r.T, r.R - r.L, r.B - r.T, pid, h == shell ? "SHELL" : "editor-process")); }
+            return true; }, IntPtr.Zero);
+        rows.Add("foreground=" + GetForegroundWindow().ToInt64());
+        return rows.ToArray();
+    }
+    public static string[] Children(IntPtr root) {
+        var rows = new List<string>();
+        EnumChildWindows(root, (h, l) => {
+            var c = new StringBuilder(80); GetClassName(h, c, 80); RECT r; GetWindowRect(h, out r); uint pid; GetWindowThreadProcessId(h, out pid);
+            rows.Add(string.Format("{0}|{1}|visible={2}|{3},{4},{5},{6}|pid={7}|parent={8}", h.ToInt64(), c, IsWindowVisible(h), r.L, r.T, r.R - r.L, r.B - r.T, pid, GetParent(h).ToInt64()));
+            return true; }, IntPtr.Zero);
+        return rows.ToArray();
+    }
+}
+"@
+# A healthy editing area has many colours (text, grid lines, page); a blank one is a single flat colour.
+function Area-Colours {
+    $r = $w.Current.BoundingRectangle
+    $b = New-Object System.Drawing.Bitmap([int]$r.Width, [int]$r.Height); $g = [System.Drawing.Graphics]::FromImage($b)
+    $g.CopyFromScreen([int]$r.X, [int]$r.Y, 0, 0, $b.Size); $g.Dispose()
+    $seen = @{}
+    for ($x = 340; $x -lt [math]::Min(1880, $b.Width - 20); $x += 37) { for ($y = 380; $y -lt [math]::Min(920, $b.Height - 80); $y += 23) { $seen[$b.GetPixel($x, $y).ToArgb()] = $true } }
+    $b.Dispose(); $seen.Count
+}
+function Top-Windows {
+    $app = Get-Process InnovativeOfficeAI -EA SilentlyContinue | Select-Object -First 1
+    $all = @(Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId, Name)
+    $keep = @{}; if ($app) { $keep[[uint32]$app.Id] = $true }
+    do { $added = $false; foreach ($q in $all) { if (-not $keep.ContainsKey([uint32]$q.ProcessId) -and $keep.ContainsKey([uint32]$q.ParentProcessId)) { $keep[[uint32]$q.ProcessId] = $true; $added = $true } } } while ($added)
+    $pids = [uint32[]]@($all | Where-Object { $keep.ContainsKey([uint32]$_.ProcessId) -and $_.Name -like 'soffice*' } | ForEach-Object { $_.ProcessId })
+    [WinDump]::Top($pids, [IntPtr]$w.Current.NativeWindowHandle)
+}
+function Check-Not-Blank($section) {
+    $n = Area-Colours
+    if ($n -gt 3) { return }
+    $dump = @(); $dump += "colours_at_ready=$n"
+    $dump += Top-Windows
+    Save-ScreenShot $w (Join-Path $Evidence "blank-$section-$Tag.png")
+    Start-Sleep 10
+    $dump += "colours_10s_later=$(Area-Colours)"
+    $dump += Top-Windows
+    $dump | Set-Content -Encoding UTF8 (Join-Path $Evidence "blank-$section-$Tag.txt")
+    throw "the $section editing area is blank ($n colour(s)) 4 s after ready; windows dumped to blank-$section-$Tag.txt"
+}
 function Open-Another($section, $button) {
     Go-To $section
     $before = (Get-Tabs).Count
@@ -100,6 +163,7 @@ function Open-Another($section, $button) {
     $asked = [Diagnostics.Stopwatch]::StartNew()
     Start-Sleep 2; Wait-EditorReady $section
     $script:tabSeconds = [math]::Round($asked.Elapsed.TotalSeconds, 1)
+    Check-Not-Blank $section
 }
 function Alert-Shown { $null = $null; $null -ne (Find-Control $w 'The request failed.' ([System.Windows.Automation.ControlType]::Text)) }
 $hindi = -join [char[]](0x0928,0x092E,0x0938,0x094D,0x0924,0x0947,0x0020,0x0926,0x0941,0x0928,0x093F,0x092F,0x093E)

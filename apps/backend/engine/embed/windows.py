@@ -355,11 +355,18 @@ class WindowsEditorHost(EditorHost):
         # The window above the application is part of the key: another program coming in front must be followed.
         # A window that was shown before and is hidden now (an overlay just closed) is shown again here; a window that
         # has never been shown is revealed by the editor itself, once it lies in the right place.
-        if (not positioned or last != (above,) or (was_shown and not shown)) and self._may_post(now):
+        needs_move = not positioned or last != (above,) or (was_shown and not shown)
+        moved = needs_move and self._may_post(now)
+        if moved:
             self._native.place(handle, shell, *wanted, was_shown)
         if in_place:
             if self.status().state is HostState.WAITING:
                 self._set(HostState.READY)
+            if needs_move and not moved:
+                # The move was held back by the post limit. The window above the application is NOT remembered as
+                # handled: remembering it would leave an editor that lies behind the application window (a blank
+                # editing area) where it is, because nothing would ask for the move again.
+                return last
             return (above,)
         return last
 
