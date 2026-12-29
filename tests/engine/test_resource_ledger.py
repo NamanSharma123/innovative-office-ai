@@ -70,3 +70,44 @@ def test_an_editor_that_is_ready_no_longer_counts_as_promised(monkeypatch: pytes
     editors, made, _ = rig(monkeypatch, tmp_path)
     first = start(editors, made, "writer", False)  # waits until it is ready
     assert memory_budget.ledger.pending() == 0, first
+
+
+def test_a_document_that_does_not_fit_is_admitted_after_open_documents_give_memory_back(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+) -> None:
+    """TEST-RES-06: before refusing, the memory held by the documents already open is given back and asked again."""
+    from test_autosave import rig, start
+    from test_embed_multidoc import REGION
+
+    editors, made, _ = rig(monkeypatch, tmp_path)
+    editors.MAKE_ROOM_SECONDS = 1.0
+    start(editors, made, "writer", False)
+    made[0]._editor_pid = lambda: 4321  # type: ignore[method-assign]
+    given_back: list[int] = []
+    tight = [True]
+    monkeypatch.setattr(editors, "_trimmer", lambda pid: given_back.append(pid) or tight.__setitem__(0, False) or 1)
+    monkeypatch.setattr(memory_budget, "fits", lambda need, now: not tight[0])
+    second = editors.start("sheets", REGION)
+    assert given_back == [4321]  # the open document gave memory back, then the new one fitted
+    assert second in editors._slots
+
+
+def test_a_document_that_still_does_not_fit_after_giving_memory_back_is_refused(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+) -> None:
+    """TEST-RES-07: the usual refusal, nothing is closed."""
+    from test_autosave import rig, start
+    from test_embed_multidoc import REGION
+
+    from engine.embed import manager as module
+
+    editors, made, _ = rig(monkeypatch, tmp_path)
+    editors.MAKE_ROOM_SECONDS = 0.5
+    start(editors, made, "writer", False)
+    made[0]._editor_pid = lambda: 4321  # type: ignore[method-assign]
+    monkeypatch.setattr(editors, "_trimmer", lambda pid: 1)
+    monkeypatch.setattr(memory_budget, "fits", lambda need, now: False)
+    with pytest.raises(module.EditorRefused) as refused:
+        editors.start("sheets", REGION)
+    assert refused.value.code == "not_enough_memory"
+    assert len(editors._slots) == 1

@@ -373,6 +373,7 @@ class EmbeddedEditors:
             raise EditorProblem(error.code, 404 if error.code == "unknown_recovery" else 409) from error
         if item.origin == "opened" and not service.opening_enabled:
             raise EditorRefused("opening_disabled")
+        self._make_room()
         with self._lock:
             if len(self._slots) >= MAX_DOCUMENTS:
                 raise EditorRefused("too_many_documents")
@@ -465,6 +466,7 @@ class EmbeddedEditors:
         if not service.network_protection().protected:
             # The same rule as every editor start: not before the network protection is verified.
             raise EditorRefused("network_protection_missing")
+        self._make_room()
         with self._lock:
             if self._closing:
                 raise EditorRefused("editor_ended")
@@ -528,6 +530,7 @@ class EmbeddedEditors:
             self.activate(again)
             return again
         # Admission is decided before anything is copied: a refusal leaves nothing behind.
+        self._make_room()
         with self._lock:
             if len(self._slots) >= MAX_DOCUMENTS:
                 raise EditorRefused("too_many_documents")
@@ -574,6 +577,30 @@ class EmbeddedEditors:
             except (psutil.Error, AttributeError, OSError):
                 continue
         return min(max(int(largest * OBSERVED_MARGIN), DOCUMENT_FLOOR_BYTES), DOCUMENT_CEILING_BYTES)
+
+    MAKE_ROOM_SECONDS = 3.0
+
+    def _make_room(self) -> None:
+        """Before one more document is admitted: if it would not fit, the memory held by the documents that are already
+        open is given back first (the one shown now is about to be put out of view), and the question is asked again for
+        a few seconds while Windows takes the pages. Nothing is closed or saved; only this product's own editors are
+        touched. If it still does not fit, the caller refuses with the usual explanation."""
+        with self._lock:
+            if not self._slots:
+                return
+            need = self._document_need()
+            pids = [slot.session._editor_pid() for slot in self._slots.values() if slot.session is not None]
+        if memory_budget.ledger.room_for(need, memory_budget.snapshot()):
+            return
+        for pid in pids:
+            if pid is not None:
+                self._trimmer(pid)
+        end = time.monotonic() + self.MAKE_ROOM_SECONDS
+        while time.monotonic() < end:
+            time.sleep(0.25)
+            if memory_budget.ledger.room_for(need, memory_budget.snapshot()):
+                log_event(logger, "room_made_by_giving_memory_back", logging.INFO)
+                return
 
     @staticmethod
     def _park(slot: Slot) -> None:
