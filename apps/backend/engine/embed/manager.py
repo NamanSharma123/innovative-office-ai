@@ -357,6 +357,10 @@ class EmbeddedEditors:
         except WorkcopyError as error:
             raise EditorProblem(error.code, 409) from error
         try:
+            # The private copy must be the very bytes the seal vouched for: a file swapped after the check is refused.
+            if service.workcopies.copy_sha256(session_id) != item.sha256:
+                log_event(logger, "recovery_changed_after_check", logging.WARNING)
+                raise EditorProblem("recovery_damaged", 409)
             inventory = service.workcopies.macro_inventory(session_id)
             if inventory["bearing"] or inventory["parts"] or inventory["events"]:
                 raise EditorProblem("macros_refused", 422)

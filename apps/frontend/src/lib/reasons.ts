@@ -45,6 +45,8 @@ export const REASON_TEXT: Record<string, string> = {
   network_protection_missing: 'Network protection for the editor is not verified on this computer, so documents cannot be opened.',
   too_many_sessions: 'Too many documents are in progress. Save back or discard some first.',
   unknown_recovery: 'That recovered document is no longer there.',
+  recovery_untrusted: 'This recovered document could not be verified as made by this application on this account, so it was not opened.',
+  recovery_damaged: 'This recovered document has changed since it was saved, so it was not opened.',
   discard_failed: 'The recovered data could not be removed. Close LibreOffice and try again.',
   macro_module_unknown: 'That module is no longer in the document.',
   macro_module_exists: 'A module with that name already exists. Choose another name.',

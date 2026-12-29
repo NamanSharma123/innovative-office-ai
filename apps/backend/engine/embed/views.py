@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import logging
 import threading
-from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +17,7 @@ from core import document_views, editions
 from core.errors import error_response, reason_response, rejection_response
 from core.logging_config import log_event
 from engine import views as engine_views
+from engine.autosave import describe
 from engine.embed import registry
 from engine.embed.host import MAX_COORDINATE, Region, RegionError
 from engine.embed.manager import (
@@ -445,7 +445,7 @@ class EditorRecoveryListView(_EditorView):
             items = manager.recoverable()
         except OSError:
             return error_response(request._request, 503)
-        return Response([asdict(item) for item in items])
+        return Response([describe(item) for item in items])
 
 
 class EditorRecoveryRestoreView(_EditorView):

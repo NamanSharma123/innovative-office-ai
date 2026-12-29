@@ -21,14 +21,14 @@ def _blob(data: bytes) -> tuple[_Blob, ctypes.Array[ctypes.c_char]]:
     return _Blob(len(data), ctypes.cast(buffer, ctypes.POINTER(ctypes.c_char))), buffer
 
 
-def _call(name: str, data: bytes) -> bytes:
+def _call(name: str, data: bytes, purpose_text: bytes = _PURPOSE) -> bytes:
     if sys.platform != "win32":
         raise OSError("data protection is only available on Windows")
     crypt32 = ctypes.WinDLL("crypt32", use_last_error=True)
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel32.LocalFree.argtypes = [ctypes.c_void_p]
     source, source_buffer = _blob(data)
-    purpose, purpose_buffer = _blob(_PURPOSE)
+    purpose, purpose_buffer = _blob(purpose_text)
     target = _Blob()
     done = getattr(crypt32, name)(
         ctypes.byref(source), None, ctypes.byref(purpose), None, None, _NO_PROMPT, ctypes.byref(target)
@@ -42,9 +42,10 @@ def _call(name: str, data: bytes) -> bytes:
         kernel32.LocalFree(target.data)
 
 
-def protect(data: bytes) -> bytes:
-    return _call("CryptProtectData", data)
+def protect(data: bytes, purpose: bytes = _PURPOSE) -> bytes:
+    """`purpose` is mixed into the protection: data protected for one purpose cannot be opened for another."""
+    return _call("CryptProtectData", data, purpose)
 
 
-def unprotect(data: bytes) -> bytes:
-    return _call("CryptUnprotectData", data)
+def unprotect(data: bytes, purpose: bytes = _PURPOSE) -> bytes:
+    return _call("CryptUnprotectData", data, purpose)

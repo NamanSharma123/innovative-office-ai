@@ -5,6 +5,13 @@ the editor wrote with its own "store a copy" command: it never changes the docum
 the person opened. After a crash, a forced end or a normal exit with unsaved work, the next run finds the snapshots of
 sessions that are no longer alive and offers them for recovery or discard. Nothing is parsed, opened or executed here.
 
+Trust: a snapshot is offered for recovery only if it carries a seal: an HMAC-SHA256, under a key that Windows data
+protection keeps for this account, over its file digest, size, origin, title, time and its place in the store. This is
+provenance (it was written by this installation, for this slot) and integrity (it has not changed since); it never
+replaces the validation that every restored snapshot goes through afterwards. A snapshot without a valid seal (changed,
+planted, copied from another place or account, written by an older build) is untrusted: it is not offered, not opened
+and not deleted for that reason. Where no key can be had, nothing is offered.
+
 Layout: <root>/<owner>/owner.json and <root>/<owner>/<document>/{meta.json, snap-<n><suffix>}. A snapshot is complete
 only when meta.json names it with its size and SHA-256; meta.json is replaced atomically after the snapshot file is
 written, so an interrupted write leaves the previous snapshot intact. Retention is bounded by age, count and bytes.
@@ -14,6 +21,7 @@ from __future__ import annotations
 
 import contextlib
 import hashlib
+import hmac
 import json
 import logging
 import os
@@ -21,7 +29,9 @@ import re
 import secrets
 import shutil
 import stat
+import sys
 import time
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -67,6 +77,57 @@ class Item:
     size: int
     origin: str
     source_name: str
+    # What the seal vouched for. Kept for the checks after restore; never shown.
+    sha256: str = ""
+
+
+class Seal:
+    """HMAC-SHA256 over a snapshot's description, under a key only this account can recover."""
+
+    def __init__(self, key: bytes) -> None:
+        if len(key) != 32:
+            raise ValueError("seal key size")
+        self._key = key
+
+    @staticmethod
+    def _message(owner: str, document: str, meta: dict[str, Any]) -> bytes:
+        names = ("version", "file", "sha256", "size", "title", "origin", "source_name", "saved_at")
+        described = {"owner": owner, "document": document, **{name: meta[name] for name in names}}
+        return json.dumps(described, sort_keys=True, separators=(",", ":")).encode()
+
+    def sign(self, owner: str, document: str, meta: dict[str, Any]) -> str:
+        return hmac.new(self._key, self._message(owner, document, meta), hashlib.sha256).hexdigest()
+
+    def check(self, owner: str, document: str, meta: dict[str, Any]) -> bool:
+        tag = meta.get("seal")
+        if meta.get("version") != 2 or not isinstance(tag, str) or not re.fullmatch(r"[0-9a-f]{64}", tag):
+            return False
+        return hmac.compare_digest(self.sign(owner, document, meta), tag)
+
+
+_KEY_FILE = "seal.key"
+_KEY_PURPOSE = b"innovative-office-ai:recovery-seal:v1"
+
+
+def windows_seal(root: Path) -> Seal | None:
+    """The seal of this Windows account: a random key kept under Windows data protection. None where that is not
+    available (other systems, a failure): recovery then stays closed rather than trusting unsealed snapshots."""
+    if sys.platform != "win32":
+        return None
+    from core import dpapi
+
+    try:
+        ensure_private_directory(root)
+        path = root / _KEY_FILE
+        if path.is_file() and not _link(path):
+            key = dpapi.unprotect(path.read_bytes()[:4096], _KEY_PURPOSE)
+        else:
+            key = secrets.token_bytes(32)
+            with atomic_output(path, overwrite=False) as temporary:
+                temporary.write_bytes(dpapi.protect(key, _KEY_PURPOSE))
+        return Seal(key)
+    except (OSError, ValueError):
+        return None
 
 
 def _link(path: Path) -> bool:
@@ -78,11 +139,24 @@ def _kind(suffix: str) -> str:
 
 
 class AutosaveStore:
-    def __init__(self, root: Path) -> None:
+    def __init__(self, root: Path, seal_factory: Callable[[Path], Seal | None] = windows_seal) -> None:
         self.root = root
         self.owner = f"o{os.getpid()}-{secrets.token_hex(4)}"
         self._sequence = 0
         self._ready = False
+        self._seal_factory = seal_factory
+        self._seal: Seal | None = None
+        self._seal_tried = False
+
+    def _sealer(self) -> Seal | None:
+        if not self._seal_tried:
+            self._seal_tried = True
+            self._seal = self._seal_factory(self.root)
+        return self._seal
+
+    def _trusted(self, owner: str, document: str, meta: dict[str, Any]) -> bool:
+        seal = self._sealer()
+        return seal is not None and seal.check(owner, document, meta)
 
     # --- writing ------------------------------------------------------------------------------------------------
 
@@ -134,11 +208,14 @@ class AutosaveStore:
                 writer.write(chunk)
             writer.flush()
             os.fsync(writer.fileno())
-        meta = {
-            "version": 1, "file": name, "sha256": digest.hexdigest(), "size": size, "title": title[:120],
+        meta: dict[str, Any] = {
+            "version": 2, "file": name, "sha256": digest.hexdigest(), "size": size, "title": title[:120],
             "origin": origin, "source_name": source_name[:120],
             "saved_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         }
+        seal = self._sealer()
+        if seal is not None:
+            meta["seal"] = seal.sign(self.owner, document, meta)
         with atomic_output(folder / "meta.json", overwrite=True) as temporary:
             temporary.write_text(json.dumps(meta), encoding="utf-8")
         if previous is not None and previous["file"] != name:
@@ -162,7 +239,7 @@ class AutosaveStore:
                 data = json.loads(handle.read(_META_LIMIT + 1)[:_META_LIMIT])
             name, digest, size = data["file"], data["sha256"], data["size"]
             valid = (
-                data.get("version") == 1 and isinstance(name, str) and _SNAPSHOT.fullmatch(name)
+                data.get("version") in (1, 2) and isinstance(name, str) and _SNAPSHOT.fullmatch(name)
                 and isinstance(digest, str) and re.fullmatch(r"[0-9a-f]{64}", digest)
                 and isinstance(size, int) and not isinstance(size, bool) and 0 <= size <= MAX_SNAPSHOT_BYTES
                 and data.get("origin") in _ORIGINS and isinstance(data.get("title"), str)
@@ -206,12 +283,25 @@ class AutosaveStore:
                 continue
             for folder in self._documents(owner):
                 meta = self._read_meta(folder)
-                if meta is not None:
+                if meta is not None and self._trusted(owner.name, folder.name, meta):
                     found.append(Item(
                         f"{owner.name}.{folder.name}", _kind(Path(meta["file"]).suffix), meta["title"],
-                        meta["saved_at"], meta["size"], meta["origin"], meta["source_name"],
+                        meta["saved_at"], meta["size"], meta["origin"], meta["source_name"], meta["sha256"],
                     ))
         return sorted(found, key=lambda item: item.saved_at, reverse=True)[:MAX_SETS]
+
+    def untrusted_count(self) -> int:
+        """How many snapshots of ended sessions are structurally readable but carry no valid seal. They are kept
+        (until the normal age limit), never offered and never opened."""
+        count = 0
+        for owner in self._owners():
+            if owner.name == self.owner or self._alive(owner):
+                continue
+            for folder in self._documents(owner):
+                meta = self._read_meta(folder)
+                if meta is not None and not self._trusted(owner.name, folder.name, meta):
+                    count += 1
+        return count
 
     def get(self, item_id: str) -> tuple[Item, Path]:
         """The snapshot file of one recoverable item, after its SHA-256 was checked."""
@@ -225,6 +315,9 @@ class AutosaveStore:
         meta = self._read_meta(folder)
         if meta is None:
             raise AutosaveError("unknown_recovery")
+        if not self._trusted(owner, document, meta):
+            log_event(logger, "recovery_untrusted", logging.WARNING)
+            raise AutosaveError("recovery_untrusted")
         path = folder / meta["file"]
         digest = hashlib.sha256()
         with path.open("rb") as handle:
@@ -233,7 +326,7 @@ class AutosaveStore:
         if digest.hexdigest() != meta["sha256"]:
             raise AutosaveError("recovery_damaged")
         item = Item(item_id, _kind(path.suffix), meta["title"], meta["saved_at"], meta["size"], meta["origin"],
-                    meta["source_name"])
+                    meta["source_name"], meta["sha256"])
         return item, path
 
     def discard(self, item_id: str) -> None:
@@ -303,4 +396,6 @@ class AutosaveStore:
 
 
 def describe(item: Item) -> dict[str, Any]:
-    return asdict(item)
+    shown = asdict(item)
+    shown.pop("sha256", None)
+    return shown

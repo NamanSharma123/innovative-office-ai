@@ -45,7 +45,7 @@ def test_a_snapshot_of_a_dead_session_is_offered_with_metadata_only(tmp_path: Pa
     other = AutosaveStore(tmp_path / "store")
     [item] = other.recoverable()
     assert (item.kind, item.title, item.origin, item.size) == ("writer", "Letter", "new", source.stat().st_size)
-    assert set(vars(item)) == {"id", "kind", "title", "saved_at", "size", "origin", "source_name"}
+    assert set(vars(item)) == {"id", "kind", "title", "saved_at", "size", "origin", "source_name", "sha256"}
     found, path = other.get(item.id)
     assert found == item and sha(path) == digest
 
