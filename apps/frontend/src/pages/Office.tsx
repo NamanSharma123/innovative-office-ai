@@ -1,3 +1,5 @@
+import { mac } from '../lib/macDrafts';
+import { MacOffice } from '../components/MacOffice';
 /**
  * Writer, Sheets and Slides. A new document opens at once inside this window (ADR 0009): the editing surface is the
  * real, restricted LibreOffice window, placed below this screen's own toolbar. This screen does not pretend to be an
@@ -33,6 +35,11 @@ export const isKind = (type: DocumentType['id'], name: string) =>
   EXTENSIONS[type].some((extension) => name.toLowerCase().endsWith(extension));
 
 export default function Office({ type, connected }: { type: DocumentType['id']; connected: boolean }) {
+  if (mac) return <MacOffice key={type} kind={type} />;
+  return <SharedOffice type={type} connected={connected} />;
+}
+
+function SharedOffice({ type, connected }: { type: DocumentType['id']; connected: boolean }) {
   const document = DOCUMENT_TYPES.find((item) => item.id === type) as DocumentType;
   const engine = useEngine();
   const canOpen = useOpeningEnabled();

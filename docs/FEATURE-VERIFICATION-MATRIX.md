@@ -1,4 +1,7 @@
 # Feature verification matrix
+
+See the [2026-12-29 ARM64 run](macos-final-native.md) for updated macOS rows. Earlier matrix entries below are historical. Full acceptance remains open.
+
 Audit date 2026-12-04, updated 2026-12-07/08 (see history), and 2026-12-18 for the macOS launcher slice on `feature/macos-native` (baseline `e4497fb`). Windows evidence remains from one Windows 11 development machine; macOS acceptance has not run. Update this file after every milestone.
 
 ## How to read it
@@ -183,3 +186,10 @@ Working is `PARTIAL` at most here: the runs were in the real window in developme
 | External commands, formulas and slide actions | Yes | NOT RUN | No, resolver and kernel traffic unverified |
 | Media comparison and independent packet review | Developer tools | Not applicable | Synthetic inputs only |
 | B22 Sheets and Slides saved output checks | Tests added | NOT RUN | No real engine |
+
+## Windows final acceptance branch, 2026-12-29 (not a phase table)
+
+| Scope | Implemented | Working in installed product | Verified |
+|---|---|---|---|
+| Window failure cause codes (.NET bridge, blocked files) | Yes | NOT RUN | No, host tests only (TEST-WIN) |
+| Security gates G1-G8 and existing-file opening | Unchanged | NOT RUN | No, see `testing/windows-final-acceptance.md` |

@@ -1,5 +1,9 @@
 # Progress
 
+## 2026-12-29 — Apple Silicon development image
+
+Installed the paired app and engine from the verified local DMG. Exercised native launch, restricted drafts, recovery and offline modules. [Evidence, timings and open gates](macos-final-native.md).
+
 ## 2026-12-18 (macOS native launch and `/app` route)
 
 - Fixed the reported `/app` 404 by making it an alias for the compiled UI shell in Django and the native URL scheme.
@@ -751,3 +755,18 @@ Branch `feature/final-core-completion`. Final source for the numbers below: f331
 - **Shortcuts:** Desktop "Innovative Office AI" and Start Menu "Innovative Office AI (alpha)" point to `D:\InnovativeOfficeAI_Data\installed-20261229-807247f\app\InnovativeOfficeAI.exe`.
 - **Matrix counts** (67 feature rows, Implemented/Working/Verified): Implemented PASS 50, PARTIAL 13, FAIL 4; Working PASS 27, PARTIAL 20, BLOCKED 14, NOT TESTED 6; Verified PASS 5, PARTIAL 52, BLOCKED 2, NOT TESTED 6, FAIL 2.
 - **Not done in this batch:** secure existing-file opening (gated, needs lab), lab package for G1-G8, PDF cancel/encrypted/corrupt in the window, Formula Builder in the installed window, OCR Hindi improvement (needs the larger tessdata_best model: download, licence and size decision), OCR export to Writer/Excel, first-visit cost of PDF Studio/OCR (3.4-3.8 s, the isolation-boundary check), Aurora completion, platform interface contracts, final package checksums.
+
+## 2026-12-29 - Windows final acceptance: started, lab not available (branch feature/windows-final-acceptance)
+
+- **Implemented:** branch from `c687098` (collaborator work merged there); window-failure cause codes `program_files_blocked` / `dotnet_bridge_failed` instead of a WebView2 hint; repeatable validator fuzz tool; acceptance record `docs/testing/windows-final-acceptance.md`.
+- **Actually works:** nothing new was run in the desktop application.
+- **Verified:** no gate. Opening stays disabled.
+- **Tests:** `pytest tests --ignore=tests/native` from a clone outside Documents: 1141 passed, 14 failed, 6 errors, 262 skipped. Rerun of the 20 with a private TEMP folder: 6 passed (launcher and storage-path tests; cause: broad permissions on `%TEMP%`), 8 failed, 6 errors. Fuzz: 20,000 cases, 0 exceptions, 0 missed remote references found.
+- **Failed or blocked:** 7 PDF/editor tests (`pdf_disabled` / isolation not verified, no engine; PDF cause not established); OpenAPI test (`drf_spectacular` not installed); 6 errors need LibreOffice. Native tests, frontend tests, Ruff, mypy, packaging: NOT RUN (not installed here). G2-G5, G7, G8 blocked on the lab and reviewer.
+- **Next:** owner provides the lab (or names a collaborator machine) and a reviewer.
+
+## 2026-12-29 - Merged with main (macOS 8fab150) and pushed to main at the owner's request
+
+- No merge conflicts. On the merged tree, `pytest tests --ignore=tests/native`, private TEMP folder: first run 1145 passed, 9 failed, 6 errors, 262 skipped; second run 1146 passed, 8 failed, 6 errors, 262 skipped. The 8 and 6 are the ones listed above.
+- Intermittent: `test_the_time_to_a_ready_editor_is_logged_without_names_or_paths` failed in the first full run only (passed 5 of 5 alone and in the second run). Cause not established.
+- NOT RUN: macOS native tests, frontend tests, Ruff, mypy. Opening existing files stays disabled.

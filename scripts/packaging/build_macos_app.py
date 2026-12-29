@@ -10,7 +10,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-APP = ROOT / "build" / "macos-dist" / "Innovative Office AI.app"
+DIST = Path(os.environ.get("IOAI_MAC_DIST", ROOT / "build" / "macos-dist")).resolve()
+APP = DIST / "Innovative Office AI.app"
 UI = ROOT / "apps" / "frontend" / "dist"
 
 
@@ -20,6 +21,8 @@ def main() -> None:
     if not UI.joinpath("index.html").is_file():
         raise SystemExit("Build apps/frontend first so the compiled UI exists.")
 
+    if "IOAI_MAC_DIST" in os.environ and (APP.exists() or APP.with_suffix("").exists()):
+        raise SystemExit("Choose an unused local output directory")
     build_dir = ROOT / "build"
     command = [
         sys.executable,
@@ -50,7 +53,7 @@ def main() -> None:
         "--paths",
         str(ROOT / "apps" / "desktop"),
         "--distpath",
-        str(build_dir / "macos-dist"),
+        str(DIST),
         "--workpath",
         str(build_dir / "macos-work"),
         "--specpath",
@@ -73,6 +76,26 @@ def main() -> None:
             "--add-data", f"{english}:tesseract/tessdata",
             "--add-data", f"{root / 'LICENSE'}:tesseract",
         ]
+    if "--hindi-ocr" in sys.argv:
+        languages = build_dir / "languages"
+        hindi = languages / "hin.traineddata"
+        expected = "4c73ffc59d497c186b19d1e90f5d721d678ea6b2e277b719bee4e2af12271825"
+        if hashlib.sha256(hindi.read_bytes()).hexdigest() != expected:
+            raise SystemExit("Unrecognised Hindi OCR payload")
+        command[-1:-1] = ["--add-data", f"{hindi}:language-data",
+                          "--add-data", f"{languages / 'LICENSE'}:language-data"]
+    if "--translation" in sys.argv:
+        from engine.translate import MODELS, verified
+
+        models = Path(os.environ["IOAI_TRANSLATION_MODELS"])
+        for direction, expected_files in MODELS.items():
+            if not verified(models, direction):
+                raise SystemExit("Translation pack failed verification")
+            for filename in (*expected_files, "README.md", "LICENSE"):
+                file = models / direction / filename
+                if file.is_symlink() or not file.is_file():
+                    raise SystemExit("Missing translation pack file")
+                command[-1:-1] = ["--add-data", f"{file}:translation-models/{direction}"]
     environment = dict(os.environ)
     environment["PYTHONPATH"] = os.pathsep.join(
         (str(ROOT / "apps" / "backend"), str(ROOT / "apps" / "desktop"))
@@ -80,6 +103,14 @@ def main() -> None:
     environment["PYINSTALLER_CONFIG_DIR"] = str(build_dir / "pyinstaller-cache")
     subprocess.run(command, cwd=ROOT, env=environment, check=True)  # noqa: S603 - internal PyInstaller command
 
+    if "--office" in sys.argv:
+        helpers = APP / "Contents/Helpers"
+        helpers.mkdir(exist_ok=True)
+        subprocess.run(  # noqa: S603 - fixed native source and compiler
+            ["/usr/bin/clang++", "-std=c++17", "-I", str(build_dir / "lo-test/include"),
+             str(ROOT / "apps/desktop/native/macos_office.cpp"), "-o", str(helpers / "ioai-office")],
+            check=True,
+        )
     info_path = APP / "Contents" / "Info.plist"
     with info_path.open("rb") as plist_file:
         info = plistlib.load(plist_file)

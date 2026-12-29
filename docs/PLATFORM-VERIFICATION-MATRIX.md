@@ -1,10 +1,11 @@
 # Platform verification matrix (2026-12-18)
 
+The [2026-12-29 Apple Silicon results](macos-final-native.md) supersede the historical ARM64 column below. The native application runs on one development Mac. No platform support declaration changes.
+
 Per capability and platform, three independent statuses (as in FEATURE-VERIFICATION-MATRIX.md): **I**mplemented (code exists
 for that platform), **W**orking (run in the actual native application on that platform), **V**erified (tests plus acceptance
 criteria passed natively). Values: PASS, PARTIAL, FAIL, BLOCKED, NOT IMPLEMENTED, NOT TESTED, NOT RUN. A platform is called
-"supported" only when every mandatory row is V=PASS there. Today: **no platform is supported**; Windows is the only one
-with a running application. Evidence for Windows rows: `docs/progress.md` 2026-12-18 entries and the older matrix.
+"supported" only when every mandatory row is V=PASS there. On December 18 no platform had met all gates. Evidence for Windows rows: `docs/progress.md` 2026-12-18 entries and the older matrix.
 
 | Capability | Windows x64 (I / W / V) | macOS ARM64 | macOS Intel | Linux x64 |
 |---|---|---|---|---|

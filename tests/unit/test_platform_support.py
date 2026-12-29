@@ -1,7 +1,7 @@
 """TEST-PLAT-01..: the platform capability table tells the truth (ADR 0010 draft).
 
-A platform is never reported as able to do a security-relevant thing because Python runs there: only Windows has
-adapters today, every other platform says so, and the launcher refuses a window it cannot open."""
+The launcher refuses a native window
+where no adapter is registered."""
 
 import json
 from pathlib import Path
@@ -22,17 +22,21 @@ def test_every_platform_answers_every_capability() -> None:
         assert all(item.state == "available" or item.reason for item in table.values()), name
 
 
-@pytest.mark.parametrize("name", [platform.MACOS_ARM64, platform.MACOS_X64, platform.LINUX, platform.UNSUPPORTED])
-def test_no_security_capability_is_claimed_outside_windows(name: str) -> None:
+@pytest.mark.parametrize("name", [platform.MACOS_X64, platform.LINUX, platform.UNSUPPORTED])
+def test_unimplemented_platforms_do_not_claim_security_capabilities(name: str) -> None:
     table = platform.capabilities(name)
     assert [key for key in SECURITY if table[key].state == "available"] == []
     assert table["desktop_shell"].state != "available" and not platform.can_open_window(name)
     assert table["editor_host"].state in {"blocked", "not_implemented"}
 
 
-def test_windows_is_the_only_platform_with_a_window_and_it_is_not_called_verified() -> None:
+def test_arm64_shell_does_not_grant_editor_or_key_storage_support() -> None:
     assert platform.can_open_window(platform.WINDOWS)
-    assert all(not platform.can_open_window(name) for name in platform.KNOWN if name != platform.WINDOWS)
+    assert platform.can_open_window(platform.MACOS_ARM64)
+    table = platform.capabilities(platform.MACOS_ARM64)
+    assert [key for key in SECURITY if table[key].state == "available"] == ["parser_sandbox"]
+    assert table["editor_host"].state == "blocked"
+    assert table["credential_delivery"].state == "available"
     assert "tested" in (platform.capabilities(platform.MACOS_ARM64)["private_storage"].reason)
 
 
@@ -49,9 +53,9 @@ def test_platform_names(monkeypatch: pytest.MonkeyPatch, system: str, machine: s
 
 def test_the_refusal_text_is_fixed_and_carries_no_path(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("sys.platform", "darwin")
-    monkeypatch.setattr("platform.machine", lambda: "arm64")
+    monkeypatch.setattr("platform.machine", lambda: "x86_64")
     text = platform.refusal_text()
-    assert "macos-arm64" in text and "--check" in text
+    assert "macos-x64" in text and "--check" in text
     assert "/" not in text.replace("--check", "") and "\\" not in text
 
 
