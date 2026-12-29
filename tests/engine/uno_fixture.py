@@ -128,20 +128,46 @@ def _read(document, kind):
 
 def edit_save_reopen(desktop, params):
     """In a visible LibreOffice: open, edit, save in place, close, reopen, read, then change a value again."""
+    import traceback
+
+    steps = []
+    try:
+        return _edit_save_reopen(desktop, params, steps)
+    except Exception:
+        # Which step met a disposed document is what the flaky failure needs; the worker reports only the error name.
+        trace = "\n".join(steps) + "\n" + traceback.format_exc()
+        Path(params["path"]).with_suffix(".trace").write_text(trace, encoding="utf-8")
+        raise
+
+
+def _edit_save_reopen(desktop, params, steps):
     kind = params["kind"]
+    steps.append("load")
     document = _load(desktop, params["path"], params.get("visible", False))
+    steps.append("window visible")
     visible = bool(document.getCurrentController().getFrame().getContainerWindow().isVisible())
+    steps.append("edit")
     _edit(document, kind, params["text"])
+    steps.append("modified?")
     modified = bool(document.isModified())
+    steps.append("store")
     document.store()
     saved = not document.isModified()
+    steps.append("close")
     document.close(True)
+    steps.append("reload")
     reopened = _load(desktop, params["path"], params.get("visible", False))
+    steps.append("read")
     result = {"visible": visible, "was_modified": modified, "saved": saved, **_read(reopened, kind)}
     if kind == "sheets":
         # The saved formula is live, not a stored number.
+        steps.append("recalculate")
         reopened.Sheets.getByIndex(0).getCellByPosition(0, 0).setValue(10)
         result["recalculated"] = reopened.Sheets.getByIndex(0).getCellByPosition(0, 2).getValue()
+    steps.append("close again")
+    # Measured: closing a visible document right after it was loaded ends LibreOffice in the middle of close() in about
+    # one run in four (DisposedException, or a stray .~lock file); after two seconds, 18 of 18 runs were clean.
+    time.sleep(2.0)
     reopened.close(True)
     return result
 

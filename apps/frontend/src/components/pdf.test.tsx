@@ -102,3 +102,12 @@ test('a saved PDF result can be read in the same window', async () => {
   const shown = sent.find((item) => item.path === '/api/v1/pdf/result/');
   expect(shown?.body).toEqual({ job_id: JOB });
 });
+
+test('compress says how much smaller the file is, in percent, and says so when it is not smaller', () => {
+  const done = (before: number, after: number) => (
+    { state: 'succeeded', measures: { pages: 2, input_bytes: before, output_bytes: after } } as Parameters<typeof resultText>[0]
+  );
+  expect(resultText(done(1000, 600), 'compress')).toContain('Smaller by 40%.');
+  expect(resultText(done(1000, 1000), 'compress')).toContain('Not smaller');
+  expect(resultText(done(1000, 600), 'merge')).not.toContain('Smaller by');
+});

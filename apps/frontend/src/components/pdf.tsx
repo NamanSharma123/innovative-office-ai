@@ -74,7 +74,7 @@ const FINISHED = ['succeeded', 'failed', 'cancelled'];
 // Tasks that save a PDF: the saved file can be read here without choosing it again.
 const PDF_RESULTS: Operation[] = ['merge', 'pages', 'rotate', 'from_images', 'compress'];
 
-export function resultText(job: Job): string {
+export function resultText(job: Job, operation?: Operation): string {
   if (job.state === 'cancelled') return 'Cancelled. Nothing was saved.';
   if (job.state === 'failed') return PDF_ERRORS[job.error_code] ?? 'It could not be done. Nothing was saved.';
   const { pages, files, input_bytes: before, output_bytes: after } = job.measures ?? {};
@@ -82,6 +82,10 @@ export function resultText(job: Job): string {
   if (pages) parts.push(`Pages: ${pages}.`);
   if (files && files > 1) parts.push(`Files in the ZIP: ${files}.`);
   if (before && after) parts.push(`Size: ${formatSize(before)} before, ${formatSize(after)} after.`);
+  if (operation === 'compress' && before && after) {
+    const saved = Math.round(((before - after) / before) * 100);
+    parts.push(saved > 0 ? `Smaller by ${saved}%.` : 'Not smaller: this file cannot be made smaller this way.');
+  }
   return parts.join(' ');
 }
 
@@ -433,7 +437,7 @@ function Workbench() {
         </div>
         {running && <progress className="job-progress" max={100} value={job?.progress ?? 0} aria-label="Progress" />}
         <p role="status" className="status-note">
-          {message ?? (running ? `Working${job ? `: ${job.progress}%` : ''}` : job ? resultText(job) : '')}
+          {message ?? (running ? `Working${job ? `: ${job.progress}%` : ''}` : job ? resultText(job, operation) : '')}
         </p>
         {job?.state === 'succeeded' && PDF_RESULTS.includes(operation) && !result && (
           <button type="button" className="button-quiet" disabled={busy} onClick={() => void showResult()}>
