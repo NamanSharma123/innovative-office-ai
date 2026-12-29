@@ -29,6 +29,11 @@ def show_error(code: str) -> None:
             message += "\n\nCheck that the macOS WebKit framework is available."
         else:
             message += "\n\nCheck that the Microsoft Edge WebView2 Runtime is installed."
+    elif code == "program_files_blocked":
+        message += ("\n\nWindows has blocked program files that were downloaded from the Internet. Check where the "
+                    "package came from, then unblock the ZIP file (Properties, Unblock) and install it again.")
+    elif code == "dotnet_bridge_failed":
+        message += "\n\nThe Windows .NET Framework component could not be loaded."
     if sys.platform == "win32":
         import ctypes
 

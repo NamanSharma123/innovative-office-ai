@@ -82,7 +82,7 @@ Built and unit-tested (real validator, real `WorkCopies`, fake editor session; `
 Not yet done, and why the gate stays closed:
 | Gate | Status | What it needs |
 |---|---|---|
-| G1 validator fixtures and fuzz | tests exist (`test_validator*.py`); not re-run against the final editor path with a fuzz campaign | independent review of fixture coverage |
+| G1 validator fixtures and fuzz | tests exist (`test_validator*.py`); mutation fuzz of the validator run 2026-12-29 (`testing/windows-final-acceptance.md`), not through the editor path | independent review of fixture coverage |
 | G2 macro fixtures in the visible editor | NOT RUN with the real installed editor | installed-window run once opening may be enabled on a lab machine |
 | G3 second half (validator bypassed, no traffic) | NOT RUN: needs the isolated lab | lab machine |
 | G4 packet capture on a clean VM | NOT RUN: no lab available on this laptop (Windows 11 Home, no Hyper-V) | one authorised disposable Windows 11 machine; collaborator package |

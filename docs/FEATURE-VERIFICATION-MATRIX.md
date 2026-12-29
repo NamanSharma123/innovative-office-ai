@@ -181,3 +181,10 @@ Working is `PARTIAL` at most here: the runs were in the real window in developme
 | External commands, formulas and slide actions | Yes | NOT RUN | No, resolver and kernel traffic unverified |
 | Media comparison and independent packet review | Developer tools | Not applicable | Synthetic inputs only |
 | B22 Sheets and Slides saved output checks | Tests added | NOT RUN | No real engine |
+
+## Windows final acceptance branch, 2026-12-29 (not a phase table)
+
+| Scope | Implemented | Working in installed product | Verified |
+|---|---|---|---|
+| Window failure cause codes (.NET bridge, blocked files) | Yes | NOT RUN | No, host tests only (TEST-WIN) |
+| Security gates G1-G8 and existing-file opening | Unchanged | NOT RUN | No, see `testing/windows-final-acceptance.md` |

@@ -82,3 +82,7 @@ See the [Windows editor acceptance procedure](testing/windows-editor-acceptance.
 | MAC-03 | PDF, OCR, translation, locker, formula builder, templates, recent/recovery/settings acceptance | PARTIAL. Synthetic PDF merge, preview, reopen and English OCR passed in compiled workers. Translation pack absent. |
 | MAC-04 | ARM64 LibreOffice/UNO editor feasibility | PARTIAL. LibreOfficeKit ARM64 scripted Writer edit and three rendered formats. Interactive host remains open. |
 | MAC-05 | `.app`, offline installation, ARM64 licenses, signing/notarization, Intel assessment | PARTIAL. Local ad-hoc Apple Silicon development app and ZIP. Distribution and Intel remain unverified. |
+
+## Windows final acceptance, 2026-12-29
+- [ ] Lab: disposable Windows 11 x64 VM, two accounts, isolated network with canary, capture, independent reviewer.
+- [ ] Run G1-G8 and the document and packaging workflows (`testing/windows-final-acceptance.md`).

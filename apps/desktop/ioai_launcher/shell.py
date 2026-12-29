@@ -29,7 +29,7 @@ from engine.embed import registry as embed_registry
 from engine.embed.views import reset_manager
 from engine.extract import SUFFIXES as TEXT_SUFFIXES
 from engine.pdf import IMAGE_SUFFIXES
-from ioai_launcher import webview_policy
+from ioai_launcher import webview_policy, window_failure
 from ioai_launcher.profile_dirs import ProfileDirectory, remove_stale_profiles
 from ioai_launcher.server import LocalServer, StartupError
 
@@ -317,9 +317,10 @@ def run_desktop(
             code, failure = EXIT_WINDOW_FAILED, state.failure or "webview_unavailable"
     except StartupError as error:
         code, failure = EXIT_STARTUP_FAILED, error.code
-    except Exception:
+    except Exception as error:
         log_event(logger, "window_failed", logging.ERROR, exc_info=True)
-        code, failure = EXIT_WINDOW_FAILED, state.failure or "window_failed"
+        cause = window_failure.classify(error, window_failure.runtime_library())
+        code, failure = EXIT_WINDOW_FAILED, state.failure or cause
     finally:
         reset_manager()  # closes a document that is still open, with its editor
         embed_registry.set_shell_window(None)

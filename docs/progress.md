@@ -726,3 +726,12 @@ Failure: `tests/engine/test_document_editing.py::test_create_edit_save_and_reope
 - New `scripts/qa/installed_pdf_ops_check.ps1` (real window, real file dialogs) + `scripts/qa/pdf_ops_verify.py` (reads outputs with pypdf/pypdfium2/PIL) + `pictures.pdf` fixture in `modules_fixtures.py`.
 - Window run: 16 PASS, 0 FAIL (`reports/pdf-ops-2.txt`; the first run `pdf-ops-1.txt` failed only because the script could not find the number box of Split, fixed in the script). Independent verifier: 10 PASS: rotate page 2 by 90 only (rotations 0/90/0, text kept); pages "3, 1" saved in that order; split into three one-page parts in page order; pictures extracted (2 x 900x700); pictures to PDF (2 pages, first page matches scan.png closely (the program stores pictures as JPEG, so not pixel-identical; max pixel difference 44/255 on text edges)); compress 767283 -> 568035 bytes, readable; originals unchanged (hashes).
 - Not covered: encrypted/corrupted PDF handling in the window (unit tests only), cancel of a running PDF job in the window, rotated result viewed only as thumbnails (no angle check in the view).
+
+## 2026-12-29 - Windows final acceptance: started, lab not available (branch feature/windows-final-acceptance)
+
+- **Implemented:** branch from `c687098` (collaborator work merged there); window-failure cause codes `program_files_blocked` / `dotnet_bridge_failed` instead of a WebView2 hint; repeatable validator fuzz tool; acceptance record `docs/testing/windows-final-acceptance.md`.
+- **Actually works:** nothing new was run in the desktop application.
+- **Verified:** no gate. Opening stays disabled.
+- **Tests:** `pytest tests --ignore=tests/native` from a clone outside Documents: 1141 passed, 14 failed, 6 errors, 262 skipped. Rerun of the 20 with a private TEMP folder: 6 passed (launcher and storage-path tests; cause: broad permissions on `%TEMP%`), 8 failed, 6 errors. Fuzz: 20,000 cases, 0 exceptions, 0 missed remote references found.
+- **Failed or blocked:** 7 PDF/editor tests (`pdf_disabled` / isolation not verified, no engine; PDF cause not established); OpenAPI test (`drf_spectacular` not installed); 6 errors need LibreOffice. Native tests, frontend tests, Ruff, mypy, packaging: NOT RUN (not installed here). G2-G5, G7, G8 blocked on the lab and reviewer.
+- **Next:** owner provides the lab (or names a collaborator machine) and a reviewer.
