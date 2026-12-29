@@ -71,6 +71,7 @@ class Ledger:
     background job is admitted only if an editor's floor is still free after it, while any document is open.
     Nothing is closed, paused or taken away from work that is already running."""
 
+    # A start normally ends its promise itself (the editor is ready, the job has ended); this is only the backstop.
     SETTLE_SECONDS = 25.0
     EDITOR_HEADROOM_BYTES = 250 * MB
 

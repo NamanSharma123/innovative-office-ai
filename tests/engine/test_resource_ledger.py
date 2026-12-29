@@ -1,5 +1,9 @@
 """TEST-RES-01..: one shared account of memory promised to work that has just started (core.memory_budget.Ledger)."""
 
+from pathlib import Path
+
+import pytest
+
 from core import memory_budget
 from core.memory_budget import MB, Ledger, Snapshot
 
@@ -56,3 +60,13 @@ def test_the_shared_ledger_is_the_one_the_jobs_and_the_editors_use():
     assert isinstance(memory_budget.ledger, Ledger)
     assert memory_budget.ledger.room_for(0, room(4000))
     assert not memory_budget.ledger.room_for(10_000 * MB, room(4000))
+
+
+def test_an_editor_that_is_ready_no_longer_counts_as_promised(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """TEST-RES-05: once an editor is ready its memory is in the measured free memory; counting it twice refused
+    the next document in the installed application (a third document was refused with 850 MB free)."""
+    from test_autosave import rig, start
+
+    editors, made, _ = rig(monkeypatch, tmp_path)
+    first = start(editors, made, "writer", False)  # waits until it is ready
+    assert memory_budget.ledger.pending() == 0, first

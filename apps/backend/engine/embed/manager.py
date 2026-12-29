@@ -614,6 +614,7 @@ class EmbeddedEditors:
             with self._lock:
                 if slot.session is session:
                     slot.session, slot.state, slot.reason = None, "failed", error.code
+                memory_budget.ledger.release(f"editor:{slot.id}")
             self._drop_workcopy(slot)
             return
         with self._lock:
@@ -621,6 +622,8 @@ class EmbeddedEditors:
                 session.close()
                 return
             slot.state = "ready"
+            # Its memory is in the measured free memory now: it is no longer promised on top of that.
+            memory_budget.ledger.release(f"editor:{slot.id}")
             slot.timings = {
                 "total": timings.shown, "editor": timings.editor_started, "agent": timings.agent_ready,
                 "document": timings.document_created, "placed": timings.placed,
