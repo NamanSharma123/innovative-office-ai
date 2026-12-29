@@ -9,14 +9,16 @@
 #>
 param(
     [Parameter(Mandatory)][string]$App, [Parameter(Mandatory)][string]$Work, [Parameter(Mandatory)][string]$Evidence,
-    [Parameter(Mandatory)][string]$Tag, [int]$Dy = 40
+    [Parameter(Mandatory)][string]$Tag, [int]$Dy = 40,
+    # Change the snapshot's record while the program is down: it must then NOT be offered (untrusted).
+    [switch]$Tamper
 )
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'uia_common.ps1')
 $data = Join-Path $Work "recovery-data-$Tag"; $out = Join-Path $Work "recovery-out-$Tag"
 Remove-Item -Recurse -Force $data, $out -ErrorAction SilentlyContinue
-New-Item -ItemType Directory -Force $data, $out, $Evidence | Out-Null
-'{"autosave_minutes": 1}' | Set-Content -Encoding ASCII (Join-Path $data 'settings.json')
+# The data folder is left for the application to create: it refuses a folder it did not make private itself.
+New-Item -ItemType Directory -Force $out, $Evidence | Out-Null
 $env:IOAI_DATA_DIR = $data
 $script:failures = 0
 function Check($name, $ok, $detail = '') { if (-not $ok) { $script:failures++ }; "{0} {1} {2}" -f $(if ($ok) { 'PASS' } else { 'FAIL' }), $name, $detail }
@@ -32,7 +34,11 @@ function Start-Product {
     Start-Process -FilePath $App
     $script:process = Wait-Until { Get-Process InnovativeOfficeAI -EA SilentlyContinue | Select-Object -First 1 } 'the application process' 60
     $script:w = Get-AppWindow $script:process.Id 90
-    Set-WindowMaximized $script:w; Show-App
+    # A window that has just appeared may not take a state change yet: ask again until it does.
+    for ($try = 0; $try -lt 20; $try++) {
+        try { Set-WindowMaximized $script:w; break } catch { Start-Sleep 2 }
+    }
+    Show-App
     Start-Sleep 5
 }
 function Click-At($x, $y) { $r = $script:w.Current.BoundingRectangle; [Kbd]::Click([int]($r.X + $x), [int]($r.Y + $y)) }
@@ -51,6 +57,8 @@ $py = (Join-Path (Split-Path $PSScriptRoot -Parent | Split-Path -Parent) '.venv\
 try {
     # ---- first run: type, wait for the autosave snapshot
     Start-Product
+    # The autosave interval is read again at every tick, so it can be set once the application has made its folder.
+    '{"autosave_minutes": 1}' | Set-Content -Encoding ASCII (Join-Path $data 'settings.json')
     Invoke-Control $script:w 'Writer' $link; Start-Sleep 3
     Invoke-Control $script:w 'New Writer document' $btn 120
     Start-Sleep 2; Wait-WriterReady
@@ -64,14 +72,33 @@ try {
     # Wait one more moment so that the typed text certainly is inside the snapshot, then end the program abruptly.
     Start-Sleep 70
     $before = (Snapshots)[0].LastWriteTime
-    $app = $script:process.Id
-    & taskkill /F /T /PID $app | Out-Null
+    $appPid = $script:process.Id
+    & taskkill /F /T /PID $appPid | Out-Null
     Start-Sleep 5
-    Check "program_tree_ended_$Tag" (-not (Get-Process -Id $app -EA SilentlyContinue) -and -not (Get-Process soffice.bin -EA SilentlyContinue)) 'killed with its editors'
+    Check "program_tree_ended_$Tag" (-not (Get-Process -Id $appPid -EA SilentlyContinue) -and -not (Get-Process soffice.bin -EA SilentlyContinue)) 'killed with its editors'
 
+    if ($Tamper) {
+        $file = (Snapshots)[0].FullName
+        $record = Get-Content -Raw $file | ConvertFrom-Json
+        $record.origin = 'opened'   # relabelling a snapshot to something else
+        $record | ConvertTo-Json -Compress | Set-Content -Encoding UTF8 $file
+    }
     # ---- second run: the snapshot is offered, restored, saved, read from disk
     Start-Product
-    Invoke-Control $script:w 'Recovery' $link; Start-Sleep 4
+    # The first click right after a cold start can be lost: click again until the Recovery page itself is there.
+    for ($try = 0; $try -lt 8; $try++) {
+        Invoke-Control $script:w 'Recovery' $link; Start-Sleep 4
+        if ((Find-ByPrefix 'Recover ' $link) -or (Find-Control $script:w 'Nothing was left unsaved' ([System.Windows.Automation.ControlType]::Text))) { break }
+    }
+    if ($Tamper) {
+        Start-Sleep 6
+        $offered = Find-ByPrefix 'Recover ' $link
+        Save-ScreenShot $script:w (Join-Path $Evidence "recovery-tampered-$Tag.png")
+        Check "tampered_snapshot_not_offered_$Tag" ($null -eq $offered) 'no Recover link'
+        $empty = Find-Control $script:w 'Nothing was left unsaved' ([System.Windows.Automation.ControlType]::Text)
+        Check "recovery_page_shows_nothing_to_recover_$Tag" ($null -ne $empty)
+        throw 'TAMPER-CHECKED'
+    }
     $item = Wait-Until { Find-ByPrefix 'Recover ' $link } 'a Recover link' 60
     Save-ScreenShot $script:w (Join-Path $Evidence "recovery-offered-$Tag.png")
     Check "snapshot_offered_after_kill_$Tag" ($null -ne $item) $item.Current.Name
@@ -95,12 +122,9 @@ print("OK" if ok else "MISSING: " + t[:200])
     $reader | Set-Content -Encoding UTF8 (Join-Path $Work 'recovery_reader.py')
     $result = & $py -I (Join-Path $Work 'recovery_reader.py') $saved $secret
     Check "recovered_file_has_the_typed_text_$Tag" ($result -eq 'OK') "$result"
-    Invoke-Control $script:w 'Close all' ; Start-Sleep 3
-    try { Invoke-Control $script:w 'Close without saving' $btn 5 } catch { }
-    Start-Sleep 3
 } catch {
-    Check "recovery_$Tag" $false $_.Exception.Message
-    try { Save-ScreenShot $script:w (Join-Path $Evidence "recovery-failure-$Tag.png") } catch { }
+    if ($_.Exception.Message -ne 'TAMPER-CHECKED') { Check "recovery_$Tag" $false $_.Exception.Message }
+    if ($_.Exception.Message -ne 'TAMPER-CHECKED') { try { Save-ScreenShot $script:w (Join-Path $Evidence "recovery-failure-$Tag.png") } catch { } }
 } finally {
     $left = Get-Process InnovativeOfficeAI -EA SilentlyContinue
     if ($left) { foreach ($p in $left) { if ($p.Id -eq $script:process.Id) { & taskkill /F /T /PID $p.Id | Out-Null } } }
