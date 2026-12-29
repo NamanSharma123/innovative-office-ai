@@ -1,4 +1,7 @@
 # Tasks
+
+**macOS final native — IN PROGRESS, 2026-12-29.** Local ARM64 package and synthetic draft workflows exercised. Direct interactive hosting, independent isolation acceptance and distribution remain blocked. [Checklist](macos-final-native.md).
+
 Phase 1 started 2026-11-26 (user approval). Attended work only.
 2026-11-26: P1-01 DONE (approvals A–D). PyInstaller probe needs approval E (before P1-14).
 

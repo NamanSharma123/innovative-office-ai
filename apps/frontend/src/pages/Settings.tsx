@@ -1,3 +1,4 @@
+import { mac } from '../lib/macDrafts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import logo from '../assets/logo.png';
@@ -12,7 +13,7 @@ import { THEMES, setTheme, useTheme, type Theme } from '../lib/theme';
 import { recorded, startAction, type ActionTiming } from '../lib/timing';
 import type { Connection } from '../lib/useConnection';
 
-const THEME_LABELS: Record<Theme, string> = { system: 'Match Windows or system', light: 'Light', dark: 'Dark' };
+const THEME_LABELS: Record<Theme, string> = { system: mac ? 'System' : 'Match Windows or system', light: mac ? 'Crystal White' : 'Light', dark: mac ? 'Aurora Midnight' : 'Dark' };
 const UNKNOWN = 'Unavailable';
 
 const ms = (value: number | null | undefined) => (value == null ? '-' : value.toFixed(1));
@@ -220,7 +221,7 @@ export default function Settings({ connection }: { connection: Connection }) {
           <Section title="Office">
             <Facts
               items={[
-                ['Office editor', engineDescription(engine)],
+                ['Office editor', mac ? 'LibreOfficeKit draft tools · External Office files restricted' : engineDescription(engine)],
                 ['Network protection for the editor', engine.state === 'available' ? PROTECTION_TEXT[engine.network_protection] : 'Not applicable'],
               ]}
             />

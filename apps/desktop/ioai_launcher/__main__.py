@@ -65,6 +65,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--data-dir", type=Path, help="application data directory")
     parser.add_argument("--ui-dir", type=Path, default=DEFAULT_UI_DIRECTORY, help="compiled UI directory")
     options = parser.parse_args(argv)
+    if sys.platform == "darwin" and getattr(sys, "frozen", False) and options.ui_dir != DEFAULT_UI_DIRECTORY:
+        # Only the bundled web assets may use the native authenticated relay.
+        return EXIT_USAGE
     from core import platform_support
 
     if options.platform_report:
