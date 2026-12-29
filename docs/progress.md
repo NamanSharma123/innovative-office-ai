@@ -1,5 +1,9 @@
 # Progress
 
+## 2026-12-29 — Apple Silicon development image
+
+Installed the paired app and engine from the verified local DMG. Exercised native launch, restricted drafts, recovery and offline modules. [Evidence, timings and open gates](macos-final-native.md).
+
 ## 2026-12-18 (macOS native launch and `/app` route)
 
 - Fixed the reported `/app` 404 by making it an alias for the compiled UI shell in Django and the native URL scheme.

@@ -136,7 +136,7 @@ export function App() {
           <button type="button" className="command-open" onClick={openPalette}>
             <Icon name="search" className="size-4" />
             <span>Search commands and recent files</span>
-            <kbd className="ml-auto">Ctrl K</kbd>
+            <kbd className="ml-auto">{window.location.protocol === 'ioaiapp:' ? '⌘ K' : 'Ctrl K'}</kbd>
           </button>
           <div className="topbar-end">
             {jobs > 0 && <a className="jobs-chip" href="#/jobs">{jobs === 1 ? '1 task running' : `${jobs} tasks running`}</a>}

@@ -1,3 +1,5 @@
+import { mac } from '../lib/macDrafts';
+import { MacRecent } from './MacOffice';
 /** Real document actions. Buttons appear only when a supported LibreOffice installation was found. */
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
@@ -235,7 +237,7 @@ export function DocumentTiles({ types, actions, onNew }: {
           <div>
             <h3 className="text-lg">{type.name}</h3>
             <p className="text-sm text-muted">{type.summary} ({type.formats})</p>
-            {available ? (
+            {mac ? <a className="button mt-3" href={'#/' + type.id}>Open {type.name}</a> : available ? (
               <button type="button" className="button mt-3" disabled={actions.busy} onClick={() => (onNew ? onNew(type) : void actions.create(type))}>
                 New {type.name} document
               </button>
@@ -278,6 +280,7 @@ export function RecentList({ documents, failed, actions, limit, onForget }: {
   onForget?: (id: number) => void;
 }) {
   const canOpen = useOpeningEnabled();
+  if (mac) return <MacRecent limit={limit} />;
   if (failed) return <p role="alert">Recent files could not be read.</p>;
   if (documents === null) return <p className="text-muted">Recent files appear when the local service is connected.</p>;
   if (documents.length === 0) {

@@ -1,3 +1,4 @@
+import { create, mac, useDrafts } from '../lib/macDrafts';
 import { useState } from 'react';
 
 import {
@@ -13,13 +14,15 @@ export const MAX_BODY = 20_000;
 const nothingToRefresh = () => {};
 
 function NewFromText() {
+  const { full } = useDrafts();
   const actions = useDocumentActions(nothingToRefresh);
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   return (
     <form className="panel max-w-2xl space-y-3 p-4" onSubmit={(event) => {
       event.preventDefault();
-      void actions.generate(title, body);
+      if (mac) create('writer', [title, body].join('\n\n'), 0, 'heading');
+      else void actions.generate(title, body);
     }}>
       <label className="block">
         <span className="font-semibold">Title</span>
@@ -33,14 +36,15 @@ function NewFromText() {
         <span className="status-note">Each line becomes a paragraph. {body.length} of {MAX_BODY} characters.</span>
       </label>
       <FeedbackMessage feedback={actions.feedback} />
-      <button type="submit" className="button" disabled={actions.busy || title.trim() === ''}>
-        Save as Word document
+      <button type="submit" className="button" disabled={(mac && full) || actions.busy || title.trim() === ''}>
+        {mac ? 'Edit in Writer' : 'Save as Word document'}
       </button>
     </form>
   );
 }
 
 function FromTemplate({ ready, restriction }: { ready: boolean; restriction: string }) {
+  const { full } = useDrafts();
   const actions = useDocumentActions(nothingToRefresh);
   const [id, setId] = useState(pickedTemplate);
   const [values, setValues] = useState<Record<string, string>>({});
@@ -51,7 +55,8 @@ function FromTemplate({ ready, restriction }: { ready: boolean; restriction: str
   return (
     <form className="grid gap-4 lg:grid-cols-2" onSubmit={(event) => {
       event.preventDefault();
-      void actions.generate(filled.title, filled.body);
+      if (mac) create('writer', [filled.title, filled.body].join('\n\n'), 0, 'heading');
+      else void actions.generate(filled.title, filled.body);
     }}>
       <div className="panel space-y-3 p-4">
         <label className="block">
@@ -83,8 +88,8 @@ function FromTemplate({ ready, restriction }: { ready: boolean; restriction: str
         {!ready && <p role="status" className="status-note">{restriction}</p>}
         <FeedbackMessage feedback={actions.feedback} />
         {ready && (
-          <button type="submit" className="button" disabled={actions.busy || !complete || tooLong}>
-            Save template as Word document
+          <button type="submit" className="button" disabled={(mac && full) || actions.busy || !complete || tooLong}>
+            {mac ? 'Edit template in Writer' : 'Save template as Word document'}
           </button>
         )}
       </div>
@@ -94,7 +99,7 @@ function FromTemplate({ ready, restriction }: { ready: boolean; restriction: str
 
 export default function Templates() {
   const engine = useEngine();
-  const ready = useEditorReady();
+  const ready = useEditorReady() || mac;
   const restriction = engine.state === 'available' ? PROTECTION_NEEDED : engineDescription(engine);
   return (
     <Page title="Templates" icon="templates" intro="Fill in the fields and save a Word document.">

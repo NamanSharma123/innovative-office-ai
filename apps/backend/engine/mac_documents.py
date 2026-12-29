@@ -1,0 +1,185 @@
+"""Typed macOS drafts only. Never send a picked file, URL or command to LibreOfficeKit."""
+
+import base64
+import io
+import os
+import re
+import socket
+import stat
+import subprocess
+import sys
+import tempfile
+import zipfile
+from pathlib import Path
+from xml.sax.saxutils import escape
+
+from PIL import Image
+
+from engine.text_documents import clean
+
+KINDS = ("writer", "sheets", "slides")
+EXT = dict(zip(KINDS, (".docx", ".xlsx", ".pptx"), strict=True))
+_SIGNER = ('-R=anchor apple generic and identifier "org.libreoffice.script" '
+           'and certificate leaf[subject.OU] = "7P5S3ZLCN7" and cdhash H"55485a06e42aafb07bc99329e196c3f8731b0b28"')
+_PROFILE = """
+(version 1)(deny default)(import "system.sb")
+(allow process-exec (literal (param "PROGRAM")))
+(deny process-fork)
+(allow file-read* file-map-executable (subpath (param "LO")) (subpath (param "BIN")))
+(allow file-read-metadata (path-ancestors (param "LO")) (path-ancestors (param "JOB")))
+(allow file-read* file-write* (subpath (param "JOB")))
+(deny network*)
+"""
+_HEADER = """<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+ xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0"
+ xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0"
+ xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0"
+ xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+ xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+ xmlns:of="urn:oasis:names:tc:opendocument:xmlns:of:1.2"
+ xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.3">
+ <office:automatic-styles>
+ <style:style style:name="Box" style:family="graphic">
+ <style:graphic-properties draw:fill="none" draw:stroke="none"/></style:style>
+ <style:style style:name="Title" style:family="paragraph">
+ <style:text-properties fo:font-size="30pt" fo:font-weight="bold" fo:color="#233680"/></style:style>
+ <style:style style:name="Body" style:family="paragraph">
+ <style:text-properties fo:font-size="21pt" fo:color="#243450"/></style:style>
+ <style:style style:name="Wide" style:family="table-column">
+ <style:table-column-properties style:column-width="4cm"/></style:style>
+ </office:automatic-styles><office:body>"""
+
+
+def paths() -> tuple[Path, Path]:
+    if getattr(sys, "frozen", False):
+        contents = Path(sys.executable).resolve().parents[1]
+        return contents / "Helpers/ioai-office", contents.parents[1] / "Engine/LibreOffice.app"
+    build = Path(__file__).resolve().parents[3] / "build"
+    return build / "helpers/ioai-office", build / "Engine/LibreOffice.app"
+
+
+def available() -> bool:
+    helper, office = paths()
+    return sys.platform == "darwin" and helper.is_file() and office.is_dir() and Path("/usr/bin/sandbox-exec").is_file()
+
+
+def validate(kind: str, text: str, page: int, style: str) -> None:
+    parts = text.split("\f") if kind == "slides" else [text]
+    if (kind not in KINDS or not text.strip() or len(text) > 50000 or len(parts) > 30
+            or not 0 <= page < len(parts) or any(clean(part) != part for part in parts)
+            or style not in ("plain", "heading", "bold")):
+        raise ValueError("invalid draft")
+    if kind == "sheets":
+        rows = text.split("\n")
+        if len(rows) > 500 or any(len(row.split("\t")) > 26 or any(
+                len(cell) > 2000 for cell in row.split("\t")) for row in rows):
+            raise ValueError("sheet too large")
+
+
+def _paragraph(value: str) -> str:
+    return escape(value).replace(" ", "<text:s/>").replace("\t", "<text:tab/>")
+
+
+def _cell(value: str, column: str, row: int) -> str:
+    attrs = 'office:value-type="string"'
+    if len(value) <= 15 and re.fullmatch(r"-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?", value):
+        attrs = f'office:value-type="float" office:value="{value}"'
+    # Only local sums of preceding rows. Never forward a formula string from the UI.
+    match = re.fullmatch(r"=SUM\(([A-Z])([1-9][0-9]{0,2}):\1([1-9][0-9]{0,2})\)", value)
+    if match and 0 < int(match[2]) <= int(match[3]) < row and match[1] == column:
+        start, end = int(match[2]), int(match[3])
+        formula = f"of:=SUM([.{column}{start}:.{column}{end}])"
+        return f'<table:table-cell table:formula="{formula}" office:value-type="float"/>'
+    return f'<table:table-cell {attrs}><text:p>{_paragraph(value)}</text:p></table:table-cell>'
+
+
+def _sheet(text: str) -> str:
+    rows = []
+    for number, line in enumerate(text.split("\n"), 1):
+        cells = "".join(_cell(v, chr(65 + i), number) for i, v in enumerate(line.split("\t")))
+        rows.append(f"<table:table-row>{cells}</table:table-row>")
+    return ('<table:table table:name="Sheet1"><table:table-column table:style-name="Wide" '
+            'table:number-columns-repeated="26"/>' + "".join(rows) + "</table:table>")
+
+
+def _slide(number: int, slide: str) -> str:
+    title, *lines = slide.split("\n")
+    body = "".join(f'<text:p text:style-name="Body">{_paragraph(line)}</text:p>' for line in lines)
+    return f"""<draw:page draw:name="Slide {number}">
+    <draw:frame draw:style-name="Box" svg:x="2cm" svg:y="1cm" svg:width="24cm" svg:height="3cm">
+    <draw:text-box><text:p text:style-name="Title">{_paragraph(title)}</text:p></draw:text-box></draw:frame>
+    <draw:frame draw:style-name="Box" svg:x="2cm" svg:y="4cm" svg:width="24cm" svg:height="10cm">
+    <draw:text-box>{body}</draw:text-box></draw:frame></draw:page>"""
+
+
+def _source(job: Path, kind: str, text: str, style: str) -> None:
+    if kind == "writer":
+        from docx import Document
+
+        document = Document()
+        for index, line in enumerate(text.split("\n")):
+            para = document.add_paragraph(style="Heading 1" if not index and style == "heading" else "Normal")
+            run = para.add_run(line)
+            if style == "bold":
+                run.bold = True
+        document.save(job / "input.docx")
+        return
+    if kind == "sheets":
+        name, tag, content = "input.ods", "spreadsheet", _sheet(text)
+    else:
+        name, tag = "input.odp", "presentation"
+        content = "".join(_slide(i, part) for i, part in enumerate(text.split("\f"), 1))
+    mime = "application/vnd.oasis.opendocument." + tag
+    with zipfile.ZipFile(job / name, "x") as archive:
+        archive.writestr("mimetype", mime)
+        archive.writestr("content.xml", f"{_HEADER}<office:{tag}>{content}</office:{tag}>"
+                         "</office:body></office:document-content>")
+        archive.writestr("META-INF/manifest.xml", f"""<manifest:manifest
+          xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0">
+          <manifest:file-entry manifest:full-path="/" manifest:media-type="{mime}"/>
+          <manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>
+          </manifest:manifest>""")
+
+
+def read(path: Path, limit: int = 8388608) -> bytes:
+    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as file:
+        info = os.fstat(file.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > limit:
+            raise ValueError("invalid file")
+        data = file.read(limit + 1)
+        if not 0 < len(data) <= limit:
+            raise ValueError("invalid size")
+        return data
+
+
+def render(kind: str, text: str, page: int = 0, style: str = "plain", pdf: bool = False) -> tuple[bytes, str]:
+    validate(kind, text, page, style)
+    helper, office = paths()
+    subprocess.run(  # noqa: S603 - fixed pinned engine
+        ["/usr/bin/codesign", "--verify", "--deep", "--strict", _SIGNER, str(office)],
+        check=True, timeout=30, capture_output=True,
+    )
+    with tempfile.TemporaryDirectory(prefix="office-") as directory, socket.create_server(("127.0.0.1", 0)) as server:
+        root = Path(directory).resolve()
+        (root / "canary").write_bytes(b"private")
+        job = root / "job"
+        job.mkdir(mode=0o700)
+        _source(job, kind, text, style)
+        index = KINDS.index(kind)
+        command = [
+            "/usr/bin/sandbox-exec", "-D", f"PROGRAM={helper}", "-D", f"BIN={helper.parent}",
+            "-D", f"JOB={job}", "-D", f"LO={office.parent}", "-p", _PROFILE, str(helper),
+            str(office / "Contents"), job.as_uri(), str(server.getsockname()[1]), str(index), str(page),
+            "pdf" if pdf else "office",
+        ]
+        subprocess.run(  # noqa: S603 - fixed helper, no user command
+            command, check=True, timeout=45, cwd=job, stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            env={"HOME": str(job), "TMPDIR": str(job) + "/", "XDG_CACHE_HOME": str(job),
+                 "PATH": "/usr/bin:/bin", "USER": "office", "LANG": "en_US.UTF-8"},
+        )
+        height = (1230, 720, 540)[index]
+        tile = Image.frombytes("RGBA", (960, height), read(job / "page.raw"), "raw", "BGRA")
+        out = io.BytesIO()
+        tile.save(out, "PNG")
+        return read(job / ("output.pdf" if pdf else "output" + EXT[kind])), base64.b64encode(out.getvalue()).decode()

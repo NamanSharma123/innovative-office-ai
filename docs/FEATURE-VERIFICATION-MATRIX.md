@@ -1,4 +1,7 @@
 # Feature verification matrix
+
+See the [2026-12-29 ARM64 run](macos-final-native.md) for updated macOS rows. Earlier matrix entries below are historical. Full acceptance remains open.
+
 Audit date 2026-12-04, updated 2026-12-07/08 (see history), and 2026-12-18 for the macOS launcher slice on `feature/macos-native` (baseline `e4497fb`). Windows evidence remains from one Windows 11 development machine; macOS acceptance has not run. Update this file after every milestone.
 
 ## How to read it

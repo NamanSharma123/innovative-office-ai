@@ -1,3 +1,4 @@
+import { mac } from '../lib/macDrafts';
 import {
   DocumentTiles, FeedbackMessage, OPENING_OFF, RecentList, engineDescription, useDocumentActions, useEditorReady,
   useEngine, useOpeningEnabled, useRecentDocuments,
@@ -54,7 +55,7 @@ export default function Home({ connected }: { connected: boolean }) {
           <button type="button" className="command-open" onClick={openPalette}>
             <Icon name="search" className="size-5" />
             <span>What do you want to do?</span>
-            <kbd>Ctrl K</kbd>
+            <kbd>{mac ? '⌘ K' : 'Ctrl K'}</kbd>
           </button>
         </div>
       </div>
@@ -62,7 +63,7 @@ export default function Home({ connected }: { connected: boolean }) {
       <AutosaveNotice connected={connected} />
       <RecoveryNotice connected={connected} />
       <Section title="Create">
-        {!(engine.state === 'available' && !protectedEditor) && <p className="status-note mb-3">{engineDescription(engine)}</p>}
+        {!(engine.state === 'available' && !protectedEditor) && <p className="status-note mb-3">{mac ? 'Create local drafts. Opening external Office files is restricted.' : engineDescription(engine)}</p>}
         <FeedbackMessage feedback={actions.feedback} />
         {canOpen && (
           <button type="button" className="button mb-3" disabled={actions.busy} onClick={() => void actions.open()}>
@@ -78,7 +79,7 @@ export default function Home({ connected }: { connected: boolean }) {
       <div className="grid items-start gap-6 xl:grid-cols-2">
         <Section title="Quick actions">
           <div className="panel overflow-hidden">
-            {QUICK.map((item) => (
+            {QUICK.filter(item => !mac || !item.task).map((item) => (
               <a key={item.name} href={item.href} className="action-row"
                 onClick={() => { if (item.task) requestTask(item.task); }}>
                 <span className="page-mark"><Icon name={item.icon} className="size-5" /></span>

@@ -1,5 +1,7 @@
 """Root URL configuration. API routes are added under /api/v1/ as they are implemented."""
 
+import sys
+
 from django.conf import settings
 from django.urls import URLPattern, URLResolver, path
 
@@ -190,6 +192,11 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("api/v1/jobs/<str:job_id>/cancel/", JobCancelView.as_view(), name="job-cancel"),
     path("api/v1/system/resources/", SystemResourcesView.as_view(), name="system-resources"),
 ]
+
+if sys.platform == "darwin":
+    from engine.mac_workspace import Workspace
+
+    urlpatterns.append(path("api/v1/macos/workspace/", Workspace.as_view(), name="mac-workspace"))
 
 # Absent from the product profile; see config.settings.engineering.
 if settings.IOAI_METRICS_EXPOSITION:

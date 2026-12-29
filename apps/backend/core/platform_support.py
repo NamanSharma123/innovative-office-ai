@@ -88,10 +88,10 @@ _MACOS: dict[str, Capability] = {
         "available", "Native scheme relay adds the credential in Python; none reaches JavaScript, URLs or cookies."
     ),
     "editor_host": Capability(
-        "blocked", "LibreOfficeKit prototype only (ADR 0010 D2 spike); no interactive editing, no production decision."
+        "blocked", "LibreOfficeKit (ADR 0010 D2); draft editing only, no complete interactive host."
     ),
     "parser_sandbox": Capability(
-        "available", "sandbox-exec worker for PDF and English OCR; synthetic tests, one Mac, no independent review."
+        "available", "sandbox-exec worker for PDF and OCR; synthetic tests, one Mac, no independent review."
     ),
     "native_packaging": Capability("available", "Ad-hoc signed development .app only; not sandboxed or notarized."),
 }
@@ -101,7 +101,7 @@ _LINUX_EDITOR = Capability(
 )
 _TABLE: dict[str, dict[str, Capability]] = {
     WINDOWS: _WINDOWS,
-    MACOS_ARM64: _POSIX_COMMON,
+    MACOS_ARM64: _MACOS,
     MACOS_X64: _POSIX_COMMON,
     LINUX: {**_POSIX_COMMON, "editor_host": _LINUX_EDITOR},
     UNSUPPORTED: {name: Capability("not_implemented", "Unsupported operating system.") for name in CAPABILITIES},
