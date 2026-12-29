@@ -5,7 +5,6 @@ import struct
 from pathlib import Path
 
 import pytest
-
 from scripts.security.firewall import review_capture
 
 MAC = bytes.fromhex("020000000001")

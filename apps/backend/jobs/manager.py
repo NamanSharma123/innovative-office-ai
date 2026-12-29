@@ -227,8 +227,9 @@ class JobManager:
             for running_kind in Job.objects.filter(pk__in=list(self._running), state=JobState.RUNNING)
             .values_list("kind", flat=True) if running_kind in self.kinds and self.kinds[running_kind].uses_process
         )
-        if resources.fits(kind.memory_limit_bytes + running, self._snapshot()):
+        if resources.ledger.room_for(kind.memory_limit_bytes + running, self._snapshot(), background=True):
             self._deferred.pop(job_id, None)
+            resources.ledger.promise(f"job:{job_id}", kind.memory_limit_bytes)
             return True
         if job_id not in self._deferred:
             self._deferred[job_id] = time.monotonic()
@@ -302,6 +303,7 @@ class JobManager:
             connections["default"].close()
             with self._lock:
                 self._running.pop(job.pk, None)
+                resources.ledger.release(f"job:{job.pk}")
                 metrics.WORKERS_ACTIVE.set(len(self._running))
             self._wake.set()
 

@@ -162,6 +162,7 @@ class EmbeddedEditors:
         self._spare: EmbeddedSession | None = None
         self._spare_stop = threading.Event()
         self._closing = False
+        memory_budget.ledger.documents_open = lambda: len(self._slots)
         self._autosave: AutosaveStore | None = None
         self._autosave_stop = threading.Event()
         self._autosave_thread: threading.Thread | None = None
@@ -345,7 +346,8 @@ class EmbeddedEditors:
         with self._lock:
             if len(self._slots) >= MAX_DOCUMENTS:
                 raise EditorRefused("too_many_documents")
-            if self._slots and not memory_budget.fits(self._document_need(), memory_budget.snapshot()):
+            roomy = memory_budget.ledger.room_for(self._document_need(), memory_budget.snapshot())
+            if self._slots and not roomy:
                 raise EditorRefused("not_enough_memory")
         try:
             session_id = service.workcopies.open(path)
@@ -434,14 +436,18 @@ class EmbeddedEditors:
                 raise EditorRefused("editor_ended")
             for dead in [s for s in self._slots.values() if s.state == "failed" and s.session is None]:
                 self._slots.pop(dead.id)  # a failed start was reported; it does not hold a place
+                memory_budget.ledger.release(f"editor:{dead.id}")
             if len(self._slots) >= MAX_DOCUMENTS:
                 raise EditorRefused("too_many_documents")
-            roomy = memory_budget.fits(self._document_need(), memory_budget.snapshot())
+            roomy = memory_budget.ledger.room_for(self._document_need(), memory_budget.snapshot())
             if self._slots and self._spare is None and not roomy:
                 raise EditorRefused("not_enough_memory")
             previous = self._current()
-            session = self._take_spare() or self._new_session()
+            spare = self._take_spare()
+            session = spare or self._new_session()
             slot = self._add(kind)
+            if spare is None:
+                memory_budget.ledger.promise(f"editor:{slot.id}", self._document_need())
             slot.session = session
             if opened is not None:
                 slot.destination, slot.digest, slot.workcopy = opened.original, opened.sha256, opened.session_id
@@ -491,7 +497,7 @@ class EmbeddedEditors:
         with self._lock:
             if len(self._slots) >= MAX_DOCUMENTS:
                 raise EditorRefused("too_many_documents")
-            roomy = memory_budget.fits(self._document_need(), memory_budget.snapshot())
+            roomy = memory_budget.ledger.room_for(self._document_need(), memory_budget.snapshot())
             if self._slots and not roomy:
                 raise EditorRefused("not_enough_memory")
         try:
@@ -885,6 +891,7 @@ class EmbeddedEditors:
         order = list(self._slots)
         index = order.index(slot.id)
         self._slots.pop(slot.id, None)
+        memory_budget.ledger.release(f"editor:{slot.id}")
         if self._active != slot.id:
             return None
         remaining = list(self._slots)

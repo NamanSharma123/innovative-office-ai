@@ -6,6 +6,9 @@ with an explanation; no other program is ever closed, and no Windows setting is 
 
 import ctypes
 import sys
+import threading
+import time
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import psutil
@@ -57,3 +60,55 @@ def fits(need: int, now: Snapshot) -> bool:
     if now.available - reserve(now.total) < need:
         return False
     return now.commit_headroom is None or now.commit_headroom - reserve(now.total) >= need
+
+
+class Ledger:
+    """One shared account of the memory that work which has just been admitted will still take.
+
+    A new editor or job only shows in `available` once it has actually grown, so two things admitted a moment apart
+    would both see the same free memory and together overshoot it. Every admission therefore also counts what was
+    promised to starts that have not settled yet. Work for the document the person is editing has priority: a
+    background job is admitted only if an editor's floor is still free after it, while any document is open.
+    Nothing is closed, paused or taken away from work that is already running."""
+
+    SETTLE_SECONDS = 25.0
+    EDITOR_HEADROOM_BYTES = 250 * MB
+
+    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
+        self._clock = clock
+        self._lock = threading.Lock()
+        self._promised: dict[str, tuple[int, float]] = {}
+        # Set by whoever hosts documents: how many are open now. Zero means no editor needs protecting.
+        self.documents_open: Callable[[], int] = lambda: 0
+
+    def pending(self) -> int:
+        """Bytes promised to starts that may not show in the measured free memory yet."""
+        now = self._clock()
+        with self._lock:
+            self._promised = {owner: entry for owner, entry in self._promised.items() if entry[1] > now}
+            return sum(need for need, _ in self._promised.values())
+
+    def room_for(self, need: int, now: Snapshot, *, background: bool = False) -> bool:
+        """True if `need` fits after what is already promised (and, for background work, after an editor's headroom)."""
+        extra = self.pending()
+        if background and self.documents_open() > 0:
+            extra += self.EDITOR_HEADROOM_BYTES
+        return fits(need + extra, now)
+
+    def promise(self, owner: str, need: int) -> None:
+        """Records that `owner` has just started and will grow by about `need` bytes over the next seconds."""
+        with self._lock:
+            self._promised[owner] = (need, self._clock() + self.SETTLE_SECONDS)
+
+    def release(self, owner: str) -> None:
+        with self._lock:
+            self._promised.pop(owner, None)
+
+    def reset(self) -> None:
+        """Forgets every promise and every document count. For tests, which share this one process."""
+        with self._lock:
+            self._promised.clear()
+        self.documents_open = lambda: 0
+
+
+ledger = Ledger()

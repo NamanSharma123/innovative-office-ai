@@ -34,6 +34,16 @@ def _real_database_files(django_db_blocker: pytest.FixtureRequest) -> Iterator[N
         yield
 
 
+@pytest.fixture(autouse=True)
+def _fresh_resource_ledger() -> Iterator[None]:
+    """The shared memory ledger is process-wide; no test may inherit another test's promises or open documents."""
+    from core import memory_budget
+
+    memory_budget.ledger.reset()
+    yield
+    memory_budget.ledger.reset()
+
+
 @pytest.fixture
 def session() -> Iterator[runtime.Session]:
     active = runtime.Session(port=PORT, token=runtime.new_token())
