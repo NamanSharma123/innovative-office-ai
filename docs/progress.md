@@ -739,3 +739,9 @@ Failure: `tests/engine/test_document_editing.py::test_create_edit_save_and_reope
 - **Tests:** `pytest tests --ignore=tests/native` from a clone outside Documents: 1141 passed, 14 failed, 6 errors, 262 skipped. Rerun of the 20 with a private TEMP folder: 6 passed (launcher and storage-path tests; cause: broad permissions on `%TEMP%`), 8 failed, 6 errors. Fuzz: 20,000 cases, 0 exceptions, 0 missed remote references found.
 - **Failed or blocked:** 7 PDF/editor tests (`pdf_disabled` / isolation not verified, no engine; PDF cause not established); OpenAPI test (`drf_spectacular` not installed); 6 errors need LibreOffice. Native tests, frontend tests, Ruff, mypy, packaging: NOT RUN (not installed here). G2-G5, G7, G8 blocked on the lab and reviewer.
 - **Next:** owner provides the lab (or names a collaborator machine) and a reviewer.
+
+## 2026-12-29 - Merged with main (macOS 8fab150) and pushed to main at the owner's request
+
+- No merge conflicts. On the merged tree, `pytest tests --ignore=tests/native`, private TEMP folder: first run 1145 passed, 9 failed, 6 errors, 262 skipped; second run 1146 passed, 8 failed, 6 errors, 262 skipped. The 8 and 6 are the ones listed above.
+- Intermittent: `test_the_time_to_a_ready_editor_is_logged_without_names_or_paths` failed in the first full run only (passed 5 of 5 alone and in the second run). Cause not established.
+- NOT RUN: macOS native tests, frontend tests, Ruff, mypy. Opening existing files stays disabled.
