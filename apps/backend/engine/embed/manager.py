@@ -26,7 +26,7 @@ from typing import Any
 import psutil
 from django.conf import settings
 
-from core import app_settings, memory_budget
+from core import app_settings, memory_budget, process_memory
 from core.atomic import atomic_output
 from core.document_access import AccessError, validate_document_path, validate_output_path
 from core.logging_config import log_event
@@ -136,6 +136,8 @@ class Slot:
         self.unsaved_recovery = False  # restored from a snapshot: unsaved until it is saved under a name
         self.recovered_from = ""  # the snapshot kept until this document has a snapshot or a saved file of its own
         self.title_override = ""
+        self.hidden_since: float | None = None  # when its window last stopped being the one in view
+        self.trimmed = False  # its memory was given back since it was hidden
 
     @property
     def title(self) -> str:
@@ -163,6 +165,7 @@ class EmbeddedEditors:
         self._spare_stop = threading.Event()
         self._closing = False
         memory_budget.ledger.documents_open = lambda: len(self._slots)
+        self._trimmer: Callable[[int], int] = process_memory.trim_tree
         self._autosave: AutosaveStore | None = None
         self._autosave_stop = threading.Event()
         self._autosave_thread: threading.Thread | None = None
@@ -210,6 +213,8 @@ class EmbeddedEditors:
     # --- autosave and recovery ----------------------------------------------------------------------------------
 
     AUTOSAVE_TICK = 5.0
+    # A document that has been out of view this long gives its physical memory back (the work stays as it is).
+    TRIM_AFTER_SECONDS = 30.0
     SHUTDOWN_SNAPSHOT_SECONDS = 8.0
 
     def store(self) -> AutosaveStore:
@@ -235,6 +240,31 @@ class EmbeddedEditors:
                 self._autosave_round()
             except Exception as error:  # nothing here may end the loop: the next round tries again
                 log_event(logger, "autosave_round_failed", logging.WARNING, error_code=type(error).__name__)
+            try:
+                self._trim_round()
+            except Exception as error:
+                log_event(logger, "trim_round_failed", logging.WARNING, error_code=type(error).__name__)
+
+    def _trim_round(self, now: float | None = None) -> None:
+        """Documents whose window has been out of view for a while give their physical memory back. Only this
+        product's own editor processes are touched; one that comes back into view is paged in again as it is used."""
+        now = time.monotonic() if now is None else now
+        due: list[tuple[Slot, int]] = []
+        with self._lock:
+            for slot in self._slots.values():
+                hidden = slot.id != self._active or self._overlay
+                if not hidden:
+                    slot.hidden_since, slot.trimmed = None, False
+                    continue
+                if slot.hidden_since is None:
+                    slot.hidden_since = now
+                pid = slot.session._editor_pid() if slot.session is not None and slot.state == "ready" else None
+                if pid is not None and not slot.trimmed and now - slot.hidden_since >= self.TRIM_AFTER_SECONDS:
+                    due.append((slot, pid))
+        for slot, pid in due:
+            count = self._trimmer(pid)
+            slot.trimmed = True
+            log_event(logger, "editor_memory_returned", logging.DEBUG, processes=count)
 
     def _autosave_round(self) -> None:
         try:

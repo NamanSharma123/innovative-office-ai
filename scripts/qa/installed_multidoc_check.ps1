@@ -197,6 +197,10 @@ try {
     Check "three_separate_editors_$Tag" ($metrics.editors_3 -ge 3) "$($metrics.editors_3) editor processes"
     Check "no_failed_request_banner_$Tag" (-not (Alert-Shown))
     Save-ScreenShot $w (Join-Path $Evidence "multidoc-three-tabs-$Tag.png")
+    # Documents out of view give their physical memory back after a while (nothing is closed or saved): measure it.
+    Start-Sleep 45; $metrics.three_documents_after_idle = Get-Tree
+    $was = $metrics.three_documents.editor_ws_mb; $now = $metrics.three_documents_after_idle.editor_ws_mb
+    Check "hidden_documents_gave_memory_back_$Tag" ($now -lt $was * 0.8) "editors working set $was MB -> $now MB (app tree $($metrics.three_documents.total_ws_mb) -> $($metrics.three_documents_after_idle.total_ws_mb) MB)"
 
     # ---- switch around: nothing is saved, nothing closes
     $switch = @()
