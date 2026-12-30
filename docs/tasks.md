@@ -1,5 +1,7 @@
 # Tasks
 
+**2026-12-30 editor workspace — PARTIAL.** Tested the native draft workflow and optional LibreOffice preview. Next verify the full input and selection path in a persistent isolated document host, then rich formatting, presentation controls and independent security acceptance. Keep untrusted documents and macro execution gated.
+
 **macOS final native — IN PROGRESS, 2026-12-29.** Local ARM64 package and synthetic draft workflows exercised. Direct interactive hosting, independent isolation acceptance and distribution remain blocked. [Checklist](macos-final-native.md).
 
 Phase 1 started 2026-11-26 (user approval). Attended work only.

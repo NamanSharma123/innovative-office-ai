@@ -1,5 +1,9 @@
 # Progress
 
+## 2026-12-30 — Apple Silicon editor workspace
+
+Implemented draft tabs, per-tab history, Writer paper and heading, a formula bar with local sums, slide thumbnails and reordering, plus optional asynchronous LibreOffice previews in MacOffice, MacGrid and macDrafts. An initial run changed routes during preview and the heading needed a dedicated WebKit input. After fixes, all 20 synthetic steps in scripts/qa/macos_editor_window.py passed. Native workspace tests passed 4 checks. Frontend tests passed 136 checks. The local Editors bundle launched. [Scope, commands and limitations](macos-final-native.md#editor-workspace-on-30-december-2026).
+
 ## 2026-12-29 — Apple Silicon development image
 
 Installed the paired app and engine from the verified local DMG. Exercised native launch, restricted drafts, recovery and offline modules. [Evidence, timings and open gates](macos-final-native.md).

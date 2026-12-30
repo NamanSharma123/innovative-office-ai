@@ -1,117 +1,179 @@
 import { useEffect, useState } from 'react';
 
 import { DOCUMENT_TYPES } from '../lib/catalog';
-import { close, create, discard, edit, forget, recover, run, select, showPage, toggle, useDrafts, type Kind } from '../lib/macDrafts';
-import { FormulaBuilder } from './formulas';
+import { close, create, discard, edit, forget, livePreview, markOpened, recover, run, select, showPage, toggle, travel, useDrafts, type Kind, type Tab } from '../lib/macDrafts';
+import { MacGrid } from './MacGrid';
 import { Page, Section } from './ui';
+import './macOffice.css';
 
-function Grid({ text, change }: { text: string; change: (text: string) => void }) {
-  const rows = text.split('\n').map(line => line.split('\t'));
-  const [size, setSize] = useState<[number, number]>([10, 5]);
-  const height = Math.max(size[0], rows.length);
-  const width = Math.max(size[1], ...rows.map(row => row.length));
-  const [error, setError] = useState('');
-  const letter = (i: number) => String.fromCharCode(65 + i);
-  function enter(r: number, c: number, value: string) {
-    const cells = value.replace(/\r\n?/g, '\n').replace(/\n$/, '').split('\n').map(line => line.split('\t'));
-    if (r + cells.length > 500 || cells.some(row => c + row.length > 26 || row.some(cell => cell.length > 2000))) {
-      setError('Maximum 500 rows, 26 columns and 2,000 characters per cell.');
-      return;
-    }
-    const next = rows.map(row => row.slice());
-    cells.forEach((row, i) => row.forEach((cell, j) => { (next[r + i] ??= [])[c + j] = cell; }));
-    setError('');
-    change(next.map(row => row.join('\t').replace(/\t+$/, '')).join('\n').replace(/\n+$/, ''));
+function Deck({ tab }: { tab: Tab }) {
+  const slides = tab.text.split('\f');
+  const page = tab.page;
+  const [title, ...body] = (slides[page] ?? '').split('\n');
+  function update(name: string, content: string) {
+    const next = slides.slice();
+    next[page] = (name + (content ? '\n' + content : '')).replaceAll('\f', ' ');
+    edit(tab, next.join('\f'));
   }
-  return <>
-    <div className="flex gap-2 mb-2">
-      <button className="button-quiet" disabled={height >= 500} onClick={() => setSize([Math.min(500, height + 10), width])}>Add rows</button>
-      <button className="button-quiet" disabled={width >= 26} onClick={() => setSize([height, width + 1])}>Add column</button>
+  return <div className="mac-deck">
+    <nav aria-label="Slides"><strong>Slides</strong>
+      {slides.map((slide, i) => <button key={i} aria-label={'Slide ' + (i + 1)} aria-pressed={i === page}
+        onClick={() => showPage(tab, i)}>{i + 1}<span><b>{slide.split('\n')[0]}</b>{slide.split('\n').slice(1).join('\n')}</span></button>)}
+    </nav>
+    <div className="mac-stage">
+      <div className="mac-slide">
+        <input aria-label="Slide title" placeholder="Click to add Title" value={title} onChange={e => update(e.target.value, body.join('\n'))} />
+        <textarea aria-label="Slide text" placeholder="Click to add Text" value={body.join('\n')}
+          onChange={e => update(title ?? '', e.target.value)} />
+      </div>
     </div>
-    {error && <p role="alert">{error}</p>}
-    <div className="max-h-[54vh] overflow-auto rounded-lg border">
-      <table className="w-full border-collapse text-sm">
-        <thead><tr><th />{Array.from({ length: width }, (_, c) => <th className="p-2" key={c}>{letter(c)}</th>)}</tr></thead>
-        <tbody>{Array.from({ length: height }, (_, r) => <tr key={r}>
-          <th className="px-3">{r + 1}</th>
-          {Array.from({ length: width }, (_, c) => <td className="border border-line" key={c}>
-            <input className="min-w-24 w-full p-2" aria-label={letter(c) + (r + 1)} maxLength={2000}
-              value={rows[r]?.[c] ?? ''} onChange={event => enter(r, c, event.target.value)}
-              onPaste={event => { event.preventDefault(); enter(r, c, event.clipboardData.getData('text/plain')); }} />
-          </td>)}
-        </tr>)}</tbody>
-      </table>
+  </div>;
+}
+
+function SlideTools({ tab }: { tab: Tab }) {
+  const slides = tab.text.split('\f');
+  const i = tab.page;
+  function insert(value: string) {
+    const next = slides.slice();
+    next.splice(i + 1, 0, value);
+    edit(tab, next.join('\f'), i + 1);
+  }
+  function move(to: number) {
+    const next = slides.slice();
+    next.splice(to, 0, ...next.splice(i, 1));
+    edit(tab, next.join('\f'), to);
+  }
+  return <div className="editor-group">
+    <button className="tool" disabled={slides.length >= 30} onClick={() => insert('')}>New slide</button>
+    <button className="tool" disabled={slides.length >= 30} onClick={() => insert(slides[i] ?? '')}>Duplicate</button>
+    <button className="tool" disabled={slides.length === 1} onClick={() => {
+      const next = slides.slice();
+      next.splice(i, 1);
+      edit(tab, next.join('\f'), Math.min(i, next.length - 1));
+    }}>Delete slide</button>
+    <button className="tool" disabled={!i} onClick={() => move(i - 1)}>Move up</button>
+    <button className="tool" disabled={i === slides.length - 1} onClick={() => move(i + 1)}>Move down</button>
+  </div>;
+}
+
+function Writer({ tab }: { tab: Tab }) {
+  const heading = tab.format === 'heading';
+  const [title, ...lines] = tab.text.split('\n');
+  return <div className="mac-paper-scroll">
+    <div className="mac-ruler" aria-hidden="true">{Array.from({ length: 16 }, (_, i) => <span key={i}>{i + 1}</span>)}</div>
+    <div className="mac-paper" data-format={tab.format}>
+      {heading && <input aria-label="Heading" placeholder="Heading" value={title} onChange={event =>
+        edit(tab, [event.target.value, ...lines].join('\n'))} onKeyDown={event => {
+          if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+            event.preventDefault();
+            event.currentTarget.parentElement?.querySelector('textarea')?.focus();
+          }
+        }} />}
+      <textarea aria-label="Document text" value={heading ? lines.join('\n') : tab.text}
+        onChange={e => {
+          const value = e.target.value.replaceAll('\f', '\n');
+          edit(tab, heading ? title + (value ? '\n' + value : '') : value);
+        }} />
     </div>
-  </>;
+  </div>;
 }
 
 export function MacOffice({ kind }: { kind: Kind }) {
   const { tabs, current, busy, full } = useDrafts();
   const tab = current(kind);
-  const { text, page, format, png } = tab;
-  const [confirm, setConfirm] = useState(0);
-  const [copy, setCopy] = useState('');
-  const slides = text.split('\f');
+  const { text, format, png } = tab;
+  const [confirm, setConfirm] = useState<Tab>();
+  const [preview, setPreview] = useState(0);
+  const [zoom, setZoom] = useState(100);
   const type = DOCUMENT_TYPES.find(item => item.id === kind);
-  const intro = { writer: 'First page preview · Plain paragraphs and basic formatting', sheets: 'Paste a table or enter a sum below its range, e.g. =SUM(A1:A3) in A4. Other formulas stay text.', slides: 'First line is the title · Up to 30 slides' };
-  return <Page title={type?.name ?? kind} icon={kind} intro={intro[kind]}>
-    <nav aria-label="Open drafts" className="flex flex-wrap gap-2">
-      {tabs.map(item => <button key={item.id} className={item === tab ? 'button' : 'button-quiet'} aria-pressed={item === tab}
-        onClick={() => { setConfirm(0); select(item); }}>{item.kind} · {item.name}{item.dirty && ' *'}</button>)}
-    </nav>
-    <fieldset key={tab.id} disabled={busy} className="space-y-3 min-w-0" onKeyDown={event => {
-      if (event.metaKey && event.key.toLowerCase() === 's') { event.preventDefault(); if (text.trim()) void run(tab, 'save'); }
+  const rendered = preview === tab.id && !!png;
+  const empty = !text.trim();
+  const [live, setLive] = useState(false);
+  useEffect(() => markOpened(tab), [tab]);
+  useEffect(() => {
+    if (busy || !live || !text.trim() || png) return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => void livePreview(tab, () => cancelled), 1400);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [busy, live, tab, text, tab.page, format, png]);
+  function requestClose(item: Tab) {
+    if (item.dirty) setConfirm(item);
+    else close(item);
+  }
+  return <div className="editor-page">
+    <fieldset className="editor-stage mac-office" disabled={busy} onKeyDown={e => {
+      if (!e.metaKey || e.nativeEvent.isComposing) return;
+      const key = e.key.toLowerCase();
+      if (key === 's') { e.preventDefault(); if (!empty) void run(tab, 'save'); }
+      if (key === 'z') { e.preventDefault(); travel(tab, e.shiftKey ? 'redo' : 'undo'); }
+      if (key === 'b' && kind === 'writer') { e.preventDefault(); edit(tab, text, 0, format === 'bold' ? 'plain' : 'bold'); }
     }}>
-      <div className="panel flex flex-wrap items-center gap-2 p-3">
-        <button className="button-quiet" disabled={full} onClick={() => create(kind)}>New</button>
-        <button className="button" disabled={!text.trim()} onClick={() => void run(tab, 'save')}>Save {type?.formats} as…</button>
-        <button className="button-quiet" disabled={!text.trim()} onClick={() => void run(tab, 'preview')}>Preview</button>
-        <button className="button-quiet" disabled={!text.trim()} onClick={() => void run(tab, 'pdf')}>Export PDF…</button>
-        <button className="button-quiet" disabled={full} onClick={() => void run(tab, 'resume')}>Reopen session export…</button>
-        <button className="button-quiet" onClick={() => tab.dirty ? setConfirm(tab.id) : close(tab)}>Close</button>
-        {confirm === tab.id && tab.dirty && <>
-          <button className="button-quiet" onClick={() => { setConfirm(0); discard(tab); }}>Discard changes</button>
-          <button className="link" onClick={() => setConfirm(0)}>Cancel</button>
-        </>}
-        {kind === 'writer' && <select aria-label="Formatting" className="field max-w-52" value={format}
-          onChange={event => edit(tab, text, 0, event.target.value)}>
-          <option value="plain">Normal</option><option value="heading">First line as heading</option><option value="bold">Bold document</option>
-        </select>}
-      </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <button className="button-quiet" disabled={!tab.tracking && !text.trim()} onClick={() => toggle(tab)}>
-          {tab.tracking ? 'Stop updating' : 'Keep recovery copy'}</button>
-        <span className="status-note" role="status">{tab.status || 'Optional · Updates a private, unencrypted local copy until stopped.'}</span>
-      </div>
-      <p role="status" className="status-note">{tab.notice || '⌘S saves a new copy. External Office files remain restricted.'} {tab.dirty && 'Unsaved changes.'} {full && 'Close a tab to open another.'}</p>
-      {kind === 'sheets' && <><FormulaBuilder onCopy={value => {
-        const fallback = () => setCopy('Select the formula and press ⌘C.');
-        if (!navigator.clipboard) fallback();
-        else void navigator.clipboard.writeText(value).then(() => setCopy('Copied'), fallback);
-      }} />{copy && <p>{copy}</p>}</>}
-      <div className={png ? 'grid gap-4 lg:grid-cols-2' : ''}>
-        <div className="min-w-0">
-          {kind === 'slides' && <div className="mb-3 flex flex-wrap gap-2">
-            {slides.map((_, i) => <button key={i} aria-pressed={i === page} className={i === page ? 'button' : 'button-quiet'}
-              onClick={() => showPage(tab, i)}>{i + 1}</button>)}
-            <button className="button-quiet" disabled={slides.length >= 30} onClick={() => edit(tab, text + '\f', slides.length)}>Add slide</button>
-            <button className="button-quiet" disabled={slides.length === 1} onClick={() =>
-              edit(tab, slides.filter((_, i) => i !== page).join('\f'), Math.max(0, page - 1))}>Remove slide</button>
-          </div>}
-          {kind === 'sheets' ? <Grid text={text} change={value => edit(tab, value)} /> :
-            <textarea className="field min-h-[46vh] p-6 leading-8" aria-label={kind === 'writer' ? 'Document text' : 'Slide text'}
-              placeholder={kind === 'writer' ? 'Start writing…' : 'Title followed by slide text'} maxLength={50000}
-              value={slides[page] ?? ''} onChange={event => {
-                const next = slides.slice();
-                next[page] = event.target.value.replaceAll('\f', '\n');
-                edit(tab, next.join('\f'));
-              }} />}
+      <nav className="editor-tabs" aria-label="Open drafts">
+        {tabs.filter(item => item.opened || item === tab).map(item => <div className="editor-tab" data-active={item === tab} key={item.id}>
+          <button className="editor-tab-label" aria-pressed={item === tab} onClick={() => { setPreview(0); select(item); }}>
+            <span className="editor-tab-kind" data-kind={item.kind}>{item.kind === 'writer' ? 'W' : item.kind === 'slides' ? 'P' : 'S'}</span>
+            <span className="editor-tab-title">{item.name}{item.dirty && ' *'}</span>
+          </button>
+          <button className="editor-tab-close" aria-label={'Close ' + item.name} onClick={() => requestClose(item)}>×</button>
+        </div>)}
+        <button className="button-quiet shrink-0" disabled={full} onClick={() => create(kind)}>+ New</button>
+      </nav>
+      <div className="editor-bar">
+        <div className="editor-title"><h1 className="editor-name">{tab.name}</h1>{tab.dirty && <span aria-label="Unsaved" className="editor-dot" />}</div>
+        <div className="editor-actions">
+          <button className="button" disabled={empty} onClick={() => void run(tab, 'save')}>Save as {type?.formats}</button>
+          <button className="button-quiet" disabled={empty} onClick={() => void run(tab, 'pdf')}>Save as PDF</button>
+          <button className="button-quiet" disabled={full} title="Choose an unchanged export from this session" onClick={() => void run(tab, 'resume')}>Reopen export</button>
+          <button className="button-quiet" onClick={() => requestClose(tab)}>Close document</button>
         </div>
-        {png && <figure><figcaption>{type?.formats} · {kind === 'slides' ? 'Slide ' + (page + 1) : kind === 'writer' ? 'Page 1' : 'Sheet preview'}</figcaption>
-          <img className="w-full shadow-sm" alt="LibreOffice preview" src={'data:image/png;base64,' + png} /></figure>}
+      </div>
+      <div className="editor-tools">
+        <div className="editor-group">
+          <button className="tool" disabled={!tab.undo.length} onClick={() => travel(tab, 'undo')}>Undo</button>
+          <button className="tool" disabled={!tab.redo.length} onClick={() => travel(tab, 'redo')}>Redo</button>
+        </div>
+        {kind === 'writer' && <div className="editor-group">
+          {(['plain','heading','bold'] as const).map((style, i) => <button key={style} className="tool" aria-pressed={format === style}
+            onClick={() => edit(tab, text, 0, style)}>{['Normal','First line as heading','Bold document'][i]}</button>)}
+        </div>}
+        {kind === 'slides' && <SlideTools tab={tab} />}
+        <div className="editor-group">
+          <button className="tool" disabled={zoom <= 60} aria-label="Zoom out" onClick={() => setZoom(zoom - 10)}>−</button>
+          <button className="tool" title="Reset zoom" onClick={() => setZoom(100)}>{zoom}%</button>
+          <button className="tool" disabled={zoom >= 160} aria-label="Zoom in" onClick={() => setZoom(zoom + 10)}>+</button>
+        </div>
+        <button className="tool" disabled={empty} aria-pressed={rendered} onClick={() => {
+          setPreview(rendered ? 0 : tab.id);
+          if (!png) void run(tab, 'preview');
+        }}>{rendered ? 'Back to editing' : 'LibreOffice preview'}</button>
+        <button className="tool" aria-pressed={live} onClick={() => { setPreview(0); setLive(!live); }}>Live preview</button>
+        <button className="tool" title="Optional unencrypted local copy" disabled={!tab.tracking && empty}
+          aria-pressed={tab.tracking} onClick={() => toggle(tab)}>{tab.tracking ? 'Stop updating' : 'Keep recovery copy'}</button>
+      </div>
+      {confirm && <div className="editor-confirm" role="alertdialog" aria-label="Unsaved changes">
+        <div className="panel p-5 space-y-3"><p>Discard changes to {confirm.name}?</p>
+          <button className="button-quiet mr-3" onClick={() => setConfirm(undefined)}>Cancel</button>
+          <button className="button" onClick={() => { discard(confirm); setConfirm(undefined); }}>Discard changes</button>
+        </div>
+      </div>}
+      <div className="editor-area mac-area" data-live={live && !rendered}>
+        <div className="mac-zoom" data-zoom={zoom} hidden={rendered} key={tab.id}>
+          {kind === 'writer' ? <Writer tab={tab} /> : kind === 'sheets' ? <MacGrid tab={tab} /> : <Deck tab={tab} />}
+        </div>
+        {live && !rendered && <aside className="mac-live" aria-label="Live preview">
+          <strong>LibreOffice · {kind === 'writer' ? 'Page 1' : kind === 'sheets' ? 'Sheet1' : 'Slide ' + (tab.page + 1)}</strong>
+          {png ? <img alt="Rendered draft" src={'data:image/png;base64,' + png} /> :
+            <p>{empty ? 'Start typing to see the export.' : tab.notice || 'Updating after you pause…'}</p>}
+        </aside>}
+        {rendered && <div className="mac-preview" data-zoom={zoom}><img alt="LibreOffice preview" src={'data:image/png;base64,' + png} /></div>}
+      </div>
+      <div className="mac-info"><span>{kind === 'slides' ? 'Slide ' + (tab.page + 1) + ' of ' + text.split('\f').length :
+        kind === 'writer' ? (text.trim() ? text.trim().split(/\s+/).length : 0) + ' words' : 'Sheet1'}</span>
+        <span role="status">{tab.notice || (tab.dirty ? 'Unsaved changes' : type?.name)} {tab.status}</span>
+        <span>{rendered ? (kind === 'writer' ? 'Page 1' : 'Preview') : '⌘S saves a new copy'}</span>
       </div>
     </fieldset>
-  </Page>;
+  </div>;
 }
 
 export function MacRecent({ limit = 10 }: { limit?: number }) {

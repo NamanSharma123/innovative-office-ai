@@ -6,7 +6,7 @@ import { DOCUMENT_TYPES, type DocumentType } from './catalog';
 export const mac = window.location.protocol === 'ioaiapp:';
 export type Kind = DocumentType['id'];
 type Snapshot = { kind: Kind; text: string; format: string; page: number };
-type Tab = Snapshot & { id: number; name: string; dirty: boolean; png: string; notice: string; copy?: string; tracking: boolean; status: string };
+export type Tab = Snapshot & { opened: boolean; undo: Snapshot[]; redo: Snapshot[]; id: number; name: string; dirty: boolean; png: string; notice: string; copy?: string; tracking: boolean; status: string };
 type Copy = { kind: Kind | 'damaged'; document: string; modified: number };
 type Reply = { result: string; name?: string; png?: string; document?: string; copies?: Copy[] } & Partial<Snapshot>;
 function valid(value: unknown): value is Reply {
@@ -26,7 +26,7 @@ function valid(value: unknown): value is Reply {
 const call = async (body: RequestOptions['body']) =>
   (await apiPost('/api/v1/macos/workspace/', valid, { body, timeoutMs: 900000 })).data;
 const blank = (kind: Kind, id: number): Tab => ({
-  id, kind, name: 'Untitled ' + id, text: '', page: 0, format: 'plain', dirty: false, png: '', notice: '', tracking: false, status: '',
+  id, kind, opened: false, undo: [], redo: [], name: 'Untitled ' + id, text: '', page: 0, format: 'plain', dirty: false, png: '', notice: '', tracking: false, status: '',
 });
 const tabs = DOCUMENT_TYPES.map(({ id }, i) => blank(id, i + 1));
 const selected = { writer: 1, sheets: 2, slides: 3 };
@@ -47,7 +47,11 @@ export function useDrafts() {
   useSyncExternalStore(subscribe, () => revision);
   return { tabs, current, recent, copies, busy, message, full: tabs.length >= 12 };
 }
+export function markOpened(tab: Tab) {
+  if (!tab.opened) { tab.opened = true; emit(); }
+}
 export function select(tab: Tab) {
+  tab.opened = true;
   selected[tab.kind] = tab.id;
   window.location.hash = '#/' + tab.kind;
   emit();
@@ -62,12 +66,19 @@ export function close(tab: Tab) {
   if (busy || tab.dirty || writing.has(tab.id)) return;
   window.clearTimeout(timers.get(tab.id));
   timers.delete(tab.id);
+  const active = window.location.hash === '#/' + tab.kind && selected[tab.kind] === tab.id;
   const other = tabs.find(item => item !== tab && item.kind === tab.kind);
   if (other) {
     tabs.splice(tabs.indexOf(tab), 1);
-    select(other);
+    if (selected[tab.kind] === tab.id) selected[tab.kind] = other.id;
+    emit();
   } else {
     Object.assign(tab, blank(tab.kind, tab.id), { copy: undefined });
+    if (active) {
+      const next = tabs.find(item => item.opened);
+      if (next) select(next);
+      else window.location.hash = '#/home';
+    }
     emit();
   }
 }
@@ -76,7 +87,23 @@ export function discard(tab: Tab) {
   tab.dirty = false;
   close(tab);
 }
+export function travel(tab: Tab, direction: 'undo' | 'redo') {
+  if (busy) return;
+  const previous = tab[direction].pop();
+  if (!previous) return;
+  tab[direction === 'undo' ? 'redo' : 'undo'].push(snapshot(tab));
+  applyEdit(tab, previous.text, previous.page, previous.format);
+}
 export function edit(tab: Tab, text: string, page = tab.page, format = tab.format) {
+  if (busy || (text === tab.text && page === tab.page && format === tab.format)) return;
+  if (text.length <= 50000) {
+    tab.undo.push(snapshot(tab));
+    if (tab.undo.length > 40) tab.undo.shift();
+    tab.redo = [];
+  }
+  applyEdit(tab, text, page, format);
+}
+function applyEdit(tab: Tab, text: string, page: number, format: string) {
   if (busy) return;
   if (text.length > 50000) { tab.notice = 'Limit reached · 50,000 characters'; emit(); return; }
   Object.assign(tab, { text, page, format, dirty: true, png: '', notice: '' });
@@ -126,12 +153,32 @@ export function toggle(tab: Tab) {
   }
   emit();
 }
+// Only one sandboxed render at a time. A queued save takes priority over the next idle preview.
+let rendering: Promise<Reply> | undefined;
+export async function livePreview(tab: Tab, cancelled: () => boolean) {
+  while (rendering) {
+    try { await rendering; } catch { /* reported by the initiating view */ }
+  }
+  if (busy || cancelled() || !tab.text.trim()) return;
+  const source = snapshot(tab);
+  rendering = call({ operation: 'preview', ...source });
+  try {
+    const reply = await rendering;
+    if (cancelled() || busy || source.text !== tab.text || source.page !== tab.page || source.format !== tab.format) return;
+    if (reply.png) tab.png = reply.png;
+    else tab.notice = 'Live preview unavailable. Check the local engine.';
+    emit();
+  } catch {
+    if (!cancelled() && !busy) { tab.notice = 'Live preview failed. Your draft is still here.'; emit(); }
+  } finally { rendering = undefined; }
+}
 export async function run(tab: Tab, operation: 'preview' | 'save' | 'pdf' | 'resume') {
   if (busy || (operation === 'resume' && tabs.length >= 12)) return;
   busy = true;
   tab.notice = 'Waiting for the native dialog or LibreOffice…';
   emit();
   try {
+    if (rendering) await rendering.catch(() => undefined);
     const data = await call(operation === 'resume' ? { operation, kind: tab.kind } : { operation, ...snapshot(tab) });
     if (data.png) tab.png = data.png;
     if (data.result === 'saved' && data.name) {

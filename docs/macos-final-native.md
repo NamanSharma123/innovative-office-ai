@@ -65,3 +65,24 @@ Keep the ADR 0010 LibreOfficeKit path for restricted drafts. WKWebView controls 
 Save creates a new file. Up to ten session exports can be matched by digest to in-memory snapshots. External Office files remain blocked. Recovery is opt-in and unencrypted, with a 700 ms delay after changes. Explicitly save before quitting. The macOS native relay retains App-Bound navigation and adds authentication outside JavaScript. The current development worker uses sandbox-exec with file, network and child-process checks. This does not establish production isolation. Independent macro, external-resource, filesystem, network and credential review is outstanding.
 
 The development DMG passed image verification, installation to a new directory and strict signature checks for both bundles. The suite is ad-hoc signed. Developer ID, hardened distribution, notarization, clean-machine installation, upgrade, uninstall, Intel testing and full dependency review remain open. Retain engine notices and review corresponding source obligations, trademarks, OPUS-MT attribution and conversion notices, OCR licenses and transitive native libraries including Python wheels and OpenMP before redistribution.
+
+## Editor workspace on 30 December 2026
+
+Local development branch based on 70aba27. The Editors app is a separate ad-hoc signed copy of the installed ARM64 runtime with the new compiled UI, a separate app identifier and a private Editors data folder. It uses the existing sibling Engine directory. Original installs and profiles are unchanged. No production signing or notarization.
+
+The existing Mac draft editor now uses the shared editor layout. Draft input remains in WebKit. LibreOfficeKit renders the export after a pause when Live preview is on. Only one request runs at a time. Rendering the changed Writer heading took about 15 seconds during testing. Writer preview covers the first page, Sheets calculates same-column sums over preceding rows, and Slides supports title and body text. A persistent interactive LibreOffice surface, arbitrary formatting, and opening untrusted files remain outstanding. The AI view follows this source baseline's paused state.
+
+Run from the repository root with the pinned environment and paired engine.
+
+```sh
+npm --prefix apps/frontend run build
+npm --prefix apps/frontend run lint
+npm --prefix apps/frontend test
+export PYTHONPATH=apps/backend:apps/desktop
+export IOAI_TEST_BUNDLE="$HOME/Applications/Innovative Office AI ARM64/Innovative Office AI Suite.app"
+.venv/bin/python -m unittest -v tests.native.test_mac_workspace
+.venv/bin/python scripts/qa/macos_editor_window.py
+open "$HOME/Applications/Innovative Office AI ARM64/Innovative Office AI Editors.app"
+```
+
+A source launcher and the local Suite helper exercised synthetic content in a temporary profile. The first run left Writer during preview. The repeated run passed 17 checks, then the final run passed 20 including live render after changing the heading. The screenshots in reports/mac-editor are WKWebView snapshots of this test. Four native tests covered draft limits, recovery, formula restrictions and DOCX, XLSX, PPTX and PDF round trips. The separately launched Editors app has identical frontend assets, passed strict ad-hoc signature verification and reported parser checks and clean shutdown in self-check mode. The packaged GUI was launched separately. The automated interactions used the source launcher.
