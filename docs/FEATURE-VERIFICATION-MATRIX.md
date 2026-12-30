@@ -1,5 +1,7 @@
 # Feature verification matrix
 
+**2026-12-30 Platform preview.** Shared tests cover dashboard hiding, formatting focus, Hindi notices and jumping to page 61 of a simulated 100-page PDF. The three hosted OS jobs passed shared checks at cdad5c9. GTK remains development-only. Windows and Linux installed editing and isolation are unverified.
+
 **2026-12-30 Offline Tools.** Implemented OCR text restoration, translation edit warnings, Locker form reset, full checkpoint feedback and pack validation. Working with synthetic documents in Cocoa. Verified five export contents, Locker round trip, interrupted replacement, process restart and same-Mac installation checks. Broader quality, security and distribution acceptance remain pending. [Commands and evidence](macos-final-native.md#offline-tools-acceptance-on-apple-silicon).
 
 **2026-12-30 Native window and dashboard.** Implemented Cocoa content minimum, visible-screen fit, drawer labels and active link focus. Working in WKWebView with synthetic input. Verified usable 520 × 560 minimum, 1220 × 700 resize, 15 labels, Home, End, arrow wrapping, pinning, collapse and expansion. Physical display changes and assistive technology remain open. [Tests and constraints](macos-final-native.md#native-window-and-dashboard-navigation).

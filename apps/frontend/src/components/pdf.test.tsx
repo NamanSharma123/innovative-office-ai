@@ -6,7 +6,7 @@ import { PdfTools, resultText } from './pdf';
 
 const JOB = 'a'.repeat(32);
 
-function serve(enabled: boolean) {
+function serve(enabled: boolean, pages = 3) {
   const sent: { path: string; body: unknown }[] = [];
   let picked = 0;
   vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
@@ -22,8 +22,8 @@ function serve(enabled: boolean) {
     if (path === '/api/v1/pdf/look/') {
       const body = init?.body ? JSON.parse(init.body as string) : {};
       if (body.query) return reply({ pages: 3, total: 3, matches: [{ page: 2, count: 2 }, { page: 3, count: 1 }] });
-      if (body.page) return reply({ pages: 3, page: body.page, png: 'iVBORw0KGgo=' });
-      return reply({ pages: 3, bytes: 2048, metadata: {} });
+      if (body.page) return reply({ pages, page: body.page, png: 'iVBORw0KGgo=' });
+      return reply({ pages, bytes: 2048, metadata: {} });
     }
     return reply({
       id: JOB, kind: 'pdf_task', state: 'succeeded', cancel_requested: false, progress: 100, error_code: '',
@@ -110,4 +110,20 @@ test('compress says how much smaller the file is, in percent, and says so when i
   expect(resultText(done(1000, 600), 'compress')).toContain('Smaller by 40%.');
   expect(resultText(done(1000, 1000), 'compress')).toContain('Not smaller');
   expect(resultText(done(1000, 600), 'merge')).not.toContain('Smaller by');
+});
+
+test('large PDF navigation loads only the selected group of thumbnails', async () => {
+  const sent = serve(true, 100);
+  const user = userEvent.setup();
+  render(<PdfTools />);
+  await user.click(await screen.findByRole('radio', { name: /Extract text/ }));
+  await user.click(screen.getByRole('button', { name: 'Choose a PDF file' }));
+  const box = await screen.findByRole('spinbutton', { name: 'Page number' });
+  await user.clear(box);
+  await user.type(box, '61');
+  await user.click(screen.getByRole('button', { name: 'Go' }));
+  expect(await screen.findByRole('img', { name: 'Page 61 of file1.pdf' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Go to page 61' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Go to page 1' })).toBeNull();
+  expect(sent.filter(item => (item.body as { side?: number } | null)?.side === 140).length).toBeLessThanOrEqual(12);
 });

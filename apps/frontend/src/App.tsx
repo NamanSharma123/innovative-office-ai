@@ -7,6 +7,7 @@ import { EngineProvider } from './components/documents';
 import { Icon } from './components/icons';
 import { OpenPalette, Palette, routeIcon } from './components/palette';
 import { apiGet, isJobList } from './lib/api';
+import { useEditorOverlay } from './lib/editorOverlay';
 import { loadPreferences } from './lib/preferences';
 import { NAV_GROUPS, ROUTES, useRoute, type RouteId } from './lib/router';
 import { useConnection, type Connection } from './lib/useConnection';
@@ -71,9 +72,10 @@ export function App() {
   const nativeMac = window.location.protocol === 'ioaiapp:';
   const editor = ['writer','sheets','slides'].includes(route);
   const [pinned,setPinned] = useState<boolean>();
-  const floating = nativeMac && !(pinned ?? !editor);
+  const floating = !(pinned ?? !(nativeMac && editor));
   const drawer = useRef<HTMLDialogElement>(null);
   const [drawerOpen,setDrawerOpen] = useState(false);
+  useEditorOverlay(!nativeMac && editor && drawerOpen);
   const menu = useRef<HTMLButtonElement>(null);
   const [narrow, setNarrow] = useState(false);
   const openPalette = useCallback(() => setPalette(true), []);
@@ -89,7 +91,7 @@ export function App() {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.isComposing || event.altKey) return;
-      if (nativeMac && (event.ctrlKey || event.metaKey) && event.key.toLowerCase()==='b' && event.shiftKey) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase()==='b' && event.shiftKey) {
         event.preventDefault();
         event.stopPropagation();
         if (!event.repeat && !document.querySelector('dialog[open]:not(.dashboard-drawer),[aria-modal=true]')) {
@@ -112,7 +114,7 @@ export function App() {
   }, [nativeMac]);
 
   const navigation = (<nav className="sidebar" aria-label="Main" onKeyDown={event=>{
-        if (!nativeMac || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+        if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
         const links=Array.from(event.currentTarget.querySelectorAll('a'));
         const index=links.indexOf(event.target as HTMLAnchorElement);
         if (index<0) return;
@@ -180,11 +182,10 @@ export function App() {
       </dialog> : navigation}
       <div className="workspace">
         <header className="topbar">
-          {nativeMac && <>
             <button ref={menu} aria-label={floating?'Open dashboard':'Hide dashboard'} className="dashboard-toggle"
               aria-haspopup={floating?'dialog':undefined} aria-expanded={!floating || drawerOpen}
-              aria-controls={floating?'dashboard-dialog':undefined} aria-keyshortcuts="Meta+Shift+B"
-              title="Dashboard  ⇧⌘B" onClick={()=>{
+              aria-controls={floating?'dashboard-dialog':undefined} aria-keyshortcuts={nativeMac?'Meta+Shift+B':'Control+Shift+B'}
+              title={nativeMac?'Dashboard  ⇧⌘B':'Dashboard  Ctrl+Shift+B'} onClick={()=>{
                 if (floating) {
                   if (drawer.current?.open) drawer.current.close();
                   else if (drawer.current) {
@@ -197,8 +198,7 @@ export function App() {
               <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.8"
                 strokeLinecap="round" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg>
             </button>
-            {editor && <div id="office-quick" />}
-          </>}
+            {nativeMac && editor && <div id="office-quick" />}
           <button type="button" className="command-open" onClick={openPalette}>
             <Icon name="search" className="size-4" />
             <span>Search commands and recent files</span>

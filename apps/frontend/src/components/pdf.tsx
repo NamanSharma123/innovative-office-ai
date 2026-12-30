@@ -90,22 +90,24 @@ export function resultText(job: Job, operation?: Operation): string {
 }
 
 const ZOOMS = [600, 900, 1300, 1800];   // the longer side of the page picture, in pixels
-const THUMBNAILS = 40;                  // pages that get a small picture; the rest are reached with the page buttons
+const THUMBNAILS = 6; // Bound preview work and memory to the current group of pages.
 
 function Thumbnails({ document, pages, current, onPick }: {
   document: Chosen; pages: number; current: number; onPick: (page: number) => void;
 }) {
+  const first = current - ((current - 1) % THUMBNAILS);
+  const last = Math.min(first + THUMBNAILS - 1, pages);
   const [pictures, setPictures] = useState<Record<number, string>>({});
   useEffect(() => {
     const controller = new AbortController();
     const load = async () => {
       // One at a time: the protected reader answers one request at a time anyway.
-      for (let page = 1; page <= Math.min(pages, THUMBNAILS); page += 1) {
+      for (let page = first; page <= last && !controller.signal.aborted; page += 1) {
         try {
           const { data } = await apiPost('/api/v1/pdf/look/', isPdfLook, {
             body: { document: document.id, page, side: 140 }, signal: controller.signal, timeoutMs: 60_000,
           });
-          if (data.png) setPictures((now) => ({ ...now, [page]: data.png as string }));
+          if (data.png && !controller.signal.aborted) setPictures((now) => ({ ...now, [page]: data.png as string }));
         } catch {
           return;
         }
@@ -113,10 +115,10 @@ function Thumbnails({ document, pages, current, onPick }: {
     };
     void load();
     return () => controller.abort();
-  }, [document.id, pages]);
+  }, [document.id, first, last]);
   return (
     <ol className="flex max-h-[34rem] w-28 shrink-0 flex-col gap-2 overflow-y-auto" aria-label="Pages">
-      {Array.from({ length: Math.min(pages, THUMBNAILS) }, (_, index) => index + 1).map((page) => (
+      {Array.from({ length: last - first + 1 }, (_, index) => index + first).map((page) => (
         <li key={page}>
           <button type="button" className="button-quiet w-full p-1" aria-current={page === current ? 'page' : undefined}
             aria-label={`Go to page ${page}`} data-selected={page === current} onClick={() => onPick(page)}>
@@ -213,9 +215,9 @@ function Preview({ document }: { document: Chosen }) {
         </p>
       )}
       <div className="flex gap-3">
-        {pages !== undefined && pages > 1 && <Thumbnails document={document} pages={pages} current={page} onPick={setPage} />}
+        {pages !== undefined && pages > 1 && <Thumbnails key={Math.floor((page-1)/THUMBNAILS)} document={document} pages={pages} current={page} onPick={setPage} />}
         <div className="min-w-0 flex-1">
-          {look?.png && (
+          {look?.page===page && look.png && (
             <div className="canvas overflow-auto">
               <img src={`data:image/png;base64,${look.png}`} alt={`Page ${look.page} of ${document.name}`} />
             </div>
@@ -223,11 +225,20 @@ function Preview({ document }: { document: Chosen }) {
         </div>
       </div>
       {pages !== undefined && pages > 1 && (
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button type="button" className="button-quiet" disabled={page <= 1} onClick={() => setPage(page - 1)}>
             Previous page
           </button>
-          <span className="status-note">Page {page} of {pages}</span>
+          <span className="status-note" aria-live="polite">Page {page} of {pages}</span>
+          {pages > THUMBNAILS && <form className="flex items-center gap-1" onSubmit={event=>{
+            event.preventDefault();
+            const target = Number(new FormData(event.currentTarget).get('page'));
+            if (Number.isInteger(target) && target >= 1 && target <= pages) setPage(target);
+          }}>
+            <input key={page} className="field w-20" aria-label="Page number" type="number" name="page"
+              min={1} max={pages} defaultValue={page} required />
+            <button className="button-quiet" type="submit">Go</button>
+          </form>}
           <button type="button" className="button-quiet" disabled={page >= pages} onClick={() => setPage(page + 1)}>
             Next page
           </button>

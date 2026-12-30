@@ -16,3 +16,11 @@ test('a letter keeps the order of its parts', () => {
   expect(fill(letter, { subject: 'S', greeting: 'Dear A,', message: 'Hello', from: 'B' }).body)
     .toBe('Dear A,\n\nHello\n\nYours sincerely,\n\nB');
 });
+
+test('Hindi notice preserves the subject and line breaks', () => {
+  const notice = TEMPLATES.find(item => item.id === 'notice-hi');
+  if (!notice) throw new Error('Missing Hindi notice');
+  expect(fill(notice, { subject: ' बैठक ', body: 'सोमवार\nसुबह दस बजे' })).toEqual({
+    title: 'बैठक', body: 'सोमवार\nसुबह दस बजे',
+  });
+});

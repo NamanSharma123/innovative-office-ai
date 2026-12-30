@@ -1,5 +1,9 @@
 # Progress
 
+## 2026-12-30 — Cross-platform preview
+
+Shared dashboard shortcut, native editor overlay handling, keyboard toolbar navigation, meeting minutes and Hindi notices, and six-page PDF thumbnail batches. Local build, lint, 151 UI tests and six portable checks passed. Mac service checks discovered 20 UI files on first launch and restart.
+
 ## 2026-12-30 — Offline Tools on Mac
 
 Updated OCR restoration, translation number checks, Locker field clearing, recovery capacity feedback and staged language verification. The Cocoa harness passed 27 offline checks and 72 editor checks. The packaged worker suite passed 51 cases, native regressions passed 23 and frontend tests passed 148. Lint, build, DMG verification and a same-host install cycle passed. Initial test collection and worker failures required a temporary checkout, Mac fonts and the packaged isolation path. Independent reviews and clean hardware acceptance remain open. [Commands and evidence](macos-final-native.md#offline-tools-acceptance-on-apple-silicon).

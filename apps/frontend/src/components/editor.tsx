@@ -10,6 +10,7 @@ import {
   type EditorStatus, type EditorTab,
 } from '../lib/api';
 import { DOCUMENT_TYPES, type DocumentType } from '../lib/catalog';
+import { RibbonIcon } from './RibbonIcons';
 import { useEditorOverlay } from '../lib/editorOverlay';
 import { REASON_TEXT } from '../lib/reasons';
 import { takeNew, takeOpen, type OpenRequest } from '../lib/pendingOpen';
@@ -52,6 +53,14 @@ interface Command {
 const W: DocumentType['id'][] = ['writer'];
 const S: DocumentType['id'][] = ['sheets'];
 const P: DocumentType['id'][] = ['slides'];
+
+const toolbarIcons: Record<string,string> = {
+  undo:'undo', redo:'redo', new_slide:'newslide', duplicate_slide:'duplicate', delete_slide:'delete',
+  slide_up:'up', slide_down:'down', start_show:'present', align_left:'left', align_center:'center',
+  align_right:'right', justify:'justify', bullets:'bullets', numbering:'numbers', insert_table:'table',
+  find_replace:'find', autofilter:'filter', insert_chart:'chart', merge_cells:'merge', print:'print',
+  bold:'bold', italic:'italic', underline:'underline', sort_ascending:'up', sort_descending:'down',
+};
 
 const GROUPS: { label: string; commands: Command[] }[] = [
   { label: 'History', commands: [
@@ -469,7 +478,18 @@ export function EditorStage({ type, onClosed }: { type: DocumentType; onClosed: 
           </button>
         </div>
       </header>
-      <div className="editor-tools" role="toolbar" aria-label="Formatting">
+      <div className="editor-tools" role="toolbar" aria-label="Formatting" onKeyDown={event=>{
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        const buttons = Array.from(event.currentTarget.querySelectorAll('button:enabled'));
+        const index = buttons.indexOf(event.target as HTMLButtonElement);
+        if (index<0) return;
+        const delta = event.key==='ArrowRight'?1:event.key==='ArrowLeft'?-1:0;
+        const next = event.key==='Home'?0:event.key==='End'?buttons.length-1:
+          delta?(index+delta+buttons.length)%buttons.length:null;
+        if (next===null) return;
+        event.preventDefault();
+        (buttons[next] as HTMLButtonElement).focus();
+      }}>
         {GROUPS.map((group) => {
           const commands = group.commands.filter((item) => !item.kinds || item.kinds.includes(kind as DocumentType['id']));
           if (commands.length === 0) return null;
@@ -478,6 +498,7 @@ export function EditorStage({ type, onClosed }: { type: DocumentType; onClosed: 
               {commands.map((item) => (
                 <button type="button" className="tool" key={item.name} disabled={!ready || busy}
                   onClick={() => void command(item)} title={item.hint ? `${item.label} (${item.hint})` : item.label}>
+                  {toolbarIcons[item.name] && <RibbonIcon name={toolbarIcons[item.name] ?? ''}/>}
                   {item.label}
                 </button>
               ))}

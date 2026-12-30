@@ -75,7 +75,12 @@ test('toolbar buttons send only the name of a command, and are off until the edi
   current = status('ready');
   rerender(<EditorStage type={WRITER} onClosed={() => undefined} />);
   await waitFor(() => expect((screen.getByRole('button', { name: 'Bold' }) as HTMLButtonElement).disabled).toBe(false));
-  await user.click(screen.getByRole('button', { name: 'Bold' }));
+  const bold = screen.getByRole('button', { name: 'Bold' });
+  expect(bold.querySelector('svg')).toBeTruthy();
+  bold.focus();
+  await user.keyboard('{ArrowRight}');
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Italic' }));
+  await user.click(bold);
   await user.click(screen.getByRole('button', { name: /Table 3/ }));
   expect(posts('/api/v1/editor/command/')).toEqual([
     { name: 'bold', arguments: {} }, { name: 'insert_table', arguments: { columns: 3, rows: 3 } },

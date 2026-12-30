@@ -112,6 +112,34 @@ export const TEMPLATES: [Template, ...Template[]] = [
       ],
     }),
   },
+  {
+    id: 'minutes', name: 'Meeting minutes',
+    fields: [
+      { key: 'subject', label: 'Meeting title', required: true },
+      { key: 'date', label: 'Meeting date' },
+      { key: 'people', label: 'Attendees', multiline: true },
+      { key: 'decisions', label: 'Decisions', multiline: true },
+      { key: 'actions', label: 'Actions, owners and deadlines', multiline: true },
+    ],
+    build: v => ({title: v('subject'), lines: [
+      ...block(...labelled('Date', v('date')), ...labelled('Attendees', v('people'))),
+      ...(v('decisions') ? block('Decisions', v('decisions')) : []),
+      ...(v('actions') ? block('Action items', v('actions')) : []),
+    ]}),
+  },
+  {
+    id: 'notice-hi', name: 'सूचना पत्र',
+    fields: [
+      { key: 'subject', label: 'विषय', required: true },
+      { key: 'date', label: 'दिनांक' },
+      { key: 'to', label: 'प्राप्तकर्ता', multiline: true },
+      { key: 'body', label: 'सूचना', multiline: true },
+      { key: 'from', label: 'नाम और पद', multiline: true },
+    ],
+    build: v => ({title: v('subject'), lines: [
+      ...block(...labelled('दिनांक', v('date'))), ...block(v('to')), ...block(v('body')), ...block(v('from')),
+    ]}),
+  },
 ];
 
 /** The template picked on the Home screen, so that the Templates screen opens on it. */

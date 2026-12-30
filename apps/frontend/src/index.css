@@ -452,3 +452,7 @@
   .dashboard-drawer[open] { animation: show-dashboard .18s ease-out; }
 }
 @keyframes show-dashboard { from { transform: translateX(-100%); } }
+
+.editor-tools .tool { display: inline-flex; align-items: center; gap: .3rem; }
+.editor-tools .tool svg { width: 1rem; height: 1rem; flex: none; }
+.editor-tools .editor-group + .editor-group { border-inline-start: 1px solid var(--line); padding-inline-start: .5rem; }

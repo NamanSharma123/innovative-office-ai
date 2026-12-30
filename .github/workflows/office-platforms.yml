@@ -37,3 +37,9 @@ jobs:
       - name: Lint shared UI
         working-directory: apps/frontend
         run: npm run lint
+      - name: Install hash-locked desktop runtime in the disposable runner
+        run: |
+          python -m pip install --require-hashes --only-binary=:all: -r requirements/build.lock
+          python -m pip install --require-hashes --no-build-isolation --only-binary=:all: --no-binary=proxy-tools -r requirements/runtime.lock
+      - name: Verify service startup, bundled UI discovery, shutdown and restart
+        run: python scripts/qa/source_startup.py

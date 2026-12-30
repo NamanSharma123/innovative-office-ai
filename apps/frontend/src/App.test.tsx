@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { App } from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ROUTES } from './lib/router';
+import { TEMPLATES } from './lib/templates';
 import { setTheme } from './lib/theme';
 import { clearTimings, recorded } from './lib/timing';
 import { formatSize } from './lib/format';
@@ -99,7 +100,7 @@ test('home lists every required tool without offering actions that do not exist'
   }
   // Links lead to screens that exist and say themselves whether they can take files.
   expect(within(main).queryAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(
-    ['#/ai', '#/ai', '#/pdf', '#/ocr', '#/translator', '#/locker', '#/templates', '#/templates', '#/templates', '#/templates']);
+    ['#/ai', '#/ai', '#/pdf', '#/ocr', '#/translator', '#/locker', ...TEMPLATES.map(() => '#/templates')]);
 });
 
 test('every section is reachable, marks itself current, and receives focus', async () => {
@@ -186,4 +187,12 @@ test('unknown sizes are never shown as zero', () => {
   expect([0, 52_428_800, 1023 * 1024 ** 2, 1024 ** 3, 159 * 1024 ** 3].map(formatSize)).toEqual(
     ['0.0 MB', '50 MB', '1023 MB', '1.0 GB', '159.0 GB'],
   );
+});
+
+test('desktop shortcut switches from pinned navigation to a drawer', async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  expect(screen.getByRole('button', { name: 'Hide dashboard' })).toBeTruthy();
+  await user.keyboard('{Control>}{Shift>}b{/Shift}{/Control}');
+  expect(screen.getByRole('button', { name: 'Open dashboard' }).getAttribute('aria-expanded')).toBe('false');
 });

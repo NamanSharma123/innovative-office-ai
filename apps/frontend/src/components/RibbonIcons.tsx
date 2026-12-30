@@ -1,4 +1,7 @@
 const lines: Record<string,string> = {
+  bold:'M6 3h7a4.5 4.5 0 0 1 0 9H6zM6 12h8a4.5 4.5 0 0 1 0 9H6z',
+  italic:'M10 4h9M5 20h9M15 4 9 20',
+  underline:'M6 3v8a6 6 0 0 0 12 0V3M4 21h16',
   save:'M4 3h13l4 4v14H3V3z M7 3v6h9V3 M7 21v-8h10v8',
   undo:'M9 4 3 10l6 6M4 10h10q7 0 7 9',
   redo:'M15 4l6 6-6 6M20 10H10q-7 0-7 9',
