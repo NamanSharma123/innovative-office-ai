@@ -71,6 +71,7 @@ STEPS = [
 ]
 
 
+SETTINGS = "--settings" in sys.argv
 ASSISTANT = "--assistant" in sys.argv
 OFFLINE = "--offline" in sys.argv
 LIVE = "--live" in sys.argv and not OFFLINE
@@ -156,7 +157,39 @@ def run(root: Path) -> int:
         helper = Path(os.environ["IOAI_TEST_HELPER"]).resolve(strict=True)
         mac_documents.paths = lambda: (helper, bundle_paths(app)[1])
         launcher.DEFAULT_UI_DIRECTORY = Path("apps/frontend/dist").resolve()
-    if ASSISTANT:
+    if SETTINGS:
+        sys.frozen = True
+        sys._MEIPASS = str(app / "Contents/Frameworks")
+        sys.executable = str(app / "Contents/MacOS/Innovative Office AI")
+        JS += """
+        const body=txt=>document.body.innerText.includes(txt);
+        const radio=i=>document.querySelectorAll('input[name=theme]')[i];
+        const theme=t=>document.documentElement.dataset.theme===t && body('This choice is saved.');
+        """
+        STEPS[:] = [
+            ("home", "location.hash='#/home'", "body('Quick actions') && body('Local service ready')"),
+            ("settings", "location.hash='#/settings'", "radio(2) && b('Back up application data')"),
+            ("midnight", "radio(2).click()", "theme('dark')"),
+            ("white", "radio(1).click()", "theme('light')"),
+            ("system", "radio(0).click()", "theme(undefined)"),
+            ("diagnostics", "b('Diagnostics').click()", "body('Helper programs running')"),
+            ("refresh", "b('Refresh diagnostics').click()", "body('Helper programs running')"),
+            ("general", "b('General').click()", "b('Back up application data')"),
+            ("backup", "b('Back up application data').click()", "body('Backup started')"),
+            ("completed", "location.hash='#/jobs'", "body('Back up application data') && body('Completed')"),
+            ("templates", "location.hash='#/templates'", "b('Use Monthly budget') && b('Use Training presentation')"),
+            ("filtered", "fill('Find a sheet or deck','Monthly')",
+             "b('Use Monthly budget') && !b('Use Training presentation')"),
+            ("new-budget", "b('Use Monthly budget').click()", "q('[aria-label=A1]')?.value==='Category'"),
+            ("budget-edit", "fill('B2','123')", "q('[aria-label=B6]')?.value==='123'"),
+            ("budget-save", "b('Save as XLSX').click()", "body('Saved starter.xlsx')"),
+            ("templates-again", "location.hash='#/templates'", "b('Use Training presentation')"),
+            ("training", "b('Use Training presentation').click()", "b('Slide 5')"),
+            ("training-edit", "fill('Slide title','Training भारत')", "q('.mac-slide input').value==='Training भारत'"),
+            ("training-save", "b('Save as PPTX').click()", "body('Saved starter.pptx')"),
+            ("macro-policy", "location.hash='#/macros'", "body('Macros in your documents are switched off')"),
+        ]
+    elif ASSISTANT:
         from shutil import copytree
 
         sys.frozen = True
@@ -261,7 +294,11 @@ def run(root: Path) -> int:
     passed = []
 
     def load(window: Any) -> None:
-        if ASSISTANT:
+        if SETTINGS:
+            from core import document_views
+
+            document_views.set_save_picker(lambda ext: str(root / ("starter" + ext)))
+        elif ASSISTANT:
             from core import document_views
 
             document_views.set_text_picker(lambda: str(root / "note.txt"))
@@ -284,7 +321,7 @@ def run(root: Path) -> int:
                     raise AssertionError(f"Unexpected Cocoa content minimum {minimum}")
                 print("PASS native minimum", flush=True)
             view.window().setTitle_("Editor checks · Temporary synthetic documents")
-            if LIVE or OFFLINE or ASSISTANT:
+            if LIVE or OFFLINE or ASSISTANT or SETTINGS:
                 view.window().orderFront_(None)
             else:
                 view.window().orderBack_(None)
@@ -332,6 +369,8 @@ def run(root: Path) -> int:
                         print("PASS", name, round(time.monotonic() - started, 3), flush=True)
                         passed.append(name)
                         if name in (
+                            "budget-edit", "training-edit",
+                            "home", "white", "midnight", "system", "diagnostics", "completed", "macro-policy",
                             "range", "answer", "recall", "pinned", "gallery", "builder", "pptx",
                             "pdf-preview", "pdf-result", "ocr-text", "hindi", "translated", "unlocked",
                             "small-drawer", "last-link", "wide-drawer", "collapse", "context", "filter",
@@ -404,6 +443,29 @@ def run(root: Path) -> int:
             print("PASS saved worksheets and formula", flush=True)
     if OFFLINE and not result and len(passed) == len(STEPS):
         tools.verify(root)
+    if SETTINGS and not result and len(passed) == len(STEPS):
+        import sqlite3
+        import zipfile
+        from contextlib import closing
+
+        from core import app_settings
+
+        with zipfile.ZipFile(root / "starter.xlsx") as book:
+            first = book.read("xl/worksheets/sheet1.xml")
+            if b"SUM(B2:B5)" not in first or b"123" not in first:
+                raise AssertionError("Saved budget does not contain the edited value and total formula")
+        with zipfile.ZipFile(root / "starter.pptx") as slides:
+            title = slides.read("ppt/slides/slide1.xml").decode()
+            if "भारत" not in title or "ppt/slides/slide5.xml" not in slides.namelist():
+                raise AssertionError("Saved training presentation does not contain edited title and five slides")
+        print("PASS budget and training exports", flush=True)
+        database, = (root / "backups").glob("app-*.sqlite3")
+        with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as connection:
+            if connection.execute("PRAGMA integrity_check").fetchone() != ("ok",):
+                raise AssertionError("Backup is not intact")
+        if app_settings.load(root).theme != "system":
+            raise AssertionError("Theme was not retained")
+        print("PASS local settings and SQLite backup integrity", flush=True)
     if LIVE and not result and len(passed) == len(STEPS):
         with zipfile.ZipFile(root / "sample.pptx") as slides:
             if "ppt/slides/slide2.xml" not in slides.namelist():
@@ -415,6 +477,7 @@ def run(root: Path) -> int:
         from shutil import copyfile
 
         for stem in ("sample.docx", "sample.xlsx", "sample.pdf", "sample.pptx",
+                     "starter.xlsx", "starter.pptx",
                      "scan.docx", "translation.docx", "turned.pdf", "scan.txt", "translation.txt", "scan.xlsx"):
             if (root / stem).is_file():
                 copyfile(root / stem, report.parent / stem)

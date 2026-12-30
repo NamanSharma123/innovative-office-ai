@@ -10,29 +10,29 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 
 | Phase | Development checks | Passed / applicable | Coverage | Unverified |
 |---|---|---:|---:|---:|
-| 01 | Complete Offline Architecture | 19 / 81 | 23.5% | 76.5% |
-| 02 | Desktop UI And Dashboard | 18 / 132 | 13.6% | 86.4% |
-| 03 | Dynamic Ribbon And Toolbar | 7 / 162 | 4.3% | 95.7% |
-| 04 | Writer | 11 / 249 | 4.4% | 95.6% |
-| 05 | Sheets | 5 / 237 | 2.1% | 97.9% |
-| 06 | Slides | 5 / 129 | 3.9% | 96.1% |
+| 01 | Complete Offline Architecture | 24 / 81 | 29.6% | 70.4% |
+| 02 | Desktop UI And Dashboard | 25 / 132 | 18.9% | 81.1% |
+| 03 | Dynamic Ribbon And Toolbar | 10 / 162 | 6.2% | 93.8% |
+| 04 | Writer | 19 / 249 | 7.6% | 92.4% |
+| 05 | Sheets | 15 / 237 | 6.3% | 93.7% |
+| 06 | Slides | 6 / 129 | 4.7% | 95.3% |
 | 07 | PDF Studio | 9 / 75 | 12.0% | 88.0% |
 | 08 | Document OCR | 8 / 66 | 12.1% | 87.9% |
 | 09 | Offline Translator | 9 / 48 | 18.8% | 81.2% |
 | 10 | Secure Locker | 4 / 48 | 8.3% | 91.7% |
 | 11 | Formula Builder | 15 / 45 | 33.3% | 66.7% |
-| 12 | Templates | 1 / 117 | 0.9% | 99.1% |
-| 13 | Autosave And Recovery | 3 / 48 | 6.2% | 93.8% |
+| 12 | Templates | 5 / 117 | 4.3% | 95.7% |
+| 13 | Autosave And Recovery | 5 / 48 | 10.4% | 89.6% |
 | 14 | Recent Documents | 3 / 57 | 5.3% | 94.7% |
 | 15 | Offline AI Assistant | 7 / 150 | 4.7% | 95.3% |
 | 16 | External Office File Compatibility | 0 / 105 | 0.0% | 100.0% |
 | 17 | Macro Execution | 0 / 63 | 0.0% | 100.0% |
-| 18 | Multi-User Data Isolation | 9 / 44 | 20.5% | 79.5% |
+| 18 | Multi-User Data Isolation | 10 / 44 | 22.7% | 77.3% |
 | 19 | Security Verification | 2 / 81 | 2.5% | 97.5% |
 | 20 | Performance Optimization | 11 / 114 | 9.6% | 90.4% |
-| 21 | Complete Offline Installation | 26 / 103 | 25.2% | 74.8% |
+| 21 | Complete Offline Installation | 27 / 103 | 26.2% | 73.8% |
 | 22 | Commercial Distribution | 0 / 111 | 0.0% | 100.0% |
-| All | All applicable target checks | 172 / 2265 | 7.6% | 92.4% |
+| All | All applicable target checks | 214 / 2265 | 9.4% | 90.6% |
 
 ## 01 · Complete Offline Architecture
 
@@ -58,13 +58,13 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 01.18 | Local SQLite database | ✓ | ✓ | ✓ |
 | 01.19 | Database WAL mode where supported | · | · | · |
 | 01.20 | Database migrations | ✓ | ✓ | ✓ |
-| 01.21 | Database backups | · | · | · |
-| 01.22 | Database integrity verification | · | · | · |
+| 01.21 | Database backups | ✓ | · | · |
+| 01.22 | Database integrity verification | ✓ | · | · |
 | 01.23 | Local logging | ✓ | · | · |
 | 01.24 | Temporary file cleanup | · | · | · |
 | 01.25 | Safe process shutdown | ✓ | ✓ | ✓ |
 | 01.26 | Crash-safe startup | · | · | · |
-| 01.27 | Persistent application settings | · | · | · |
+| 01.27 | Persistent application settings | ✓ | ✓ | ✓ |
 
 ## 02 · Desktop UI And Dashboard
 
@@ -72,9 +72,9 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 |---|---|:---:|:---:|:---:|
 | 02.01 | Professional desktop appearance | · | · | · |
 | 02.02 | Modern productivity application layout | · | · | · |
-| 02.03 | Crystal White theme | · | · | · |
-| 02.04 | Aurora Midnight theme | · | · | · |
-| 02.05 | System appearance mode | · | · | · |
+| 02.03 | Crystal White theme | ✓ | · | · |
+| 02.04 | Aurora Midnight theme | ✓ | · | · |
+| 02.05 | System appearance mode | ✓ | · | · |
 | 02.06 | Consistent visual hierarchy | · | · | · |
 | 02.07 | High-quality locally bundled SVG icons | · | · | · |
 | 02.08 | Consistent typography | · | · | · |
@@ -97,10 +97,10 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 02.25 | Offline Translator | ✓ | · | · |
 | 02.26 | Formula Builder | ✓ | · | · |
 | 02.27 | Recovery | ✓ | · | · |
-| 02.28 | Macro Manager | · | · | · |
-| 02.29 | Jobs | · | · | · |
-| 02.30 | Settings | · | ✓ | ✓ |
-| 02.31 | Diagnostics | · | · | · |
+| 02.28 | Macro Manager | ✓ | · | · |
+| 02.29 | Jobs | ✓ | · | · |
+| 02.30 | Settings | ✓ | ✓ | ✓ |
+| 02.31 | Diagnostics | ✓ | · | · |
 | 02.32 | Create new document | · | · | · |
 | 02.33 | Open existing supported document | · | · | · |
 | 02.34 | Recent files | · | · | · |
@@ -147,7 +147,7 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 03.26 | Review | · | · | · |
 | 03.27 | View | ✓ | · | · |
 | 03.28 | Help | · | · | · |
-| 03.29 | Clipboard | · | · | · |
+| 03.29 | Clipboard | ✓ | · | · |
 | 03.30 | Font | · | · | · |
 | 03.31 | Paragraph | · | · | · |
 | 03.32 | Styles | · | · | · |
@@ -156,12 +156,12 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 03.35 | Cells | · | · | · |
 | 03.36 | Editing | · | · | · |
 | 03.37 | Drawing | · | · | · |
-| 03.38 | Tables | · | · | · |
+| 03.38 | Tables | ✓ | · | · |
 | 03.39 | Illustrations | · | · | · |
 | 03.40 | Page Setup | · | · | · |
 | 03.41 | Review | · | · | · |
 | 03.42 | Context-sensitive toolbar | · | · | · |
-| 03.43 | Active formatting indicators | · | · | · |
+| 03.43 | Active formatting indicators | ✓ | · | · |
 | 03.44 | Selection-aware controls | · | · | · |
 | 03.45 | Native keyboard shortcuts | · | · | · |
 | 03.46 | Hover tooltips | · | · | · |
@@ -184,16 +184,16 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 04.04 | Save As | ✓ | · | · |
 | 04.05 | Print | · | · | · |
 | 04.06 | Print Preview | · | · | · |
-| 04.07 | PDF export | · | · | · |
+| 04.07 | PDF export | ✓ | · | · |
 | 04.08 | Close | ✓ | · | · |
 | 04.09 | Duplicate | · | · | · |
 | 04.10 | Rename | · | · | · |
-| 04.11 | Multiple document tabs | · | · | · |
+| 04.11 | Multiple document tabs | ✓ | · | · |
 | 04.12 | Font family | ✓ | · | · |
 | 04.13 | Font size | ✓ | · | · |
 | 04.14 | Bold | ✓ | · | · |
-| 04.15 | Italic | · | · | · |
-| 04.16 | Underline | · | · | · |
+| 04.15 | Italic | ✓ | · | · |
+| 04.16 | Underline | ✓ | · | · |
 | 04.17 | Strikethrough | · | · | · |
 | 04.18 | Superscript | · | · | · |
 | 04.19 | Subscript | · | · | · |
@@ -235,8 +235,8 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 04.55 | Columns | · | · | · |
 | 04.56 | Page background | · | · | · |
 | 04.57 | Page borders | · | · | · |
-| 04.58 | Styles | · | · | · |
-| 04.59 | Headings | · | · | · |
+| 04.58 | Styles | ✓ | · | · |
+| 04.59 | Headings | ✓ | · | · |
 | 04.60 | Table of contents | · | · | · |
 | 04.61 | Footnotes | · | · | · |
 | 04.62 | Endnotes | · | · | · |
@@ -247,7 +247,7 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 04.67 | Spell checking | · | · | · |
 | 04.68 | Comments | · | · | · |
 | 04.69 | Track changes | · | · | · |
-| 04.70 | Zoom | · | · | · |
+| 04.70 | Zoom | ✓ | · | · |
 | 04.71 | Rulers | · | · | · |
 | 04.72 | Navigation panel | · | · | · |
 | 04.73 | English | ✓ | · | · |
@@ -256,7 +256,7 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 04.76 | Indic text shaping | · | · | · |
 | 04.77 | IME input | · | · | · |
 | 04.78 | Mixed-language paragraphs | · | · | · |
-| 04.79 | DOCX | · | · | · |
+| 04.79 | DOCX | ✓ | · | · |
 | 04.80 | ODT | · | · | · |
 | 04.81 | RTF | · | · | · |
 | 04.82 | TXT | · | · | · |
@@ -266,8 +266,8 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 
 | ID | Operation | Mac | Windows | Ubuntu |
 |---|---|:---:|:---:|:---:|
-| 05.01 | Cell selection | · | · | · |
-| 05.02 | Multi-cell selection | · | · | · |
+| 05.01 | Cell selection | ✓ | · | · |
+| 05.02 | Multi-cell selection | ✓ | · | · |
 | 05.03 | Cell editing | ✓ | · | · |
 | 05.04 | Formula bar | ✓ | · | · |
 | 05.05 | Name box | · | · | · |
@@ -286,7 +286,7 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 05.18 | Font formatting | · | · | · |
 | 05.19 | Cell background | · | · | · |
 | 05.20 | Borders | · | · | · |
-| 05.21 | Alignment | · | · | · |
+| 05.21 | Alignment | ✓ | · | · |
 | 05.22 | Wrap text | · | · | · |
 | 05.23 | Merge and center | · | · | · |
 | 05.24 | Row height | · | · | · |
@@ -298,11 +298,11 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 05.30 | Date and time | · | · | · |
 | 05.31 | Conditional formatting | · | · | · |
 | 05.32 | SUM | ✓ | · | · |
-| 05.33 | AVERAGE | · | · | · |
-| 05.34 | COUNT | · | · | · |
-| 05.35 | COUNTA | · | · | · |
-| 05.36 | MIN | · | · | · |
-| 05.37 | MAX | · | · | · |
+| 05.33 | AVERAGE | ✓ | · | · |
+| 05.34 | COUNT | ✓ | · | · |
+| 05.35 | COUNTA | ✓ | · | · |
+| 05.36 | MIN | ✓ | · | · |
+| 05.37 | MAX | ✓ | · | · |
 | 05.38 | IF | · | · | · |
 | 05.39 | IFS | · | · | · |
 | 05.40 | SUMIF | · | · | · |
@@ -319,7 +319,7 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 05.51 | Financial functions | · | · | · |
 | 05.52 | Logical functions | · | · | · |
 | 05.53 | Sort ascending and descending | · | · | · |
-| 05.54 | Filters | · | · | · |
+| 05.54 | Filters | ✓ | · | · |
 | 05.55 | Advanced filters | · | · | · |
 | 05.56 | Data validation | · | · | · |
 | 05.57 | Dropdown lists | · | · | · |
@@ -341,7 +341,7 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 05.73 | Legends | · | · | · |
 | 05.74 | Data labels | · | · | · |
 | 05.75 | Chart styling | · | · | · |
-| 05.76 | XLSX | · | · | · |
+| 05.76 | XLSX | ✓ | · | · |
 | 05.77 | ODS | · | · | · |
 | 05.78 | CSV | · | · | · |
 | 05.79 | Supported legacy formats after security acceptance | · | · | · |
@@ -390,7 +390,7 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 06.38 | Slide timings | · | · | · |
 | 06.39 | Keyboard navigation | · | · | · |
 | 06.40 | Supported offline audio and video playback | · | · | · |
-| 06.41 | PPTX | · | · | · |
+| 06.41 | PPTX | ✓ | · | · |
 | 06.42 | ODP | · | · | · |
 | 06.43 | PDF export | ✓ | · | · |
 
@@ -532,7 +532,7 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 12.13 | Attendance register | · | · | · |
 | 12.14 | Salary sheet | · | · | · |
 | 12.15 | Expense tracker | · | · | · |
-| 12.16 | Monthly budget | · | · | · |
+| 12.16 | Monthly budget | ✓ | · | · |
 | 12.17 | Stock management | · | · | · |
 | 12.18 | Sales register | · | · | · |
 | 12.19 | Purchase register | · | · | · |
@@ -546,13 +546,13 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 12.27 | Project report | · | · | · |
 | 12.28 | Company introduction | · | · | · |
 | 12.29 | Sales presentation | · | · | · |
-| 12.30 | Training presentation | · | · | · |
+| 12.30 | Training presentation | ✓ | · | · |
 | 12.31 | Locally stored templates | ✓ | · | · |
 | 12.32 | Professional thumbnails | · | · | · |
-| 12.33 | Search | · | · | · |
+| 12.33 | Search | ✓ | · | · |
 | 12.34 | Categories | · | · | · |
 | 12.35 | Favorites | · | · | · |
-| 12.36 | Create from template | · | · | · |
+| 12.36 | Create from template | ✓ | · | · |
 | 12.37 | Custom user templates | · | · | · |
 | 12.38 | Save as template | · | · | · |
 | 12.39 | Import and export templates | · | · | · |
@@ -565,10 +565,10 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 13.02 | Configurable autosave intervals | · | · | · |
 | 13.03 | Manual save | ✓ | · | · |
 | 13.04 | Per-document autosave state | · | · | · |
-| 13.05 | Unsaved changes indicator | · | · | · |
+| 13.05 | Unsaved changes indicator | ✓ | · | · |
 | 13.06 | Recovery snapshots | · | · | · |
 | 13.07 | Crash recovery | · | · | · |
-| 13.08 | Unexpected shutdown recovery | · | · | · |
+| 13.08 | Unexpected shutdown recovery | ✓ | · | · |
 | 13.09 | Power-loss recovery | · | · | · |
 | 13.10 | Previous versions | · | · | · |
 | 13.11 | Restore document | ✓ | · | · |
@@ -736,7 +736,7 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 18.07 | AI history | · | · | · |
 | 18.08 | Private vault | · | · | · |
 | 18.09 | User templates | · | · | · |
-| 18.10 | Preferences | · | · | · |
+| 18.10 | Preferences | ✓ | · | · |
 | 18.11 | Credential storage | · | · | · |
 | 18.12 | LocalAppData | n/a | · | n/a |
 | 18.13 | Restricted Windows permissions | n/a | · | n/a |
@@ -860,7 +860,7 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 21.27 | Django backend | ✓ | ✓ | ✓ |
 | 21.28 | Compiled React frontend | ✓ | ✓ | ✓ |
 | 21.29 | Desktop runtime | · | · | · |
-| 21.30 | Approved Office editing engine | · | · | · |
+| 21.30 | Approved Office editing engine | ✓ | · | · |
 | 21.31 | PDF libraries | ✓ | · | · |
 | 21.32 | OCR runtime | ✓ | · | · |
 | 21.33 | Hindi OCR data | ✓ | · | · |
