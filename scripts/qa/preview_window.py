@@ -14,7 +14,21 @@ UI = ROOT / "apps/frontend/dist"
 PROBE = """(() => {
  if (document.querySelector('.status-badge')?.textContent !== 'Local service ready') return 'waiting';
  if (document.querySelector('main .settings-index')) return 'settings';
- const link = document.querySelector('a[href="#/settings"]');
+ if (location.hash === '#/formula') {
+   const output = document.querySelector('.formula-result code');
+   if (output) {
+     if (output.textContent !== '=SUM(B2:B50)') return 'incorrect';
+     document.querySelector('a[href="#/settings"]').click();
+     return 'formula';
+   }
+   const build = Array.from(document.querySelectorAll('button')).find(b => b.innerText.trim()==='Build formula');
+   if (build && !build.disabled && !build.dataset.sent) {
+     build.dataset.sent = 'true';
+     build.click();
+   }
+   return 'calculating';
+ }
+ const link = document.querySelector('a[href="#/formula"]');
  if (link && location.hash !== '#/settings') link.click();
  return 'home';
 })()"""
@@ -70,7 +84,7 @@ def check(directory: Path) -> None:
 
         linux_window._guarded_view = observed
         code, reason = linux_window.run_desktop(profile, UI)
-    if code or not {"home", "settings"} <= seen:
+    if code or not {"home", "formula", "settings"} <= seen:
         raise RuntimeError(f"Native verification failed ({code}, {reason})")
     print("Native navigation and clean shutdown passed")
 

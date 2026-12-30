@@ -126,6 +126,45 @@ exec "$base/InnovativeOfficeAI" --linux-development --data-dir "$profile"
         launcher.chmod(0o755)
 
 
+def windows_preview(package: Path, work: Path) -> Path:
+    """Exercise current-user setup, an in-place reinstall and removal in a disposable folder."""
+    folder = work / "kit" / "InnovativeOfficeAI-Preview"
+    folder.mkdir(parents=True)
+    package.rename(folder / "app")
+    for script in ("Install.ps1", "Uninstall.ps1"):
+        shutil.copy2(ROOT / "scripts/packaging/alpha" / script, folder)
+    (folder / "README-ALPHA.txt").write_text(
+        "Unsigned development preview only. Requires WebView2. See app/README.txt.\n"
+        "If local policy permits scripts, use .\\Install.ps1 for this account. "
+        "Use -Upgrade for an installed preview. Quit before upgrades.\n"
+        "Run Uninstall.ps1 from the installed folder to remove program files. "
+        "Keep documents outside the application folder.\n", encoding="ascii"
+    )
+    manifest = "".join(
+        f"{sha256(item)}  {item.relative_to(folder).as_posix()}\n"
+        for item in sorted(folder.rglob("*")) if item.is_file()
+    )
+    (folder / "SHA256SUMS.txt").write_text(manifest, encoding="utf-8", newline="\n")
+    target = work / "Installed Preview"
+    shell = Path(os.environ["SYSTEMROOT"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+
+    def run(script: Path, *args: str) -> None:
+        subprocess.run(  # noqa: S603 - checked in installer, no elevation or policy override
+            [shell, "-NoProfile", "-NonInteractive", "-File", script, *args], check=True, timeout=240
+        )
+
+    for flags in ((), ("-Upgrade",)):
+        run(folder / "Install.ps1", "-Target", str(target), "-NoShortcut", *flags)
+        smoke(target / "app")
+    sentinel = target / "retained.txt"
+    sentinel.write_text("synthetic", encoding="ascii")
+    run(target / "Uninstall.ps1")
+    if (target / "app").exists() or sentinel.read_text(encoding="ascii") != "synthetic":
+        raise RuntimeError("Preview removal check failed")
+    print("PASS per-user preview setup, reinstall, startup and removal")
+    return folder
+
+
 def debian_preview(package: Path, work: Path, output: Path) -> Path:
     """Build a relocatable development payload, then check the real extracted files."""
     slug = "innovative-office-ai-preview"
@@ -184,6 +223,8 @@ def main() -> None:
         package = freeze(Path(tmp).resolve())
         review(package)
         smoke(package)
+        if WINDOWS:
+            package = windows_preview(package, Path(tmp))
         name = output / (NAME + "-dev-" + TARGET)
         artifact = Path(shutil.make_archive(str(name), "zip" if WINDOWS else "gztar", package.parent, package.name))
         packages = [artifact]

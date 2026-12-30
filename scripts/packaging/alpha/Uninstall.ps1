@@ -14,6 +14,8 @@ if (-not (Test-Path -LiteralPath (Join-Path $target '.ioai-installed'))) {
 }
 if (Get-Process -Name InnovativeOfficeAI -ErrorAction SilentlyContinue) { throw 'Close Innovative Office AI first.' }
 $link = Join-Path ([Environment]::GetFolderPath('Programs')) 'Innovative Office AI (alpha).lnk'
+$preview = (Get-Content -LiteralPath (Join-Path $target '.ioai-installed') -Raw).Trim() -eq 'Innovative Office AI desktop preview'
+if ($preview) { $link = Join-Path ([Environment]::GetFolderPath('Programs')) 'Innovative Office AI (Preview).lnk' }
 if (Test-Path -LiteralPath $link) {
     $existing = (New-Object -ComObject WScript.Shell).CreateShortcut($link).TargetPath
     # Only the shortcut that points at this copy.
@@ -22,7 +24,7 @@ if (Test-Path -LiteralPath $link) {
 # The firewall rules are shared by every copy on this computer, so they are removed only with
 # -RemoveEditorProtection (Windows asks unless this PowerShell is elevated). Otherwise they stay, with a message.
 $group = 'Innovative Office AI - engine network isolation'
-if (@(Get-NetFirewallRule -DisplayGroup $group -ErrorAction SilentlyContinue).Count -gt 0) {
+if (-not $preview -and @(Get-NetFirewallRule -DisplayGroup $group -ErrorAction SilentlyContinue).Count -gt 0) {
     $removed = $false
     if ($RemoveEditorProtection) {
         & (Join-Path $target 'Set-EditorProtection.ps1') -Action Remove -LogFile $LogFile

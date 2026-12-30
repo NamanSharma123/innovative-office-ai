@@ -71,6 +71,7 @@ STEPS = [
 ]
 
 
+ASSISTANT = "--assistant" in sys.argv
 OFFLINE = "--offline" in sys.argv
 LIVE = "--live" in sys.argv and not OFFLINE
 if LIVE:
@@ -127,8 +128,15 @@ if LIVE:
         ("show", "b('Present').click()", "q('.lok-show[open]')"),
         ("next-slide", "b('Next').click()", "ready() && q('.lok-show span').innerText==='2 / 2'"),
         ("exit-show", "b('End show').click()", "!q('.lok-show')"),
+        ("slide-file", "tab('File').click()", "b('Save as PPTX')"),
+        ("pptx", "b('Save as PPTX').click()", "q('.editor-name').textContent.includes('sample.pptx')"),
+        ("export-pdf", "b('Save as PDF').click()", "ready()"),
         ("tabs-fit", "void 0", "q('.editor-tabs').scrollWidth <= q('.editor-tabs').clientWidth+1"),
         ("back", "location.hash='#/writer'", "ready() && q('.editor-name').textContent.includes('sample.docx')"),
+        ("history", "location.hash='#/recent'", "b('Pin sample.docx') && b('Pin sample.pdf')"),
+        ("pinned", "b('Pin sample.docx').click()", "b('Unpin sample.docx')"),
+        ("gallery", "location.hash='#/templates'", """q('[aria-label="Find a sheet or deck"]')"""),
+        ("builder", "location.hash='#/formula'", "b('Build formula')"),
     ]
 
 
@@ -141,7 +149,34 @@ def run(root: Path) -> int:
         helper = Path(os.environ["IOAI_TEST_HELPER"]).resolve(strict=True)
         mac_documents.paths = lambda: (helper, bundle_paths(app)[1])
         launcher.DEFAULT_UI_DIRECTORY = Path("apps/frontend/dist").resolve()
-    if OFFLINE:
+    if ASSISTANT:
+        from shutil import copytree
+
+        sys.frozen = True
+        sys._MEIPASS = str(app / "Contents/Frameworks")
+        sys.executable = str(app / "Contents/MacOS/Innovative Office AI")
+        models = Path(os.environ["IOAI_TEST_MODELS"]).resolve(strict=True)
+        copytree(models.with_name("assistant-models-lite"), root / "assistant-models-lite", symlinks=True)
+        (root / "note.txt").write_text("The project code is PINE42.", encoding="utf-8")
+        JS += """
+        const ask=()=>[...document.querySelectorAll('.ai-tasks label')].find(x=>x.innerText.includes('Ask a document'));
+        const model=()=>document.querySelectorAll('.ai-box select')[1];
+        const put=(el,v)=>{
+            Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el),'value').set.call(el,v);
+            el.dispatchEvent(new Event(el.tagName==='SELECT'?'change':'input',{bubbles:true}));
+        };
+        """
+        STEPS[:] = [
+            ("local-ai", "location.hash='#/ai'", "b('Attach a TXT file') && ask()"),
+            ("question", "ask().click()", "ask().querySelector('input').checked"),
+            ("attach", "b('Attach a TXT file').click()", "q('.ai-attachment')?.innerText.includes('note.txt')"),
+            ("lite", "put(model(),'lite')", "model().value==='lite'"),
+            ("enter", "put(q('.ai-box textarea'),'What is the project code?')", "!b('Send').disabled"),
+            ("answer", "b('Send').click()", "q('.ai-history-open') && document.body.innerText.includes('PINE42')"),
+            ("clear", "b('New conversation').click()", "!document.body.innerText.includes('PINE42')"),
+            ("recall", "q('.ai-history-open').click()", "document.body.innerText.includes('PINE42')"),
+        ]
+    elif OFFLINE:
         import macos_offline_tools as tools
 
         sys.frozen = True
@@ -173,7 +208,7 @@ def run(root: Path) -> int:
                 {key:'B',bubbles:true,metaKey:true,shiftKey:true,cancelable:true}))""", "q('.dashboard-drawer[open]')"),
             ("active-link", "void 0", """document.activeElement===q('.sidebar a[aria-current="page"]')
                 && b('Open dashboard').getAttribute('aria-expanded')==='true'"""),
-            ("small-drawer", "void 0", """innerWidth===520 && innerHeight===560 && labels().length===15
+            ("small-drawer", "void 0", """innerWidth===520 && innerHeight===560 && labels().length===16
                 && labels().every(el=>el.offsetWidth>10 && getComputedStyle(el).clipPath==='none')
               && b('Pin dashboard').offsetHeight>0&&b('Pin dashboard').getBoundingClientRect().bottom<=innerHeight"""),
             ("last-link", "navigate('End')", "document.activeElement.hash==='#/settings'"),
@@ -186,7 +221,7 @@ def run(root: Path) -> int:
             ("drawer", "b('Open dashboard').click()", "drawerVisible()"),
             ("filter", "fill('Filter dashboard','PDF Studio')",
              "labels().length===1 && labels()[0].innerText==='PDF Studio'"),
-            ("filter-clear", "fill('Filter dashboard','')", "labels().length===15"),
+            ("filter-clear", "fill('Filter dashboard','')", "labels().length===16"),
             ("pin", "b('Pin dashboard').click()", "b('Hide dashboard')"),
             ("collapse", "b('Collapse the menu').click()", "b('Expand the menu')"),
             ("expand-menu", "b('Expand the menu').click()", "b('Collapse the menu')"),
@@ -219,7 +254,11 @@ def run(root: Path) -> int:
     passed = []
 
     def load(window: Any) -> None:
-        if OFFLINE:
+        if ASSISTANT:
+            from core import document_views
+
+            document_views.set_text_picker(lambda: str(root / "note.txt"))
+        elif OFFLINE:
             tools.pickers(root)
         elif LIVE:
             from core import document_views
@@ -238,7 +277,7 @@ def run(root: Path) -> int:
                     raise AssertionError(f"Unexpected Cocoa content minimum {minimum}")
                 print("PASS native minimum", flush=True)
             view.window().setTitle_("Editor checks · Temporary synthetic documents")
-            if LIVE or OFFLINE:
+            if LIVE or OFFLINE or ASSISTANT:
                 view.window().orderFront_(None)
             else:
                 view.window().orderBack_(None)
@@ -254,7 +293,8 @@ def run(root: Path) -> int:
                     view.window().setContentSize_((1220, 700))
                 if name in ("small-drawer", "wide-drawer"):
                     print(name, view.bounds().size, flush=True)
-                deadline = time.monotonic() + 60
+                started = time.monotonic()
+                deadline = started + 60
 
                 def snapshot(image: Any, error: Any) -> None:
                     if error or image is None:
@@ -282,10 +322,11 @@ def run(root: Path) -> int:
                     elif not value:
                         AppHelper.callLater(0.2, poll)
                     else:
-                        print("PASS", name, flush=True)
+                        print("PASS", name, round(time.monotonic() - started, 3), flush=True)
                         passed.append(name)
                         if name in (
-                            "ocr-text", "hindi", "translated", "unlocked",
+                            "answer", "recall", "pinned", "gallery", "builder", "pptx",
+                            "pdf-preview", "pdf-result", "ocr-text", "hindi", "translated", "unlocked",
                             "small-drawer", "last-link", "wide-drawer", "collapse", "context", "filter",
                             "size", "budget", "sheet-value",
                             "heading", "sheets", "slides-open", "slides", "preview", "live", "average", "writer",
@@ -311,15 +352,18 @@ def run(root: Path) -> int:
         AppHelper.callLater(2, checked_start)
 
     macos._queue_native_application_load = load
-    if LIVE:
+    if LIVE or ASSISTANT:
         import secrets
 
         import Security as sec
 
-        from engine import mac_checkpoints
+        from engine import assistant_history, mac_checkpoints
 
         service = "com.innovativeofficeai.test." + secrets.token_hex(16)
-        mac_checkpoints._SERVICE = service
+        if ASSISTANT:
+            assistant_history._MAC_SERVICE = service
+        else:
+            mac_checkpoints._SERVICE = service
         try:
             result = launcher.main(["--data-dir", str(root)])
         finally:
@@ -349,6 +393,20 @@ def run(root: Path) -> int:
             print("PASS saved worksheets", flush=True)
     if OFFLINE and not result and len(passed) == len(STEPS):
         tools.verify(root)
+    if LIVE and not result and len(passed) == len(STEPS):
+        with zipfile.ZipFile(root / "sample.pptx") as slides:
+            if "ppt/slides/slide2.xml" not in slides.namelist():
+                return 1
+        if not (root / "sample.pdf").read_bytes().startswith(b"%PDF-"):
+            return 1
+        print("PASS saved presentation and PDF", flush=True)
+    if not result and len(passed) == len(STEPS):
+        from shutil import copyfile
+
+        for stem in ("sample.docx", "sample.xlsx", "sample.pdf", "sample.pptx",
+                     "scan.docx", "translation.docx", "turned.pdf", "scan.txt", "translation.txt", "scan.xlsx"):
+            if (root / stem).is_file():
+                copyfile(root / stem, report.parent / stem)
     return result or int(len(passed) != len(STEPS))
 
 
