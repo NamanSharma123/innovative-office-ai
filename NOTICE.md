@@ -21,6 +21,6 @@ A package redistributes third-party software, so these obligations apply to pack
 | English and Hindi recognition data | Apache-2.0 | text included in the package |
 | OPUS-MT translation models, Helsinki-NLP (optional add-on) | CC BY 4.0 | attribution shown in the application and in the add-on |
 
-LibreOffice and WebView2 are installed separately and are not included.
+LibreOffice is an original vendor-signed engine in the proposed self-contained macOS development bundle (native packaging review pending); its own license texts must remain included. Windows engine and WebView2 packaging follow their existing separate build and installer process. Redistribution review, including corresponding source obligations where applicable, is still required before release.
 
 The company logo (`apps/frontend/src/assets/logo.png`) is the property of Innovative AI Solutions.

@@ -1,5 +1,12 @@
 # Tasks
 
+**2026-12-30 cross-platform release hardening — PARTIAL.** Mac draft sheets now support restricted SUM,
+AVERAGE, COUNT, COUNTA, MIN and MAX over earlier rows in the active column, with validated insertion from
+Formula Builder. Installed-platform smoke gate added; see [native acceptance](testing/native-platform-acceptance.md).
+Windows regression, full Mac acceptance and the Linux native shell and sandbox remain open. All user-document and macro security gates remain closed.
+
+**2026-12-30 self-contained Mac packaging — IN PROGRESS.** ARM64 development build, ad-hoc signature verification, DMG verification, local installed smoke and targeted native tests passed. A clean machine and independent security review are still needed. See [macOS checklist](macos-final-native.md). No release gate is closed.
+
 **2026-12-30 editor workspace — PARTIAL.** Tested the native draft workflow and optional LibreOffice preview. Next verify the full input and selection path in a persistent isolated document host, then rich formatting, presentation controls and independent security acceptance. Keep untrusted documents and macro execution gated.
 
 **macOS final native — IN PROGRESS, 2026-12-29.** Local ARM64 package and synthetic draft workflows exercised. Direct interactive hosting, independent isolation acceptance and distribution remain blocked. [Checklist](macos-final-native.md).

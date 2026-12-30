@@ -13,6 +13,7 @@ from docx import Document
 from pypdf import PdfReader
 
 from engine import mac_documents as office
+from engine.mac_bundle import bundle_paths
 
 
 class DraftTests(unittest.TestCase):
@@ -47,7 +48,7 @@ class DraftTests(unittest.TestCase):
     @unittest.skipUnless(sys.platform == "darwin" and os.getenv("IOAI_TEST_BUNDLE"), "requires paired Apple bundle")
     def test_engine_roundtrips(self):
         app = Path(os.environ["IOAI_TEST_BUNDLE"]).resolve(strict=True)
-        paths = app / "Contents/Helpers/ioai-office", app.parent / "Engine/LibreOffice.app"
+        paths = bundle_paths(app)
         with patch.object(office, "paths", return_value=paths):
             text = "Report\nहिन्दी परीक्षण"
             data, png = office.render("writer", text, style="heading")
@@ -60,6 +61,24 @@ class DraftTests(unittest.TestCase):
                 sheet = archive.read("xl/worksheets/sheet1.xml")
                 self.assertIn(b"SUM(A1:A3)", sheet)
                 self.assertIn(b"<v>42</v>", sheet)
+            data, _ = office.render(
+                "sheets", "10\n20\n=AVERAGE(A1:A2)\n=COUNT(A1:A2)\n=COUNTA(A1:A2)\n=MIN(A1:A2)\n=MAX(A1:A2)"
+            )
+            with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                from xml.etree import ElementTree
+
+                xml = ElementTree.fromstring(archive.read("xl/worksheets/sheet1.xml"))  # noqa: S314 - synthetic
+                ns = {"s": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+                expected = {"A3": ("AVERAGE(A1:A2)", 15), "A4": ("COUNT(A1:A2)", 2),
+                            "A5": ("COUNTA(A1:A2)", 2), "A6": ("MIN(A1:A2)", 10),
+                            "A7": ("MAX(A1:A2)", 20)}
+                for cell in xml.findall(".//s:c", ns):
+                    address = cell.get("r")
+                    if address in expected:
+                        formula, value = expected.pop(address)
+                        self.assertEqual(cell.findtext("s:f", namespaces=ns), formula)
+                        self.assertEqual(float(cell.findtext("s:v", namespaces=ns)), value)
+                self.assertFalse(expected)
             data, _ = office.render("slides", "First\fNext\nभारत", 1)
             with zipfile.ZipFile(io.BytesIO(data)) as archive:
                 self.assertIn("भारत", archive.read("ppt/slides/slide2.xml").decode())

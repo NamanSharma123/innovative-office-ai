@@ -1,14 +1,16 @@
-# Apple Silicon development build — 29 December 2026
+# Apple Silicon development builds — 30 December 2026
 
-Integrated base `c687098`, including the earlier `a0213d6` macOS spike. This is a local development image for synthetic testing. AI Assistant stays paused. The Windows editor is unchanged.
+The 29 December build used `c687098`, including the earlier `a0213d6` macOS spike. This is a local development image for synthetic testing. AI Assistant stays paused. The Windows editor is unchanged.
 
 ## Install and run
 
-Copy the entire Innovative Office AI folder from the verified image into ~/Applications as Innovative Office AI ARM64. Keep Engine alongside the app. Quit before replacing a build. Keep the old folder until verification finishes. To uninstall, quit and move the installed folder to Trash. This leaves the user data intact.
+**Historical 29 December image:** copy the entire Innovative Office AI folder from that image into ~/Applications as Innovative Office AI ARM64; its legacy Engine directory must stay alongside the app. Quit before replacing a build. Keep the old folder until verification finishes. To uninstall, quit and move the installed folder to Trash. This leaves the user data intact.
+
+**Self-contained build (30 December).** the build puts the pinned engine inside the suite's .app. The new development DMG is intended for one-app drag installation; it refuses incomplete office/OCR payloads. Do not mix the new source launcher with a legacy sibling-engine bundle. Rebuild into a new directory and verify before replacing any working installation.
 
 ```sh
-export IOAI_TEST_BUNDLE="$HOME/Applications/Innovative Office AI ARM64/Innovative Office AI.app"
-open "$IOAI_TEST_BUNDLE"
+export IOAI_TEST_BUNDLE="$HOME/Applications/Innovative Office AI Standalone/Innovative Office AI.app"
+open "$IOAI_TEST_BUNDLE" --args --data-dir "$HOME/Library/Application Support/InnovativeOfficeAI-Standalone"
 "$IOAI_TEST_BUNDLE/Contents/MacOS/Innovative Office AI" --check --isolation --data-dir "$(mktemp -d /private/tmp/ioai-check.XXXXXX)"
 PYTHONPATH=apps/backend:apps/desktop .venv/bin/python -m unittest tests.native.test_macos_shell tests.native.test_macos_parsers tests.native.test_mac_workspace -v
 ```
@@ -29,11 +31,13 @@ npm --prefix apps/frontend ci --no-audit --no-fund
 npm --prefix apps/frontend run build
 export IOAI_MAC_DIST="$(mktemp -d /private/tmp/ioai-dist.XXXXXX)"
 export IOAI_TRANSLATION_MODELS="$HOME/Library/Application Support/InnovativeOfficeAI/translation-models"
-PYTHONPATH=apps/backend:apps/desktop .venv/bin/python scripts/packaging/build_macos_app.py --english-ocr --hindi-ocr --office --translation
-bash scripts/packaging/macos_development_dmg.sh /private/tmp/ioai-arm64/Engine/LibreOffice.app
+export IOAI_MAC_ENGINE="$HOME/Applications/Innovative Office AI ARM64/Engine/LibreOffice.app"
+# The path above is an example of an existing verified build-machine engine; adjust it only on the build machine.
+PYTHONPATH=apps/backend:apps/desktop .venv/bin/python scripts/packaging/build_macos_app.py --english-ocr --hindi-ocr --office --office-engine "$IOAI_MAC_ENGINE" --translation
+bash scripts/packaging/macos_development_dmg.sh
 ```
 
-## Acceptance matrix
+## Historical 29 December acceptance matrix
 
 One ARM64 development Mac with 8 GB RAM. The installed executable launched via Launch Services. A separate instrumented Cocoa window used the source launcher with installed UI assets, packaged workers and synthetic picker callbacks in a temporary profile. WKWebView snapshots and logs stay local. All 48 scripted steps and two restart checks passed. These are limited functional observations. Manual acceptance remains open.
 
@@ -79,10 +83,48 @@ npm --prefix apps/frontend run build
 npm --prefix apps/frontend run lint
 npm --prefix apps/frontend test
 export PYTHONPATH=apps/backend:apps/desktop
-export IOAI_TEST_BUNDLE="$HOME/Applications/Innovative Office AI ARM64/Innovative Office AI Suite.app"
+export IOAI_TEST_BUNDLE="$HOME/Applications/Innovative Office AI Standalone/Innovative Office AI.app"
 .venv/bin/python -m unittest -v tests.native.test_mac_workspace
 .venv/bin/python scripts/qa/macos_editor_window.py
 open "$HOME/Applications/Innovative Office AI ARM64/Innovative Office AI Editors.app"
 ```
 
 A source launcher and the local Suite helper exercised synthetic content in a temporary profile. The first run left Writer during preview. The repeated run passed 17 checks, then the final run passed 20 including live render after changing the heading. The screenshots in reports/mac-editor are WKWebView snapshots of this test. Four native tests covered draft limits, recovery, formula restrictions and DOCX, XLSX, PPTX and PDF round trips. The separately launched Editors app has identical frontend assets, passed strict ad-hoc signature verification and reported parser checks and clean shutdown in self-check mode. The packaged GUI was launched separately. The automated interactions used the source launcher.
+
+
+## Self-contained packaging slice (30 December 2026, Linux source verification)
+
+The rewritten Apple Silicon development builder requires the pinned original LibreOffice.app when `--office` is selected.
+It copies it into `Contents/Helpers/LibreOffice.app`, leaves its vendor signature intact, verifies that identity before
+and after enclosing-app signing, and places the product notices in the app. The frozen engine resolver has no system or
+sibling fallback. OCR and optional translations use existing bundled asset handling. The DMG script includes the single
+app and an Applications link, and refuses missing office and English/Hindi OCR payloads. The engine path and Tesseract
+staging directory are build-time inputs, never customer configuration. No native distribution or source packages were signed
+for production.
+
+Portable layout/identity tests ran on Linux x86_64, Python 3.12: 5 PASS; two existing portable draft bounds and literal-cell tests PASS. Shell syntax and Python compilation PASS.
+These check path resolution, fail-closed identity checks and that embedding does not deep-sign the original engine.
+No macOS `codesign`, `hdiutil`, PyInstaller build, installed window, OCR or LibreOfficeKit native run was possible here;
+the nested bundle design is unverified until that build and the installed round-trip tests run on an Apple Silicon Mac.
+
+## Self-contained development build on Apple Silicon
+
+On 30 December, applied the consolidated patch on 802f283. All 670 files in the supplied source archive matched the patched tree before the local QA fixes. The follow-up was already present. The legacy development installations remain separate.
+
+Built from the locked environment on one ARM64 development Mac with the pinned LibreOffice, Tesseract English and Hindi data and both translation packs. The original engine signature passed the pinned check after embedding. The ad-hoc signed app passed strict verification after copying it to a new per-user Applications folder without a sibling Engine. Only the engine is vendor-signed. No Developer ID or notarization was used for the suite.
+
+The 510 MiB development DMG passed hdiutil verification and was mounted read-only. The mounted app and nested engine passed signature checks, and the executable and UI matched the installed candidate. SHA-256 of this local build is `b0f36f3863d89718b3570a2501b4ae79498eaa3321f8ba1b53f52a80b5f49193`. Launch Services started the installed candidate with a separate data directory. Use the command above to keep this development profile separate from older installs.
+
+The first two layout failures were caused by the system temporary directory alias. The tests now resolve their fixture roots. The installed smoke command initially failed with the same alias. The checker now creates its default disposable directory under the physical macOS temp root. Explicit paths remain subject to the original restrictions. The installed executable then reported loopback, debug off, 21 UI files, PDF and OCR probes passing and clean shutdown. The checker's nonzero status remains correct because the platform report flags editor hosting, editor isolation, general engine detection, network isolation and secret protection. Keep external files and macro execution restricted.
+
+The targeted Python run passed 27 tests, including synthetic Writer headings and Hindi, XLSX formulas and cached results for all six aggregates, a two-slide presentation, PDF export, merge, preview and reopening, English and Hindi OCR and both translation directions. Translation checks only verify output script, not fluency. Vitest passed 139 tests. The native test process used the installed helper and packaged workers. All 28 steps passed in the instrumented Cocoa source shell using the installed assets and helper. Formula Builder inserted =AVERAGE(A1:A2) into A4 and the grid displayed 21 for inputs 10 and 32. These UI checks are separate from the installed executable smoke check.
+
+```sh
+export PYTHONPATH=apps/backend:apps/desktop
+export IOAI_TEST_BUNDLE="$HOME/Applications/Innovative Office AI Standalone/Innovative Office AI.app"
+.venv/bin/python -m unittest -v tests.native.test_mac_workspace tests.native.test_macos_parsers tests.native.test_installed_platform_check tests.native.test_mac_bundle_layout tests.native.test_mac_sheet_formulas tests.native.test_macos_shell
+.venv/bin/python scripts/qa/macos_editor_window.py
+.venv/bin/python scripts/qa/installed_platform_check.py "$IOAI_TEST_BUNDLE/Contents/MacOS/Innovative Office AI"
+```
+
+Windows, Linux, Intel Mac, disconnected clean-machine installation, upgrade and independent security acceptance were not exercised here. Full interactive LibreOffice hosting, commercial redistribution review, signing and notarization remain open.

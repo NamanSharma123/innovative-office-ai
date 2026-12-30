@@ -82,6 +82,38 @@ class NativeParsers(unittest.TestCase):
         self.assertEqual(service.job_kind().handler(ctx)["pages"], 1)
         self.assertEqual(service.result(ctx.job_id)["text"], "OFFICE TEST 123")
 
+    @unittest.skipUnless(os.environ.get("IOAI_TEST_BUNDLE"), "requires bundled Hindi OCR")
+    def test_hindi_ocr(self):
+        from engine.ocr_service import OcrService
+
+        service = OcrService(self.root, Path(sys._MEIPASS) / "language-data", self.boundary)
+        self.assertIn("hin", service.languages())
+        image = Image.new("RGB", (1100, 220), "white")
+        font = ImageFont.truetype("/System/Library/Fonts/Supplemental/Devanagari Sangam MN.ttc", 84)
+        ImageDraw.Draw(image).text((60, 35), "भारत सरकार", font=font, fill="black")
+        path = self.root / "hindi.png"
+        image.save(path)
+        ctx = self.context(image=str(path), language="hin", columns=False)
+        self.assertEqual(service.job_kind().handler(ctx)["pages"], 1)
+        self.assertEqual(service.result(ctx.job_id)["text"].strip(), "भारत सरकार")
+
+    @unittest.skipUnless(os.environ.get("IOAI_TEST_BUNDLE"), "requires bundled translation models")
+    def test_bundled_translation(self):
+        from unittest.mock import Mock
+
+        from engine.translate_service import TranslateService
+
+        service = TranslateService(self.root, Path(sys._MEIPASS) / "translation-models")
+        samples = [("en-hi", "This is a book.", "[अ-ह]"), ("hi-en", "यह एक किताब है।", "[A-Za-z]")]
+        for direction, text, expected in samples:
+            with self.subTest(direction=direction):
+                self.assertIn(direction, service.directions())
+                queue = Mock()
+                service.submit(queue, direction, text)
+                ctx = self.context(**queue.submit.call_args.args[1])
+                service.job_kind().handler(ctx)
+                self.assertRegex(service.result(ctx.job_id)["text"], expected)
+
     def test_translation_rejects_substituted_pack(self):
         import time
 

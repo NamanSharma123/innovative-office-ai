@@ -11,6 +11,7 @@ from PyObjCTools import AppHelper
 from webview.platforms import cocoa
 
 from engine import mac_documents
+from engine.mac_bundle import bundle_paths
 from ioai_launcher import __main__ as launcher
 from ioai_launcher import macos
 
@@ -38,6 +39,21 @@ STEPS = [
     ("second", "fill('A2','32')", "q('[aria-label=A2]').value==='32'"),
     ("select", "q('[aria-label=A3]').focus()", "q('.mac-fx strong').innerText==='A3'"),
     ("sheets", "q('[aria-label=A3]').blur(); b('Σ AutoSum').click()", "q('[aria-label=A3]').value==='42'"),
+    ("target", "q('[aria-label=A4]').focus()", "q('.mac-fx strong').innerText==='A4'"),
+    ("builder", "b('Formula Builder').click()", "q('.mac-builder summary')"),
+    ("expand", "q('.mac-builder summary').click()", "q('.mac-builder details').open"),
+    ("range", """
+        const row=q('.mac-builder .formula-row'), sel=row.querySelector('select');
+        sel.value='average';
+        sel.dispatchEvent(new Event('change',{bubbles:true}));
+        row.querySelectorAll('input').forEach((input,i)=>{
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,['A','1','2'][i]);
+            input.dispatchEvent(new Event('input',{bubbles:true}));
+        });""", "q('.mac-builder select').value==='average'"),
+    ("formula", "b('Build formula').click()", "q('.formula-result code')?.textContent==='=AVERAGE(A1:A2)'"),
+    ("insert", "b('Insert into active cell').click()", "q('.mac-fx input').value==='=AVERAGE(A1:A2)'"),
+    ("calculate", "q('[aria-label=A4]').blur()", "q('[aria-label=A4]').value==='21'"),
+    ("average", "b('Formula Builder').click()", "!q('.mac-builder') && q('[aria-label=A4]').value==='21'"),
     ("deck", "location.hash='#/slides'", "q('.mac-slide')"),
     ("title", "fill('Slide title','Quarterly review')", "q('.mac-slide input').value==='Quarterly review'"),
     ("body", "fill('Slide text','हिन्दी परीक्षण')", "q('.mac-slide textarea').value==='हिन्दी परीक्षण'"),
@@ -51,8 +67,9 @@ STEPS = [
 
 def run(root: Path) -> int:
     app = Path(os.environ["IOAI_TEST_BUNDLE"]).resolve(strict=True)
-    mac_documents.paths = lambda: (app / "Contents/Helpers/ioai-office", app.parent / "Engine/LibreOffice.app")
-    report = Path("reports/mac-editor")
+    launcher.DEFAULT_UI_DIRECTORY = app / "Contents/Resources/ui"
+    mac_documents.paths = lambda: bundle_paths(app)
+    report = Path("reports/platform/editor")
     report.mkdir(parents=True, exist_ok=True)
     original = macos._queue_native_application_load
     passed = []
@@ -101,7 +118,7 @@ def run(root: Path) -> int:
                     else:
                         print("PASS", name, flush=True)
                         passed.append(name)
-                        if name in ("heading", "sheets", "slides", "preview", "live"):
+                        if name in ("heading", "sheets", "slides", "preview", "live", "average"):
                             AppHelper.callLater(0.4, capture)
                         else:
                             AppHelper.callLater(0.2, step, index + 1)

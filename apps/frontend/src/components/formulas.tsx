@@ -26,7 +26,7 @@ const ERRORS: Record<string, string> = {
 
 interface Rule { column: string; operator: string; value: string }
 
-export function FormulaBuilder({ onCopy }: { onCopy: (text: string) => void }) {
+export function FormulaBuilder({ onCopy, onInsert }: { onCopy: (text: string) => void; onInsert?: (text: string) => void }) {
   const [fn, setFn] = useState('sum');
   const [column, setColumn] = useState('B');
   const [first, setFirst] = useState(2);
@@ -120,6 +120,7 @@ export function FormulaBuilder({ onCopy }: { onCopy: (text: string) => void }) {
           {result.result !== null && <p>On your {result.sample_rows} sample rows it gives <strong>{result.result}</strong>.</p>}
           {result.result === null && sample.trim() && <p>No sample row qualifies, so there is nothing to calculate.</p>}
           <button type="button" className="button-quiet" onClick={() => onCopy(result.formula)}>Copy formula</button>
+          {onInsert && <button type="button" className="button-quiet" onClick={() => onInsert(result.formula)}>Insert into active cell</button>}
         </div>
       )}
     </details>

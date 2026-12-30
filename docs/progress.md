@@ -774,3 +774,50 @@ Branch `feature/final-core-completion`. Final source for the numbers below: f331
 - No merge conflicts. On the merged tree, `pytest tests --ignore=tests/native`, private TEMP folder: first run 1145 passed, 9 failed, 6 errors, 262 skipped; second run 1146 passed, 8 failed, 6 errors, 262 skipped. The 8 and 6 are the ones listed above.
 - Intermittent: `test_the_time_to_a_ready_editor_is_logged_without_names_or_paths` failed in the first full run only (passed 5 of 5 alone and in the second run). Cause not established.
 - NOT RUN: macOS native tests, frontend tests, Ruff, mypy. Opening existing files stays disabled.
+
+
+## 2026-12-30 — macOS self-contained development packaging (source slice)
+
+- Implemented: the app's original private LibreOffice engine is embedded in the .app at build time; its pinned signature
+  is verified before copy, after copy and after the enclosing signature. Frozen lookup no longer needs a sibling engine.
+  Notices travel with the app, OCR staging is configurable at build time with the same pinned hashes, and the DMG
+  refuses incomplete office/OCR payloads. Source QA harnesses use the new layout. Windows editor code and all security
+  gates are unchanged. No dependency version changes or new third-party packages.
+- Verified here (Linux x86_64, Python 3.12, not the pinned native environment):
+  `PYTHONPATH=apps/backend:apps/desktop python -m unittest discover -s tests/native -p test_mac_bundle_layout.py -v`
+  5 PASS; existing draft bounds and literal-cell checks 2 PASS; `bash -n scripts/packaging/macos_development_dmg.sh` PASS; Python compilation and `git diff --check` PASS.
+  Build CLI rejects missing engine and non-Apple-Silicon hosts. Native build/signing/DMG, installed app, editor round
+  trips, OCR, Windows regression, full suite and Linux/Intel compatibility NOT RUN. No new Working/Verified matrix PASS.
+- Remaining: native build and clean installation without sibling engine, complete interactive editor parity, native Intel
+  and Linux adapters, full regression, production signing/notarization, redistribution and independent security acceptance.
+
+
+## 2026-12-30 — cross-platform follow-up (source verification on Linux)
+
+- Implemented: Mac typed-draft sheets add AVERAGE, COUNT, COUNTA, MIN, MAX alongside SUM, with
+  same-column strictly earlier row references. Formula Builder can insert only approved drafts into the
+  active cell. Other formulas continue to be treated as text. Windows Formula Builder keeps the existing
+  Copy action. Added native XLSX export/reopen checks for the aggregates; NOT RUN natively.
+- Added installed-platform smoke checker: verifies the platform, capability gaps, loopback/debug,
+  UI files, shutdown and PDF/OCR runtime isolation. Passing smoke is not release acceptance.
+- Fresh portable results: 5 mac bundle checks, 3 Mac formula XML checks, 3 smoke-gate checks,
+  2 existing draft checks PASS (13 Python tests); direct TypeScript formula assertions, including
+  existing sums, nested calculations, errors and unsafe expression refusals PASS (4 groups).
+  Frontend TypeScript type-check PASS. Vitest could not start: uploaded node_modules contains the
+  macOS ARM64 Rolldown binding, not Linux. Full Python suite NOT RUN: host Python 3.12,
+  locked Python 3.14 and Django/pytest are absent. Native GUI/engine/package/security acceptance NOT RUN.
+- Linux environment preflight: GTK 3 available, WebKit2 4.1/4.0 introspection missing. Bubblewrap
+  network namespace probe fails with NETLINK_ROUTE permission error. No fallback parser/editor
+  sandbox or Linux desktop capability enabled. No Windows code change, no security-gate bypass,
+  no dependency lock changes, no new runtime dependency. No commercial release claim.
+- Next: native Windows, Apple Silicon and Intel Mac, and Ubuntu/Debian lab with pinned runtimes;
+  see [native acceptance](testing/native-platform-acceptance.md). Signing, independent security
+  review, redistribution checks and full interactive Linux/macOS office host remain release blockers.
+
+## 2026-12-30 — ARM64 verification of the supplied platform hardening
+
+Integrated the consolidated patch on feature/platform-hardening at base 802f283. Reverse checking confirmed the follow-up was included. Before local fixes, all 670 source ZIP entries matched. Preserved the repository-only configuration file. No changes to Windows editing, AI activation, existing-file access or macro policy.
+
+Built and copied the self-contained app to a new per-user Applications folder. The app launched, the installed smoke checks passed and the new DMG verified and mounted read-only. Engine and enclosing app signatures verified. The smoke tool correctly exits nonzero on five platform capability gaps. Two layout tests and the initial smoke command failed due to the macOS temp path alias. Resolved the physical system temp parent in QA without changing application access policy. The final 27 Python checks, 139 frontend checks, TypeScript build, ESLint and targeted Ruff checks passed. The two translation probes verify output scripts only.
+
+The first WKWebView pass changed routes during the preview wait. On the next run the test expected a number while the focused cell displayed its formula. Split the checks for formula insertion and the computed result after blur. All 28 WKWebView steps then passed with the installed assets and helper in the source shell. See [commands, scope and remaining release blockers](macos-final-native.md#self-contained-development-build-on-apple-silicon). Local logs and screenshots are under reports/platform. Commercial and independent acceptance are still open.

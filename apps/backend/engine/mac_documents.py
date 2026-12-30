@@ -15,12 +15,11 @@ from xml.sax.saxutils import escape
 
 from PIL import Image
 
+from engine.mac_bundle import bundle_paths, verify_engine
 from engine.text_documents import clean
 
 KINDS = ("writer", "sheets", "slides")
 EXT = dict(zip(KINDS, (".docx", ".xlsx", ".pptx"), strict=True))
-_SIGNER = ('-R=anchor apple generic and identifier "org.libreoffice.script" '
-           'and certificate leaf[subject.OU] = "7P5S3ZLCN7" and cdhash H"55485a06e42aafb07bc99329e196c3f8731b0b28"')
 _PROFILE = """
 (version 1)(deny default)(import "system.sb")
 (allow process-exec (literal (param "PROGRAM")))
@@ -53,14 +52,15 @@ _HEADER = """<office:document-content xmlns:office="urn:oasis:names:tc:opendocum
 def paths() -> tuple[Path, Path]:
     if getattr(sys, "frozen", False):
         contents = Path(sys.executable).resolve().parents[1]
-        return contents / "Helpers/ioai-office", contents.parents[1] / "Engine/LibreOffice.app"
+        return bundle_paths(contents.parent)
     build = Path(__file__).resolve().parents[3] / "build"
     return build / "helpers/ioai-office", build / "Engine/LibreOffice.app"
 
 
 def available() -> bool:
     helper, office = paths()
-    return sys.platform == "darwin" and helper.is_file() and office.is_dir() and Path("/usr/bin/sandbox-exec").is_file()
+    return (sys.platform == "darwin" and helper.is_file() and not office.is_symlink() and office.is_dir()
+            and Path("/usr/bin/sandbox-exec").is_file())
 
 
 def validate(kind: str, text: str, page: int, style: str) -> None:
@@ -84,11 +84,13 @@ def _cell(value: str, column: str, row: int) -> str:
     attrs = 'office:value-type="string"'
     if len(value) <= 15 and re.fullmatch(r"-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?", value):
         attrs = f'office:value-type="float" office:value="{value}"'
-    # Only local sums of preceding rows. Never forward a formula string from the UI.
-    match = re.fullmatch(r"=SUM\(([A-Z])([1-9][0-9]{0,2}):\1([1-9][0-9]{0,2})\)", value)
-    if match and 0 < int(match[2]) <= int(match[3]) < row and match[1] == column:
-        start, end = int(match[2]), int(match[3])
-        formula = f"of:=SUM([.{column}{start}:.{column}{end}])"
+    # Only allowlisted aggregates over earlier rows in this column. Never forward a formula string from the UI.
+    match = re.fullmatch(
+        r"=(SUM|AVERAGE|COUNT|COUNTA|MIN|MAX)\(([A-Z])([1-9][0-9]{0,2}):\2([1-9][0-9]{0,2})\)", value
+    )
+    if match and 0 < int(match[3]) <= int(match[4]) < row and match[2] == column:
+        start, end = int(match[3]), int(match[4])
+        formula = f"of:={match[1]}([.{column}{start}:.{column}{end}])"
         return f'<table:table-cell table:formula="{formula}" office:value-type="float"/>'
     return f'<table:table-cell {attrs}><text:p>{_paragraph(value)}</text:p></table:table-cell>'
 
@@ -155,10 +157,7 @@ def read(path: Path, limit: int = 8388608) -> bytes:
 def render(kind: str, text: str, page: int = 0, style: str = "plain", pdf: bool = False) -> tuple[bytes, str]:
     validate(kind, text, page, style)
     helper, office = paths()
-    subprocess.run(  # noqa: S603 - fixed pinned engine
-        ["/usr/bin/codesign", "--verify", "--deep", "--strict", _SIGNER, str(office)],
-        check=True, timeout=30, capture_output=True,
-    )
+    verify_engine(office)
     with tempfile.TemporaryDirectory(prefix="office-") as directory, socket.create_server(("127.0.0.1", 0)) as server:
         root = Path(directory).resolve()
         (root / "canary").write_bytes(b"private")
@@ -168,7 +167,7 @@ def render(kind: str, text: str, page: int = 0, style: str = "plain", pdf: bool 
         index = KINDS.index(kind)
         command = [
             "/usr/bin/sandbox-exec", "-D", f"PROGRAM={helper}", "-D", f"BIN={helper.parent}",
-            "-D", f"JOB={job}", "-D", f"LO={office.parent}", "-p", _PROFILE, str(helper),
+            "-D", f"JOB={job}", "-D", f"LO={office}", "-p", _PROFILE, str(helper),
             str(office / "Contents"), job.as_uri(), str(server.getsockname()[1]), str(index), str(page),
             "pdf" if pdf else "office",
         ]

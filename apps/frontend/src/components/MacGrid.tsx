@@ -1,26 +1,12 @@
 import { useRef, useState } from 'react';
 
 import { edit, type Tab } from '../lib/macDrafts';
+import { displayCell, draftAggregate, type DraftResult } from '../lib/macSheet';
 import { FormulaBuilder } from './formulas';
 
-const letter = (i: number) => String.fromCharCode(65 + i);
+export { displayCell } from '../lib/macSheet';
 
-// Match the restricted local column sums in mac_documents._cell. Other input stays literal.
-export function displayCell(rows: string[][], r: number, c: number, memo: Map<number, number>): string {
-  const raw = rows[r]?.[c] ?? '';
-  const match = /^=SUM\(([A-Z])([1-9]\d{0,2}):\1([1-9]\d{0,2})\)$/.exec(raw);
-  if (!match || match[1] !== letter(c) || Number(match[2]) > Number(match[3]) || Number(match[3]) > r) return raw;
-  const key = r * 26 + c;
-  if (!memo.has(key)) {
-    let sum = 0;
-    for (let i = Number(match[2]) - 1; i < Number(match[3]); i++) {
-      const value = displayCell(rows, i, c, memo);
-      if (memo.has(i * 26 + c) || (value.length <= 15 && /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(value))) sum += Number(value);
-    }
-    memo.set(key, sum);
-  }
-  return String(memo.get(key));
-}
+const letter = (i: number) => String.fromCharCode(65 + i);
 
 export function MacGrid({ tab }: { tab: Tab }) {
   const rows = tab.text.split('\n').map(line => line.split('\t'));
@@ -31,7 +17,7 @@ export function MacGrid({ tab }: { tab: Tab }) {
   const [builder, toggle] = useState(false);
   const table = useRef<HTMLTableElement>(null);
   const height = Math.max(size, rows.length, row + 1);
-  const memo = new Map<number, number>();
+  const memo = new Map<number, DraftResult>();
   const address = letter(col) + (row + 1);
   function enter(r: number, c: number, value: string) {
     const cells = value.replace(/\r\n?/g, '\n').replace(/\n$/, '').split('\n').map(line => line.split('\t'));
@@ -61,6 +47,12 @@ export function MacGrid({ tab }: { tab: Tab }) {
     {builder && <div className="mac-builder"><FormulaBuilder onCopy={value => {
       if (!navigator.clipboard) return report('Select the formula and press ⌘C.');
       void navigator.clipboard.writeText(value).then(() => report('Copied'), () => report('Select the formula and press ⌘C.'));
+    }} onInsert={value => {
+      if (!draftAggregate(value, row, col)) {
+        report('Use SUM, AVERAGE, COUNT, COUNTA, MIN or MAX over preceding rows in the active column. Other formulas remain text.');
+        return;
+      }
+      enter(row, col, value);
     }} /></div>}
     <div className="mac-cells">
       <table ref={table}><thead><tr><th />{Array.from({ length: 26 }, (_, c) =>
@@ -87,6 +79,6 @@ export function MacGrid({ tab }: { tab: Tab }) {
     </div>
     <div className="mac-sheet-foot"><strong>Sheet1</strong>
       <button className="tool" disabled={height >= 500} onClick={() => resize(Math.min(500, height + 20))}>+ Rows</button>
-      <span>SUM supports preceding rows in this column. Other formulas stay text.</span></div>
+      <span>SUM, AVERAGE, COUNT, COUNTA, MIN and MAX support preceding rows in this column. Other formulas stay text.</span></div>
   </div>;
 }
