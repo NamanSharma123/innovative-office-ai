@@ -158,10 +158,20 @@ def test_the_key_is_kept_under_windows_data_protection(tmp_path: Path) -> None:
     assert second.check("o1-aaaaaaaa", DOC, meta)  # the same key comes back
 
 
+def previous_session(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> AutosaveStore:
+    """Exercise restore checks with matching seals even where Windows DPAPI is absent."""
+    root = tmp_path / "profiles-autosave"
+    if sys.platform == "win32":
+        return AutosaveStore(root)
+    # Test-only key for both simulated sessions. Real Mac Keychain coverage is in test_mac_checkpoints.
+    monkeypatch.setattr(module, "AutosaveStore", store_with)
+    return store_with(root)
+
+
 def test_a_file_swapped_after_the_check_is_refused_at_restore(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """TEST-REC-10: the private copy must be the bytes the seal vouched for."""
     editors, made, copies = rig(monkeypatch, tmp_path)
-    old = AutosaveStore(tmp_path / "profiles-autosave")
+    old = previous_session(monkeypatch, tmp_path)
     old.write(DOC, snapshot_source(tmp_path / "work"), title="Letter", origin="new")
     dead(old)
     [item] = editors.recoverable()
@@ -184,7 +194,7 @@ def test_an_untrusted_snapshot_is_refused_at_restore_and_never_reaches_an_editor
 ) -> None:
     """TEST-REC-11"""
     editors, made, copies = rig(monkeypatch, tmp_path)
-    old = AutosaveStore(tmp_path / "profiles-autosave")
+    old = previous_session(monkeypatch, tmp_path)
     old.write(DOC, snapshot_source(tmp_path / "work"), title="Letter", origin="new")
     dead(old)
     [item] = editors.recoverable()

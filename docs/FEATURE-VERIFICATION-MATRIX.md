@@ -1,5 +1,7 @@
 # Feature verification matrix
 
+**2026-12-30 Local Suite on ARM64.** Passed 151 UI tests, 8 portable tests, 144 targeted security tests (1 Windows-only skip), 86 shared module tests (11 skips), 32 native worker/editor tests and 72 editor plus 27 offline Cocoa checks using synthetic fixtures. Checked DOCX formatting, worksheets, slide editing, OCR, translation, Locker round trip, PDF merge and recovery. Cocoa checks use instrumented windows with bundled resources. Main process launch and DMG copy startup verified separately. Python socket audit events cover the guarded operations only. Native network capture, full parity, independent security acceptance and clean-machine release tests are outstanding.
+
 **2026-12-30 Platform preview.** Shared tests cover dashboard hiding, formatting focus, Hindi notices and jumping to page 61 of a simulated 100-page PDF. The three hosted OS jobs passed shared checks at cdad5c9. GTK remains development-only. Windows and Linux installed editing and isolation are unverified.
 
 **2026-12-30 Offline Tools.** Implemented OCR text restoration, translation edit warnings, Locker form reset, full checkpoint feedback and pack validation. Working with synthetic documents in Cocoa. Verified five export contents, Locker round trip, interrupted replacement, process restart and same-Mac installation checks. Broader quality, security and distribution acceptance remain pending. [Commands and evidence](macos-final-native.md#offline-tools-acceptance-on-apple-silicon).

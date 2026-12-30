@@ -54,6 +54,9 @@ def run_packaged_worker(arguments: list[str]) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    from core.local_network import install
+
+    install()
     arguments = sys.argv[1:] if argv is None else argv
     # Before argument parsing and Django setup: a worker never opens the database.
     if getattr(sys, "frozen", False) and arguments[:1] == ["--worker"]:

@@ -1,5 +1,7 @@
 # Tasks
 
+**2026-12-30 Local Suite — PARTIAL.** Capture offline operation for the entire process tree on clean Windows, Linux and Mac hosts. Verify native worker isolation independently before enabling external Office files or macros. Mac Assistant still requires a vetted runtime, sandbox and protected history. Verify full editing parity and commercial packaging separately.
+
 **2026-12-30 Cross-platform preview — PARTIAL.** Verify the GTK candidate in a real desktop session, Windows native editor focus during drawer changes, and installed packages on clean hosts. Keep untrusted documents and macros gated.
 
 **2026-12-30 Offline Tools — PARTIAL.** Validate multi-file and noisy scan OCR, document translation and independent bilingual review, Locker security assessment, recovery under system power loss and upgrade with real Keychain profiles. Repeat installer acceptance on clean offline hardware before release signing. [Commands and evidence](macos-final-native.md#offline-tools-acceptance-on-apple-silicon).

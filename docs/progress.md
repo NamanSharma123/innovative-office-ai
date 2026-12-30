@@ -1,5 +1,11 @@
 # Progress
 
+## 2026-12-30 — Local Suite on Apple Silicon
+
+Installed a Python network guard in the desktop launcher and both worker entry points. Waitress initially failed while parsing its default numeric address. Parsing that value works now, while wildcard binds are refused. Verified startup and restart using scripts/qa/source_startup.py. scripts/qa/portable_checks.py passed 8 tests. The installed main process showed a loopback listener only in one socket snapshot. This does not establish zero traffic for the whole process tree.
+
+The standalone ARM64 development build uses local pinned OCR and translation assets and the embedded engine. The first build lacked Hindi data and engine headers. Restored the local inputs and verified the new image. Ran npm test and lint, the selected security and module suites, native unittest workers, scripts/qa/macos_editor_window.py --live and --offline. Two shared restore tests initially depended on Windows-only sealing. Test-only matching seals now let them exercise real refusal paths on non-Windows hosts. Production recovery was unchanged. Real Mac disposable Keychain checks passed separately. See the verification matrix and local reports/local-suite. External files, macro execution, native Mac Assistant, other installed platforms and production distribution remain open.
+
 ## 2026-12-30 — Cross-platform preview
 
 Shared dashboard shortcut, native editor overlay handling, keyboard toolbar navigation, meeting minutes and Hindi notices, and six-page PDF thumbnail batches. Local build, lint, 151 UI tests and six portable checks passed. Mac service checks discovered 20 UI files on first launch and restart.
