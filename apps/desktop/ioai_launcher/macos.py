@@ -402,6 +402,11 @@ def _install_cocoa_guards(handler: Any) -> Any:
 
         def webView_didFinishNavigation_(self, web_view: Any, navigation: Any) -> None:
             objc_super(GuardedBrowserDelegate, self).webView_didFinishNavigation_(web_view, navigation)
+            # PyWebView first attaches the WKWebView in the superclass callback above.
+            try:
+                _prepare_content_view(web_view)
+            except Exception:
+                log_event(logger, "window_layout_failed", logging.WARNING, exc_info=True)
             log_event(logger, "navigation_finished", route="app")
 
         def webView_didFailProvisionalNavigation_withError_(
@@ -532,6 +537,29 @@ def _register_file_pickers(window: Any, webview: Any) -> None:
     document_views.set_signed_picker(lambda suffix: pick((suffix,)))
 
 
+_MIN_CONTENT = (520, 560)
+
+
+def _prepare_content_view(view: Any) -> None:
+    """Size the usable WebKit area independently of Cocoa's title bar."""
+    native = view.window()
+    # PyWebView configures a frame minimum, which takes precedence over contentMinSize.
+    minimum = native.frameRectForContentRect_(((0, 0), _MIN_CONTENT))
+    native.setMinSize_(minimum.size)
+    screen = native.screen()
+    if screen is not None:
+        visible = screen.visibleFrame()
+        frame = native.frame()
+        for axis, dimension in (("x", "width"), ("y", "height")):
+            size = min(getattr(frame.size, dimension), getattr(visible.size, dimension))
+            low = getattr(visible.origin, axis)
+            high = low + getattr(visible.size, dimension) - size
+            setattr(frame.size, dimension, size)
+            setattr(frame.origin, axis, max(low, min(getattr(frame.origin, axis), high)))
+        native.setFrame_display_(frame, True)
+    native.makeFirstResponder_(view)
+
+
 def _queue_native_application_load(window: Any) -> None:
     """Load the app-owned scheme directly in WKWebView, bypassing PyWebView's local-file URL server."""
     import Foundation
@@ -621,7 +649,7 @@ def run_desktop(data_directory: Path, ui_directory: Path) -> tuple[int, str | No
             TITLE,
             width=1280,
             height=820,
-            min_size=(520, 560),
+            min_size=_MIN_CONTENT,
             text_select=True,
             confirm_close=False,
         )

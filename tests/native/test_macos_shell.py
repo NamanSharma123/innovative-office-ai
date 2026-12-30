@@ -4,14 +4,42 @@ from __future__ import annotations
 
 import unittest
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 from ioai_launcher.macos import (
     APP_BOUND_SCHEME,
     MacWebKitTransport,
     NativeRequestError,
+    _prepare_content_view,
     _route,
     is_application_navigation,
 )
+
+
+class NativeWindowTests(unittest.TestCase):
+    def test_fit_visible_screen_and_focus(self):
+        view = Mock()
+        window = view.window()
+        frame = SimpleNamespace(origin=SimpleNamespace(x=140, y=-30), size=SimpleNamespace(width=1280, height=820))
+        window.frame.return_value = frame
+        window.screen().visibleFrame.return_value = SimpleNamespace(
+            origin=SimpleNamespace(x=-1024, y=40), size=SimpleNamespace(width=1024, height=700)
+        )
+        _prepare_content_view(view)
+        window.frameRectForContentRect_.assert_called_once_with(((0, 0), (520, 560)))
+        window.setMinSize_.assert_called_once_with(window.frameRectForContentRect_.return_value.size)
+        self.assertEqual((frame.origin.x, frame.origin.y), (-1024, 40))
+        self.assertEqual((frame.size.width, frame.size.height), (1024, 700))
+        window.setFrame_display_.assert_called_once_with(frame, True)
+        window.makeFirstResponder_.assert_called_once_with(view)
+
+    def test_focus_without_screen(self):
+        view = Mock()
+        window = view.window()
+        window.screen.return_value = None
+        _prepare_content_view(view)
+        window.setFrame_display_.assert_not_called()
+        window.makeFirstResponder_.assert_called_once_with(view)
 
 
 class NativeSchemePolicyTests(unittest.TestCase):

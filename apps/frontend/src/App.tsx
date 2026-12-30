@@ -73,6 +73,7 @@ export function App() {
   const [pinned,setPinned] = useState<boolean>();
   const floating = nativeMac && !(pinned ?? !editor);
   const drawer = useRef<HTMLDialogElement>(null);
+  const [drawerOpen,setDrawerOpen] = useState(false);
   const menu = useRef<HTMLButtonElement>(null);
   const [narrow, setNarrow] = useState(false);
   const openPalette = useCallback(() => setPalette(true), []);
@@ -87,14 +88,21 @@ export function App() {
   }, [connected]);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if (event.isComposing || event.altKey) return;
       if (nativeMac && (event.ctrlKey || event.metaKey) && event.key.toLowerCase()==='b' && event.shiftKey) {
         event.preventDefault();
         event.stopPropagation();
-        menu.current?.click();
+        if (!event.repeat && !document.querySelector('dialog[open]:not(.dashboard-drawer),[aria-modal=true]')) {
+          menu.current?.click();
+        }
         return;
       }
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
+        if (nativeMac) {
+          event.stopPropagation();
+          if (event.repeat || document.querySelector('dialog[open]:not(.dashboard-drawer)')) return;
+        }
         drawer.current?.close();
         setPalette((open) => !open);
       }
@@ -103,7 +111,20 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey, true);
   }, [nativeMac]);
 
-  const navigation = (<nav className="sidebar" aria-label="Main" onClick={event=>{
+  const navigation = (<nav className="sidebar" aria-label="Main" onKeyDown={event=>{
+        if (!nativeMac || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+        const links=Array.from(event.currentTarget.querySelectorAll('a'));
+        const index=links.indexOf(event.target as HTMLAnchorElement);
+        if (index<0) return;
+        const destinations:Record<string,number>={
+          ArrowDown:(index+1)%links.length, ArrowUp:(index+links.length-1)%links.length,
+          Home:0, End:links.length-1,
+        };
+        const next=destinations[event.key];
+        if (next===undefined) return;
+        event.preventDefault();
+        links[next]?.focus();
+      }} onClick={event=>{
         if ((event.target as Element).closest('a')) drawer.current?.close();
       }}>
         <p className="brand">
@@ -133,11 +154,11 @@ export function App() {
         </div>
         <div className="sidebar-foot">
           {floating ? <button className="rail-toggle" onClick={()=>{
-            drawer.current?.close(); setPinned(true); setNarrow(false);
+            drawer.current?.close(); setDrawerOpen(false); menu.current?.focus(); setPinned(true); setNarrow(false);
           }}><Icon name="expand" className="size-5"/>Pin dashboard</button> :
           <button type="button" className="rail-toggle" onClick={() => setNarrow(!narrow)} aria-pressed={narrow}>
             <Icon name={narrow ? 'expand' : 'collapse'} className="size-[1.125rem]" />
-            <span className="nav-label">Collapse the menu</span>
+            <span className="nav-label">{narrow?'Expand the menu':'Collapse the menu'}</span>
           </button>}
         </div>
       </nav>);
@@ -150,7 +171,7 @@ export function App() {
       <button type="button" className="skip-link" onClick={() => document.getElementById('content')?.focus()}>
         Skip to content
       </button>
-      {floating ? <dialog ref={drawer} aria-label="Dashboard" className="dashboard-drawer"
+      {floating ? <dialog ref={drawer} id="dashboard-dialog" onClose={()=>setDrawerOpen(false)} aria-label="Dashboard" className="dashboard-drawer"
         onClick={event=>{ if (event.target===event.currentTarget) drawer.current?.close(); }}>
         <button aria-label="Close dashboard" className="drawer-x" onClick={()=>drawer.current?.close()}>
           <Icon name="close" className="size-5" />
@@ -161,10 +182,16 @@ export function App() {
         <header className="topbar">
           {nativeMac && <>
             <button ref={menu} aria-label={floating?'Open dashboard':'Hide dashboard'} className="dashboard-toggle"
+              aria-haspopup={floating?'dialog':undefined} aria-expanded={!floating || drawerOpen}
+              aria-controls={floating?'dashboard-dialog':undefined} aria-keyshortcuts="Meta+Shift+B"
               title="Dashboard  ⇧⌘B" onClick={()=>{
                 if (floating) {
                   if (drawer.current?.open) drawer.current.close();
-                  else drawer.current?.showModal();
+                  else if (drawer.current) {
+                    drawer.current.showModal();
+                    setDrawerOpen(true);
+                    drawer.current.querySelector<HTMLAnchorElement>('a[aria-current="page"]')?.focus();
+                  }
                 } else setPinned(false);
               }}>
               <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.8"

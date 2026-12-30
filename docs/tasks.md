@@ -1,5 +1,7 @@
 # Tasks
 
+**2026-12-30 Desktop checks — PARTIAL.** Repeat with physical keyboard, VoiceOver, display changes, sleep and wake and clean-machine offline installation. Confirm native picker cancellation and unsaved work during system quit. [Scope](macos-final-native.md#native-window-and-dashboard-navigation).
+
 **2026-12-30 Mac worksheets — PARTIAL.** Verify rename, deletion, reordering and large workbooks before expanding worksheet management. Test mixed formatting, IME composition and switching with pending edits. Keep general formula entry, macros and untrusted imports gated. [Evidence](macos-final-native.md#worksheet-tabs-and-selection-feedback).
 
 **2026-12-30 Mac ribbon — PARTIAL.** Check mixed formatting from engine callbacks, keyboard and IME on real hardware, clipboard interoperability and responsive layouts at additional sizes. Preserve restricted external files and macro handling. [Commands, scope and limits](macos-final-native.md#ribbon-and-desktop-drawer).

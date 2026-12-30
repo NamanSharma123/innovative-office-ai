@@ -361,3 +361,43 @@ The app is ad hoc signed. Developer ID signing, notarization and clean-machine t
 Local results for this build were 145 frontend tests, 45 native regression tests and two
 additional input and protocol tests passing. The run using installed assets and helper
 passed 60 WKWebView steps and two file inspections (installed-window.log).
+
+## Native window and dashboard navigation
+
+The Apple Silicon launcher now sizes the window after PyWebView attaches WKWebView.
+Cocoa converts the 520 × 560 point content minimum to a frame minimum using the actual
+window style. The first frame is constrained to the visible screen. The app loads
+independently of optional sizing failures. The screen fitting tests use mock screen
+coordinates, including an external display to the left of the primary display.
+
+Use Shift Command B to hide the pinned sidebar or toggle the dashboard drawer.
+Opening the drawer focuses the active link. Arrow Up and Arrow Down wrap between
+links. Home and End jump to the first and last links. Compact windows keep drawer
+labels and Pin dashboard visible. The pinned rail still uses icons at narrow widths.
+
+Earlier checks exposed two issues. Before navigation completes, WKWebView has no
+window in this PyWebView version. Also, a frame minimum of 520 × 560 left a content
+height of 528 on the test Mac. The corrected implementation uses the post-navigation
+delegate and frameRectForContentRect. A requested 1220 × 775 viewport was constrained
+to 1220 × 752 on the test screen. The repeatable wide test uses 1220 × 700.
+
+```sh
+open -n "$HOME/Applications/Innovative Office AI Desktop Nav.app" --args --data-dir "$HOME/Library/Application Support/InnovativeOfficeAI-DesktopNav"
+export PYTHONPATH=apps/backend:apps/desktop IOAI_TEST_BUNDLE="$HOME/Applications/Innovative Office AI Desktop Nav.app"
+unset IOAI_TEST_HELPER
+.venv/bin/python -m unittest -v tests.native.test_macos_shell
+.venv/bin/python scripts/qa/macos_editor_window.py --live
+(cd apps/frontend && npm run build && npm run lint && npm test)
+```
+
+The final harness used the installed assets and helper, synthetic input and test pickers.
+All 72 checks passed including the native minimum, keyboard navigation, foreground drawer
+hit testing, saved DOCX formatting and XLSX content. A separate launch of the executable
+completed app navigation. Local evidence is under reports/desktop in ready.log, ready-shell.log,
+vitest.log, screens/small-drawer.png and screens/wide-drawer.png. The eight shell tests
+and 145 frontend tests passed. The foreground check supersedes an obscured background
+snapshot. Physical displays, VoiceOver, real file pickers and system quit with unsaved
+changes still require acceptance.
+
+The ad hoc signed Apple Silicon development image build/Innovative-Office-AI-Desktop-Nav-arm64.dmg
+passed hdiutil verification. SHA-256 is `6d07e86953dc84c3df6457ed959ad776ca9edf28075f57d70def755222a179fd`.

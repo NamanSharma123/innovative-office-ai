@@ -74,6 +74,13 @@ STEPS = [
 LIVE = "--live" in sys.argv
 if LIVE:
     JS += """
+    const navigate=key=>document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true}));
+    const labels=()=>[...document.querySelectorAll('.dashboard-drawer .nav-label')];
+    const drawerVisible=()=>{
+        const drawer=q('.dashboard-drawer[open]');
+        return drawer && drawer.getBoundingClientRect().left===0 &&
+            document.elementFromPoint(50,100)?.closest('.dashboard-drawer')===drawer;
+    };
     const ready=()=>!!q('.lok-tile img') && !b('Save as').disabled;
     const key=key=>q('.lok-input').dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true}));
     const choose=(name,v)=>{
@@ -154,10 +161,22 @@ def run(root: Path) -> int:
         STEPS[1:1] = [
             ("shortcut", """q('.lok-input').dispatchEvent(new KeyboardEvent('keydown',
                 {key:'B',bubbles:true,metaKey:true,shiftKey:true,cancelable:true}))""", "q('.dashboard-drawer[open]')"),
+            ("active-link", "void 0", """document.activeElement===q('.sidebar a[aria-current="page"]')
+                && b('Open dashboard').getAttribute('aria-expanded')==='true'"""),
+            ("small-drawer", "void 0", """innerWidth===520 && innerHeight===560 && labels().length===15
+                && labels().every(el=>el.offsetWidth>10 && getComputedStyle(el).clipPath==='none')
+              && b('Pin dashboard').offsetHeight>0&&b('Pin dashboard').getBoundingClientRect().bottom<=innerHeight"""),
+            ("last-link", "navigate('End')", "document.activeElement.hash==='#/settings'"),
+            ("wrap-down", "navigate('ArrowDown')", "document.activeElement.hash==='#/home'"),
+            ("wrap-up", "navigate('ArrowUp')", "document.activeElement.hash==='#/settings'"),
+            ("first-link", "navigate('Home')", "document.activeElement.hash==='#/home'"),
+            ("wide-drawer", "void 0", "innerWidth===1220 && innerHeight===700 && drawerVisible()"),
             ("shortcut-clean", "b('Close dashboard').click()",
              "ready() && !q('.editor-name').innerText.includes('•') && !q('.dashboard-drawer[open]')"),
-            ("drawer", "b('Open dashboard').click()", "q('.dashboard-drawer[open]')"),
+            ("drawer", "b('Open dashboard').click()", "drawerVisible()"),
             ("pin", "b('Pin dashboard').click()", "b('Hide dashboard')"),
+            ("collapse", "b('Collapse the menu').click()", "b('Expand the menu')"),
+            ("expand-menu", "b('Expand the menu').click()", "b('Collapse the menu')"),
             ("unpin", "b('Hide dashboard').click()", "b('Open dashboard')"),
             ("autosave-off", "b('AutoSave').click()", "b('AutoSave').getAttribute('aria-checked')==='false'"),
             ("autosave-on", "b('AutoSave').click()", "b('AutoSave').getAttribute('aria-checked')==='true'"),
@@ -175,7 +194,7 @@ def run(root: Path) -> int:
                 name, action, _ = STEPS[i]
                 STEPS[i] = (name, action, "tab('File')")
                 STEPS.insert(i+1, (name+"-file", "tab('File').click()", "b('Draft editor')"))
-    report = Path("reports/selection/screens") if LIVE else Path("reports/platform/editor")
+    report = Path("reports/desktop/screens") if LIVE else Path("reports/platform/editor")
     report.mkdir(parents=True, exist_ok=True)
     original = macos._queue_native_application_load
     passed = []
@@ -186,19 +205,34 @@ def run(root: Path) -> int:
 
             document_views.set_image_picker(lambda: str(root / "test.png"))
             document_views.set_save_picker(lambda ext: str(root / ("sample" + ext)))
+        print("QA load requested", flush=True)
         original(window)
 
         def start() -> None:
             view = cocoa.BrowserView.instances[window.uid].webview
-            view.window().setContentSize_((1220, 775))
+            view.window().setContentSize_((1220, 700 if LIVE else 775))
+            if LIVE:
+                minimum = view.window().contentMinSize()
+                if (minimum.width, minimum.height) != (520, 560):
+                    raise AssertionError(f"Unexpected Cocoa content minimum {minimum}")
+                print("PASS native minimum", flush=True)
             view.window().setTitle_("Editor checks · Temporary synthetic documents")
-            view.window().orderBack_(None)
+            if LIVE:
+                view.window().orderFront_(None)
+            else:
+                view.window().orderBack_(None)
 
             def step(index: int) -> None:
                 if index == len(STEPS):
                     window.destroy()
                     return
                 name, action, check = STEPS[index]
+                if name == "small-drawer":
+                    view.window().setContentSize_((520, 560))
+                elif name == "wide-drawer":
+                    view.window().setContentSize_((1220, 700))
+                if name in ("small-drawer", "wide-drawer"):
+                    print(name, view.bounds().size, flush=True)
                 deadline = time.monotonic() + 60
 
                 def snapshot(image: Any, error: Any) -> None:
@@ -230,6 +264,7 @@ def run(root: Path) -> int:
                         print("PASS", name, flush=True)
                         passed.append(name)
                         if name in (
+                            "small-drawer", "last-link", "wide-drawer", "collapse",
                             "size", "budget", "sheet-value",
                             "heading", "sheets", "slides-open", "slides", "preview", "live", "average", "writer",
                             "home-tab", "drawer", "image", "toolbar", "show", "search-term", "recovery", "restored",
@@ -242,7 +277,16 @@ def run(root: Path) -> int:
 
             step(0)
 
-        AppHelper.callLater(2, start)
+        def checked_start() -> None:
+            try:
+                start()
+            except Exception:
+                import traceback
+
+                traceback.print_exc()
+                window.destroy()
+
+        AppHelper.callLater(2, checked_start)
 
     macos._queue_native_application_load = load
     if LIVE:

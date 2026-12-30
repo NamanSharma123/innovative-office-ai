@@ -1,5 +1,9 @@
 # Progress
 
+## 2026-12-30 — Native window and dashboard
+
+Fixed initial frame fitting and the usable minimum in macos.py. Updated App.tsx and index.css for keyboard navigation, compact drawer labels, pinning and focus. The native harness and shell tests cover resizing and navigation. Initial attempts failed before WKWebView attachment and measured only 528 points of content. The corrected run passed 72 checks, including saved-file inspections. Frontend build, lint, 145 frontend tests and eight shell tests passed. [Commands, evidence and open checks](macos-final-native.md#native-window-and-dashboard-navigation).
+
 ## 2026-12-30 — Mac worksheet tabs and formatting feedback
 
 Added worksheet creation and switching, row and column insertion and selected cell feedback to the live editor. Writer reads formatting from LibreOfficeKit callbacks. The synthetic WKWebView run verified the dashboard, recovery, saved DOCX formatting, two worksheet names and Hindi text. [Evidence and remaining limits](macos-final-native.md#worksheet-tabs-and-selection-feedback).
