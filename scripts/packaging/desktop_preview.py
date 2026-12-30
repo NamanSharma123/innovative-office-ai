@@ -148,9 +148,13 @@ def windows_preview(package: Path, work: Path) -> Path:
     target = work / "Installed Preview"
     shell = Path(os.environ["SYSTEMROOT"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
 
+    # The runner uses pwsh. Its module path can shadow Windows PowerShell's
+    # built-in Microsoft.PowerShell.Utility module, which supplies Get-FileHash.
+    setup_env = dict(os.environ, PSMODULEPATH=str(shell.parent / "Modules"))
+
     def run(script: Path, *args: str) -> None:
         subprocess.run(  # noqa: S603 - checked in installer, no elevation or policy override
-            [shell, "-NoProfile", "-NonInteractive", "-File", script, *args], check=True, timeout=240
+            [shell, "-NoProfile", "-NonInteractive", "-File", script, *args], check=True, timeout=240, env=setup_env
         )
 
     for flags in ((), ("-Upgrade",)):

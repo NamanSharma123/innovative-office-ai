@@ -2,7 +2,7 @@
  * Exact formula builder. The service assembles the formula from the choices below by fixed rules and, if sample rows
  * are pasted, calculates the result itself. No model is involved, and the screen says so.
  */
-import { useRef, useState } from 'react';
+import { useRef, useState, useSyncExternalStore } from 'react';
 
 import { ApiError, apiPost, isFormulaResult, type FormulaResult } from '../lib/api';
 
@@ -31,6 +31,24 @@ const ERRORS: Record<string, string> = {
 
 interface Rule { column: string; operator: string; value: string }
 
+type Saved = {fn:string;column:string;first:number;last:number;separator:string;formula:string};
+// Keep only condition-free ranges during this app session. Never retain example data or match values.
+type Library = {recent:Saved[];favorites:Saved[]};
+let snapshot:Library = {recent:[],favorites:[]};
+const listeners=new Set<()=>void>();
+function subscribe(update:()=>void) {
+  listeners.add(update);
+  return ()=>{listeners.delete(update);};
+}
+function save(change:Partial<Library>) {
+  snapshot={...snapshot,...change};
+  listeners.forEach(update=>update());
+}
+const read=()=>snapshot;
+function validColumn(value:string) {
+  return /^[A-Z]{1,3}$/.test(value) && (value.length < 3 || value <= 'XFD');
+}
+
 export function FormulaBuilder({ onCopy, onInsert, expanded = false, initial = 'sum' }: { expanded?: boolean; initial?: string; onCopy: (text: string) => void; onInsert?: (text: string) => void }) {
   const [fn, setFn] = useState(initial);
   const generation = useRef(0);
@@ -50,6 +68,26 @@ export function FormulaBuilder({ onCopy, onInsert, expanded = false, initial = '
   const [result, setResult] = useState<FormulaResult | null>(null);
   const [message, setMessage] = useState('');
 
+  const library = useSyncExternalStore(subscribe,read);
+  const issue = ![column,...rules.map(r=>r.column)].every(validColumn) ? ERRORS.bad_column
+    : !Number.isInteger(first) || !Number.isInteger(last) || first < 1 || last < first || last > 1048576
+      ? 'Choose whole rows from 1 to 1,048,576 in ascending order.'
+    : fn==='share' && !rules.length ? ERRORS.share_needs_condition
+    : rules.some(r=>!r.value.trim()) ? ERRORS.bad_value : '';
+  function restore(item:Saved) {
+    invalidate();
+    setFn(item.fn);
+    setColumn(item.column);
+    setFirst(item.first);
+    setLast(item.last);
+    setSeparator(item.separator);
+    setRules([]);
+  }
+  function favorite(item:Saved) {
+    const {favorites}=read();
+    const remaining=favorites.filter(f=>f.formula!==item.formula);
+    save({favorites:remaining.length===favorites.length ? [item,...remaining] : remaining});
+  }
   const build = async () => {
     invalidate();
     const request = generation.current;
@@ -58,7 +96,12 @@ export function FormulaBuilder({ onCopy, onInsert, expanded = false, initial = '
       const { data } = await apiPost('/api/v1/formulas/build/', isFormulaResult, {
         body: { function: fn, separator, column, first_row: first, last_row: last, conditions: rules, ...(sample.trim() ? { sample } : {}) },
       });
-      if (request === generation.current) setResult(data);
+      if (request !== generation.current) return;
+      setResult(data);
+      if (expanded && !rules.length) {
+        save({recent:[{fn,column,first,last,separator,formula:data.formula},
+          ...read().recent.filter(item=>item.formula!==data.formula)].slice(0,8)});
+      }
     } catch (error) {
       if (request !== generation.current) return;
       setMessage(error instanceof ApiError ? ERRORS[error.reason ?? ''] ?? 'Check the column letters, rows and conditions.' : 'The request failed.');
@@ -129,8 +172,8 @@ export function FormulaBuilder({ onCopy, onInsert, expanded = false, initial = '
       <label className="formula-sample">Sample rows copied from the sheet (optional, the first row is row {first})
         <textarea className="field" rows={4} value={sample} onChange={(event) => setSample(event.target.value)} />
       </label>
-      <button type="button" className="button" disabled={pending} onClick={() => void build()}>{pending ? 'Building…' : 'Build formula'}</button>
-      <p role="status" className="status-note">{message}</p>
+      <button type="button" className="button" disabled={pending || !!issue} onClick={() => void build()}>{pending ? 'Building…' : 'Build formula'}</button>
+      <p role="status" className="status-note">{issue || message}</p>
       {result && (
         <div className="formula-result">
           <p><code>{result.formula}</code></p>
@@ -140,6 +183,25 @@ export function FormulaBuilder({ onCopy, onInsert, expanded = false, initial = '
           <button type="button" className="button-quiet" onClick={() => onCopy(result.formula)}>Copy formula</button>
           {onInsert && <button type="button" className="button-quiet" onClick={() => onInsert(result.formula)}>Insert into active cell</button>}
         </div>
+      )}
+      {expanded && (library.recent.length>0 || library.favorites.length>0) && (
+        <section className="mt-3 border-t pt-2" aria-label="Session formulas">
+          <p className="status-note">This session only. Ranges without conditions are remembered. Reusing a range keeps the current sample.</p>
+          {(['favorites','recent'] as const).map(group=>library[group].length>0 && <div key={group}>
+            <h3 className="mt-2 font-semibold">{group==='recent'?'Recent formulas':'Favorite formulas'}</h3>
+            {library[group].map(item=>{
+              const marked=library.favorites.some(f=>f.formula===item.formula);
+              return <div key={item.formula} className="flex flex-wrap gap-1">
+                <button type="button" className="button-quiet" onClick={()=>restore(item)}>Reuse {item.formula}</button>
+                <button type="button" className="button-quiet" aria-pressed={marked}
+                  onClick={()=>favorite(item)}>{marked?'Remove favorite':'Favorite'}</button>
+              </div>;
+            })}
+          </div>)}
+          <button type="button" className="button-quiet" onClick={()=>{
+            save({recent:[],favorites:[]});
+          }}>Clear session formulas</button>
+        </section>
       )}
     </details>
   );
