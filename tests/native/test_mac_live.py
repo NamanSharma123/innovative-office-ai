@@ -154,3 +154,17 @@ class LiveTests(unittest.TestCase):
         operation = _print_operation(data.getvalue())
         self.assertIsNotNone(operation)
         self.assertTrue(operation.showsPrintPanel())
+
+    def test_document_clipboard(self):
+        def edit(send):
+            send("all")
+            send("copy")
+            send("key", "ArrowRight")
+            send("key", "Enter")
+            send("paste")
+            send("all")
+            send("cut")
+            send("paste")
+
+        with self.exercise("writer", "RibbonCopy", edit) as archive:
+            self.assertEqual(archive.read("word/document.xml").count(b"RibbonCopy"), 2)

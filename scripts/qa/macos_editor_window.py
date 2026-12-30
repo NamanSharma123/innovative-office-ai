@@ -17,7 +17,9 @@ from ioai_launcher import macos
 
 JS = """(()=>{
 const q=s=>document.querySelector(s);
-const b=name=>[...document.querySelectorAll('button')].find(t=>t.innerText.trim()===name);
+const b=name=>[...document.querySelectorAll('button')].find(t=>
+    t.innerText.trim()===name || t.getAttribute("aria-label")===name);
+const tab=name=>[...document.querySelectorAll('.rb-tabs [role=tab]')].find(t=>t.innerText.trim()===name);
 const fill=(name,v)=>{
     const t=q('[aria-label="'+name+'"]');
     t.focus();
@@ -72,7 +74,7 @@ STEPS = [
 LIVE = "--live" in sys.argv
 if LIVE:
     JS += """
-    const ready=()=>!!q('.lok-tile img') && !q('.editor-actions .button').disabled;
+    const ready=()=>!!q('.lok-tile img') && !b('Save as').disabled;
     const key=key=>q('.lok-input').dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true}));
     const choose=(name,v)=>{
         const sel=q('[aria-label="'+name+'"]');
@@ -88,8 +90,9 @@ if LIVE:
         ("font", "choose('Font family','Arial')", "ready()"),
         ("size", "choose('Font size','22')", "ready()"),
         ("line", "key('ArrowRight');key('Enter')", "ready()"),
-        ("table", "b('Insert table').click()", "b('Insert 3 × 3')"),
+        ("table", "tab('Insert').click()", "b('Insert 3 × 3')"),
         ("writer", "b('Insert 3 × 3').click()", "ready()"),
+        ("file", "tab('File').click()", "b('Save as DOCX')"),
         ("docx", "b('Save as DOCX').click()", "q('.editor-name').textContent.includes('sample.docx')"),
         ("calc-open", "location.hash='#/sheets'", "b('Chart') && ready()"),
         ("find", "b('Find and replace').click()", "b('Replace all')"),
@@ -105,6 +108,7 @@ if LIVE:
         ("show", "b('Present').click()", "q('.lok-show[open]')"),
         ("next-slide", "b('Next').click()", "ready() && q('.lok-show span').innerText==='2 / 2'"),
         ("exit-show", "b('End show').click()", "!q('.lok-show')"),
+        ("tabs-fit", "void 0", "q('.editor-tabs').scrollWidth <= q('.editor-tabs').clientWidth+1"),
         ("back", "location.hash='#/writer'", "ready() && q('.editor-name').textContent.includes('sample.docx')"),
     ]
 
@@ -117,7 +121,7 @@ def run(root: Path) -> int:
         helper = Path(os.environ["IOAI_TEST_HELPER"]).resolve(strict=True)
         mac_documents.paths = lambda: (helper, bundle_paths(app)[1])
         launcher.DEFAULT_UI_DIRECTORY = Path("apps/frontend/dist").resolve()
-    elif LIVE:
+    if LIVE:
         from PIL import Image
 
         sys.frozen = True
@@ -126,16 +130,41 @@ def run(root: Path) -> int:
         Image.new("RGB", (120, 80), "#407be2").save(root / "test.png")
         STEPS[9:9] = [
             ("image", "b('Insert image').click()", "ready()"),
-            ("toolbar", "b('More formatting').click()",
+            ("toolbar", "tab('Layout').click()",
              "b('Double spacing') && q('.lok-tools').scrollHeight <= q('.lok-tools').clientHeight+1"),
             ("spacing", "b('Double spacing').click()", "ready()"),
             ("autosaved", "void 0", "ready() && q('.mac-info').innerText.includes('Autosaved')"),
+            ("file-tab", "tab('File').click()", "b('Close document')"),
             ("close-live", "b('Close document').click()", "b('Discard changes')"),
             ("close-confirm", "b('Discard changes').click()", "b('Reopen live export')"),
             ("recovery", "location.hash='#/recovery'", "b('Restore live copy') && !b('Restore live copy').disabled"),
             ("restored", "b('Restore live copy').click()", "ready() && q('.mac-info').innerText.includes('Restored')"),
         ]
-    report = Path("reports/live/screens") if LIVE else Path("reports/platform/editor")
+        STEPS[1:1] = [
+            ("shortcut", """q('.lok-input').dispatchEvent(new KeyboardEvent('keydown',
+                {key:'B',bubbles:true,metaKey:true,shiftKey:true,cancelable:true}))""", "q('.dashboard-drawer[open]')"),
+            ("shortcut-clean", "b('Close dashboard').click()",
+             "ready() && !q('.editor-name').innerText.includes('•') && !q('.dashboard-drawer[open]')"),
+            ("drawer", "b('Open dashboard').click()", "q('.dashboard-drawer[open]')"),
+            ("pin", "b('Pin dashboard').click()", "b('Hide dashboard')"),
+            ("unpin", "b('Hide dashboard').click()", "b('Open dashboard')"),
+            ("autosave-off", "b('AutoSave').click()", "b('AutoSave').getAttribute('aria-checked')==='false'"),
+            ("autosave-on", "b('AutoSave').click()", "b('AutoSave').getAttribute('aria-checked')==='true'"),
+            ("design", "tab('Design').click()", "b('Heading 1')"),
+            ("view-tab", "tab('View').click()", "b('Zoom in')"),
+            ("zoom", "b('Zoom in').click()", "q('.lok-scroll').dataset.zoom==='110'"),
+            ("reset-zoom", "b('110%').click()", "q('.lok-scroll').dataset.zoom==='100'"),
+            ("home-tab", "tab('Home').click()", "b('Bold')"),
+            ("fold", "b('Collapse ribbon').click()", "q('#rb-panel').hidden"),
+            ("expand", "b('Expand ribbon').click()", "!q('#rb-panel').hidden"),
+        ]
+    else:
+        for i in reversed(range(len(STEPS))):
+            if STEPS[i][2] == "b('Draft editor')":
+                name, action, _ = STEPS[i]
+                STEPS[i] = (name, action, "tab('File')")
+                STEPS.insert(i+1, (name+"-file", "tab('File').click()", "b('Draft editor')"))
+    report = Path("reports/tabs/screens") if LIVE else Path("reports/platform/editor")
     report.mkdir(parents=True, exist_ok=True)
     original = macos._queue_native_application_load
     passed = []
@@ -191,7 +220,7 @@ def run(root: Path) -> int:
                         passed.append(name)
                         if name in (
                             "heading", "sheets", "slides-open", "slides", "preview", "live", "average", "writer",
-                            "image", "toolbar", "show", "search-term", "recovery", "restored",
+                            "home-tab", "drawer", "image", "toolbar", "show", "search-term", "recovery", "restored",
                         ):
                             AppHelper.callLater(0.4, capture)
                         else:

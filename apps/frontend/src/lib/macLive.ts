@@ -24,7 +24,7 @@ const reports: Record<string, string> = {
   unavailable: 'The bundled engine could not be found.', failed: 'Engine operation failed. Check the document before retrying.',
   closed: 'This session has ended.',
 };
-const readOnly = new Set(['start','resume','restore','checkpoint','print','find','click','part','view','all','save','pdf','close']);
+const readOnly = new Set(['start','resume','restore','checkpoint','print','copy','find','click','part','view','all','save','pdf','close']);
 export class LiveDocument {
   readonly kind: Kind;
   readonly queue: Action[] = [];
@@ -44,9 +44,19 @@ export class LiveDocument {
   busy = false;
   dirty = false;
   recovery = '';
+  autosave = true;
+  toggleAutosave() {
+    this.autosave = !this.autosave;
+    window.clearTimeout(this.timer);
+    this.pendingSince = 0;
+    this.recovery = this.autosave ? '' : 'Autosave off · Save before quitting';
+    if (this.autosave && this.dirty) this.schedule();
+    notify();
+  }
   private timer?: number;
   private pendingSince = 0;
   private schedule() {
+    if (!this.autosave) return;
     if (!this.pendingSince) this.pendingSince = Date.now();
     window.clearTimeout(this.timer);
     this.recovery = 'Autosave pending';

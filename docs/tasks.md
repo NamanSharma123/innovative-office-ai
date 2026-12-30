@@ -1,5 +1,7 @@
 # Tasks
 
+**2026-12-30 Mac ribbon — PARTIAL.** Check active formatting from engine callbacks, keyboard and IME on real hardware, clipboard interoperability and responsive layouts at additional sizes. Preserve restricted external files and macro handling. [Commands, scope and limits](macos-final-native.md#ribbon-and-desktop-drawer).
+
 **2026-12-30 Studio toolbar — PARTIAL.** Compare secondary menu and icon commands, side panels, advanced document setup, presentation effects and physical print results. Keep security gates unchanged. [Evidence and limitations](macos-final-native.md#studio-toolbar-on-apple-silicon).
 
 **2026-12-30 Live Recovery — PARTIAL.** Test abrupt application termination, storage limits, upgrades, hardware input and every formatting action. Run shared security suites in a prepared checkout outside personal folders. Require independent opening and macro review. [Commands and scope](macos-final-native.md#live-recovery-on-apple-silicon).

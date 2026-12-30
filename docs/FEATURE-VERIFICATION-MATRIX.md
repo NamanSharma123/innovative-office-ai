@@ -1,5 +1,7 @@
 # Feature verification matrix
 
+**2026-12-30 Mac ribbon.** Implemented context-specific tabs, command icons, per-session AutoSave and a pinnable dashboard. Working in instrumented Cocoa for pinning, folding, switching tabs, zoom, editing, recovery and slide playback. Verified 143 frontend tests and 10 native checks. Complete Office feature and accessibility acceptance remain open. [Commands, scope and limits](macos-final-native.md#ribbon-and-desktop-drawer).
+
 **2026-12-30 Studio toolbar.** Implemented restricted toolbar commands and in-window slide show. Working in Cocoa for toolbar expansion, search entry, slide movement and presenting. Verified native file output for heading style, A5, replacements, alignment and slide order. Full parity remains open. [Evidence and limitations](macos-final-native.md#studio-toolbar-on-apple-silicon).
 
 **2026-12-30 Live Recovery.** Implemented encrypted autosaves and export receipt checks, protected validation and more formatting controls. Working in instrumented Cocoa for Writer autosave, close, restore and export. Verified synthetic three-format checkpoint round trips and targeted rejection cases. Full recovery acceptance, toolbar parity, general imports and macro execution remain open. [Commands and scope](macos-final-native.md#live-recovery-on-apple-silicon).

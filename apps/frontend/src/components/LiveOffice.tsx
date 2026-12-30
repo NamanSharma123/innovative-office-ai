@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { createPortal } from 'react-dom';
+import { RibbonIcon } from './RibbonIcons';
 import { DOCUMENT_TYPES } from '../lib/catalog';
 import { leaveLive, openLive, useLive, type LiveDocument } from '../lib/macLive';
 import type { Tab } from '../lib/macDrafts';
 import './liveOffice.css';
+import './officeRibbon.css';
 
 const fonts = ['Liberation Serif','Liberation Sans','Arial','Times New Roman','Georgia','Helvetica','Courier New','Verdana','Kohinoor Devanagari'];
 const keys = ['Enter','Backspace','Delete','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Escape','Home','End'];
-const shortcuts: Record<string,string> = { a:'all', b:'bold', i:'italic', u:'underline', z:'undo', s:'save' };
+const shortcuts: Record<string,string> = { a:'all', b:'bold', i:'italic', u:'underline', z:'undo', s:'save', x:'cut', c:'copy' };
 const picture = (png: string) => 'data:image/png;base64,' + png;
 
 function Tile({doc, zoom}: {doc: LiveDocument; zoom: number}) {
@@ -61,6 +64,7 @@ function Tile({doc, zoom}: {doc: LiveDocument; zoom: number}) {
       {sheets && <>
         <svg className="lok-cols" viewBox={'0 0 '+tw+' 310'} preserveAspectRatio="none" aria-hidden="true">
           {columns.map(([name,end],i)=>{
+            if (!i || end*15<=horizontal) return null;
             const start=(columns[i-1]?.[1] ?? 0)*15;
             return <text key={name} x={(start+end*15)/2-horizontal} y={216}
               data-selected={label(columns,cx)===name}>{name}</text>;
@@ -68,6 +72,7 @@ function Tile({doc, zoom}: {doc: LiveDocument; zoom: number}) {
         </svg>
         <svg className="lok-rows" viewBox={'0 0 480 '+th} preserveAspectRatio="none" aria-hidden="true">
           {rows.map(([name,end],i)=>{
+            if (!i || end*15<=offset) return null;
             const start=(rows[i-1]?.[1] ?? 0)*15;
             return <text key={name} x={240} y={(start+end*15)/2-offset+56}
               data-selected={label(rows,cy)===name}>{name}</text>;
@@ -181,8 +186,13 @@ function Presentation({doc,exit}: {doc:LiveDocument;exit:()=>void}) {
   </dialog>;
 }
 
-function Commands({doc,zoom,setZoom}: {doc:LiveDocument; zoom:number; setZoom:(n:number)=>void}) {
-  const [more,setMore]=useState(false);
+function Commands({doc,zoom,setZoom,actions}: {doc:LiveDocument; zoom:number; setZoom:(n:number)=>void;actions:React.ReactNode}) {
+  const [tab,setTab]=useState('Home');
+  const [folded,setFolded]=useState(false);
+  const [family,setFamily]=useState('');
+  const [pointSize,setPointSize]=useState(0);
+  const [style,setStyle]=useState('');
+  const openTab=(name:string)=>{setTab(name);setFolded(false);setSearch(false);};
   const [present,setPresent]=useState(false);
   const [search,setSearch]=useState(false);
   const [query,setQuery]=useState('');
@@ -197,42 +207,154 @@ function Commands({doc,zoom,setZoom}: {doc:LiveDocument; zoom:number; setZoom:(n
       if (slides && e.key==='F5') { e.preventDefault(); setPresent(true); }
       if (!e.metaKey && !e.ctrlKey) return;
       if (e.key==='p') { e.preventDefault(); if (!doc.busy) doc.send('print'); }
-      if (!slides && e.key==='f') { e.preventDefault(); setSearch(true); }
+      if (!slides && e.key==='f') { e.preventDefault(); setFolded(false); setTab('Home'); setSearch(true); }
     }
     window.addEventListener('keydown',key);
     return ()=>window.removeEventListener('keydown',key);
   },[doc,slides,present]);
   const [cols,setCols]=useState(3);
   const [rows,setRows]=useState(3);
-  const [table,setTable]=useState(false);
-  const button = (op:string,label:string,hint?:string) => <button className="tool" title={hint}
-    onClick={()=>doc.send(op)}>{label}</button>;
-  return <div className="editor-tools lok-tools" onChange={event=>{
+
+  const sheets=doc.kind==='sheets';
+  const tabs=['File','Home','Insert',...(writer?['Design']:[]),...(sheets?['Data']:['Layout']),...(slides?['Slide Show']:[]),'View','Help'];
+  const group=(title:string,children:React.ReactNode)=><div className="rb-group" role="group" aria-label={title}>
+    <div className="rb-body">{children}</div><span className="rb-caption">{title}</span>
+  </div>;
+  function button(op:string,label:string,mode='icon',action=()=>doc.send(op),disabled=false) {
+    return <button type="button" className={'rb-button rb-'+mode} data-op={op} aria-label={label}
+      title={['cut','copy','paste'].includes(op)?label+' within this document':label}
+      disabled={disabled} onClick={action}>
+      {mode!=='text' && <RibbonIcon name={op}/>}{mode!=='icon' && label}
+    </button>;
+  }
+  const sizes=Array.from({length:91},(_,i)=>i+6);
+  function resize(n:number) {setPointSize(n);doc.send('size','',n);}
+  const mark=(op:string,label:string,letter:string)=><button className="rb-button rb-letter" data-op={op}
+    aria-label={label} title={label} onClick={()=>doc.send(op)}>{letter}</button>;
+  const font=group('Font',<div>
+    <div className="rb-row">
+      <select aria-label="Font family" value={family} onChange={e=>{setFamily(e.target.value);doc.send('font',e.target.value);}}>
+        <option value="" disabled>Font family</option>{fonts.map(f=><option key={f}>{f}</option>)}
+      </select>
+      <select aria-label="Font size" value={pointSize || ''} onChange={e=>resize(+e.target.value)}>
+        <option value="" disabled>Size</option>{sizes.map(n=><option key={n}>{n}</option>)}
+      </select>
+      {button('up','Increase font size','icon',()=>resize((pointSize||12)+1),pointSize===96)}
+      {button('down','Decrease font size','icon',()=>resize((pointSize||12)-1),pointSize===6)}
+    </div>
+    <div className="rb-row">
+      {mark('bold','Bold','B')}{mark('italic','Italic','I')}{mark('underline','Underline','U')}
+      {mark('strike','Strike','ab')}{mark('subscript','Subscript','x₂')}{mark('superscript','Superscript','x²')}
+      {button('clearformat','Clear formatting')}
+      {writer && <select aria-label="Text colour" defaultValue="" onChange={e=>doc.send('color','',+e.target.value)}>
+        <option value="" disabled>Colour</option>{['Black','Blue','Red','Green','Purple','Orange'].map((c,i)=>
+          <option key={c} value={i}>{c}</option>)}</select>}
+    </div>
+  </div>);
+  const alignment=group(sheets?'Alignment':'Paragraph',<div>
+    <div className="rb-row">
+      {sheets ? <>{button('wrap','Wrap text','line')}{button('merge','Merge cells')}</> :
+        <>{button('bullets','Bullet list')}{button('numbers','Numbered list')}
+        {writer && <>{button('outdent','Decrease indent')}{button('indent','Increase indent')}</>}</>}
+    </div>
+    <div className="rb-row">
+      {button('left','Align left')}{button('center','Centre')}{button('right','Align right')}
+      {writer && button('justify','Justify')}
+    </div>
+  </div>);
+  const editing=group('Editing',<div>
+    {!slides && button('find','Find and replace','line',()=>setSearch(!search))}
+    {button('all','Select all','line')}
+  </div>);
+  const layout=group('Slide layout',<div className="rb-row">
+    {(['Title','Content','Two columns','Title only','Blank']).map((label,i)=>
+      <button className="rb-layout" key={label} onClick={()=>doc.send('layout','',[0,1,3,19,20][i] ?? 1)}>
+        <svg viewBox="0 0 64 36" aria-hidden="true"><rect width="64" height="36" fill="white"/>
+          {i!==4 && <path d="M5 5H59V10H5Z" fill="#9d6649"/>}
+          {i<3 && <path fill="#eac2ac" d={['M12 15H52V20H12Z','M5 14H59V31H5Z','M5 14H30V31H5ZM34 14H59V31H34Z'][i]}/>}
+        </svg>{label}
+      </button>)}
+  </div>);
+  const ordering=group('Slides',<>
+    {button('newslide','New slide','big')}
+    <div>{button('duplicate','Duplicate','line')}{button('delete','Delete slide','line',()=>doc.send('delete'),count<=1)}</div>
+    <div>{button('up','Move up','line',()=>doc.send('up'),!current || doc.busy)}
+      {button('down','Move down','line',()=>doc.send('down'),current+1>=count || doc.busy)}</div>
+  </>);
+  const show=group('Slide show',button('present','Present','big',()=>setPresent(true)));
+  const sort=group('Data',<>
+    <div>{button('sortup','Sort A–Z','text')}{button('sortdown','Sort Z–A','text')}</div>
+    {button('filter','AutoFilter','big')}{button('chart','Chart','big')}
+  </>);
+  const number=group('Number',<div>
+    <div className="rb-row">{mark('currency','Currency','$')}{mark('percent','Percent','%')}{button('dateformat','Date format','text')}</div>
+    <div className="rb-row">{mark('decimalup','Add decimal','+.0')}{mark('decimaldown','Remove decimal','−.0')}</div>
+  </div>);
+  const styles=group('Styles',<div className="rb-row">
+    {['Standard','Title','Heading 1','Heading 2','Subtitle','Text Body'].map(name=>
+      <button key={name} className="rb-style" aria-pressed={style===name} onClick={()=>{
+        setStyle(name);doc.send('style',name);
+      }}>{name==='Standard'?'Normal':name}</button>)}
+  </div>);
+  const pictures=group('Illustrations',button('image','Insert image','big'));
+  const clipboard=group('Clipboard',<>
+    {button('paste','Paste','big')}
+    <div>{button('cut','Cut','line')}{button('copy','Copy','line')}</div>
+  </>);
+  const print=button('print','Print','big',()=>doc.send('print'),doc.busy);
+  return <div className="office-ribbon" onChange={event=>{
     if (event.target instanceof HTMLSelectElement) document.querySelector<HTMLTextAreaElement>('.lok-input')?.focus({preventScroll:true});
   }} onMouseDown={e=>{
     if ((e.target as HTMLElement).closest('button') && !(e.target as HTMLElement).closest('dialog')) e.preventDefault();
   }}>
-    <div className="editor-group">{button('undo','Undo','⌘Z')}{button('redo','Redo','⇧⌘Z')}{button('all','Select all')}</div>
-    {doc.kind==='slides' && <div className="editor-group">
-      {button('newslide','New slide')}{button('duplicate','Duplicate')}{button('delete','Delete slide')}
-      <button className="tool" disabled={!current || doc.busy} onClick={()=>doc.send('up')}>Move up</button>
-      <button className="tool" disabled={current+1>=count || doc.busy} onClick={()=>doc.send('down')}>Move down</button>
-      <button className="tool" onClick={()=>setPresent(true)}>Present</button>
-      {present && <Presentation doc={doc} exit={()=>setPresent(false)} />}
-    </div>}
-    <div className="editor-group">
-      {button('bold','Bold','⌘B')}{button('italic','Italic','⌘I')}{button('underline','Underline','⌘U')}{button('strike','Strike')}
+    <div className="rb-tabs" role="tablist" aria-label="Ribbon">
+      {tabs.map((name,i)=><button role="tab" key={name} aria-selected={tab===name} tabIndex={tab===name?0:-1}
+        aria-controls="rb-panel" onKeyDown={e=>{
+          if (!['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) return;
+          const index=e.key==='Home'?0:e.key==='End'?tabs.length-1:(i+(e.key==='ArrowLeft'?-1:1)+tabs.length)%tabs.length;
+          e.preventDefault();
+          openTab(tabs[index] ?? 'Home');
+          e.currentTarget.parentElement?.querySelectorAll('button')[index]?.focus();
+        }} onClick={()=>openTab(name)}>{name}</button>)}
+      <div className="rb-end">
+        {button(folded?'expand':'collapse',folded?'Expand ribbon':'Collapse ribbon','icon',()=>setFolded(!folded))}
+      </div>
     </div>
-    <div className="editor-group">{button('left','Align left')}{button('center','Centre')}
-      {button('right','Align right')}{doc.kind==='writer' && button('justify','Justify')}{doc.kind!=='sheets' && button('bullets','Bullet list')}
-      {doc.kind!=='sheets' && button('numbers','Numbered list')}</div>
-    {!slides && <button className="tool" aria-expanded={search} onClick={()=>setSearch(!search)}>Find and replace</button>}
-    {doc.kind==='sheets' && <div className="editor-group">
-      {button('sortup','Sort A–Z')}{button('sortdown','Sort Z–A')}{button('filter','AutoFilter')}
-      {button('chart','Chart','Drag over your data, including headings, then insert a chart')}
-      {button('merge','Merge cells')}{button('currency','Currency')}{button('percent','Percent')}
-    </div>}
-    <button className="tool" disabled={doc.busy} onClick={()=>doc.send('print')} title="⌘P">Print</button>
+    <div id="rb-panel" role="tabpanel" aria-label={tab} hidden={folded} className="lok-tools" key={tab}>
+      {tab==='Home' && <>{clipboard}{slides && ordering}{font}{alignment}
+        {writer && styles}{sheets && <>{number}{sort}</>}{slides && show}{editing}</>}
+      {tab==='File' && <>{group('Document',actions)}{group('Output',print)}
+        {group('Local files',<><a href="#/recent">Recent</a><a href="#/recovery">Recovery</a></>)}</>}
+      {tab==='Insert' && <>{slides && ordering}{pictures}
+        {writer && <>{group('Table',<>
+          <label>Columns <input type="number" min="1" max="12" value={cols} onChange={e=>setCols(+e.target.value)}/></label>
+          <label>Rows <input type="number" min="1" max="20" value={rows} onChange={e=>setRows(+e.target.value)}/></label>
+          {button('table','Insert '+cols+' × '+rows,'big',()=>doc.send('table','',cols,rows),
+            !Number.isInteger(cols)||!Number.isInteger(rows)||cols<1||cols>12||rows<1||rows>20)}
+        </>)}{group('Pages',button('pagebreak','Page break','big'))}</>}
+        {sheets && group('Charts',button('chart','Chart','big'))}{slides && layout}</>}
+      {tab==='Design' && writer && <>{styles}{font}{alignment}</>}
+      {tab==='Layout' && writer && <>
+        {group('Page setup',<select aria-label="Page setup" value="" onChange={e=>{
+          const [w,h]=e.target.value.split(',').map(Number);
+          if (w && h) doc.send('paper','',w,h);
+        }}><option disabled value="">Paper size</option><option value="21000,29700">A4</option>
+          <option value="21590,27940">Letter</option><option value="14800,21000">A5</option></select>)}
+        {group('Line spacing',<div>{button('single','Single spacing','text')}{button('double','Double spacing','text')}</div>)}
+        {alignment}{styles}</>}
+      {tab==='Layout' && slides && <>{layout}{group('Arrange',<>{button('front','Bring to front','big')}
+        {button('back','Send to back','big')}</>)}{ordering}</>}
+      {tab==='Data' && sheets && <>{sort}{number}{alignment}{editing}</>}
+      {tab==='Slide Show' && <>{show}{ordering}<p>Use arrow keys to navigate and Escape to exit.</p></>}
+      {tab==='View' && <>{group('Zoom',<>
+        {button('minus','Zoom out','text',()=>setZoom(zoom-10),zoom<=60)}
+        {button('reset',zoom+'%','text',()=>setZoom(100))}
+        {button('plus','Zoom in','text',()=>setZoom(zoom+10),zoom>=160)}</>)}
+        {group('Output',print)}{group('Appearance',<a href="#/settings">Settings</a>)}</>}
+      {tab==='Help' && <>{group('Shortcuts',<p>⌘S Save a copy · ⌘P Print · ⌘Z Undo · ⇧⌘B Dashboard<br/>
+        ⌘V Paste plain text from macOS. Ribbon Cut, Copy and Paste work within this document.</p>)}
+        {group('Recovery',<a href="#/recovery">Restore autosaves</a>)}</>}
+    </div>
     {search && <div className="lok-format lok-search" onKeyDown={e=>{
       if (e.key==='Escape') setSearch(false);
       if (e.key==='Enter' && !e.nativeEvent.isComposing && query.trim() && e.target instanceof HTMLInputElement)
@@ -247,52 +369,7 @@ function Commands({doc,zoom,setZoom}: {doc:LiveDocument; zoom:number; setZoom:(n
       {invalid && <small>Use A–Z, digits, spaces or underscore.</small>}
       <button className="tool" aria-label="Close search" onClick={()=>setSearch(false)}>×</button>
     </div>}
-    <div className="lok-format">
-      {writer && <>
-        <select aria-label="Styles" value="" onChange={e=>doc.send('style',e.target.value)}>
-          <option value="" disabled>Styles</option>
-          {['Standard','Heading 1','Heading 2','Title','Subtitle','Text Body'].map(name=>
-            <option key={name} value={name}>{name==='Standard'?'Default paragraph':name}</option>)}
-        </select>
-        <select aria-label="Page setup" value="" onChange={e=>{
-          const [width,height]=e.target.value.split(',').map(Number);
-          if (width && height) doc.send('paper','',width,height);
-        }}>
-          <option value="" disabled>Page setup</option>
-          <option value="21000,29700">A4</option><option value="21590,27940">Letter</option>
-          <option value="14800,21000">A5</option>
-        </select>
-      </>}
-      <select aria-label="Font family" defaultValue="" onChange={e=>doc.send('font',e.target.value)}>
-        <option value="" disabled>Font family</option>{fonts.map(f=><option key={f}>{f}</option>)}
-      </select>
-      <select aria-label="Font size" defaultValue="" onChange={e=>doc.send('size','',Number(e.target.value))}>
-        <option value="" disabled>Size</option>{[8,9,10,11,12,14,16,18,20,22,24,28,30,32,36,40,44,48,60,72,96].map(n=>
-          <option key={n} value={n}>{n} pt</option>)}
-      </select>
-      {doc.kind==='writer' && <select aria-label="Text colour" defaultValue="" onChange={e=>doc.send('color','',Number(e.target.value))}>
-        <option value="" disabled>Text colour</option>{['Black','Blue','Red','Green','Purple','Orange'].map((c,i)=>
-          <option key={c} value={i}>{c}</option>)}</select>}
-      {button('image','Insert image','Insert a protected PNG or JPEG preview')}
-      {doc.kind==='writer' && <button className="tool" aria-expanded={table} onClick={()=>setTable(!table)}>Insert table</button>}
-      {table && <>
-        <label>Columns <input type="number" min={1} max={12} value={cols} onChange={e=>setCols(+e.target.value)}/></label>
-        <label>Rows <input type="number" min={1} max={20} value={rows} onChange={e=>setRows(+e.target.value)}/></label>
-        <button className="tool" onClick={()=>{doc.send('table','',cols,rows);setTable(false);}}>Insert {cols} × {rows}</button>
-      </>}
-      <button className="tool" aria-expanded={more} onClick={()=>setMore(!more)}>More formatting</button>
-      <button className="tool ml-auto" disabled={zoom<=60} onClick={()=>setZoom(zoom-10)}>Zoom out</button>
-      <button className="tool" onClick={()=>setZoom(100)}>{zoom}%</button>
-      <button className="tool" disabled={zoom>=160} onClick={()=>setZoom(zoom+10)}>Zoom in</button>
-    </div>
-    {more && <div className="lok-format">
-      {button('clearformat','Clear formatting')}{button('superscript','Superscript')}{button('subscript','Subscript')}
-      {doc.kind==='writer' && <>{button('indent','Increase indent')}{button('outdent','Decrease indent')}
-        {button('single','Single spacing')}{button('double','Double spacing')}{button('pagebreak','Page break')}</>}
-      {doc.kind==='sheets' && <>{button('wrap','Wrap text')}{button('decimalup','Add decimal')}
-        {button('decimaldown','Remove decimal')}{button('dateformat','Date format')}</>}
-      {doc.kind==='slides' && <>{button('front','Bring to front')}{button('back','Send to back')}</>}
-    </div>}
+    {present && <Presentation doc={doc} exit={()=>setPresent(false)} />}
   </div>;
 }
 
@@ -312,7 +389,31 @@ export function LiveOffice({tab,draft}: {tab:Tab; draft:()=>void}) {
   const page=offset/(doc.geometry[1] || 1);
   const panel=(doc.geometry[14] || 0)/(doc.geometry[0] || 1);
   const modified = doc.dirty || !!doc.cell;
-  return <div className="editor-page"><div className="editor-stage mac-office lok">
+  const host=document.getElementById('office-quick');
+  const quick=<div className="rb-quick" data-module={tab.kind}>
+    <span className="rb-mark">{tab.kind==='writer'?'W':tab.kind==='sheets'?'S':'P'}</span>
+    <button role="switch" aria-checked={doc.autosave} aria-label="AutoSave" className="rb-auto"
+      title="Automatically keep encrypted recovery copies" onClick={()=>doc.toggleAutosave()}>
+      AutoSave <span>{doc.autosave?'On':'Off'}</span>
+    </button>
+    <button title="Save as…  ⌘S" aria-label="Save as" disabled={doc.busy || !doc.id} onClick={()=>doc.send('save')}>
+      <RibbonIcon name="save"/></button>
+    <button title="Undo  ⌘Z" aria-label="Undo" disabled={!doc.id} onClick={()=>doc.send('undo')}><RibbonIcon name="undo"/></button>
+    <button title="Redo  ⇧⌘Z" aria-label="Redo" disabled={!doc.id} onClick={()=>doc.send('redo')}><RibbonIcon name="redo"/></button>
+    <h1 className="editor-name">{doc.name} {modified?'•':''}</h1>
+  </div>;
+  const actions=(
+      <div className="editor-actions">
+        <button className="button-quiet" onClick={draft}>Draft editor</button>
+        <button className="button-quiet" disabled={!doc.id || doc.busy || !!doc.cell}
+          onClick={()=>doc.send('checkpoint')}>Save recovery copy</button>
+        <button className="button" disabled={!doc.id || doc.busy} onClick={()=>doc.send('save')}>Save as {type?.formats}</button>
+        <button className="button-quiet" disabled={!doc.id || doc.busy} onClick={()=>doc.send('pdf')}>Save as PDF</button>
+        <button className="button-quiet" disabled={doc.busy} onClick={()=>modified?setConfirm(true):close()}>Close document</button>
+      </div>
+  );
+  return <div className="editor-page rb-page"><div className="editor-stage mac-office lok" data-module={tab.kind}>
+    {host ? createPortal(quick,host) : quick}
     <nav className="editor-tabs" aria-label="LibreOffice tabs">
       {documents.map(item=><div key={item.kind} className="editor-tab" data-active={item===doc}>
         <a className="editor-tab-label" href={'#/'+item.kind}><span className="editor-tab-kind" data-kind={item.kind}>
@@ -324,18 +425,7 @@ export function LiveOffice({tab,draft}: {tab:Tab; draft:()=>void}) {
       {DOCUMENT_TYPES.filter(t=>!documents.some(item=>item.kind===t.id)).map(t=>
         <a className="button-quiet" key={t.id} href={'#/'+t.id}>+ {t.name}</a>)}
     </nav>
-    <div className="editor-bar">
-      <h1 className="editor-name">{doc.name} {modified?'•':''}</h1>
-      <div className="editor-actions">
-        <button className="button-quiet" onClick={draft}>Draft editor</button>
-        <button className="button-quiet" disabled={!doc.id || doc.busy || !!doc.cell}
-          onClick={()=>doc.send('checkpoint')}>Save recovery copy</button>
-        <button className="button" disabled={!doc.id || doc.busy} onClick={()=>doc.send('save')}>Save as {type?.formats}</button>
-        <button className="button-quiet" disabled={!doc.id || doc.busy} onClick={()=>doc.send('pdf')}>Save as PDF</button>
-        <button className="button-quiet" disabled={doc.busy} onClick={()=>modified?setConfirm(true):close()}>Close document</button>
-      </div>
-    </div>
-    {doc.id && <Commands doc={doc} zoom={zoom} setZoom={setZoom} />}
+    {doc.id ? <Commands doc={doc} zoom={zoom} setZoom={setZoom} actions={actions} /> : actions}
     <div className="editor-area lok-area" data-kind={tab.kind}>
       {doc.id ? <>
         {tab.kind==='slides' && <Properties doc={doc}/>}

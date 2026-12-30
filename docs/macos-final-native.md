@@ -285,3 +285,45 @@ picker responses. The instrumented shell used the installed assets and helper.
 The installed app separately returned 200 and completed WebKit navigation. The offline
 development DMG passed hdiutil verify with SHA-256
 `401cdf8278181371951d1761c79d1a8e67cb3bc08d8faca413a1dba9beca23e6`.
+
+## Ribbon and desktop drawer
+
+Use the top-left menu button to hide the pinned dashboard or open the overlay. The editor
+defaults to the overlay so that documents have more room. Escape closes the open drawer.
+Pin dashboard docks it to the left. Shift Command B toggles the dashboard. Pinning applies
+to the current run.
+
+The live ribbon changes with the document type. Use left and right arrows on a focused
+tab to switch tabs. The chevron folds the command area. File contains Draft editor,
+manual checkpoint, Office and PDF exports, Print and Close document. Writer has a style
+gallery and paper presets. Sheets includes Data and the entry bar. Slides includes
+Layout, Slide Show and the properties panel. The top bar contains per-document AutoSave,
+Save as, Undo and Redo. Turning AutoSave off cancels its pending timer and retains previous
+copies. A checkpoint already sent can finish. Turning it on schedules a copy of dirty work.
+Use Apply to commit an unfinished cell before leaving. AutoSave starts on for each new session.
+
+The ribbon clipboard uses fixed LibreOffice commands inside the current document helper.
+Use Command V to paste plain text from macOS. Each document has a separate process.
+The font and style controls show the last choice made through the ribbon. Selection-driven
+format readback is open. This build retains the existing local export, recovery and
+macro restrictions. It does not include cloud sharing, third-party add-ins, comments,
+mail merge, recording, animation authoring or arbitrary external-link formulas.
+
+```sh
+open -n "$HOME/Applications/Innovative Office AI Ribbon/Innovative Office AI.app" --args --data-dir "$HOME/Library/Application Support/InnovativeOfficeAI-Ribbon-Desktop"
+export PYTHONPATH=apps/backend:apps/desktop IOAI_TEST_BUNDLE="$HOME/Applications/Innovative Office AI Ribbon/Innovative Office AI.app"
+.venv/bin/python scripts/qa/macos_editor_window.py --live
+.venv/bin/python -m unittest -v tests.native.test_mac_live
+(cd apps/frontend && npm run build && npm run lint && npm test)
+```
+
+The final Cocoa run with the installed resources, helper and a synthetic picker passed
+50 UI steps including Shift Command B leaving the document clean, dashboard pinning,
+AutoSave switching, gallery and zoom navigation, file recovery, cell input, slide shows
+and fitting three open document tabs at 1220 × 775. The additional DOCX inspection
+confirmed saved formatting, text, table and embedded media. The installed executable
+launched separately and completed navigation. Local evidence is in reports/tabs,
+including final-window.log, screens, native.log, vitest-final.log and dmg-final.log.
+The final ARM64 development image Innovative-Office-AI-Ribbon-Desktop-arm64.dmg passed
+hdiutil verification. SHA-256 is
+`e652f8ce3e2eb17951fd57716106c476ddf3d7dfec89f7a3dbabd0d340ca698b`.

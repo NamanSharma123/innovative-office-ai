@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 
 import logo from './assets/logo.png';
 import { ConnectionAlert, StatusBadge } from './components/ConnectionStatus';
@@ -68,6 +68,12 @@ export function App() {
   const { connection, retry } = useConnection();
   const connected = connection.state === 'connected';
   const [palette, setPalette] = useState(false);
+  const nativeMac = window.location.protocol === 'ioaiapp:';
+  const editor = ['writer','sheets','slides'].includes(route);
+  const [pinned,setPinned] = useState<boolean>();
+  const floating = nativeMac && !(pinned ?? !editor);
+  const drawer = useRef<HTMLDialogElement>(null);
+  const menu = useRef<HTMLButtonElement>(null);
   const [narrow, setNarrow] = useState(false);
   const openPalette = useCallback(() => setPalette(true), []);
   const jobs = useActiveJobs(connected);
@@ -81,24 +87,25 @@ export function App() {
   }, [connected]);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if (nativeMac && (event.ctrlKey || event.metaKey) && event.key.toLowerCase()==='b' && event.shiftKey) {
+        event.preventDefault();
+        event.stopPropagation();
+        menu.current?.click();
+        return;
+      }
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
+        drawer.current?.close();
         setPalette((open) => !open);
       }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [nativeMac]);
 
-  return (
-    <EngineProvider connected={connected}>
-    <OpenPalette.Provider value={openPalette}>
-    <div className="app-shell" data-rail={narrow ? 'narrow' : 'wide'}>
-      {/* A button: a hash link would collide with the hash routes. */}
-      <button type="button" className="skip-link" onClick={() => document.getElementById('content')?.focus()}>
-        Skip to content
-      </button>
-      <nav className="sidebar" aria-label="Main">
+  const navigation = (<nav className="sidebar" aria-label="Main" onClick={event=>{
+        if ((event.target as Element).closest('a')) drawer.current?.close();
+      }}>
         <p className="brand">
           <img src={logo} alt="" />
           <span className="brand-name">
@@ -125,14 +132,46 @@ export function App() {
           ))}
         </div>
         <div className="sidebar-foot">
+          {floating ? <button className="rail-toggle" onClick={()=>{
+            drawer.current?.close(); setPinned(true); setNarrow(false);
+          }}><Icon name="expand" className="size-5"/>Pin dashboard</button> :
           <button type="button" className="rail-toggle" onClick={() => setNarrow(!narrow)} aria-pressed={narrow}>
             <Icon name={narrow ? 'expand' : 'collapse'} className="size-[1.125rem]" />
             <span className="nav-label">Collapse the menu</span>
-          </button>
+          </button>}
         </div>
-      </nav>
+      </nav>);
+
+  return (
+    <EngineProvider connected={connected}>
+    <OpenPalette.Provider value={openPalette}>
+    <div className="app-shell" data-rail={floating?'drawer':narrow ? 'narrow' : 'wide'}>
+      {/* A button: a hash link would collide with the hash routes. */}
+      <button type="button" className="skip-link" onClick={() => document.getElementById('content')?.focus()}>
+        Skip to content
+      </button>
+      {floating ? <dialog ref={drawer} aria-label="Dashboard" className="dashboard-drawer"
+        onClick={event=>{ if (event.target===event.currentTarget) drawer.current?.close(); }}>
+        <button aria-label="Close dashboard" className="drawer-x" onClick={()=>drawer.current?.close()}>
+          <Icon name="close" className="size-5" />
+        </button>
+        {navigation}
+      </dialog> : navigation}
       <div className="workspace">
         <header className="topbar">
+          {nativeMac && <>
+            <button ref={menu} aria-label={floating?'Open dashboard':'Hide dashboard'} className="dashboard-toggle"
+              title="Dashboard  ⇧⌘B" onClick={()=>{
+                if (floating) {
+                  if (drawer.current?.open) drawer.current.close();
+                  else drawer.current?.showModal();
+                } else setPinned(false);
+              }}>
+              <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.8"
+                strokeLinecap="round" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg>
+            </button>
+            {editor && <div id="office-quick" />}
+          </>}
           <button type="button" className="command-open" onClick={openPalette}>
             <Icon name="search" className="size-4" />
             <span>Search commands and recent files</span>

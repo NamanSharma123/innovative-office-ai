@@ -22,6 +22,7 @@ static int interactive(LibreOfficeKitDocument* doc, const std::string& base, int
     LiveCursor cursor;
     api->registerCallback(doc, LiveCursor::changed, &cursor);
     static const std::map<std::string, std::string> commands = {
+        {"copy","Copy"},{"cut","Cut"},{"paste","Paste"},
         {"undo","Undo"},{"redo","Redo"},{"all","SelectAll"},{"bold","Bold"},{"italic","Italic"},
         {"underline","Underline"},{"left","LeftPara"},{"center","CenterPara"},{"right","RightPara"},
         {"justify","JustifyPara"},{"bullets","DefaultBullet"},{"numbers","DefaultNumbering"},
