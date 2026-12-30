@@ -71,6 +71,8 @@ def test_one_changed_byte_stops_a_real_model(tmp_path: Path) -> None:
 
 def test_without_the_add_on_nothing_is_offered_or_run(client: Client) -> None:
     """TEST-TRN-05"""
+    assert translate_views._service is not None
+    translate_views._service.models = client.folder / "missing-packs"
     assert client.call("GET", "/api/v1/translate/") == (200, {"directions": [], "max_characters": translate.MAX_TEXT})
     status, reply = client.call("POST", "/api/v1/translate/run/", {"direction": "en-hi", "text": "Hello."})
     assert (status, reply["reason"]) == (409, "translation_unavailable")

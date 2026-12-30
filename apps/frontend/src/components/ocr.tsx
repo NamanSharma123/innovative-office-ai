@@ -43,6 +43,7 @@ interface Chosen {
 }
 
 function Preview({ document }: { document: Chosen }) {
+  const [attempt, retry] = useState(0);
   const [page, setPage] = useState(1);
   const [look, setLook] = useState<PdfLook | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -51,24 +52,38 @@ function Preview({ document }: { document: Chosen }) {
     const controller = new AbortController();
     apiPost('/api/v1/ocr/look/', isPdfLook, { body: { document: document.id, page }, signal: controller.signal,
       timeoutMs: 60_000 })
-      .then(({ data }) => setLook(data))
+      .then(({ data }) => { if (!controller.signal.aborted) setLook(data); })
       .catch((error: unknown) => { if (!controller.signal.aborted) setProblem(problemText(error)); });
     return () => controller.abort();
-  }, [document.id, page]);
+  }, [document.id, page, attempt]);
 
-  if (problem) return <p role="alert" className="status-note">{problem}</p>;
-  if (!look?.png) return <p className="status-note">Preparing the preview</p>;
+  if (problem) return <div className="space-y-2">
+    <p role="alert" className="status-note">{problem}</p>
+    <button type="button" className="button-quiet" onClick={()=>{
+      setProblem(null); setLook(null); retry(n=>n+1);
+    }}>Retry preview</button>
+  </div>;
+  if (!look?.png || (look.page ?? 1) !== page) return <p className="status-note">Preparing the preview</p>;
   return (
     <div className="space-y-2">
       <div className="canvas">
         <img src={`data:image/png;base64,${look.png}`} alt={`Preview of ${document.name}, page ${look.page ?? 1}`} />
       </div>
       {look.pages > 1 && (
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button type="button" className="button-quiet" disabled={page <= 1} onClick={() => setPage(page - 1)}>
             Previous page
           </button>
           <span className="status-note">Page {page} of {look.pages}</span>
+          <form className="flex gap-1" onSubmit={e=>{
+            e.preventDefault();
+            const target = Number(new FormData(e.currentTarget).get('page'));
+            if (Number.isInteger(target) && target>=1 && target<=look.pages) setPage(target);
+          }}>
+            <input type="number" name="page" aria-label="Scan page" min={1} max={look.pages}
+              defaultValue={page} required className="field w-20"/>
+            <button className="button-quiet" type="submit">Go</button>
+          </form>
           <button type="button" className="button-quiet" disabled={page >= look.pages} onClick={() => setPage(page + 1)}>
             Next page
           </button>
@@ -100,6 +115,7 @@ function TablePreview({ text }: { text: string }) {
 function Reader({ languages }: { languages: string[] }) {
   const [language, setLanguage] = useState(languages[languages.length - 1] ?? 'eng');
   const [columns, setColumns] = useState(false);
+  const [original, setOriginal] = useState('');
   const [pages, setPages] = useState('');
   const [file, setFile] = useState<Chosen | null>(null);
   const [jobId, setJobId] = useState<string | null>(null);
@@ -116,10 +132,10 @@ function Reader({ languages }: { languages: string[] }) {
     const poll = async () => {
       try {
         const { data } = await apiGet(`/api/v1/jobs/${jobId}/`, isJob, { signal: controller.signal });
-        setJob(data);
         if (data.state === 'succeeded') {
           const result = await apiGet(`/api/v1/ocr/result/${jobId}/`, isOcrText, { signal: controller.signal });
           setText(result.data.text);
+          setOriginal(result.data.text);
           setMessage(!result.data.text ? 'No text was found.'
             : `Read ${result.data.pages === 1 ? '1 page' : `${result.data.pages} pages`}. Check the text before using it.${
               result.data.truncated ? ' It was too long and has been cut short.' : ''}`);
@@ -128,10 +144,15 @@ function Reader({ languages }: { languages: string[] }) {
         } else if (data.state === 'cancelled') {
           setMessage('Cancelled.');
         }
+        setJob(data);
         if (FINISHED.includes(data.state)) return;
       } catch (error) {
         if (controller.signal.aborted) return;
         setMessage(problemText(error));
+        if (error instanceof ApiError && error.reason === 'result_gone') {
+          setJobId(null);
+          return;
+        }
       }
       timer = setTimeout(() => void poll(), 500);
     };
@@ -192,13 +213,13 @@ function Reader({ languages }: { languages: string[] }) {
       <div className="min-w-0 space-y-3">
         <label className="block">
           <span className="font-semibold">Language of the text</span>
-          <select className="field mt-1" value={language} onChange={(event) => setLanguage(event.target.value)}>
+          <select className="field mt-1" value={language} disabled={running || busy} onChange={(event) => setLanguage(event.target.value)}>
             {languages.map((code) => <option key={code} value={code}>{LANGUAGE_NAMES[code] ?? code}</option>)}
           </select>
           <span className="status-note">Printed text only; handwriting is not supported. Small or blurred pictures read badly, Hindi most of all.</span>
         </label>
         <label className="flex gap-2">
-          <input type="checkbox" checked={columns} onChange={(event) => setColumns(event.target.checked)} />
+          <input type="checkbox" disabled={running || busy} checked={columns} onChange={(event) => setColumns(event.target.checked)} />
           <span>Keep rows and columns apart (for Excel). Columns are guessed from spacing, so check them.</span>
         </label>
         <div className="flex flex-wrap gap-2">
@@ -216,7 +237,7 @@ function Reader({ languages }: { languages: string[] }) {
             {isPdfName(file.name) && (
               <label className="block">
                 <span className="font-semibold">Pages to read</span>
-                <input className="field mt-1" value={pages} maxLength={500} placeholder="All pages. Or write 1-3, 5"
+                <input className="field mt-1" value={pages} disabled={running || busy} maxLength={500} placeholder="All pages. Or write 1-3, 5"
                   onChange={(event) => setPages(event.target.value)} />
               </label>
             )}
@@ -245,10 +266,16 @@ function Reader({ languages }: { languages: string[] }) {
           <>
             <label className="block">
               <span className="font-semibold">Recognised text</span>
-              <textarea className="field mt-1 min-h-64 w-full" value={text} maxLength={200_000}
-                onChange={(event) => setText(event.target.value)} />
+              <textarea className="field mt-1 min-h-64 w-full" value={text} readOnly={busy} maxLength={200_000}
+                onChange={(event) => { setText(event.target.value); setMessage('Edited text. Save to keep your changes.'); }} />
               {columns && <span className="status-note">A tab starts a new column.</span>}
             </label>
+            {text !== original && (
+              <button type="button" className="button-quiet" disabled={busy} onClick={() => {
+                setText(original);
+                setMessage('Original recognised text restored.');
+              }}>Restore recognised text</button>
+            )}
             {columns && text && <TablePreview text={text} />}
             <div className="flex flex-wrap gap-2">
               <button type="button" className="button-quiet" disabled={busy || !text} onClick={() => void copy()}>

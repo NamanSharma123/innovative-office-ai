@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 
 import { DOCUMENT_TYPES } from '../lib/catalog';
-import { close, create, discard, edit, forget, livePreview, markOpened, recover, run, select, showPage, toggle, travel, useDrafts, type Kind, type Tab } from '../lib/macDrafts';
+import { mac, close, create, discard, edit, forget, livePreview, markOpened, recover, run, select, showPage, toggle, travel, useDrafts, type Kind, type Tab } from '../lib/macDrafts';
+import { openLive, useLive, liveCopies, type LiveCopy } from '../lib/macLive';
+import { LiveOffice } from './LiveOffice';
 import { MacGrid } from './MacGrid';
 import { Page, Section } from './ui';
 import './macOffice.css';
@@ -79,6 +81,18 @@ function Writer({ tab }: { tab: Tab }) {
 }
 
 export function MacOffice({ kind }: { kind: Kind }) {
+  const { current } = useDrafts();
+  const tab = current(kind);
+  const {doc} = useLive(kind);
+  const [draft, setDraft] = useState(!mac || (!!tab.text && !doc));
+  if (!draft) return <LiveOffice tab={tab} draft={()=>setDraft(true)} />;
+  return <DraftOffice kind={kind} launch={resume=>{
+    openLive(tab, resume);
+    setDraft(false);
+  }} active={!!doc} />;
+}
+
+function DraftOffice({kind,launch,active}:{kind:Kind; launch:(resume:boolean)=>void; active:boolean}) {
   const { tabs, current, busy, full } = useDrafts();
   const tab = current(kind);
   const { text, format, png } = tab;
@@ -121,6 +135,9 @@ export function MacOffice({ kind }: { kind: Kind }) {
       <div className="editor-bar">
         <div className="editor-title"><h1 className="editor-name">{tab.name}</h1>{tab.dirty && <span aria-label="Unsaved" className="editor-dot" />}</div>
         <div className="editor-actions">
+          <button className="button" title="Live documents have separate edits. Save them before quitting."
+            onClick={()=>launch(false)}>{active?'Return to live document':'Edit a copy in LibreOffice'}</button>
+          {!active && <button className="button-quiet" onClick={()=>launch(true)}>Reopen live export</button>}
           <button className="button" disabled={empty} onClick={() => void run(tab, 'save')}>Save as {type?.formats}</button>
           <button className="button-quiet" disabled={empty} onClick={() => void run(tab, 'pdf')}>Save as PDF</button>
           <button className="button-quiet" disabled={full} title="Choose an unchanged export from this session" onClick={() => void run(tab, 'resume')}>Reopen export</button>
@@ -178,9 +195,16 @@ export function MacOffice({ kind }: { kind: Kind }) {
 
 export function MacRecent({ limit = 10 }: { limit?: number }) {
   const { recent, full } = useDrafts();
+  const [query,setQuery] = useState('');
+  const term = query.trim().normalize().toLowerCase();
+  const matches = recent.map((item,index)=>({item,index})).filter(({item}) =>
+    (item.name+' '+item.kind).normalize().toLowerCase().includes(term));
   return <div className="panel p-3 space-y-3">
     <p className="status-note">{recent.length ? 'Export snapshots from this session' : 'No exports this session.'}</p>
-    {recent.slice(0, limit).map((item, index) => <div className="flex flex-wrap items-center gap-2" key={index}>
+    {recent.length > 0 && <input type="search" className="field" aria-label="Search recent exports"
+      placeholder="Search by file name or editor" value={query} onChange={e=>setQuery(e.target.value)}/>}
+    {recent.length > 0 && !matches.length && <p role="status">No matching exports.</p>}
+    {matches.slice(0, limit).map(({item, index}) => <div className="flex flex-wrap items-center gap-2" key={index}>
       <span className="mr-auto break-all">{item.name}</span>
       <button className="button-quiet" disabled={full} onClick={() => create(item.kind, item.text, item.page, item.format)}>Resume draft</button>
       <button className="link" onClick={() => forget(index)}>Forget</button>
@@ -188,14 +212,52 @@ export function MacRecent({ limit = 10 }: { limit?: number }) {
   </div>;
 }
 
+function LiveRecovery() {
+  const { current } = useDrafts();
+  const { documents } = useLive('writer');
+  const [items,setItems] = useState<LiveCopy[]>([]);
+  const [notice,setNotice] = useState('Loading…');
+  const [confirm,setConfirm] = useState('');
+  async function refresh(remove?:LiveCopy) {
+    try {
+      if (remove) await liveCopies(remove);
+      const data = await liveCopies();
+      setItems(data?.copies ?? []);
+      setNotice(data?.blocked ? 'Some copies could not be verified.' : data?.copies?.length ? '' : 'No live copies yet.');
+    } catch { setNotice('Could not access recovery copies.'); }
+  }
+  useEffect(()=>{ const timer = window.setTimeout(()=>void refresh(),0); return ()=>window.clearTimeout(timer); },[]);
+  return <Section title="Live Office autosaves">
+    <p>Up to 20 encrypted copies on this Mac. Close the active document of the same type before restoring.</p>
+    <button className="link" onClick={()=>void refresh()}>Refresh autosaves</button>
+    <p role="status">{notice}</p>
+    {items.map(item=><div key={item.document} className="panel flex flex-wrap items-center gap-2 p-3">
+      <span className="mr-auto">{item.kind} · {new Date(item.modified).toLocaleString()}</span>
+      <button className="button" disabled={documents.some(doc=>doc.kind===item.kind)} onClick={()=>{
+        openLive(current(item.kind),false,item.document);
+        location.hash='#/'+item.kind;
+      }}>Restore live copy</button>
+      {confirm===item.document ? <>
+        <button className="button-quiet" onClick={()=>void refresh(item)}>Confirm deletion</button>
+        <button className="link" onClick={()=>setConfirm('')}>Cancel</button>
+      </> : <button className="link" onClick={()=>setConfirm(item.document)}>Delete autosave</button>}
+    </div>)}
+  </Section>;
+}
+
 export function MacRecovery() {
   const { copies, message, tabs, busy, full } = useDrafts();
+  const pending = useLive('writer').documents.filter(doc=>doc.dirty || doc.cell || doc.busy);
   const [confirm, setConfirm] = useState('');
   useEffect(() => { void recover('list'); }, []);
   return <Page title="Recovery" icon="recovery" intro="Choose Keep recovery copy in an editor and wait for confirmation before quitting.">
+    <LiveRecovery />
     <Section title="Unsaved tabs">
       {tabs.filter(t => t.dirty).map(t => <button key={t.id} className="button-quiet" onClick={() => select(t)}>Resume {t.name}</button>)}
-      {!tabs.some(t => t.dirty) && <p>No unsaved changes</p>}
+      {pending.map(doc=><a key={doc.kind} className="button-quiet" href={'#/'+doc.kind}>
+        Resume {doc.kind} · {doc.name}{doc.cell ? ' · Apply pending cell' : ''}
+      </a>)}
+      {!pending.length && !tabs.some(t => t.dirty) && <p>No unsaved changes</p>}
     </Section>
     <Section title="Local recovery copies">
       <p>Up to 20 copies. Restore opens a new tab. Removing a copy leaves exports untouched.</p>

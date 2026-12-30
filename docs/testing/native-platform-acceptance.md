@@ -1,5 +1,18 @@
 # Cross-platform installed acceptance — release remains blocked
 
+## Development checks before installation
+
+Build the frontend with the locked dependencies. Run `python scripts/qa/portable_checks.py` and, with the locked runtime, `python scripts/qa/source_startup.py`. The latter uses a disposable profile and verifies service readiness, production settings, UI discovery and shutdown twice. This excludes GUI startup and isolation acceptance.
+
+On a Linux graphical development host with GTK 3, WebKit2 4.1, Soup 3 and Python GI available to the locked interpreter, use an empty private test directory.
+
+```sh
+profile=$(mktemp -d "$HOME/ioai-gtk.XXXXXXXX") || exit 1
+PYTHONPATH=apps/backend:apps/desktop .venv/bin/python -m ioai_launcher --linux-development --data-dir "$profile"
+```
+
+Use synthetic data only. Verify initial loading, authenticated local service status, navigation, keyboard focus, window resizing and clean exit. Record failures separately from the portable checks. This preview does not enable Linux document processing or editing.
+
 The self-contained offline product must be built and tested on each supported native OS and architecture,
 without developer prerequisites on the installed test machines. Windows x64, macOS Apple Silicon,
 macOS Intel, and Ubuntu/Debian x64 are separate acceptance targets. A build is not evidence that the app

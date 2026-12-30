@@ -12,6 +12,9 @@ from engine.validator import Limits, validate_file
 
 
 def main() -> int:
+    from core.local_network import install
+
+    install()
     request = json.loads(sys.stdin.readline())
     limits = Limits(**{key: int(value) for key, value in dict(request.get("limits", {})).items()})
     result = validate_file(Path(request["path"]), limits, bool(request.get("allow_macros", False)))

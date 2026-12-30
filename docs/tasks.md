@@ -1,5 +1,25 @@
 # Tasks
 
+**Offline Desktop — partial.** Check IME, VoiceOver, multi-display focus and resizing, large files, crash and sleep cycles, full toolbar and worksheet management, real translation quality and clean-machine installation. Keep customer Office files and macros gated. Verify Windows and Linux separately.
+
+**2026-12-30 Local Suite — PARTIAL.** Capture offline operation for the entire process tree on clean Windows, Linux and Mac hosts. Verify native worker isolation independently before enabling external Office files or macros. Mac Assistant still requires a vetted runtime, sandbox and protected history. Verify full editing parity and commercial packaging separately.
+
+**2026-12-30 Cross-platform preview — PARTIAL.** Verify the GTK candidate in a real desktop session, Windows native editor focus during drawer changes, and installed packages on clean hosts. Keep untrusted documents and macros gated.
+
+**2026-12-30 Offline Tools — PARTIAL.** Validate multi-file and noisy scan OCR, document translation and independent bilingual review, Locker security assessment, recovery under system power loss and upgrade with real Keychain profiles. Repeat installer acceptance on clean offline hardware before release signing. [Commands and evidence](macos-final-native.md#offline-tools-acceptance-on-apple-silicon).
+
+**2026-12-30 Desktop checks — PARTIAL.** Repeat with physical keyboard, VoiceOver, display changes, sleep and wake and clean-machine offline installation. Confirm native picker cancellation and unsaved work during system quit. [Scope](macos-final-native.md#native-window-and-dashboard-navigation).
+
+**2026-12-30 Mac worksheets — PARTIAL.** Verify rename, deletion, reordering and large workbooks before expanding worksheet management. Test mixed formatting, IME composition and switching with pending edits. Keep general formula entry, macros and untrusted imports gated. [Evidence](macos-final-native.md#worksheet-tabs-and-selection-feedback).
+
+**2026-12-30 Mac ribbon — PARTIAL.** Check mixed formatting from engine callbacks, keyboard and IME on real hardware, clipboard interoperability and responsive layouts at additional sizes. Preserve restricted external files and macro handling. [Commands, scope and limits](macos-final-native.md#ribbon-and-desktop-drawer).
+
+**2026-12-30 Studio toolbar — PARTIAL.** Compare secondary menu and icon commands, side panels, advanced document setup, presentation effects and physical print results. Keep security gates unchanged. [Evidence and limitations](macos-final-native.md#studio-toolbar-on-apple-silicon).
+
+**2026-12-30 Live Recovery — PARTIAL.** Test abrupt application termination, storage limits, upgrades, hardware input and every formatting action. Run shared security suites in a prepared checkout outside personal folders. Require independent opening and macro review. [Commands and scope](macos-final-native.md#live-recovery-on-apple-silicon).
+
+**2026-12-30 Live Apple Silicon editors — PARTIAL.** Next verify hardware input and IME, full filter and chart interactions, live recovery, multi-document scaling, resource use and isolation. Retain import and macro restrictions. [Evidence and limits](macos-final-native.md#live-editor-development-build-on-apple-silicon).
+
 **2026-12-30 cross-platform release hardening — PARTIAL.** Mac draft sheets now support restricted SUM,
 AVERAGE, COUNT, COUNTA, MIN and MAX over earlier rows in the active column, with validated insertion from
 Formula Builder. Installed-platform smoke gate added; see [native acceptance](testing/native-platform-acceptance.md).

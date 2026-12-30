@@ -129,6 +129,10 @@ class Storage:
     def close(self, timeout: float = 10.0) -> bool:
         """Idempotent. False if a job did not stop in time."""
         clean = True
+        if sys.platform == "darwin":
+            from engine.mac_live import shutdown
+
+            shutdown()
         views.set_manager(None)
         engine_views.set_service(None)
         pdf_views.set_pdf_service(None)

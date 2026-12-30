@@ -1,5 +1,47 @@
 # Progress
 
+## Offline Desktop on Apple Silicon
+
+Updated desktop navigation and filter, selection dialog, worksheet keyboard navigation and queue handling, recovery status, recent export filtering, document previews, password mismatch feedback and translation restoration. Built offline using a separate checkout matching the local runtime changes. Ran npm test, lint, TypeScript checks, scripts/qa/macos_editor_window.py --live and --offline and verified the development DMG checksum. Corrected lint failures in the new tests. See reports/offline-desktop for local evidence. Full feature parity, hardware testing and release acceptance remain open.
+
+## 2026-12-30 — Local Suite on Apple Silicon
+
+Installed a Python network guard in the desktop launcher and both worker entry points. Waitress initially failed while parsing its default numeric address. Parsing that value works now, while wildcard binds are refused. Verified startup and restart using scripts/qa/source_startup.py. scripts/qa/portable_checks.py passed 8 tests. The installed main process showed a loopback listener only in one socket snapshot. This does not establish zero traffic for the whole process tree.
+
+The standalone ARM64 development build uses local pinned OCR and translation assets and the embedded engine. The first build lacked Hindi data and engine headers. Restored the local inputs and verified the new image. Ran npm test and lint, the selected security and module suites, native unittest workers, scripts/qa/macos_editor_window.py --live and --offline. Two shared restore tests initially depended on Windows-only sealing. Test-only matching seals now let them exercise real refusal paths on non-Windows hosts. Production recovery was unchanged. Real Mac disposable Keychain checks passed separately. See the verification matrix and local reports/local-suite. External files, macro execution, native Mac Assistant, other installed platforms and production distribution remain open.
+
+## 2026-12-30 — Cross-platform preview
+
+Shared dashboard shortcut, native editor overlay handling, keyboard toolbar navigation, meeting minutes and Hindi notices, and six-page PDF thumbnail batches. Local build, lint, 151 UI tests and six portable checks passed. Mac service checks discovered 20 UI files on first launch and restart.
+
+## 2026-12-30 — Offline Tools on Mac
+
+Updated OCR restoration, translation number checks, Locker field clearing, recovery capacity feedback and staged language verification. The Cocoa harness passed 27 offline checks and 72 editor checks. The packaged worker suite passed 51 cases, native regressions passed 23 and frontend tests passed 148. Lint, build, DMG verification and a same-host install cycle passed. Initial test collection and worker failures required a temporary checkout, Mac fonts and the packaged isolation path. Independent reviews and clean hardware acceptance remain open. [Commands and evidence](macos-final-native.md#offline-tools-acceptance-on-apple-silicon).
+
+## 2026-12-30 — Native window and dashboard
+
+Fixed initial frame fitting and the usable minimum in macos.py. Updated App.tsx and index.css for keyboard navigation, compact drawer labels, pinning and focus. The native harness and shell tests cover resizing and navigation. Initial attempts failed before WKWebView attachment and measured only 528 points of content. The corrected run passed 72 checks, including saved-file inspections. Frontend build, lint, 145 frontend tests and eight shell tests passed. [Commands, evidence and open checks](macos-final-native.md#native-window-and-dashboard-navigation).
+
+## 2026-12-30 — Mac worksheet tabs and formatting feedback
+
+Added worksheet creation and switching, row and column insertion and selected cell feedback to the live editor. Writer reads formatting from LibreOfficeKit callbacks. The synthetic WKWebView run verified the dashboard, recovery, saved DOCX formatting, two worksheet names and Hindi text. [Evidence and remaining limits](macos-final-native.md#worksheet-tabs-and-selection-feedback).
+
+## 2026-12-30 — Ribbon and desktop drawer
+
+Added a Mac desktop drawer with pinning, a compact quick access area, a collapsible document-specific icon ribbon, an AutoSave switch and per-document clipboard commands. Updated the Cocoa acceptance script and added frontend and native tests. Initial screenshots showed clipped tabs and an extra grid label. Updated the sheet labels and sizing. A frontend test queried two elements with the Page setup label. It now targets the selector by role. All 143 frontend tests and ten targeted native tests passed. Clipboard probes inspected synthetic DOCX, XLSX and PPTX output. The first installed run passed 48 UI steps and DOCX inspection. The final bundle also intercepts the drawer shortcut before the editor to prevent accidental formatting. Full selection feedback, advanced features, independent security review and release acceptance remain open. [Commands, scope and limits](macos-final-native.md#ribbon-and-desktop-drawer).
+
+## 2026-12-30 — Mac Studio toolbar
+
+Added Writer styles and paper presets, search and replacement, Calc alignment, slide order, presentation and PDFKit print confirmation. Initial paper size and cell alignment commands had no effect in exports. The corrected versions passed native output tests. A WKWebView screenshot revealed clipped controls. Fixed flex sizing and verified the expanded toolbar in the final build. Nine native checks, 139 frontend tests, 33 Cocoa UI steps, saved DOCX inspection and DMG verification passed. Full menu and sidebar parity and physical printing remain unverified. [Evidence and limitations](macos-final-native.md#studio-toolbar-on-apple-silicon).
+
+## 2026-12-30 — Live recovery and restricted export reopening
+
+Implemented encrypted checkpoints, Keychain access, local export receipts and protected validation in mac_checkpoints and mac_live. Added More formatting in the native helper and Mac editor, plus restore and deletion in Recovery. Installed app navigation succeeded. Cocoa verified Writer autosave and restore with DOCX inspection. Two separate processes wrote and restored all three synthetic formats. Native tests passed 37 checks including tamper, macro marker and external relationship refusals. Frontend tests passed 139. Initial TypeScript and effect lint errors were fixed. Shared pytest failed on the Desktop guard, then missing pytest-django in a temporary checkout. The wider validator suite also needs the test dependencies including openpyxl. Those tests remain unrun. Full toolbar parity, independent security review and crash acceptance remain open. [Commands and scope](macos-final-native.md#live-recovery-on-apple-silicon).
+
+## 2026-12-30 — Live Apple Silicon editors
+
+Added bounded, persistent LibreOfficeKit helpers, in-window input, formatting, images, tables, charts, filters and slide properties. The installed Live assets passed 19 Cocoa interactions and a DOCX content check. All 32 draft checks passed. The installed app started and the local development DMG verified. [Evidence and limits](macos-final-native.md#live-editor-development-build-on-apple-silicon).
+
 ## 2026-12-30 — Apple Silicon editor workspace
 
 Implemented draft tabs, per-tab history, Writer paper and heading, a formula bar with local sums, slide thumbnails and reordering, plus optional asynchronous LibreOffice previews in MacOffice, MacGrid and macDrafts. An initial run changed routes during preview and the heading needed a dedicated WebKit input. After fixes, all 20 synthetic steps in scripts/qa/macos_editor_window.py passed. Native workspace tests passed 4 checks. Frontend tests passed 136 checks. The local Editors bundle launched. [Scope, commands and limitations](macos-final-native.md#editor-workspace-on-30-december-2026).

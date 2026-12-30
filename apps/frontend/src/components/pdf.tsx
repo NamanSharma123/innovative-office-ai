@@ -90,22 +90,24 @@ export function resultText(job: Job, operation?: Operation): string {
 }
 
 const ZOOMS = [600, 900, 1300, 1800];   // the longer side of the page picture, in pixels
-const THUMBNAILS = 40;                  // pages that get a small picture; the rest are reached with the page buttons
+const THUMBNAILS = 6; // Bound preview work and memory to the current group of pages.
 
 function Thumbnails({ document, pages, current, onPick }: {
   document: Chosen; pages: number; current: number; onPick: (page: number) => void;
 }) {
+  const first = current - ((current - 1) % THUMBNAILS);
+  const last = Math.min(first + THUMBNAILS - 1, pages);
   const [pictures, setPictures] = useState<Record<number, string>>({});
   useEffect(() => {
     const controller = new AbortController();
     const load = async () => {
       // One at a time: the protected reader answers one request at a time anyway.
-      for (let page = 1; page <= Math.min(pages, THUMBNAILS); page += 1) {
+      for (let page = first; page <= last && !controller.signal.aborted; page += 1) {
         try {
           const { data } = await apiPost('/api/v1/pdf/look/', isPdfLook, {
             body: { document: document.id, page, side: 140 }, signal: controller.signal, timeoutMs: 60_000,
           });
-          if (data.png) setPictures((now) => ({ ...now, [page]: data.png as string }));
+          if (data.png && !controller.signal.aborted) setPictures((now) => ({ ...now, [page]: data.png as string }));
         } catch {
           return;
         }
@@ -113,10 +115,10 @@ function Thumbnails({ document, pages, current, onPick }: {
     };
     void load();
     return () => controller.abort();
-  }, [document.id, pages]);
+  }, [document.id, first, last]);
   return (
     <ol className="flex max-h-[34rem] w-28 shrink-0 flex-col gap-2 overflow-y-auto" aria-label="Pages">
-      {Array.from({ length: Math.min(pages, THUMBNAILS) }, (_, index) => index + 1).map((page) => (
+      {Array.from({ length: last - first + 1 }, (_, index) => index + first).map((page) => (
         <li key={page}>
           <button type="button" className="button-quiet w-full p-1" aria-current={page === current ? 'page' : undefined}
             aria-label={`Go to page ${page}`} data-selected={page === current} onClick={() => onPick(page)}>
@@ -132,6 +134,7 @@ function Thumbnails({ document, pages, current, onPick }: {
 }
 
 function Preview({ document }: { document: Chosen }) {
+  const [attempt, retry] = useState(0);
   const [page, setPage] = useState(1);
   const [zoom, setZoom] = useState(1);
   const [look, setLook] = useState<PdfLook | null>(null);
@@ -139,6 +142,7 @@ function Preview({ document }: { document: Chosen }) {
   const [problem, setProblem] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [found, setFound] = useState<PdfLook | null>(null);
+  const [searchProblem, setSearchProblem] = useState('');
   const [searching, setSearching] = useState(false);
 
   useEffect(() => {
@@ -148,19 +152,20 @@ function Preview({ document }: { document: Chosen }) {
       .then(({ data }) => setInfo(data))
       .catch((error: unknown) => { if (!controller.signal.aborted) setProblem(pdfProblem(error)); });
     return () => controller.abort();
-  }, [document.id]);
+  }, [document.id, attempt]);
 
   useEffect(() => {
     const controller = new AbortController();
     apiPost('/api/v1/pdf/look/', isPdfLook, { body: { document: document.id, page, side: ZOOMS[zoom] ?? 900 },
       signal: controller.signal, timeoutMs: 60_000 })
-      .then(({ data }) => setLook(data))
+      .then(({ data }) => { if (!controller.signal.aborted) setLook(data); })
       .catch((error: unknown) => { if (!controller.signal.aborted) setProblem(pdfProblem(error)); });
     return () => controller.abort();
-  }, [document.id, page, zoom]);
+  }, [document.id, page, zoom, attempt]);
 
   const search = async () => {
-    if (!query.trim()) return;
+    if (!query.trim() || searching) return;
+    setSearchProblem('');
     setSearching(true);
     try {
       const { data } = await apiPost('/api/v1/pdf/look/', isPdfLook, {
@@ -169,13 +174,18 @@ function Preview({ document }: { document: Chosen }) {
       setFound(data);
       if (data.matches?.[0]) setPage(data.matches[0].page);
     } catch (error) {
-      setProblem(pdfProblem(error));
+      setSearchProblem(pdfProblem(error));
     } finally {
       setSearching(false);
     }
   };
 
-  if (problem) return <p role="alert" className="status-note">{problem}</p>;
+  if (problem) return <div className="space-y-2">
+    <p role="alert" className="status-note">{problem}</p>
+    <button type="button" className="button-quiet" onClick={()=>{
+      setProblem(null); setLook(null); retry(n=>n+1);
+    }}>Retry preview</button>
+  </div>;
   const pages = info?.pages ?? look?.pages;
   return (
     <div className="space-y-2">
@@ -192,11 +202,12 @@ function Preview({ document }: { document: Chosen }) {
         <button type="button" className="button-quiet" disabled={zoom >= ZOOMS.length - 1}
           onClick={() => setZoom(zoom + 1)}>Zoom in</button>
         <form className="flex items-center gap-2" onSubmit={(event) => { event.preventDefault(); void search(); }}>
-          <input type="search" className="field" value={query} maxLength={100} aria-label="Find words in this file"
-            placeholder="Find words" onChange={(event) => setQuery(event.target.value)} />
+          <input type="search" className="field" value={query} readOnly={searching} maxLength={100} aria-label="Find words in this file"
+            placeholder="Find words" onChange={(event) => {setQuery(event.target.value); setFound(null); setSearchProblem('');}} />
           <button type="submit" className="button-quiet" disabled={searching || !query.trim()}>Find</button>
         </form>
       </div>
+      {searchProblem && <p role="alert">{searchProblem}</p>}
       {found && (
         <p role="status" className="status-note">
           {found.total
@@ -212,22 +223,36 @@ function Preview({ document }: { document: Chosen }) {
           ))}
         </p>
       )}
-      <div className="flex gap-3">
-        {pages !== undefined && pages > 1 && <Thumbnails document={document} pages={pages} current={page} onPick={setPage} />}
+      <div className="flex gap-3" onKeyDown={e=>{
+        if (e.target instanceof HTMLInputElement || !pages || e.altKey || e.metaKey || e.ctrlKey) return;
+        const next = e.key==='PageDown' ? Math.min(page+1,pages) : e.key==='PageUp' ? Math.max(1,page-1) :
+          e.key==='Home' ? 1 : e.key==='End' ? pages : null;
+        if (next!==null) {e.preventDefault();setPage(next);}
+      }}>
+        {pages !== undefined && pages > 1 && <Thumbnails key={Math.floor((page-1)/THUMBNAILS)} document={document} pages={pages} current={page} onPick={setPage} />}
         <div className="min-w-0 flex-1">
-          {look?.png && (
-            <div className="canvas overflow-auto">
+          {look?.page===page && look.png && (
+            <div className="canvas overflow-auto" tabIndex={0} role="region" aria-label="PDF preview">
               <img src={`data:image/png;base64,${look.png}`} alt={`Page ${look.page} of ${document.name}`} />
             </div>
           )}
         </div>
       </div>
       {pages !== undefined && pages > 1 && (
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button type="button" className="button-quiet" disabled={page <= 1} onClick={() => setPage(page - 1)}>
             Previous page
           </button>
-          <span className="status-note">Page {page} of {pages}</span>
+          <span className="status-note" aria-live="polite">Page {page} of {pages}</span>
+          {pages > THUMBNAILS && <form className="flex items-center gap-1" onSubmit={event=>{
+            event.preventDefault();
+            const target = Number(new FormData(event.currentTarget).get('page'));
+            if (Number.isInteger(target) && target >= 1 && target <= pages) setPage(target);
+          }}>
+            <input key={page} className="field w-20" aria-label="Page number" type="number" name="page"
+              min={1} max={pages} defaultValue={page} required />
+            <button className="button-quiet" type="submit">Go</button>
+          </form>}
           <button type="button" className="button-quiet" disabled={page >= pages} onClick={() => setPage(page + 1)}>
             Next page
           </button>

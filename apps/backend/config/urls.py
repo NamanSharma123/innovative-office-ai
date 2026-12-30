@@ -194,8 +194,10 @@ urlpatterns: list[URLPattern | URLResolver] = [
 ]
 
 if sys.platform == "darwin":
+    from engine.mac_live import LiveOffice
     from engine.mac_workspace import Workspace
 
+    urlpatterns.append(path("api/v1/macos/live/", LiveOffice.as_view(), name="mac-live"))
     urlpatterns.append(path("api/v1/macos/workspace/", Workspace.as_view(), name="mac-workspace"))
 
 # Absent from the product profile; see config.settings.engineering.

@@ -27,6 +27,8 @@ def show_error(code: str) -> None:
     if code in ("webview_unavailable", "webview_timeout", "webview_guard_failed", "window_failed"):
         if sys.platform == "darwin":
             message += "\n\nCheck that the macOS WebKit framework is available."
+        elif sys.platform.startswith("linux"):
+            message += "\n\nCheck the display session, GTK 3, WebKit2 4.1 and PyGObject."
         else:
             message += "\n\nCheck that the Microsoft Edge WebView2 Runtime is installed."
     elif code == "program_files_blocked":
@@ -52,11 +54,15 @@ def run_packaged_worker(arguments: list[str]) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    from core.local_network import install
+
+    install()
     arguments = sys.argv[1:] if argv is None else argv
     # Before argument parsing and Django setup: a worker never opens the database.
     if getattr(sys, "frozen", False) and arguments[:1] == ["--worker"]:
         return run_packaged_worker(arguments[1:])
     parser = argparse.ArgumentParser(prog="ioai_launcher")
+    parser.add_argument("--linux-development", action="store_true", help="test GTK with synthetic data")
     parser.add_argument("--check", action="store_true", help="start the local server, verify readiness and stop")
     parser.add_argument("--isolation", action="store_true",
                         help="with --check: also run the protected-area check for PDF and picture files")
@@ -73,7 +79,11 @@ def main(argv: list[str] | None = None) -> int:
     if options.platform_report:
         print(json.dumps({"platform": platform_support.current(), "capabilities": platform_support.report()}, indent=1))
         return EXIT_OK
-    if not options.check and not platform_support.can_open_window():
+    if options.linux_development:
+        if (platform_support.current() != platform_support.LINUX or options.check
+                or options.ui_dir != DEFAULT_UI_DIRECTORY or options.data_dir is None):
+            return EXIT_USAGE
+    elif not options.check and not platform_support.can_open_window():
         print(platform_support.refusal_text(), file=sys.stderr)
         return EXIT_USAGE
 
@@ -104,7 +114,9 @@ def main(argv: list[str] | None = None) -> int:
             show_error("data_directory_unavailable")
         return EXIT_STARTUP_FAILED
     if not options.check:
-        if sys.platform == "darwin":
+        if options.linux_development:
+            from ioai_launcher.linux_window import run_desktop
+        elif sys.platform == "darwin":
             from ioai_launcher.macos import run_desktop
         else:
             from ioai_launcher.shell import run_desktop
@@ -135,7 +147,7 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     # Headless checks also create SQLite, lock and log files that must pass the next startup.
-    if sys.platform == "darwin":
+    if sys.platform == "darwin" or sys.platform.startswith("linux"):
         os.umask(0o077)
     multiprocessing.freeze_support()
     sys.exit(main())

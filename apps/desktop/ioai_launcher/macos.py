@@ -268,7 +268,8 @@ def _make_scheme_handler(transport: MacWebKitTransport) -> Any:
 
                 active.connection = http.client.HTTPConnection(
                     "127.0.0.1", self._transport._session.port,
-                    timeout=900 if path == "/api/v1/macos/workspace/" else REQUEST_TIMEOUT_SECONDS,
+                    timeout=900 if path in {"/api/v1/macos/workspace/", "/api/v1/macos/live/"}
+                    else REQUEST_TIMEOUT_SECONDS,
                 )
                 result = self._transport.request(
                     url,
@@ -401,6 +402,11 @@ def _install_cocoa_guards(handler: Any) -> Any:
 
         def webView_didFinishNavigation_(self, web_view: Any, navigation: Any) -> None:
             objc_super(GuardedBrowserDelegate, self).webView_didFinishNavigation_(web_view, navigation)
+            # PyWebView first attaches the WKWebView in the superclass callback above.
+            try:
+                _prepare_content_view(web_view)
+            except Exception:
+                log_event(logger, "window_layout_failed", logging.WARNING, exc_info=True)
             log_event(logger, "navigation_finished", route="app")
 
         def webView_didFailProvisionalNavigation_withError_(
@@ -451,11 +457,53 @@ def _log_navigation_error(error: Any) -> None:
     log_event(logger, "navigation_failed", logging.ERROR, route="app", status=int(error.code()), error_code=error_code)
 
 
+def _print_operation(payload: bytes) -> Any:
+    import AppKit
+    import Quartz
+    from Foundation import NSData
+
+    data = NSData.dataWithBytes_length_(payload, len(payload))
+    pdf = Quartz.PDFDocument.alloc().initWithData_(data)
+    if pdf is None or not pdf.pageCount():
+        return None
+    operation = pdf.printOperationForPrintInfo_scalingMode_autoRotate_(
+        AppKit.NSPrintInfo.sharedPrintInfo().copy(), Quartz.kPDFPrintPageScaleDownToFit, True,
+    )
+    if operation is not None:
+        operation.setShowsPrintPanel_(True)
+    return operation
+
+
+def _queue_print(payload: bytes) -> bool:
+    from PyObjCTools import AppHelper
+
+    from core import document_views
+
+    if not document_views.dialog_lock.acquire(blocking=False):
+        return False
+
+    def show() -> None:
+        try:
+            operation = _print_operation(payload)
+            if operation is not None:
+                operation.runOperation()
+        finally:
+            document_views.dialog_lock.release()
+
+    try:
+        AppHelper.callAfter(show)
+    except RuntimeError:
+        document_views.dialog_lock.release()
+        return False
+    return True
+
+
 def _register_file_pickers(window: Any, webview: Any) -> None:
     from core import document_views
     from core.document_access import ALLOWED_SUFFIXES
     from core.locker import SUFFIX as LOCKED_SUFFIX
     from core.locker_views import LOCKABLE
+    from engine import mac_live
     from engine.extract import SUFFIXES as TEXT_SUFFIXES
     from engine.pdf import IMAGE_SUFFIXES
 
@@ -480,12 +528,36 @@ def _register_file_pickers(window: Any, webview: Any) -> None:
             return None
         return str(chosen) if isinstance(chosen, str) else str(chosen[0])
 
+    mac_live.print_pdf = _queue_print
     document_views.set_file_picker(lambda: pick(ALLOWED_SUFFIXES))
     document_views.set_save_picker(save)
     document_views.set_image_picker(lambda: pick(IMAGE_SUFFIXES))
     document_views.set_any_picker(lambda: pick((*LOCKABLE, LOCKED_SUFFIX)))
     document_views.set_text_picker(lambda: pick(TEXT_SUFFIXES))
     document_views.set_signed_picker(lambda suffix: pick((suffix,)))
+
+
+_MIN_CONTENT = (520, 560)
+
+
+def _prepare_content_view(view: Any) -> None:
+    """Size the usable WebKit area independently of Cocoa's title bar."""
+    native = view.window()
+    # PyWebView configures a frame minimum, which takes precedence over contentMinSize.
+    minimum = native.frameRectForContentRect_(((0, 0), _MIN_CONTENT))
+    native.setMinSize_(minimum.size)
+    screen = native.screen()
+    if screen is not None:
+        visible = screen.visibleFrame()
+        frame = native.frame()
+        for axis, dimension in (("x", "width"), ("y", "height")):
+            size = min(getattr(frame.size, dimension), getattr(visible.size, dimension))
+            low = getattr(visible.origin, axis)
+            high = low + getattr(visible.size, dimension) - size
+            setattr(frame.size, dimension, size)
+            setattr(frame.origin, axis, max(low, min(getattr(frame.origin, axis), high)))
+        native.setFrame_display_(frame, True)
+    native.makeFirstResponder_(view)
 
 
 def _queue_native_application_load(window: Any) -> None:
@@ -577,7 +649,7 @@ def run_desktop(data_directory: Path, ui_directory: Path) -> tuple[int, str | No
             TITLE,
             width=1280,
             height=820,
-            min_size=(520, 560),
+            min_size=_MIN_CONTENT,
             text_select=True,
             confirm_close=False,
         )
@@ -603,6 +675,9 @@ def run_desktop(data_directory: Path, ui_directory: Path) -> tuple[int, str | No
         os.umask(previous_umask)
         reset_manager()
         set_shell_window(None)
+        from engine import mac_live
+
+        mac_live.print_pdf = None
         document_views.set_file_picker(None)
         document_views.set_save_picker(None)
         document_views.set_signed_picker(None)

@@ -17,7 +17,9 @@ from ioai_launcher import macos
 
 JS = """(()=>{
 const q=s=>document.querySelector(s);
-const b=name=>[...document.querySelectorAll('button')].find(t=>t.innerText.trim()===name);
+const b=name=>[...document.querySelectorAll('button')].find(t=>
+    t.innerText.trim()===name || t.getAttribute("aria-label")===name);
+const tab=name=>[...document.querySelectorAll('.rb-tabs [role=tab]')].find(t=>t.innerText.trim()===name);
 const fill=(name,v)=>{
     const t=q('[aria-label="'+name+'"]');
     t.focus();
@@ -26,7 +28,8 @@ const fill=(name,v)=>{
 };
 """
 STEPS = [
-    ("open", "location.hash='#/writer'", "q('textarea')"),
+    ("open", "location.hash='#/writer'", "b('Draft editor')"),
+    ("draft", "b('Draft editor').click()", "q('textarea')"),
     ("writer", r"fill('Document text','Quarterly review\n\nहिन्दी परीक्षण\n\nProject update for December.')",
      "q('textarea').value.includes('हिन्दी')"),
     ("heading", "b('First line as heading').click()", "q('[data-format=heading]')"),
@@ -34,7 +37,8 @@ STEPS = [
     ("edit", "b('Back to editing').click()", "!q('.mac-preview')"),
     ("side", "b('Live preview').click()", "q('.mac-live')"),
     ("live", "fill('Heading','Quarterly report')", "q('.mac-live img')?.naturalWidth===960"),
-    ("grid", "location.hash='#/sheets'", "q('.mac-cells')"),
+    ("grid", "location.hash='#/sheets'", "b('Draft editor')"),
+    ("draft-grid", "b('Draft editor').click()", "q('.mac-cells')"),
     ("first", "fill('A1','10')", "q('[aria-label=A1]').value==='10'"),
     ("second", "fill('A2','32')", "q('[aria-label=A2]').value==='32'"),
     ("select", "q('[aria-label=A3]').focus()", "q('.mac-fx strong').innerText==='A3'"),
@@ -54,40 +58,202 @@ STEPS = [
     ("insert", "b('Insert into active cell').click()", "q('.mac-fx input').value==='=AVERAGE(A1:A2)'"),
     ("calculate", "q('[aria-label=A4]').blur()", "q('[aria-label=A4]').value==='21'"),
     ("average", "b('Formula Builder').click()", "!q('.mac-builder') && q('[aria-label=A4]').value==='21'"),
-    ("deck", "location.hash='#/slides'", "q('.mac-slide')"),
+    ("deck", "location.hash='#/slides'", "b('Draft editor')"),
+    ("draft-deck", "b('Draft editor').click()", "q('.mac-slide')"),
     ("title", "fill('Slide title','Quarterly review')", "q('.mac-slide input').value==='Quarterly review'"),
     ("body", "fill('Slide text','हिन्दी परीक्षण')", "q('.mac-slide textarea').value==='हिन्दी परीक्षण'"),
     ("duplicate", "b('Duplicate').click()", "q('[aria-label=\"Slide 2\"]')"),
     ("slides", "fill('Slide title','December highlights')", "q('.mac-slide input').value==='December highlights'"),
     ("undo", "b('Undo').click()", "q('.mac-slide input').value==='Quarterly review'"),
     ("redo", "b('Redo').click()", "q('.mac-slide input').value==='December highlights'"),
-    ("return", "location.hash='#/writer'", "q('textarea')?.value.includes('हिन्दी')"),
+    ("return", "location.hash='#/writer'", "b('Draft editor')"),
+    ("return-draft", "b('Draft editor').click()", "q('textarea')?.value.includes('हिन्दी')"),
 ]
 
 
+OFFLINE = "--offline" in sys.argv
+LIVE = "--live" in sys.argv and not OFFLINE
+if LIVE:
+    JS += """
+    const navigate=key=>document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true}));
+    const labels=()=>[...document.querySelectorAll('.dashboard-drawer .nav-label')];
+    const drawerVisible=()=>{
+        const drawer=q('.dashboard-drawer[open]');
+        return drawer && drawer.getBoundingClientRect().left===0 &&
+            document.elementFromPoint(50,100)?.closest('.dashboard-drawer')===drawer;
+    };
+    const ready=()=>!!q('.lok-tile img') && !b('Save as').disabled;
+    const key=key=>q('.lok-input').dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true}));
+    const choose=(name,v)=>{
+        const sel=q('[aria-label="'+name+'"]');
+        sel.value=v;
+        sel.dispatchEvent(new Event('change',{bubbles:true}));
+    };
+    """
+    STEPS = [
+        ("writer-open", "location.hash='#/writer'", "ready()"),
+        ("type", "fill('LibreOffice keyboard input','Office report भारत')", "ready()"),
+        ("select", "b('Select all').click()", "ready()"),
+        ("bold", "b('Bold').click()", "ready() && b('Bold').getAttribute('aria-pressed')==='true'"),
+        ("font", "choose('Font family','Arial')", "ready()"),
+        ("size", "choose('Font size','22')",
+         """ready()&&q('[aria-label="Font size"]').value==='22' && q('[aria-label="Font family"]').value==='Arial'"""),
+        ("line", "key('ArrowRight');key('Enter')", "ready()"),
+        ("table", "tab('Insert').click()", "b('Insert 3 × 3')"),
+        ("writer", "b('Insert 3 × 3').click()", "ready()"),
+        ("file", "tab('File').click()", "b('Save as DOCX')"),
+        ("docx", "b('Save as DOCX').click()", "q('.editor-name').textContent.includes('sample.docx')"),
+        ("calc-open", "location.hash='#/sheets'", "b('Chart') && ready()"),
+        ("find", "b('Find and replace').click()", "b('Replace all')"),
+        ("search-term", "fill('Find text','Item')", "q('[aria-label=\"Find text\"]').value==='Item'"),
+        ("dismiss", "q('[aria-label=\"Close search\"]').click()", "!b('Replace all')"),
+        ("enter", r"fill('Cell entry','Item')", "q('.mac-fx input').value==='Item'"),
+        ("cell", "b('Apply').click()", "ready()"),
+        ("sheets", "fill('LibreOffice keyboard input','12')", "q('.mac-fx input').value==='12'"),
+        ("apply", "b('Apply').click()", "ready()"),
+        ("add-sheet", "b('New worksheet').click()", "b('Add sheet')"),
+        ("name-sheet", "fill('Worksheet name','Budget')", "!b('Add sheet').disabled"),
+        ("budget", "b('Add sheet').click()", "ready() && b('Budget')?.getAttribute('aria-current')==='page'"),
+        ("budget-value", "fill('Cell entry','भारत')", "q('.mac-fx input').value==='भारत'"),
+        ("commit-budget", "b('Apply').click()", "ready()"),
+        ("sheet-back", "b('Sheet1').click()", "ready() && b('Sheet1')?.getAttribute('aria-current')==='page'"),
+        ("sheet-again", "b('Budget').click()", "ready() && b('Budget')?.getAttribute('aria-current')==='page'"),
+        ("sheet-value", "key('ArrowUp')", "ready() && q('.mac-fx input').value==='भारत'"),
+        ("sheet-file", "tab('File').click()", "b('Save as XLSX')"),
+        ("xlsx", "b('Save as XLSX').click()", "q('.editor-name').textContent.includes('sample.xlsx')"),
+        ("slides-open", "location.hash='#/slides'", "b('Duplicate') && ready()"),
+        ("slides", "b('Duplicate').click()", "ready() && q('.lok-properties').innerText.includes('2 of 2')"),
+        ("moved-up", "b('Move up').click()", "ready() && q('.lok-properties').innerText.includes('1 of 2')"),
+        ("show", "b('Present').click()", "q('.lok-show[open]')"),
+        ("next-slide", "b('Next').click()", "ready() && q('.lok-show span').innerText==='2 / 2'"),
+        ("exit-show", "b('End show').click()", "!q('.lok-show')"),
+        ("tabs-fit", "void 0", "q('.editor-tabs').scrollWidth <= q('.editor-tabs').clientWidth+1"),
+        ("back", "location.hash='#/writer'", "ready() && q('.editor-name').textContent.includes('sample.docx')"),
+    ]
+
+
 def run(root: Path) -> int:
+    global JS
     app = Path(os.environ["IOAI_TEST_BUNDLE"]).resolve(strict=True)
     launcher.DEFAULT_UI_DIRECTORY = app / "Contents/Resources/ui"
     mac_documents.paths = lambda: bundle_paths(app)
-    report = Path("reports/platform/editor")
+    if os.environ.get("IOAI_TEST_HELPER"):
+        helper = Path(os.environ["IOAI_TEST_HELPER"]).resolve(strict=True)
+        mac_documents.paths = lambda: (helper, bundle_paths(app)[1])
+        launcher.DEFAULT_UI_DIRECTORY = Path("apps/frontend/dist").resolve()
+    if OFFLINE:
+        import macos_offline_tools as tools
+
+        sys.frozen = True
+        sys._MEIPASS = str(app / "Contents/Frameworks")
+        sys.executable = str(app / "Contents/MacOS/Innovative Office AI")
+        JS += tools.prepare(root)
+        STEPS[:] = tools.STEPS
+    elif LIVE:
+        from PIL import Image
+
+        sys.frozen = True
+        sys._MEIPASS = str(app / "Contents/Frameworks")
+        sys.executable = str(app / "Contents/MacOS/Innovative Office AI")
+        Image.new("RGB", (120, 80), "#407be2").save(root / "test.png")
+        STEPS[9:9] = [
+            ("image", "b('Insert image').click()", "ready()"),
+            ("toolbar", "tab('Layout').click()",
+             "b('Double spacing') && q('.lok-tools').scrollHeight <= q('.lok-tools').clientHeight+1"),
+            ("spacing", "b('Double spacing').click()", "ready()"),
+            ("autosaved", "void 0", "ready() && q('.mac-info').innerText.includes('Autosaved')"),
+            ("file-tab", "tab('File').click()", "b('Close document')"),
+            ("close-live", "b('Close document').click()", "b('Discard changes')"),
+            ("close-confirm", "b('Discard changes').click()", "b('Reopen live export')"),
+            ("recovery", "location.hash='#/recovery'", "b('Restore live copy') && !b('Restore live copy').disabled"),
+            ("restored", "b('Restore live copy').click()", "ready() && q('.mac-info').innerText.includes('Restored')"),
+        ]
+        STEPS[1:1] = [
+            ("shortcut", """q('.lok-input').dispatchEvent(new KeyboardEvent('keydown',
+                {key:'B',bubbles:true,metaKey:true,shiftKey:true,cancelable:true}))""", "q('.dashboard-drawer[open]')"),
+            ("active-link", "void 0", """document.activeElement===q('.sidebar a[aria-current="page"]')
+                && b('Open dashboard').getAttribute('aria-expanded')==='true'"""),
+            ("small-drawer", "void 0", """innerWidth===520 && innerHeight===560 && labels().length===15
+                && labels().every(el=>el.offsetWidth>10 && getComputedStyle(el).clipPath==='none')
+              && b('Pin dashboard').offsetHeight>0&&b('Pin dashboard').getBoundingClientRect().bottom<=innerHeight"""),
+            ("last-link", "navigate('End')", "document.activeElement.hash==='#/settings'"),
+            ("wrap-down", "navigate('ArrowDown')", "document.activeElement.hash==='#/home'"),
+            ("wrap-up", "navigate('ArrowUp')", "document.activeElement.hash==='#/settings'"),
+            ("first-link", "navigate('Home')", "document.activeElement.hash==='#/home'"),
+            ("wide-drawer", "void 0", "innerWidth===1220 && innerHeight===700 && drawerVisible()"),
+            ("shortcut-clean", "b('Close dashboard').click()",
+             "ready() && !q('.editor-name').innerText.includes('•') && !q('.dashboard-drawer[open]')"),
+            ("drawer", "b('Open dashboard').click()", "drawerVisible()"),
+            ("filter", "fill('Filter dashboard','PDF Studio')",
+             "labels().length===1 && labels()[0].innerText==='PDF Studio'"),
+            ("filter-clear", "fill('Filter dashboard','')", "labels().length===15"),
+            ("pin", "b('Pin dashboard').click()", "b('Hide dashboard')"),
+            ("collapse", "b('Collapse the menu').click()", "b('Expand the menu')"),
+            ("expand-menu", "b('Expand the menu').click()", "b('Collapse the menu')"),
+            ("unpin", "b('Hide dashboard').click()", "b('Open dashboard')"),
+            ("context", """q('.lok-tile').dispatchEvent(new MouseEvent('contextmenu',
+                {bubbles:true,cancelable:true,clientX:380,clientY:250}))""",
+             "q('.lok-context[open]') && document.activeElement===q('.lok-context button')"),
+            ("context-close", "q('.lok-context').close()", "!q('.lok-context[open]')"),
+            ("autosave-off", "b('AutoSave').click()", "b('AutoSave').getAttribute('aria-checked')==='false'"),
+            ("autosave-on", "b('AutoSave').click()", "b('AutoSave').getAttribute('aria-checked')==='true'"),
+            ("design", "tab('Design').click()", "b('Heading 1')"),
+            ("view-tab", "tab('View').click()", "b('Zoom in')"),
+            ("zoom", "b('Zoom in').click()", "q('.lok-scroll').dataset.zoom==='110'"),
+            ("reset-zoom", "b('110%').click()", "q('.lok-scroll').dataset.zoom==='100'"),
+            ("home-tab", "tab('Home').click()", "b('Bold')"),
+            ("fold", "b('Collapse ribbon').click()", "q('#rb-panel').hidden"),
+            ("expand", "b('Expand ribbon').click()", "!q('#rb-panel').hidden"),
+        ]
+    else:
+        for i in reversed(range(len(STEPS))):
+            if STEPS[i][2] == "b('Draft editor')":
+                name, action, _ = STEPS[i]
+                STEPS[i] = (name, action, "tab('File')")
+                STEPS.insert(i+1, (name+"-file", "tab('File').click()", "b('Draft editor')"))
+    report = Path("reports/desktop/screens") if LIVE else Path("reports/platform/editor")
+    if OFFLINE:
+        report = Path("reports/offline/screens")
     report.mkdir(parents=True, exist_ok=True)
     original = macos._queue_native_application_load
     passed = []
 
     def load(window: Any) -> None:
+        if OFFLINE:
+            tools.pickers(root)
+        elif LIVE:
+            from core import document_views
+
+            document_views.set_image_picker(lambda: str(root / "test.png"))
+            document_views.set_save_picker(lambda ext: str(root / ("sample" + ext)))
+        print("QA load requested", flush=True)
         original(window)
 
         def start() -> None:
             view = cocoa.BrowserView.instances[window.uid].webview
-            view.window().setContentSize_((1220, 775))
+            view.window().setContentSize_((1220, 700 if LIVE else 775))
+            if LIVE:
+                minimum = view.window().contentMinSize()
+                if (minimum.width, minimum.height) != (520, 560):
+                    raise AssertionError(f"Unexpected Cocoa content minimum {minimum}")
+                print("PASS native minimum", flush=True)
             view.window().setTitle_("Editor checks · Temporary synthetic documents")
-            view.window().orderBack_(None)
+            if LIVE or OFFLINE:
+                view.window().orderFront_(None)
+            else:
+                view.window().orderBack_(None)
 
             def step(index: int) -> None:
                 if index == len(STEPS):
                     window.destroy()
                     return
                 name, action, check = STEPS[index]
+                if name == "small-drawer":
+                    view.window().setContentSize_((520, 560))
+                elif name == "wide-drawer":
+                    view.window().setContentSize_((1220, 700))
+                if name in ("small-drawer", "wide-drawer"):
+                    print(name, view.bounds().size, flush=True)
                 deadline = time.monotonic() + 60
 
                 def snapshot(image: Any, error: Any) -> None:
@@ -118,7 +284,13 @@ def run(root: Path) -> int:
                     else:
                         print("PASS", name, flush=True)
                         passed.append(name)
-                        if name in ("heading", "sheets", "slides", "preview", "live", "average"):
+                        if name in (
+                            "ocr-text", "hindi", "translated", "unlocked",
+                            "small-drawer", "last-link", "wide-drawer", "collapse", "context", "filter",
+                            "size", "budget", "sheet-value",
+                            "heading", "sheets", "slides-open", "slides", "preview", "live", "average", "writer",
+                            "home-tab", "drawer", "image", "toolbar", "show", "search-term", "recovery", "restored",
+                        ):
                             AppHelper.callLater(0.4, capture)
                         else:
                             AppHelper.callLater(0.2, step, index + 1)
@@ -127,10 +299,56 @@ def run(root: Path) -> int:
 
             step(0)
 
-        AppHelper.callLater(2, start)
+        def checked_start() -> None:
+            try:
+                start()
+            except Exception:
+                import traceback
+
+                traceback.print_exc()
+                window.destroy()
+
+        AppHelper.callLater(2, checked_start)
 
     macos._queue_native_application_load = load
-    result = launcher.main(["--data-dir", str(root)])
+    if LIVE:
+        import secrets
+
+        import Security as sec
+
+        from engine import mac_checkpoints
+
+        service = "com.innovativeofficeai.test." + secrets.token_hex(16)
+        mac_checkpoints._SERVICE = service
+        try:
+            result = launcher.main(["--data-dir", str(root)])
+        finally:
+            sec.SecItemDelete({sec.kSecClass: sec.kSecClassGenericPassword, sec.kSecAttrService: service})
+    else:
+        result = launcher.main(["--data-dir", str(root)])
+    if LIVE and (root / "sample.docx").exists():
+        import zipfile
+
+        with zipfile.ZipFile(root / "sample.docx") as doc:
+            if (root / "test.png").exists() and not any(n.startswith("word/media/") for n in doc.namelist()):
+                print("FAIL inserted image", flush=True)
+                return 1
+            xml = doc.read("word/document.xml").decode()
+            if not all(tag in xml for tag in ("Office report", "भारत", "Arial", '<w:tbl>', 'w:val="44"')):
+                print("FAIL saved formatting", flush=True)
+                return 1
+            print("PASS saved formatting", flush=True)
+    if LIVE and not result and len(passed) == len(STEPS):
+        import zipfile
+
+        with zipfile.ZipFile(root / "sample.xlsx") as workbook:
+            if (b'Budget' not in workbook.read("xl/workbook.xml")
+                    or "भारत" not in workbook.read("xl/sharedStrings.xml").decode()):
+                print("FAIL saved worksheets", flush=True)
+                return 1
+            print("PASS saved worksheets", flush=True)
+    if OFFLINE and not result and len(passed) == len(STEPS):
+        tools.verify(root)
     return result or int(len(passed) != len(STEPS))
 
 

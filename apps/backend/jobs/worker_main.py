@@ -30,6 +30,9 @@ def _keep_open(descriptor: int) -> None:
 
 
 def main() -> int:
+    from core.local_network import install
+
+    install()
     request = json.loads(sys.stdin.readline())
     # Keep a private handle for the protocol so that library output cannot corrupt it.
     channel: IO[str] = os.fdopen(os.dup(sys.stdout.fileno()), "w", encoding="utf-8", newline="\n")
