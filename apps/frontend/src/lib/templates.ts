@@ -24,6 +24,14 @@ const block = (...lines: string[]) => {
   return used.length ? [...used, ''] : [];
 };
 
+function outline(id:string, name:string, title:string, sections:string[]):Template {
+  return {
+    id, name, fields: [{key:'title',label:title,required:true},
+      ...sections.map((label,i)=>({key:'section'+i,label,multiline:true}))],
+    build: v=>({title:v('title'),lines:sections.flatMap((label,i)=>block(...labelled(label,v('section'+i))))}),
+  };
+}
+
 export const TEMPLATES: [Template, ...Template[]] = [
   {
     id: 'letter',
@@ -140,6 +148,14 @@ export const TEMPLATES: [Template, ...Template[]] = [
       ...block(...labelled('दिनांक', v('date'))), ...block(v('to')), ...block(v('body')), ...block(v('from')),
     ]}),
   },
+  outline('resume','Resume','Full name',['Contact','Professional summary','Experience','Education','Skills']),
+  outline('cover-letter','Cover letter','Position',['Hiring manager','Introduction','Relevant experience','Closing','Contact']),
+  outline('application','Application','Subject',['Date','To','Request','Reason','Applicant']),
+  outline('official','Government letter','Subject',['Reference number','Date','Department','Recipient','Message','Enclosures','Signatory']),
+  outline('agreement','Agreement','Agreement title',['Parties','Effective date','Scope','Terms','Signatures']),
+  outline('certificate','Certificate','Certificate title',['Presented to','Achievement','Issued by','Date','Signature']),
+  outline('notice','Notice','Subject',['Date','Audience','Announcement','Contact']),
+  outline('letterhead','Letterhead','Organisation',['Address','Contact information','Reference','Date','Message']),
 ];
 
 /** The template picked on the Home screen, so that the Templates screen opens on it. */

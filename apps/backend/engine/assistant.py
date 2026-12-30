@@ -172,7 +172,7 @@ def build_prompt(
     return prompt, truncated
 
 
-_verified: dict[tuple[Path, tuple[tuple[str, str], ...]], tuple[tuple[int, int], ...]] = {}
+_verified: dict[tuple[Path, tuple[tuple[str, str], ...]], tuple[tuple[int, ...], ...]] = {}
 _verify_lock = threading.Lock()
 
 
@@ -186,7 +186,7 @@ def installed(folder: Path, files: dict[str, str] | None = None) -> str:
         marks = []
         for name in pinned:
             info = (folder / name).lstat()
-            marks.append((info.st_size, info.st_mtime_ns))
+            marks.append((info.st_size, info.st_mtime_ns, info.st_ctime_ns, info.st_ino, info.st_dev))
     except OSError:
         return "missing"
     # Nothing else may be loadable from the program folder: Windows looks for libraries there first. Looked at every

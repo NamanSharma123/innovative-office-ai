@@ -100,7 +100,7 @@ class Storage:
             models = self.data_directory
         translator = TranslateService(folders["tmp"], models / "translation-models")
         protection = ProtectionSetup(self.engine, service.network_guard)
-        assistant = None if sys.platform == "darwin" else AssistantService(
+        assistant = AssistantService(
             folders["tmp"], assistant_folder(self.data_directory),
             History(self.data_directory / "assistant-history"), boundary,
         )
@@ -109,7 +109,7 @@ class Storage:
                 database_backup_kind(path, folders["backups"]), service.create_kind(),
                 service.generate_kind(), pdf.job_kind(), ocr.job_kind(),
                 translator.job_kind(), protection.job_kind(),
-                *([assistant.job_kind()] if assistant else []),
+                assistant.job_kind(),
             ],
             folders["tmp"],
             process_workers=default_process_workers(psutil.virtual_memory().total),

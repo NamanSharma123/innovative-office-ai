@@ -26,17 +26,21 @@ _SERVICE = "com.innovativeofficeai.live.recovery.v1"
 
 
 def key(create: bool) -> bytes:
+    return keychain_key(_SERVICE, create)
+
+
+def keychain_key(service: str, create: bool) -> bytes:
     import Security as sec
     from Foundation import NSData
 
-    query = {sec.kSecClass: sec.kSecClassGenericPassword, sec.kSecAttrService: _SERVICE,
+    query = {sec.kSecClass: sec.kSecClassGenericPassword, sec.kSecAttrService: service,
              sec.kSecAttrAccount: "local-office"}
     status, value = sec.SecItemCopyMatching({**query, sec.kSecReturnData: True}, None)
     if status == sec.errSecItemNotFound and create:
         raw = secrets.token_bytes(32)
         status, _ = sec.SecItemAdd({**query, sec.kSecValueData: NSData.dataWithBytes_length_(raw, 32)}, None)
         if status in (0, sec.errSecDuplicateItem):
-            return key(False)
+            return keychain_key(service, False)
     if status or value is None or len(bytes(value)) != 32:
         raise ValueError("key unavailable")
     return bytes(value)

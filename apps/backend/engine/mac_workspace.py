@@ -21,6 +21,7 @@ from core.document_access import AccessError, validate_document_path, validate_o
 from core.errors import error_response
 from core.private_dirs import ensure_private_directory
 from engine import mac_documents as office
+from jobs.recent import record_export
 
 STYLES = ("plain", "heading", "bold")
 COPIES = ("list", "checkpoint", "restore", "remove")
@@ -112,6 +113,7 @@ def export(op: str, kind: str, text: str, page: int, style: str) -> Response:
     data, png = office.render(kind, text, page, style, op == "pdf")
     with atomic_output(target) as temporary:
         temporary.write_bytes(data)
+    record_export(target)
     if op == "save":
         key = (kind, hashlib.sha256(data).digest())
         _exports[key] = {"kind": kind, "text": text, "page": page, "format": style}

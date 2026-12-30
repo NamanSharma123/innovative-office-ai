@@ -5,6 +5,7 @@ import {
   FeedbackMessage, PROTECTION_NEEDED, engineDescription, useDocumentActions, useEditorReady, useEngine,
 } from '../components/documents';
 import { Page, Section } from '../components/ui';
+import { STARTERS } from '../lib/starters';
 import { TEMPLATES, fill, pickTemplate, pickedTemplate } from '../lib/templates';
 
 // The service enforces the same limits.
@@ -97,15 +98,43 @@ function FromTemplate({ ready, restriction }: { ready: boolean; restriction: str
   );
 }
 
+function StarterGallery() {
+  const {full}=useDrafts();
+  const [query,setQuery]=useState('');
+  const [kind,setKind]=useState('all');
+  const options=STARTERS.filter(item=>(kind==='all'||kind===item.kind)&&item.name.toLowerCase().includes(query.trim().toLowerCase()));
+  return <Section title="Sheets and Slides">
+    <div className="flex flex-wrap gap-3 mb-3">
+      <input type="search" aria-label="Find a sheet or deck" placeholder="Find a sheet or deck" className="field max-w-sm" value={query} onChange={e=>setQuery(e.target.value)}/>
+      <select aria-label="Template type" className="field max-w-40" value={kind} onChange={e=>setKind(e.target.value)}>
+        <option value="all">All types</option><option value="sheets">Sheets</option><option value="slides">Slides</option>
+      </select>
+    </div>
+    {full && <p role="status">Close a draft before creating another.</p>}
+    {!options.length && <p role="status">No matching templates.</p>}
+    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+      {options.map(item=><article key={item.name} className="panel p-4 flex flex-col gap-2">
+        <p className="status-note">{item.kind==='sheets'?'Sheets · XLSX':'Slides · PPTX'}</p>
+        <h3 className="font-semibold">{item.name}</h3>
+        <p className="status-note grow">{item.kind==='sheets'?item.text.split('\n')[0]?.replaceAll('\t',' · '):item.text.split('\f').map(page=>page.split('\n')[0]).join(' · ')}</p>
+        <button className="button-quiet self-start" disabled={full} aria-label={'Use '+item.name}
+          onClick={()=>create(item.kind,item.text)}>Create draft</button>
+      </article>)}
+    </div>
+    <p className="status-note mt-3">Replace the sample labels and zeros with your data. Only formula cells calculate automatically.</p>
+  </Section>;
+}
+
 export default function Templates() {
   const engine = useEngine();
   const ready = useEditorReady() || mac;
   const restriction = engine.state === 'available' ? PROTECTION_NEEDED : engineDescription(engine);
   return (
-    <Page title="Templates" icon="templates" intro="Fill in the fields and save a Word document.">
+    <Page title="Templates" icon="templates" intro={mac ? "Start with an editable local draft." : "Fill in the fields and save a Word document."}>
       <Section title="Ready-made templates">
         <FromTemplate ready={ready} restriction={restriction} />
       </Section>
+      {mac && <StarterGallery />}
       <Section title="New document from text">
         {ready ? <NewFromText /> : <p className="status-note max-w-prose">Saving free text has the same restriction as above.</p>}
       </Section>

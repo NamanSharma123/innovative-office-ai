@@ -36,7 +36,7 @@ const SHORTCUTS: readonly [string, string, IconName, RouteId][] = [
 
 const ROUTE_ICONS: Record<RouteId, IconName> = {
   home: 'home', recent: 'recent', writer: 'writer', sheets: 'sheets', slides: 'slides', templates: 'templates',
-  pdf: 'pdf', ocr: 'scan', locker: 'lock', ai: 'ai', translator: 'translate', recovery: 'recovery', macros: 'macros',
+  pdf: 'pdf', ocr: 'scan', locker: 'lock', ai: 'ai', translator: 'translate', formula: 'formula', recovery: 'recovery', macros: 'macros',
   jobs: 'jobs', settings: 'settings',
 };
 export const routeIcon = (route: RouteId) => ROUTE_ICONS[route];

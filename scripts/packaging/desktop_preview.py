@@ -126,6 +126,55 @@ exec "$base/InnovativeOfficeAI" --linux-development --data-dir "$profile"
         launcher.chmod(0o755)
 
 
+def debian_preview(package: Path, work: Path, output: Path) -> Path:
+    """Build a relocatable development payload, then check the real extracted files."""
+    slug = "innovative-office-ai-preview"
+    serial = os.environ.get("GITHUB_RUN_NUMBER", "0")
+    if not serial.isascii() or not serial.isdecimal():
+        raise ValueError("Invalid preview revision")
+    version = f"0.1.0~dev{serial}"
+    tree = work / "deb-root"
+    destination = Path("opt") / slug
+    shutil.copytree(package, tree / destination, symlinks=True)
+    control = tree / "DEBIAN"
+    control.mkdir(mode=0o755)
+    (control / "control").write_text(f"""Package: {slug}
+Version: {version}
+Section: office
+Priority: optional
+Architecture: amd64
+Maintainer: Innovative Office AI <development@innovative-office-ai.invalid>
+Depends: libgtk-3-0t64, libwebkit2gtk-4.1-0, gir1.2-gtk-3.0, gir1.2-webkit2-4.1, libgirepository-2.0-0
+Description: Innovative Office AI desktop development preview
+ Synthetic tests only. Requires Ubuntu 24.04 with desktop dependencies.
+""", encoding="ascii")
+    entry = tree / "usr/share/applications"
+    entry.mkdir(parents=True)
+    (entry / f"{slug}.desktop").write_text(f"""[Desktop Entry]
+Type=Application
+Name=Innovative Office AI (Development)
+Exec=/{destination}/start.sh
+Icon={slug}
+Terminal=false
+Categories=Office;
+""", encoding="ascii")
+    icons = entry.parent / "pixmaps"
+    icons.mkdir()
+    shutil.copy2(ROOT / "apps/frontend/src/assets/logo.png", icons / f"{slug}.png")
+    artifact = output / f"{slug}_{version}_amd64.deb"
+    tool = "/usr/bin/dpkg-deb"
+    subprocess.run(  # noqa: S603 - fixed tool and validated paths
+        [tool, "--root-owner-group", "-Zgzip", "-z2", "--build", tree, artifact], check=True
+    )
+    extracted = work / "extracted"
+    subprocess.run([tool, "--extract", artifact, extracted], check=True)  # noqa: S603
+    installed = extracted / destination
+    if not os.access(installed / "start.sh", os.X_OK):
+        raise RuntimeError("Missing desktop launcher in DEB")
+    smoke(installed)
+    return artifact
+
+
 def main() -> None:
     if sys.platform not in ("linux", "win32") or platform.machine().lower() not in ("x86_64", "amd64"):
         raise SystemExit("Requires a native x64 Windows or Linux build host")
@@ -137,7 +186,12 @@ def main() -> None:
         smoke(package)
         name = output / (NAME + "-dev-" + TARGET)
         artifact = Path(shutil.make_archive(str(name), "zip" if WINDOWS else "gztar", package.parent, package.name))
-        (output / "SHA256SUMS.txt").write_text(f"{sha256(artifact)}  {artifact.name}\n", encoding="ascii", newline="\n")
+        packages = [artifact]
+        if not WINDOWS:
+            packages.append(debian_preview(package, Path(tmp), output))
+        (output / "SHA256SUMS.txt").write_text(
+            "".join(f"{sha256(item)}  {item.name}\n" for item in packages), encoding="ascii", newline="\n"
+        )
 
 
 if __name__ == "__main__":

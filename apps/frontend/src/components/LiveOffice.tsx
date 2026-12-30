@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { createPortal } from 'react-dom';
+import { FormulaBuilder } from './formulas';
 import { RibbonIcon } from './RibbonIcons';
 import { DOCUMENT_TYPES } from '../lib/catalog';
 import { leaveLive, openLive, useLive, type LiveDocument } from '../lib/macLive';
@@ -68,6 +69,8 @@ function Tile({doc, zoom}: {doc: LiveDocument; zoom: number}) {
   const [tw=1,th=1,offset=0,,, ,cx=0,cy=0,cw=0,ch=0,sx=0,sy=0,sw=0,sh=0,horizontal=0] = doc.geometry;
   const sheets = doc.kind === 'sheets';
   const imageSource = useMemo(()=>picture(doc.png),[doc.png]);
+  const builder = useRef<HTMLDialogElement>(null);
+  const [feedback, setFeedback] = useState('');
   const cell = doc.cell;
   const [blankEntry,setBlankEntry]=useState(false);
   const setCell = (v:string)=>doc.setCell(v);
@@ -131,6 +134,24 @@ function Tile({doc, zoom}: {doc: LiveDocument; zoom: number}) {
           if (e.key==='Escape') {setCell('');input.current?.focus({preventScroll:true});}
         }} />
       <button className="tool" onClick={commit}>Apply</button>
+      <button className="tool" disabled={!!cell || doc.busy} onClick={()=>{setFeedback(''); builder.current?.showModal();}}>Formula Builder</button>
+      <dialog ref={builder} className="sheet-builder" aria-label="Formula Builder" onClose={()=>input.current?.focus()}>
+        <button className="button-quiet float-right" onClick={()=>builder.current?.close()}>Close</button>
+        <h2>Formula Builder · {address}</h2>
+        <FormulaBuilder expanded onCopy={value=>{
+          if (!navigator.clipboard) return setFeedback('Select the formula and press ⌘C.');
+          void navigator.clipboard.writeText(value).then(()=>setFeedback('Copied'),()=>setFeedback('Select the formula and press ⌘C.'));
+        }} onInsert={value=>{
+          const parts = /^=(?:SUM|COUNT|COUNTA|MIN|MAX|AVERAGE)\(([A-Z]+)(\d+):\1(\d+)\)$/.exec(value);
+          if (!parts) return setFeedback('Insert supports six single-range functions. Copy a conditional formula separately.');
+          const row = Number(address.slice(parts[1]?.length));
+          if (address.startsWith(parts[1] ?? '') && row>=Number(parts[2]) && row<=Number(parts[3]))
+            return setFeedback('Choose a range that excludes the active cell.');
+          doc.send('aggregate',value);
+          builder.current?.close();
+        }}/>
+        <p role="status">{feedback}</p>
+      </dialog>
     </div>}
     <div className="lok-scroll" data-zoom={zoom}>
       <div className="lok-frame" data-kind={doc.kind}>

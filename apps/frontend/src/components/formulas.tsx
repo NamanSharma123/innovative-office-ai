@@ -2,7 +2,7 @@
  * Exact formula builder. The service assembles the formula from the choices below by fixed rules and, if sample rows
  * are pasted, calculates the result itself. No model is involved, and the screen says so.
  */
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { ApiError, apiPost, isFormulaResult, type FormulaResult } from '../lib/api';
 
@@ -10,6 +10,11 @@ const FUNCTIONS: [string, string][] = [
   ['sum', 'Add up'], ['average', 'Average'], ['count', 'Count'], ['min', 'Smallest'], ['max', 'Largest'],
   ['counta', 'Count filled cells'], ['share', 'Share of the total'],
 ];
+export const DESCRIPTIONS: Record<string, string> = {
+  sum: 'SUM · जोड़ें', average: 'AVERAGE · औसत', count: 'COUNT · संख्याओं की गिनती',
+  counta: 'COUNTA · भरे हुए सेल की गिनती', min: 'MIN · सबसे छोटा मान',
+  max: 'MAX · सबसे बड़ा मान', share: 'SUMIF / SUM · कुल का हिस्सा',
+};
 const SEPARATORS: [string, string][] = [[',', 'Comma (English settings)'], [';', 'Semicolon (decimal-comma settings)']];
 const OPERATORS: [string, string][] = [
   ['=', 'is'], ['<>', 'is not'], ['>', 'is greater than'], ['>=', 'is at least'], ['<', 'is less than'], ['<=', 'is at most'],
@@ -26,8 +31,16 @@ const ERRORS: Record<string, string> = {
 
 interface Rule { column: string; operator: string; value: string }
 
-export function FormulaBuilder({ onCopy, onInsert }: { onCopy: (text: string) => void; onInsert?: (text: string) => void }) {
-  const [fn, setFn] = useState('sum');
+export function FormulaBuilder({ onCopy, onInsert, expanded = false, initial = 'sum' }: { expanded?: boolean; initial?: string; onCopy: (text: string) => void; onInsert?: (text: string) => void }) {
+  const [fn, setFn] = useState(initial);
+  const generation = useRef(0);
+  const [pending, setPending] = useState(false);
+  const invalidate = () => {
+    generation.current++;
+    setPending(false);
+    setResult(null);
+    setMessage('');
+  };
   const [column, setColumn] = useState('B');
   const [first, setFirst] = useState(2);
   const [last, setLast] = useState(50);
@@ -38,26 +51,31 @@ export function FormulaBuilder({ onCopy, onInsert }: { onCopy: (text: string) =>
   const [message, setMessage] = useState('');
 
   const build = async () => {
-    setMessage('');
-    setResult(null);
+    invalidate();
+    const request = generation.current;
+    setPending(true);
     try {
       const { data } = await apiPost('/api/v1/formulas/build/', isFormulaResult, {
         body: { function: fn, separator, column, first_row: first, last_row: last, conditions: rules, ...(sample.trim() ? { sample } : {}) },
       });
-      setResult(data);
+      if (request === generation.current) setResult(data);
     } catch (error) {
+      if (request !== generation.current) return;
       setMessage(error instanceof ApiError ? ERRORS[error.reason ?? ''] ?? 'Check the column letters, rows and conditions.' : 'The request failed.');
+    } finally {
+      if (request === generation.current) setPending(false);
     }
   };
   const change = (index: number, patch: Partial<Rule>) =>
     setRules((list) => list.map((rule, at) => (at === index ? { ...rule, ...patch } : rule)));
 
   return (
-    <details className="formula-builder">
+    <details open={expanded || undefined} className="formula-builder" onChangeCapture={invalidate}>
       <summary>Build a formula exactly (no AI)</summary>
       <p className="status-note">
         Made by fixed rules, so it is always the standard form. Paste a few rows from your sheet to see what it gives.
       </p>
+      <p className="mt-2 font-semibold">{DESCRIPTIONS[fn]}</p>
       <div className="formula-row">
         <label>Calculate
           <select className="field" value={fn} onChange={(event) => setFn(event.target.value)}>
@@ -96,14 +114,14 @@ export function FormulaBuilder({ onCopy, onInsert }: { onCopy: (text: string) =>
             <span className="sr-only">Value {index + 1}</span>
             <input className="field" value={rule.value} maxLength={100} placeholder="Pending, or 1000" onChange={(event) => change(index, { value: event.target.value })} />
           </label>
-          <button type="button" className="button-quiet" onClick={() => setRules((list) => list.filter((_, at) => at !== index))}>
+          <button type="button" className="button-quiet" onClick={() => { invalidate(); setRules((list) => list.filter((_, at) => at !== index)); }}>
             Remove condition
           </button>
         </div>
       ))}
       <div className="formula-row">
         {rules.length < 3 && (
-          <button type="button" className="button-quiet" onClick={() => setRules((list) => [...list, { column: 'C', operator: '=', value: '' }])}>
+          <button type="button" className="button-quiet" onClick={() => { invalidate(); setRules((list) => [...list, { column: 'C', operator: '=', value: '' }]); }}>
             Add a condition
           </button>
         )}
@@ -111,7 +129,7 @@ export function FormulaBuilder({ onCopy, onInsert }: { onCopy: (text: string) =>
       <label className="formula-sample">Sample rows copied from the sheet (optional, the first row is row {first})
         <textarea className="field" rows={4} value={sample} onChange={(event) => setSample(event.target.value)} />
       </label>
-      <button type="button" className="button" onClick={() => void build()}>Build formula</button>
+      <button type="button" className="button" disabled={pending} onClick={() => void build()}>{pending ? 'Building…' : 'Build formula'}</button>
       <p role="status" className="status-note">{message}</p>
       {result && (
         <div className="formula-result">

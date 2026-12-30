@@ -16,6 +16,7 @@ export const ROUTES = [
   { id: 'locker', label: 'Secure Locker', group: 'files' },
   { id: 'ai', label: 'AI Assistant', group: 'intelligence' },
   { id: 'translator', label: 'Translator', group: 'intelligence' },
+  { id: 'formula', label: 'Formula Builder', group: 'intelligence' },
   { id: 'recovery', label: 'Recovery', group: 'manage' },
   { id: 'macros', label: 'Macro Manager', group: 'manage' },
   { id: 'jobs', label: 'Jobs', group: 'manage' },

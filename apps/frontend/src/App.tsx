@@ -16,6 +16,7 @@ import Home from './pages/Home';
 // The first screen is in the main bundle; the others load when first opened.
 const OfficeApp = lazy(() => import('./pages/Office'));
 const PAGES = {
+  formula: lazy(() => import('./pages/Formula')),
   recent: lazy(() => import('./pages/Recent')),
   templates: lazy(() => import('./pages/Templates')),
   pdf: lazy(() => import('./pages/PdfStudio')),

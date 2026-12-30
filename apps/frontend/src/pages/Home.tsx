@@ -79,7 +79,7 @@ export default function Home({ connected }: { connected: boolean }) {
       <div className="grid items-start gap-6 xl:grid-cols-2">
         <Section title="Quick actions">
           <div className="panel overflow-hidden">
-            {QUICK.filter(item => !mac || !item.task).map((item) => (
+            {QUICK.map((item) => (
               <a key={item.name} href={item.href} className="action-row"
                 onClick={() => { if (item.task) requestTask(item.task); }}>
                 <span className="page-mark"><Icon name={item.icon} className="size-5" /></span>

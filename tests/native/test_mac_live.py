@@ -71,6 +71,20 @@ class LiveTests(unittest.TestCase):
                 self.assertIn(tag, xml)
             self.assertTrue(any(name.startswith("word/media/") for name in archive.namelist()))
 
+    def test_safe_aggregate(self):
+        for invalid in ("=SUM(Z1:A5)", "=SUM(A2:A1)", "=SUM(XFE1:XFE3)", "=SUM(A1:A2)+1", "=NOW()"):
+            with self.assertRaises(ValueError):
+                self.api.encode("sheets", "aggregate", invalid, [0]*4)
+
+        def edit(send):
+            send("click", box=[500, 100, 1, 0])
+            send("aggregate", "=SUM(B2:B3)")
+
+        with self.exercise("sheets", "Total\tQty\nPen\t20\nInk\t10", edit) as archive:
+            sheet = archive.read("xl/worksheets/sheet1.xml")
+            self.assertIn(b"SUM(B2:B3)", sheet)
+            self.assertIn(b"<v>30</v>", sheet)
+
     def test_sheets(self):
         def edit(send):
             send("click", box=[3000, 330, 1, 0])

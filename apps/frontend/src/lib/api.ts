@@ -352,6 +352,7 @@ export const isProtection: Guard<Protection> = (value): value is Protection =>
   typeof value.setup_available === 'boolean';
 
 export interface RecentDocument {
+  pinned?: boolean;
   id: number;
   name: string;
   opened_at: string;
@@ -359,7 +360,11 @@ export interface RecentDocument {
 
 export const isRecentList: Guard<RecentDocument[]> = (value): value is RecentDocument[] =>
   Array.isArray(value) && value.every((item) =>
-    isObject(item) && typeof item.id === 'number' && typeof item.name === 'string' && typeof item.opened_at === 'string');
+    isObject(item) && typeof item.id === 'number' && typeof item.name === 'string' && typeof item.opened_at === 'string' &&
+    (item.pinned === undefined || typeof item.pinned === 'boolean'));
+
+export const isPinned: Guard<{ recent_id: number; pinned: boolean }> = (value): value is {recent_id:number;pinned:boolean} =>
+  isObject(value) && typeof value.recent_id === 'number' && typeof value.pinned === 'boolean';
 
 export const isForgotten: Guard<{ removed: number }> = (value): value is { removed: number } =>
   isObject(value) && typeof value.removed === 'number';
@@ -576,7 +581,7 @@ export interface RequestOptions {
   body?: {
     /** PDF viewer: a picture size, words to find, or the job whose saved file is to be shown. */
     side?: number; query?: string; job_id?: string;
-    type?: string; document_id?: string; recent_id?: number; replace_modified_original?: boolean; confirm?: boolean;
+    type?: string; document_id?: string; recent_id?: number; pinned?: boolean; replace_modified_original?: boolean; confirm?: boolean;
     /** The document edited in this window: where the editing area is, a named command, an overlay, a close choice. */
     region?: { x: number; y: number; width: number; height: number; viewport_width: number };
     x?: number; y?: number; width?: number; height?: number; viewport_width?: number;
