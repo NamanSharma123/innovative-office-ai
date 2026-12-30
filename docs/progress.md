@@ -1,5 +1,11 @@
 # Progress
 
+See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 app, Windows per-user setup, Ubuntu DEB, phase checklist and remaining release gates. Use synthetic documents only.
+
+**Offline storage and resources.** Desktop startup now checks local volumes for profiles, database directories and logs. The shell rejects literal remote resource references and missing entry assets. GTK preview reuses only its private marked test folder.
+
+**Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](OFFLINE-DESKTOP-PREVIEW.md).
+
 ## Offline Desktop on Apple Silicon
 
 Updated desktop navigation and filter, selection dialog, worksheet keyboard navigation and queue handling, recovery status, recent export filtering, document previews, password mismatch feedback and translation restoration. Built offline using a separate checkout matching the local runtime changes. Ran npm test, lint, TypeScript checks, scripts/qa/macos_editor_window.py --live and --offline and verified the development DMG checksum. Corrected lint failures in the new tests. See reports/offline-desktop for local evidence. Full feature parity, hardware testing and release acceptance remain open.

@@ -20,6 +20,13 @@ param(
     [string]$Source = $PSScriptRoot
 )
 $ErrorActionPreference = 'Stop'
+$preview = Test-Path -LiteralPath (Join-Path $Source 'app\Start-Office.cmd')
+if ($preview) {
+    if ($EditorProtection) { throw 'The desktop preview does not ship the Office engine.' }
+    if (-not $PSBoundParameters.ContainsKey('Target')) {
+        $Target = Join-Path $env:LOCALAPPDATA 'Programs\InnovativeOfficeAI-Preview'
+    }
+}
 
 function Write-Log([string]$Text) {
     Write-Output $Text
@@ -36,6 +43,7 @@ $markerText = 'Innovative Office AI internal alpha'
 # What a package puts into the installed folder. Nothing else is ever deleted.
 $owned = @('app', 'third_party_licenses', 'sbom.cdx.json', 'VERSION.txt', 'SHA256SUMS.txt', 'README-ALPHA.txt',
     'Install.ps1', 'Uninstall.ps1', 'Set-EditorProtection.ps1', 'Install-Translation.ps1', 'Install-Assistant.ps1', $marker)
+if ($preview) { $markerText = 'Innovative Office AI desktop preview' }
 function Test-Installed([string]$Folder) {
     $file = Join-Path $Folder $marker
     (Test-Path -LiteralPath $file) -and ((Get-Content -LiteralPath $file -Raw) -like "$markerText*")
@@ -70,6 +78,7 @@ if ($Upgrade -and (Test-Installed $aside) -and -not (Test-Installed $Target)) {
 }
 $installed = Test-Path -LiteralPath (Join-Path $Target '.ioai-installed')
 if (Test-Path -LiteralPath $Target) {
+    if (-not (Test-Installed $Target)) { throw 'Incompatible installation. Choose another target.' }
     if (-not $Upgrade) { throw "The target already exists. Use -Upgrade, uninstall first or choose another: $Target" }
     if (-not $installed) { throw "The target is not an installed copy, so it will not be replaced: $Target" }
     if (Get-Process -Name InnovativeOfficeAI -ErrorAction SilentlyContinue) { throw 'Close Innovative Office AI first.' }
@@ -107,6 +116,7 @@ if (Test-Path -LiteralPath $Target) {
     $previous = "$($Target.TrimEnd('\')).previous"
     # Left by an earlier upgrade: clear what is ours; whatever else is in it is moved out of the way, not deleted.
     if (Test-Path -LiteralPath $previous) {
+        if (-not (Test-Installed $previous)) { throw 'Unrecognized previous copy. Choose another target.' }
         Remove-OldCopy $previous
         if (Test-Path -LiteralPath $previous) {
             Move-Item -LiteralPath $previous -Destination "$previous-$(Get-Date -Format yyyyMMddHHmmss)"
@@ -153,9 +163,13 @@ if ($previous) {
 }
 if (-not $NoShortcut) {
     $link = Join-Path ([Environment]::GetFolderPath('Programs')) 'Innovative Office AI (alpha).lnk'
+    if ($preview) { $link = Join-Path ([Environment]::GetFolderPath('Programs')) 'Innovative Office AI (Preview).lnk' }
     $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
     $shortcut.TargetPath = Join-Path $Target 'app\InnovativeOfficeAI.exe'
     $shortcut.WorkingDirectory = Join-Path $Target 'app'
+    if ($preview) {
+        $shortcut.Arguments = '--data-dir "' + (Join-Path $env:LOCALAPPDATA 'InnovativeOfficeAI-Preview') + '"'
+    }
     $shortcut.Save()
 }
 Write-Log "Installed to $Target"

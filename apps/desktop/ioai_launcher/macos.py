@@ -42,6 +42,7 @@ APP_HASH_ROUTES = frozenset(
         "locker",
         "ai",
         "translator",
+        "formula",
         "recovery",
         "macros",
         "jobs",
@@ -63,6 +64,7 @@ _RESPONSE_HEADERS = frozenset(
         "referrer-policy",
         "server-timing",
         "x-content-type-options",
+        "x-dns-prefetch-control",
         "x-frame-options",
         "x-request-id",
     }
@@ -504,7 +506,6 @@ def _register_file_pickers(window: Any, webview: Any) -> None:
     from core.locker import SUFFIX as LOCKED_SUFFIX
     from core.locker_views import LOCKABLE
     from engine import mac_live
-    from engine.extract import SUFFIXES as TEXT_SUFFIXES
     from engine.pdf import IMAGE_SUFFIXES
 
     documents = Path.home() / "Documents"
@@ -533,7 +534,7 @@ def _register_file_pickers(window: Any, webview: Any) -> None:
     document_views.set_save_picker(save)
     document_views.set_image_picker(lambda: pick(IMAGE_SUFFIXES))
     document_views.set_any_picker(lambda: pick((*LOCKABLE, LOCKED_SUFFIX)))
-    document_views.set_text_picker(lambda: pick(TEXT_SUFFIXES))
+    document_views.set_text_picker(lambda: pick((".txt",)))
     document_views.set_signed_picker(lambda suffix: pick((suffix,)))
 
 

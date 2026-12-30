@@ -26,7 +26,7 @@ import psutil
 from core import memory_budget as resources
 from core.logging_config import log_event
 from core.private_dirs import ensure_private_directory
-from engine import assistant, assistant_modes, assistant_router, extract, model_manifest
+from engine import assistant, assistant_modes, assistant_router, extract, mac_assistant, model_manifest
 from engine.assistant_history import History
 from engine.assistant_models import SPECS, STANDARD, ModelSpec
 from jobs import appcontainer
@@ -85,6 +85,8 @@ class AssistantService:
         """For each model: "ready", "missing" (not installed) or "changed" (a file differs from its pin)."""
         if self._runner is not None:
             return {spec_id: "ready" for spec_id in SPECS}
+        if mac_assistant.supported():
+            return {spec.id: mac_assistant.status(spec.folder(self.folder), spec) for spec in SPECS.values()}
         return {spec.id: assistant.installed(spec.folder(self.folder), spec.files) for spec in SPECS.values()}
 
     def problem(self) -> str | None:
@@ -92,7 +94,7 @@ class AssistantService:
         decided per request by the router."""
         if self._runner is not None:
             return None
-        if sys.platform != "win32":
+        if sys.platform != "win32" and not mac_assistant.supported():
             return "unsupported_platform"
         found = self.statuses()
         if "ready" not in found.values():
@@ -324,6 +326,9 @@ class AssistantService:
 
         workdir = ensure_private_directory(self.temp_root / f"assistant-run-{secrets.token_hex(16)}")
         try:
+            if mac_assistant.supported():
+                mac_assistant.run(folder, self._spec, workdir, prompt, options, stop, deadline, receive)
+                return
             if folder not in self._granted:
                 # Read access for the containers of this application only, on the assistant's own folder.
                 appcontainer.grant(folder, appcontainer.runtime_capability()[1], "(RX)")

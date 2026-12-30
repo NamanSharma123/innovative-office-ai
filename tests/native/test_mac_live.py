@@ -71,6 +71,36 @@ class LiveTests(unittest.TestCase):
                 self.assertIn(tag, xml)
             self.assertTrue(any(name.startswith("word/media/") for name in archive.namelist()))
 
+    def test_safe_aggregate(self):
+        for invalid in ("=SUM(Z1:A5)", "=SUM(A2:A1)", "=SUM(XFE1:XFE3)", "=SUM(A1:A2)+1", "=NOW()"):
+            with self.assertRaises(ValueError):
+                self.api.encode("sheets", "aggregate", invalid, [0]*4)
+
+        from openpyxl import load_workbook
+
+        expected = {"SUM": 30, "AVERAGE": 15, "MIN": 10, "MAX": 20, "COUNT": 2, "COUNTA": 2}
+
+        def edit(send):
+            send("click", box=[500, 100, 1, 0])
+            for function in expected:
+                self.assertEqual(send("aggregate", f"={function}(B2:B3)")["result"], "ok")
+                send("key", "ArrowDown")
+
+        with self.exercise("sheets", "Total\tQty\nPen\t20\nInk\t10", edit) as archive:
+            # Compare the exact saved formula and its engine-computed cached value at the same address.
+            archive.fp.seek(0)
+            data = archive.fp.read()
+        formulas = load_workbook(io.BytesIO(data))
+        values = load_workbook(io.BytesIO(data), data_only=True)
+        try:
+            for row, (function, value) in enumerate(expected.items(), start=1):
+                with self.subTest(function=function):
+                    self.assertEqual(formulas.active[f"A{row}"].value, f"={function}(B2:B3)")
+                    self.assertEqual(values.active[f"A{row}"].value, value)
+        finally:
+            formulas.close()
+            values.close()
+
     def test_sheets(self):
         def edit(send):
             send("click", box=[3000, 330, 1, 0])

@@ -23,7 +23,7 @@ from engine.service import CREATE_KIND, DocumentRejectedError, EngineService, Se
 from engine.workcopy import SessionError
 from jobs import views as job_views
 from jobs.manager import QueueFull
-from jobs.recent import forget, recent_files
+from jobs.recent import forget, pin, recent_files
 from jobs.registry import JobFailed
 
 logger = logging.getLogger("ioai.documents")
@@ -99,6 +99,7 @@ class RecentSerializer(serializers.Serializer[Any]):
     id = serializers.IntegerField()
     name = serializers.CharField()
     opened_at = serializers.DateTimeField()
+    pinned = serializers.BooleanField(required=False)
 
 
 class EngineView(GenericAPIView[Any]):
@@ -285,8 +286,28 @@ class RecentDocumentsView(GenericAPIView[Any]):
         if _service is None:
             return error_response(request._request, 503)
         return Response(
-            [{"id": item.pk, "name": item.name, "opened_at": item.opened_at.isoformat()} for item in recent_files()]
+            [{"id": item.pk, "name": item.name, "opened_at": item.opened_at.isoformat(),
+              **({"pinned": True} if item.pinned else {})} for item in recent_files()]
         )
+
+
+class PinSerializer(serializers.Serializer[Any]):
+    recent_id = serializers.IntegerField(min_value=1, max_value=2**63-1)
+    pinned = serializers.BooleanField()
+
+
+class RecentPinView(GenericAPIView[Any]):
+    serializer_class = PinSerializer
+
+    def post(self, request: Request) -> Any:
+        if _service is None:
+            return error_response(request._request, 503)
+        payload = self.get_serializer(data=request.data)
+        if not payload.is_valid():
+            return error_response(request._request, 400)
+        if not pin(**payload.validated_data):
+            return error_response(request._request, 409)
+        return Response(payload.validated_data)
 
 
 class ForgetSerializer(serializers.Serializer[Any]):

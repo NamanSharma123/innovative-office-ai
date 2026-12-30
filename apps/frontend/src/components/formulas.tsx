@@ -2,7 +2,7 @@
  * Exact formula builder. The service assembles the formula from the choices below by fixed rules and, if sample rows
  * are pasted, calculates the result itself. No model is involved, and the screen says so.
  */
-import { useState } from 'react';
+import { useRef, useState, useSyncExternalStore } from 'react';
 
 import { ApiError, apiPost, isFormulaResult, type FormulaResult } from '../lib/api';
 
@@ -10,6 +10,11 @@ const FUNCTIONS: [string, string][] = [
   ['sum', 'Add up'], ['average', 'Average'], ['count', 'Count'], ['min', 'Smallest'], ['max', 'Largest'],
   ['counta', 'Count filled cells'], ['share', 'Share of the total'],
 ];
+export const DESCRIPTIONS: Record<string, string> = {
+  sum: 'SUM · जोड़ें', average: 'AVERAGE · औसत', count: 'COUNT · संख्याओं की गिनती',
+  counta: 'COUNTA · भरे हुए सेल की गिनती', min: 'MIN · सबसे छोटा मान',
+  max: 'MAX · सबसे बड़ा मान', share: 'SUMIF / SUM · कुल का हिस्सा',
+};
 const SEPARATORS: [string, string][] = [[',', 'Comma (English settings)'], [';', 'Semicolon (decimal-comma settings)']];
 const OPERATORS: [string, string][] = [
   ['=', 'is'], ['<>', 'is not'], ['>', 'is greater than'], ['>=', 'is at least'], ['<', 'is less than'], ['<=', 'is at most'],
@@ -26,8 +31,34 @@ const ERRORS: Record<string, string> = {
 
 interface Rule { column: string; operator: string; value: string }
 
-export function FormulaBuilder({ onCopy, onInsert }: { onCopy: (text: string) => void; onInsert?: (text: string) => void }) {
-  const [fn, setFn] = useState('sum');
+type Saved = {fn:string;column:string;first:number;last:number;separator:string;formula:string};
+// Keep only condition-free ranges during this app session. Never retain example data or match values.
+type Library = {recent:Saved[];favorites:Saved[]};
+let snapshot:Library = {recent:[],favorites:[]};
+const listeners=new Set<()=>void>();
+function subscribe(update:()=>void) {
+  listeners.add(update);
+  return ()=>{listeners.delete(update);};
+}
+function save(change:Partial<Library>) {
+  snapshot={...snapshot,...change};
+  listeners.forEach(update=>update());
+}
+const read=()=>snapshot;
+function validColumn(value:string) {
+  return /^[A-Z]{1,3}$/.test(value) && (value.length < 3 || value <= 'XFD');
+}
+
+export function FormulaBuilder({ onCopy, onInsert, expanded = false, initial = 'sum' }: { expanded?: boolean; initial?: string; onCopy: (text: string) => void; onInsert?: (text: string) => void }) {
+  const [fn, setFn] = useState(initial);
+  const generation = useRef(0);
+  const [pending, setPending] = useState(false);
+  const invalidate = () => {
+    generation.current++;
+    setPending(false);
+    setResult(null);
+    setMessage('');
+  };
   const [column, setColumn] = useState('B');
   const [first, setFirst] = useState(2);
   const [last, setLast] = useState(50);
@@ -37,27 +68,57 @@ export function FormulaBuilder({ onCopy, onInsert }: { onCopy: (text: string) =>
   const [result, setResult] = useState<FormulaResult | null>(null);
   const [message, setMessage] = useState('');
 
+  const library = useSyncExternalStore(subscribe,read);
+  const issue = ![column,...rules.map(r=>r.column)].every(validColumn) ? ERRORS.bad_column
+    : !Number.isInteger(first) || !Number.isInteger(last) || first < 1 || last < first || last > 1048576
+      ? 'Choose whole rows from 1 to 1,048,576 in ascending order.'
+    : fn==='share' && !rules.length ? ERRORS.share_needs_condition
+    : rules.some(r=>!r.value.trim()) ? ERRORS.bad_value : '';
+  function restore(item:Saved) {
+    invalidate();
+    setFn(item.fn);
+    setColumn(item.column);
+    setFirst(item.first);
+    setLast(item.last);
+    setSeparator(item.separator);
+    setRules([]);
+  }
+  function favorite(item:Saved) {
+    const {favorites}=read();
+    const remaining=favorites.filter(f=>f.formula!==item.formula);
+    save({favorites:remaining.length===favorites.length ? [item,...remaining] : remaining});
+  }
   const build = async () => {
-    setMessage('');
-    setResult(null);
+    invalidate();
+    const request = generation.current;
+    setPending(true);
     try {
       const { data } = await apiPost('/api/v1/formulas/build/', isFormulaResult, {
         body: { function: fn, separator, column, first_row: first, last_row: last, conditions: rules, ...(sample.trim() ? { sample } : {}) },
       });
+      if (request !== generation.current) return;
       setResult(data);
+      if (expanded && !rules.length) {
+        save({recent:[{fn,column,first,last,separator,formula:data.formula},
+          ...read().recent.filter(item=>item.formula!==data.formula)].slice(0,8)});
+      }
     } catch (error) {
+      if (request !== generation.current) return;
       setMessage(error instanceof ApiError ? ERRORS[error.reason ?? ''] ?? 'Check the column letters, rows and conditions.' : 'The request failed.');
+    } finally {
+      if (request === generation.current) setPending(false);
     }
   };
   const change = (index: number, patch: Partial<Rule>) =>
     setRules((list) => list.map((rule, at) => (at === index ? { ...rule, ...patch } : rule)));
 
   return (
-    <details className="formula-builder">
+    <details open={expanded || undefined} className="formula-builder" onChangeCapture={invalidate}>
       <summary>Build a formula exactly (no AI)</summary>
       <p className="status-note">
         Made by fixed rules, so it is always the standard form. Paste a few rows from your sheet to see what it gives.
       </p>
+      <p className="mt-2 font-semibold">{DESCRIPTIONS[fn]}</p>
       <div className="formula-row">
         <label>Calculate
           <select className="field" value={fn} onChange={(event) => setFn(event.target.value)}>
@@ -96,14 +157,14 @@ export function FormulaBuilder({ onCopy, onInsert }: { onCopy: (text: string) =>
             <span className="sr-only">Value {index + 1}</span>
             <input className="field" value={rule.value} maxLength={100} placeholder="Pending, or 1000" onChange={(event) => change(index, { value: event.target.value })} />
           </label>
-          <button type="button" className="button-quiet" onClick={() => setRules((list) => list.filter((_, at) => at !== index))}>
+          <button type="button" className="button-quiet" onClick={() => { invalidate(); setRules((list) => list.filter((_, at) => at !== index)); }}>
             Remove condition
           </button>
         </div>
       ))}
       <div className="formula-row">
         {rules.length < 3 && (
-          <button type="button" className="button-quiet" onClick={() => setRules((list) => [...list, { column: 'C', operator: '=', value: '' }])}>
+          <button type="button" className="button-quiet" onClick={() => { invalidate(); setRules((list) => [...list, { column: 'C', operator: '=', value: '' }]); }}>
             Add a condition
           </button>
         )}
@@ -111,8 +172,8 @@ export function FormulaBuilder({ onCopy, onInsert }: { onCopy: (text: string) =>
       <label className="formula-sample">Sample rows copied from the sheet (optional, the first row is row {first})
         <textarea className="field" rows={4} value={sample} onChange={(event) => setSample(event.target.value)} />
       </label>
-      <button type="button" className="button" onClick={() => void build()}>Build formula</button>
-      <p role="status" className="status-note">{message}</p>
+      <button type="button" className="button" disabled={pending || !!issue} onClick={() => void build()}>{pending ? 'Building…' : 'Build formula'}</button>
+      <p role="status" className="status-note">{issue || message}</p>
       {result && (
         <div className="formula-result">
           <p><code>{result.formula}</code></p>
@@ -122,6 +183,25 @@ export function FormulaBuilder({ onCopy, onInsert }: { onCopy: (text: string) =>
           <button type="button" className="button-quiet" onClick={() => onCopy(result.formula)}>Copy formula</button>
           {onInsert && <button type="button" className="button-quiet" onClick={() => onInsert(result.formula)}>Insert into active cell</button>}
         </div>
+      )}
+      {expanded && (library.recent.length>0 || library.favorites.length>0) && (
+        <section className="mt-3 border-t pt-2" aria-label="Session formulas">
+          <p className="status-note">This session only. Ranges without conditions are remembered. Reusing a range keeps the current sample.</p>
+          {(['favorites','recent'] as const).map(group=>library[group].length>0 && <div key={group}>
+            <h3 className="mt-2 font-semibold">{group==='recent'?'Recent formulas':'Favorite formulas'}</h3>
+            {library[group].map(item=>{
+              const marked=library.favorites.some(f=>f.formula===item.formula);
+              return <div key={item.formula} className="flex flex-wrap gap-1">
+                <button type="button" className="button-quiet" onClick={()=>restore(item)}>Reuse {item.formula}</button>
+                <button type="button" className="button-quiet" aria-pressed={marked}
+                  onClick={()=>favorite(item)}>{marked?'Remove favorite':'Favorite'}</button>
+              </div>;
+            })}
+          </div>)}
+          <button type="button" className="button-quiet" onClick={()=>{
+            save({recent:[],favorites:[]});
+          }}>Clear session formulas</button>
+        </section>
       )}
     </details>
   );

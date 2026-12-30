@@ -56,6 +56,20 @@ jobs:
       - name: Build native preview and check two disposable profiles
         if: runner.os != 'macOS'
         run: python scripts/packaging/desktop_preview.py
+      - name: Check native GTK Home, Formula Builder and Settings
+        if: runner.os == 'Linux'
+        timeout-minutes: 3
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: xvfb-run -a dbus-run-session -- python scripts/qa/preview_window.py
+      - name: Check native WebView2 Home, Formula Builder and Settings
+        if: runner.os == 'Windows'
+        timeout-minutes: 3
+        run: python scripts/qa/preview_window.py
+      - name: Check shared API contracts after packaging
+        run: |
+          python -m pip install --require-hashes --only-binary=:all: -r requirements/test.lock -r requirements/dev.lock
+          python -m pytest -q --tb=no tests/contract/test_api.py tests/contract/test_maintenance_api.py tests/security/test_bootstrap_cookie.py tests/security/test_log_redaction.py tests/engine/test_formulas.py
       - name: Store reviewed developer archive only
         if: runner.os != 'macOS'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

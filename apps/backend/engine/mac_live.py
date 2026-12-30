@@ -35,6 +35,7 @@ from engine import mac_documents as office
 from engine import ocr_views
 from engine.pdf import IMAGE_SUFFIXES
 from engine.text_documents import clean
+from jobs.recent import record_export
 from jobs.registry import JobFailed
 
 _COMMON = frozenset(
@@ -94,6 +95,7 @@ _ALLOWED = {
         [
             "sheet",
             "addsheet",
+            "aggregate",
             "addrow",
             "addcolumn",
             "chart",
@@ -169,6 +171,20 @@ def encode(kind: str, op: str, text: str, box: list[int]) -> tuple[list[int], by
         raise ValueError
     a, b, c, _ = box
     args: dict[str, Any] = {}
+    if op == "aggregate":
+        # Only canonical single-column ranges. Never forward raw formula input.
+        from engine import formulas
+
+        match = re.fullmatch(
+            r"=(SUM|AVERAGE|COUNT|COUNTA|MIN|MAX)\(([A-Z]{1,3})([1-9][0-9]{0,6}):\2([1-9][0-9]{0,6})\)", text)
+        if not match:
+            raise ValueError
+        fn, column, first, last = match.groups()
+        try:
+            built = formulas.build(formulas.Spec(fn.lower(), column, int(first), int(last), ()))
+        except formulas.FormulaError as error:
+            raise ValueError from error
+        return box, built.encode("ascii")
     if op == "text":
         if not text or len(text) > 8192 or clean(text) != text:
             raise ValueError
@@ -337,7 +353,8 @@ class Session:
         reader, writer = self.proc.stdout, self.proc.stdin
         if reader is None or writer is None:
             raise OSError
-        header = " ".join([op, *map(str, nums), str(len(data))]) + "\n"
+        command = "text" if op == "aggregate" else op
+        header = " ".join([command, *map(str, nums), str(len(data))]) + "\n"
         watchdog = threading.Timer(48, self.proc.kill)
         watchdog.start()
         try:
@@ -537,6 +554,7 @@ def dispatch(data: dict[str, Any]) -> dict[str, Any]:
             _saved[kind, hashlib.sha256(payload).digest()] = payload
             while len(_saved) > 6:
                 _saved.popitem(last=False)
+        record_export(target)
         reply["name"] = target.name
     return reply
 

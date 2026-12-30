@@ -5,7 +5,9 @@ import {
   useRecentDocuments,
 } from '../components/documents';
 import { Notice, Page, Section } from '../components/ui';
-import { ApiError, apiPost, isForgotten } from '../lib/api';
+import { MacRecent } from '../components/MacOffice';
+import { mac } from '../lib/macDrafts';
+import { ApiError, apiPost, isForgotten, isPinned } from '../lib/api';
 
 function ClearList({ onClear }: { onClear: () => void }) {
   const [asking, setAsking] = useState(false);
@@ -28,7 +30,18 @@ export default function Recent({ connected }: { connected: boolean }) {
   const canOpen = useOpeningEnabled();
   const protectedEditor = engine.state === 'available' && engine.network_protection === 'protected';
   const [problem, setProblem] = useState('');
+  const [extension, setExtension] = useState('');
+  const [sort, setSort] = useState('new');
   const [query, setQuery] = useState('');
+  const pin = async (id:number, pinned:boolean) => {
+    setProblem('');
+    try {
+      await apiPost('/api/v1/documents/recent/pin/', isPinned, {body:{recent_id:id,pinned}});
+    } catch {
+      setProblem('Check that the entry still exists and that you have at most ten pins.');
+    }
+    recent.refresh();
+  };
   const forget = async (choice: { recent_id: number } | { confirm: true }) => {
     setProblem('');
     try {
@@ -39,7 +52,12 @@ export default function Recent({ connected }: { connected: boolean }) {
     recent.refresh();
   };
   const wanted = query.trim().toLocaleLowerCase();
-  const shown = recent.documents?.filter((item) => item.name.toLocaleLowerCase().includes(wanted)) ?? null;
+  const suffix = (name: string) => name.match(/\.([a-z0-9]{1,10})$/i)?.[1]?.toUpperCase() ?? 'Other';
+  const formats = [...new Set(recent.documents?.map(item => suffix(item.name)))].sort();
+  const shown = recent.documents?.filter(item => (!extension || suffix(item.name) === extension)
+    && item.name.toLocaleLowerCase().includes(wanted)).sort((a,b) => Number(!!b.pinned)-Number(!!a.pinned) || (sort === 'name'
+      ? a.name.localeCompare(b.name, undefined, { numeric: true })
+      : (Date.parse(a.opened_at) - Date.parse(b.opened_at)) * (sort === 'old' ? 1 : -1))) ?? null;
   const any = recent.documents !== null && recent.documents.length > 0;
   return (
     <Page title="Recent" intro="Documents you created or opened here." icon="recent">
@@ -48,16 +66,26 @@ export default function Recent({ connected }: { connected: boolean }) {
       <FeedbackMessage feedback={actions.feedback} />
       <Section title="Recent files">
         {any && (
+          <div className="flex flex-wrap items-start gap-3">
+          <select className="field max-w-40" aria-label="File type" value={extension} onChange={e=>setExtension(e.target.value)}>
+            <option value="">All file types</option>
+            {formats.map(ext => <option key={ext}>{ext}</option>)}
+          </select>
+          <select className="field max-w-40" aria-label="Sort recent files" value={sort} onChange={e=>setSort(e.target.value)}>
+            <option value="new">Newest first</option><option value="old">Oldest first</option><option value="name">Name A–Z</option>
+          </select>
           <input type="search" className="field mb-3 max-w-sm" value={query} placeholder="Search by file name"
             aria-label="Search recent files" onChange={(event) => setQuery(event.target.value)} />
+          </div>
         )}
         {problem && <p role="alert">The list was not changed. {problem}</p>}
         {any && shown?.length === 0 ? <p className="text-muted">No recent file has that name.</p> : (
           <RecentList documents={shown} failed={recent.failed} actions={actions}
-            onForget={(id) => void forget({ recent_id: id })} />
+            onPin={(id, pinned) => void pin(id,pinned)} onForget={(id) => void forget({ recent_id: id })} />
         )}
         {any && <ClearList onClear={() => void forget({ confirm: true })} />}
       </Section>
+      {mac && <Section title="Draft copies from this session"><MacRecent /></Section>}
       <p className="status-note">
         Unsaved work and documents still open in the editor are on the <a className="underline" href="#/recovery">Recovery</a> screen.
       </p>

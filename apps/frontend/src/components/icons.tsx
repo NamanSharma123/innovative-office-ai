@@ -1,6 +1,7 @@
 /** Original 24px line icons drawn for this product; inline so nothing is fetched. */
 
 const PATHS = {
+  formula: 'M3 19c5 3 5-3 6-8l1-5q1-5 6-2M5 9h9m0 3 7 7m-7 0 7-7',
   copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
   close: 'M6 6l12 12M18 6 6 18',
   attach: 'M8 12.5l6-6a3 3 0 0 1 4.2 4.2l-7.4 7.4a5 5 0 0 1-7-7l7-7',

@@ -63,3 +63,7 @@
 .lok-context button:nth-child(5), .lok-context button:nth-child(9) { border-top: 1px solid var(--line); }
 .lok-context button:hover, .lok-context button:focus-visible { background: var(--workspace); }
 .lok-context svg { height: 1rem; width: 1rem; }
+.sheet-builder { margin:auto; width:min(46rem,94vw); max-height:84vh; overflow:auto; padding:1.25rem; color:var(--ink); background:var(--panel, Canvas); border:1px solid var(--line); border-radius:14px; white-space:normal; }
+.sheet-builder::backdrop { background:rgb(10 16 40 / .48); }
+.sheet-builder h2 { font-size:1.1rem; font-weight:700; margin-bottom:1rem; }
+.sheet-builder .formula-row input { width:8rem; }

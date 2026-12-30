@@ -1,5 +1,4 @@
 import { mac } from '../lib/macDrafts';
-import { MacRecent } from './MacOffice';
 /** Real document actions. Buttons appear only when a supported LibreOffice installation was found. */
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
@@ -274,13 +273,13 @@ export function useRecentDocuments(connected: boolean) {
   return { documents, failed, refresh };
 }
 
-export function RecentList({ documents, failed, actions, limit, onForget }: {
+export function RecentList({ documents, failed, actions, limit, onForget, onPin }: {
   documents: RecentDocument[] | null; failed: boolean; actions: DocumentActions; limit?: number;
   /** Removes one entry from the list. The file itself is not touched. */
+  onPin?: (id: number, pinned: boolean) => void;
   onForget?: (id: number) => void;
 }) {
   const canOpen = useOpeningEnabled();
-  if (mac) return <MacRecent limit={limit} />;
   if (failed) return <p role="alert">Recent files could not be read.</p>;
   if (documents === null) return <p className="text-muted">Recent files appear when the local service is connected.</p>;
   if (documents.length === 0) {
@@ -294,7 +293,10 @@ export function RecentList({ documents, failed, actions, limit, onForget }: {
             <p className="font-semibold break-words">{item.name}</p>
             <p className="status-note">{new Date(item.opened_at).toLocaleString()}</p>
           </div>
-          {canOpen && (
+          {onPin ? <button type="button" className="button-quiet" aria-pressed={!!item.pinned}
+            aria-label={`${item.pinned ? 'Unpin' : 'Pin'} ${item.name}`} onClick={()=>onPin(item.id,!item.pinned)}>
+            {item.pinned ? 'Unpin' : 'Pin'}</button> : item.pinned && <span className="status-note">Pinned</span>}
+          {!mac && canOpen && (
             <button type="button" className="button" disabled={actions.busy} onClick={() => void actions.open(item.id, item.name)}
               aria-label={`Open ${item.name}`}>
               Open

@@ -79,3 +79,18 @@ def test_recent_entries_are_removed_without_touching_files(
     assert call(session, "POST", forget, {"confirm": True}) == (200, {"removed": 1})
     assert call(session, "GET", "/api/v1/documents/recent/")[1] == []
     assert first.read_bytes() == b"kept" and second.read_bytes() == b"kept"
+
+
+def test_pin_survives_recent_limit_and_forget_removes_it(running: tuple[runtime.Session, Path]) -> None:
+    session, data = running
+    url = "/api/v1/documents/recent/"
+    record_opened(data / "pinned.xlsx")
+    entry = call(session, "GET", url)[1][0]
+    payload = {"recent_id": entry["id"], "pinned": True}
+    assert call(session, "POST", url+"pin/", payload) == (200, payload)
+    for number in range(51):
+        record_opened(data / f"{number}.docx")
+    items = call(session, "GET", url)[1]
+    assert len(items) == 50 and items[0] == {**entry, "pinned": True}
+    assert call(session, "POST", url+"forget/", {"recent_id": entry["id"]}) == (200, {"removed": 1})
+    assert call(session, "POST", url+"pin/", payload)[0] == 409

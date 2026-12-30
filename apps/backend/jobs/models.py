@@ -41,6 +41,7 @@ class RecentFile(models.Model):
     path = models.TextField(unique=True)
     name = models.CharField(max_length=255)
     opened_at = models.DateTimeField()
+    pinned = models.BooleanField(default=False, db_default=False)
 
     class Meta:
         indexes = [models.Index(fields=["opened_at"], name="recent_opened")]

@@ -1,5 +1,11 @@
 # Tasks
 
+See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 app, Windows per-user setup, Ubuntu DEB, phase checklist and remaining release gates. Use synthetic documents only.
+
+**Offline storage and resources.** Verify native process and helper DNS, TCP and UDP traffic on disconnected and connected machines. Test offline installation on clean OS images with independent accounts before customer rollout.
+
+**Offline development previews.** Test the packaged interactive UI offline on clean machines with separate OS logins. Check access denial between accounts, simultaneous sessions, upgrade and uninstall. Supply reviewed offline dependencies before distribution.
+
 **Offline Desktop — partial.** Check IME, VoiceOver, multi-display focus and resizing, large files, crash and sleep cycles, full toolbar and worksheet management, real translation quality and clean-machine installation. Keep customer Office files and macros gated. Verify Windows and Linux separately.
 
 **2026-12-30 Local Suite — PARTIAL.** Capture offline operation for the entire process tree on clean Windows, Linux and Mac hosts. Verify native worker isolation independently before enabling external Office files or macros. Mac Assistant still requires a vetted runtime, sandbox and protected history. Verify full editing parity and commercial packaging separately.

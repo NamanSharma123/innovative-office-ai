@@ -1,10 +1,11 @@
-"""Saved conversations, encrypted for this Windows account. Attached documents are never stored, only their names."""
+"""Saved conversations, encrypted for the current OS account. Attached documents are never stored, only their names."""
 
 import contextlib
 import json
 import logging
 import re
 import secrets
+import sys
 import threading
 import time
 from pathlib import Path
@@ -16,6 +17,34 @@ from core.logging_config import log_event
 from core.private_dirs import ensure_private_directory
 
 logger = logging.getLogger("ioai.assistant")
+
+_MAC_SERVICE = "com.innovativeofficeai.assistant.history.v1"
+
+
+def _seal(path: Path, data: bytes) -> bytes:
+    if sys.platform != "darwin":
+        return dpapi.protect(data)
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+    from engine.mac_checkpoints import keychain_key
+
+    nonce = secrets.token_bytes(12)
+    return nonce + AESGCM(keychain_key(_MAC_SERVICE, True)).encrypt(nonce, data, bytes(path))
+
+
+def _open(path: Path, data: bytes) -> bytes:
+    if sys.platform != "darwin":
+        return dpapi.unprotect(data)
+    from cryptography.exceptions import InvalidTag
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+    from engine.mac_checkpoints import keychain_key
+
+    try:
+        return AESGCM(keychain_key(_MAC_SERVICE, False)).decrypt(data[:12], data[12:], bytes(path))
+    except InvalidTag as error:
+        raise ValueError("invalid history") from error
+
 
 MAX_CONVERSATIONS = 100
 MAX_TURNS = 60
@@ -45,14 +74,14 @@ class History:
             path = self._path(conversation)
             if path.stat().st_size > MAX_FILE_BYTES:
                 return None
-            found = json.loads(dpapi.unprotect(path.read_bytes()))
+            found = json.loads(_open(path, path.read_bytes()))
         except (KeyError, OSError, ValueError):
             return None
         return found if isinstance(found, dict) and isinstance(found.get("turns"), list) else None
 
     def _write(self, conversation: str, found: dict[str, Any]) -> None:
         ensure_private_directory(self.folder)
-        sealed = dpapi.protect(json.dumps(found, ensure_ascii=False).encode("utf-8"))
+        sealed = _seal(self._path(conversation), json.dumps(found, ensure_ascii=False).encode("utf-8"))
         # The old copy stays until the new one is complete.
         with atomic_output(self._path(conversation), overwrite=True) as temporary:
             temporary.write_bytes(sealed)
@@ -61,7 +90,11 @@ class History:
         """False if it could not be saved. The answer is still shown; only the history is missing."""
         with self._lock:
             try:
-                found = self.read(conversation) or {"title": turn["user"][:80], "turns": []}
+                found = self.read(conversation)
+                if found is None:
+                    if self._path(conversation).exists():
+                        return False
+                    found = {"title": turn["user"][:80], "turns": []}
                 if replace_last and found["turns"]:
                     found["turns"].pop()
                 found["turns"] = [*found["turns"], turn][-MAX_TURNS:]

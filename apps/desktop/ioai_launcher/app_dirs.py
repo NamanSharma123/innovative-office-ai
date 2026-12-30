@@ -10,12 +10,12 @@ import sys
 from pathlib import Path
 
 from core.private_dirs import ensure_private_directory, verify_ancestors, verify_private_directory
+from ioai_launcher.local_volume import local_volume
 
 WINDOWS_MACOS_NAME = "InnovativeOfficeAI"
 LINUX_NAME = "innovative-office-ai"
 OVERRIDE_VARIABLE = "IOAI_DATA_DIR"
 _SYNC_VARIABLES = ("OneDrive", "OneDriveCommercial", "OneDriveConsumer")
-_DRIVE_FIXED = 3
 
 
 def data_directory(platform: str = sys.platform, environment: dict[str, str] | None = None) -> Path:
@@ -85,15 +85,6 @@ def _macos_search_directory(name: str) -> Path | None:
     return Path(str(matches[0])) if matches else None
 
 
-def _on_fixed_drive(path: Path) -> bool:
-    """SQLite and the private access lists need a local disk, not a share, a mapped drive or removable media."""
-    if sys.platform != "win32":
-        return True
-    import ctypes
-
-    return bool(ctypes.windll.kernel32.GetDriveTypeW(path.anchor) == _DRIVE_FIXED)
-
-
 def configured_directory(value: str, environment: dict[str, str]) -> Path:
     """Creates or verifies the configured folder. Raises RuntimeError with a fixed message.
 
@@ -110,7 +101,7 @@ def configured_directory(value: str, environment: dict[str, str]) -> Path:
 
 
 def _checked_directory(path: Path, environment: dict[str, str]) -> Path:
-    if not _on_fixed_drive(path):
+    if sys.platform == "win32" and not local_volume(path):
         raise RuntimeError("configured data directory must be on a fixed local drive")
     if any(part.is_symlink() or part.is_junction() for part in (path, *path.parents)):
         raise RuntimeError("configured data directory must not be reached through a link")
@@ -129,6 +120,8 @@ def _checked_directory(path: Path, environment: dict[str, str]) -> Path:
     # Intermediate folders are never created: another account could plant a link there while they are made.
     if not path.parent.is_dir():
         raise RuntimeError("the parent of the configured data directory must already exist")
+    if sys.platform != "win32" and not local_volume(path):
+        raise RuntimeError("configured data directory must be on a local volume")
     verify_ancestors(path)
     if path.exists() and any(path.iterdir()):
         verify_private_directory(path)

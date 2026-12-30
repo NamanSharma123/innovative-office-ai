@@ -1,6 +1,7 @@
 """Writing assistant API. Typed text arrives in the authenticated request; files come only from the system dialog."""
 
 import logging
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -221,7 +222,8 @@ class AssistantAttachView(GenericAPIView[Any]):
             chosen = picker()
             if chosen is None:
                 return Response({"selected": False, "attachment": None})
-            path = GRANTS.resolve(GRANTS.grant(chosen, extract.SUFFIXES).document_id)
+            allowed = (".txt",) if sys.platform == "darwin" else extract.SUFFIXES
+            path = GRANTS.resolve(GRANTS.grant(chosen, allowed).document_id)
         except AccessError as error:
             log_event(logger, "document_refused", logging.WARNING, error_code=error.code)
             return reason_response(request._request, 400, error.code)

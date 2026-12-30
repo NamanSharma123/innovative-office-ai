@@ -84,7 +84,7 @@ export function MacOffice({ kind }: { kind: Kind }) {
   const { current } = useDrafts();
   const tab = current(kind);
   const {doc} = useLive(kind);
-  const [draft, setDraft] = useState(!mac || (!!tab.text && !doc));
+  const [draft, setDraft] = useState(!mac || !!tab.text);
   if (!draft) return <LiveOffice tab={tab} draft={()=>setDraft(true)} />;
   return <DraftOffice kind={kind} launch={resume=>{
     openLive(tab, resume);

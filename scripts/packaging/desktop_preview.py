@@ -1,14 +1,11 @@
 """Produce an unsigned offline desktop development archive on a native Windows or Ubuntu runner."""
 
-import json
 import os
 import platform
 import shutil
-import sqlite3
 import subprocess
 import sys
 import tempfile
-from contextlib import closing
 from pathlib import Path
 
 from build_alpha import EXCLUDED, check_no_developer_code, module_names, sha256
@@ -70,37 +67,19 @@ def freeze(work: Path) -> Path:
 
 def smoke(folder: Path) -> None:
     exe = folder / (NAME + (".exe" if WINDOWS else ""))
-    with tempfile.TemporaryDirectory(dir=Path.home().resolve()) as directory:
-        for index, label in enumerate(("first", "second", "first", "second")):
-            profile = Path(directory) / label
-            result = subprocess.run(  # noqa: S603 - local build
-                [str(exe), "--check", "--data-dir", str(profile)],
-                cwd=directory,
-                capture_output=True,
-                text=True,
-                timeout=120,
-            )
-            if result.returncode:
-                raise RuntimeError(f"Desktop startup failed ({result.returncode})")
-            status = json.loads(result.stdout)
-            if not (
-                status.get("ready") is True
-                and status.get("clean_shutdown") is True
-                and status.get("debug") is False
-                and status.get("host") == "127.0.0.1"
-                and status.get("ui_files", 0) > 0
-            ):
-                raise RuntimeError("Startup policy failed")
-            (database,) = profile.rglob("app.sqlite3")
-            if not database.resolve().is_relative_to(profile):
-                raise RuntimeError("Profile database outside private directory")
-            with closing(sqlite3.connect(database)) as db, db:
-                if index < 2:
-                    db.execute("CREATE TABLE preview_marker (profile TEXT)")
-                    db.execute("INSERT INTO preview_marker VALUES (?)", (label,))
-                if db.execute("SELECT profile FROM preview_marker").fetchall() != [(label,)]:
-                    raise RuntimeError("Wrong profile after restart")
-            print(TARGET, label, status["ui_files"], "assets, seconds", status["startup_seconds"])
+    sys.path.insert(0, str(ROOT / "scripts/qa"))
+    from profile_checks import verify
+
+    with tempfile.TemporaryDirectory(dir=Path.home().resolve()) as root:
+        profile = Path(root) / "unused"
+        rejected = subprocess.run(  # noqa: S603 - packaged executable under test
+            [str(exe), "--check", "--ui-dir", root, "--data-dir", str(profile)],
+            capture_output=True,
+            timeout=60,
+        )
+        if rejected.returncode != 2 or profile.exists():
+            raise RuntimeError("Packaged UI override must be refused before profile creation")
+    verify([str(exe)])
 
 
 def review(folder: Path) -> None:
@@ -117,9 +96,9 @@ def review(folder: Path) -> None:
         shutil.copy2(ROOT / file, folder)
     shutil.copytree(ROOT / "third_party_licenses", folder / "third_party_licenses")
     instructions = (
-        "Start InnovativeOfficeAI.exe on Windows x64 with WebView2 installed."
+        "Start Start-Office.cmd on Windows x64 with WebView2 installed."
         if WINDOWS
-        else "Run ./start.sh on Ubuntu 24.04 x64 with GTK 3 and WebKitGTK 4.1 installed."
+        else "Run ./start.sh on Ubuntu 24.04 x64 with GTK 3 and WebKitGTK 4.1. Data stays in ~/.ioai-gtk-preview."
     )
     (folder / "README.txt").write_text(
         "Internal unsigned development preview. Synthetic data only.\n"
@@ -129,16 +108,114 @@ def review(folder: Path) -> None:
         "Do not redistribute as a commercial installer.\n",
         encoding="utf-8",
     )
-    if not WINDOWS:
+    if WINDOWS:
+        (folder / "Start-Office.cmd").write_text(
+            "@echo off\nif not defined LOCALAPPDATA exit /b 1\n"
+            '"%~dp0InnovativeOfficeAI.exe" --data-dir "%LOCALAPPDATA%\\InnovativeOfficeAI-Preview"\n',
+            encoding="ascii",
+        )
+    else:
         launcher = folder / "start.sh"
         launcher.write_text("""#!/bin/sh
 set -eu
 umask 077
 base=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
-profile=$(mktemp -d "$HOME/ioai-development.XXXXXXXX")
+profile="${HOME:?}/.ioai-gtk-preview"
 exec "$base/InnovativeOfficeAI" --linux-development --data-dir "$profile"
 """)
         launcher.chmod(0o755)
+
+
+def windows_preview(package: Path, work: Path) -> Path:
+    """Exercise current-user setup, an in-place reinstall and removal in a disposable folder."""
+    folder = work / "kit" / "InnovativeOfficeAI-Preview"
+    folder.mkdir(parents=True)
+    package.rename(folder / "app")
+    for script in ("Install.ps1", "Uninstall.ps1"):
+        shutil.copy2(ROOT / "scripts/packaging/alpha" / script, folder)
+    (folder / "README-ALPHA.txt").write_text(
+        "Unsigned development preview only. Requires WebView2. See app/README.txt.\n"
+        "If local policy permits scripts, use .\\Install.ps1 for this account. "
+        "Use -Upgrade for an installed preview. Quit before upgrades.\n"
+        "Run Uninstall.ps1 from the installed folder to remove program files. "
+        "Keep documents outside the application folder.\n", encoding="ascii"
+    )
+    manifest = "".join(
+        f"{sha256(item)}  {item.relative_to(folder).as_posix()}\n"
+        for item in sorted(folder.rglob("*")) if item.is_file()
+    )
+    (folder / "SHA256SUMS.txt").write_text(manifest, encoding="utf-8", newline="\n")
+    target = work / "Installed Preview"
+    shell = Path(os.environ["SYSTEMROOT"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+
+    # The runner uses pwsh. Its module path can shadow Windows PowerShell's
+    # built-in Microsoft.PowerShell.Utility module, which supplies Get-FileHash.
+    setup_env = dict(os.environ, PSMODULEPATH=str(shell.parent / "Modules"))
+
+    def run(script: Path, *args: str) -> None:
+        subprocess.run(  # noqa: S603 - checked in installer, no elevation or policy override
+            [shell, "-NoProfile", "-NonInteractive", "-File", script, *args], check=True, timeout=240, env=setup_env
+        )
+
+    for flags in ((), ("-Upgrade",)):
+        run(folder / "Install.ps1", "-Target", str(target), "-NoShortcut", *flags)
+        smoke(target / "app")
+    sentinel = target / "retained.txt"
+    sentinel.write_text("synthetic", encoding="ascii")
+    run(target / "Uninstall.ps1")
+    if (target / "app").exists() or sentinel.read_text(encoding="ascii") != "synthetic":
+        raise RuntimeError("Preview removal check failed")
+    print("PASS per-user preview setup, reinstall, startup and removal")
+    return folder
+
+
+def debian_preview(package: Path, work: Path, output: Path) -> Path:
+    """Build a relocatable development payload, then check the real extracted files."""
+    slug = "innovative-office-ai-preview"
+    serial = os.environ.get("GITHUB_RUN_NUMBER", "0")
+    if not serial.isascii() or not serial.isdecimal():
+        raise ValueError("Invalid preview revision")
+    version = f"0.1.0~dev{serial}"
+    tree = work / "deb-root"
+    destination = Path("opt") / slug
+    shutil.copytree(package, tree / destination, symlinks=True)
+    control = tree / "DEBIAN"
+    control.mkdir(mode=0o755)
+    (control / "control").write_text(f"""Package: {slug}
+Version: {version}
+Section: office
+Priority: optional
+Architecture: amd64
+Maintainer: Innovative Office AI <development@innovative-office-ai.invalid>
+Depends: libgtk-3-0t64, libwebkit2gtk-4.1-0, gir1.2-gtk-3.0, gir1.2-webkit2-4.1, libgirepository-2.0-0
+Description: Innovative Office AI desktop development preview
+ Synthetic tests only. Requires Ubuntu 24.04 with desktop dependencies.
+""", encoding="ascii")
+    entry = tree / "usr/share/applications"
+    entry.mkdir(parents=True)
+    (entry / f"{slug}.desktop").write_text(f"""[Desktop Entry]
+Type=Application
+Name=Innovative Office AI (Development)
+Exec=/{destination}/start.sh
+Icon={slug}
+Terminal=false
+Categories=Office;
+""", encoding="ascii")
+    icons = entry.parent / "pixmaps"
+    icons.mkdir()
+    shutil.copy2(ROOT / "apps/frontend/src/assets/logo.png", icons / f"{slug}.png")
+    artifact = output / f"{slug}_{version}_amd64.deb"
+    tool = "/usr/bin/dpkg-deb"
+    subprocess.run(  # noqa: S603 - fixed tool and validated paths
+        [tool, "--root-owner-group", "-Zgzip", "-z2", "--build", tree, artifact], check=True
+    )
+    extracted = work / "extracted"
+    subprocess.run([tool, "--extract", artifact, extracted], check=True)  # noqa: S603
+    installed = extracted / destination
+    if not os.access(installed / "start.sh", os.X_OK):
+        raise RuntimeError("Missing desktop launcher in DEB")
+    smoke(installed)
+    return artifact
 
 
 def main() -> None:
@@ -150,9 +227,16 @@ def main() -> None:
         package = freeze(Path(tmp).resolve())
         review(package)
         smoke(package)
+        if WINDOWS:
+            package = windows_preview(package, Path(tmp))
         name = output / (NAME + "-dev-" + TARGET)
         artifact = Path(shutil.make_archive(str(name), "zip" if WINDOWS else "gztar", package.parent, package.name))
-        (output / "SHA256SUMS.txt").write_text(f"{sha256(artifact)}  {artifact.name}\n", encoding="ascii")
+        packages = [artifact]
+        if not WINDOWS:
+            packages.append(debian_preview(package, Path(tmp), output))
+        (output / "SHA256SUMS.txt").write_text(
+            "".join(f"{sha256(item)}  {item.name}\n" for item in packages), encoding="ascii", newline="\n"
+        )
 
 
 if __name__ == "__main__":

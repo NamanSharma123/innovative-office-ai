@@ -10,6 +10,7 @@ import {
   type ConversationSummary,
 } from '../lib/api';
 import { TASKS, takeRequestedTask, task as taskById, type TaskId } from '../lib/assistantTasks';
+import { mac } from '../lib/macDrafts';
 import { formatSize } from '../lib/format';
 import { FormulaBuilder } from './formulas';
 import { Icon } from './icons';
@@ -21,7 +22,7 @@ export const ASSISTANT_PROBLEMS: Record<string, string> = {
   model_missing: 'The assistant add-on is not installed. Install the AI pack supplied with the application, then open this screen again. Nothing is downloaded.',
   model_changed: 'The assistant files are not the ones this application was built for, so they are not used. Install the AI pack again.',
   isolation_unavailable: 'This computer did not pass the check that keeps the assistant off the network, so it does not run.',
-  unsupported_platform: 'The assistant runs on Windows only in this build.',
+  unsupported_platform: 'This build supports local inference on Windows and Apple Silicon.',
 };
 
 export const ASSISTANT_ERRORS: Record<string, string> = {
@@ -310,7 +311,7 @@ function Workspace({ state, refreshState }: { state: AssistantState; refreshStat
         {conversations.length > 1 && (
           <button type="button" className="link text-xs" disabled={!!running} onClick={() => void remove()}>Delete all</button>
         )}
-        <p className="status-note">Conversations are kept on this computer, encrypted for your Windows account. Attached documents are not kept.</p>
+        <p className="status-note">Conversations are kept on this computer, encrypted for your local account. Attached documents are not kept.</p>
       </aside>
 
       <section className="ai-main" aria-label="Conversation">
@@ -407,7 +408,7 @@ function Workspace({ state, refreshState }: { state: AssistantState; refreshStat
             </label>
             <div className="ai-box-row">
               <button type="button" className="button-quiet" disabled={attaching || !!running} onClick={() => void attach()}>
-                <Icon name="attach" className="size-4" />{attaching ? 'Reading the file' : 'Attach a document'}
+                <Icon name="attach" className="size-4" />{attaching ? 'Reading the file' : mac ? 'Attach a TXT file' : 'Attach a document'}
               </button>
               <label className="flex min-w-0 max-w-full items-center gap-2">
                 <span className="text-muted">Answer in</span>
