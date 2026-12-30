@@ -48,3 +48,12 @@ it('clears both fields on file selection and after a cancelled save', async () =
   await screen.findByRole('status', {name:''});
   empty();
 });
+
+it('explains a password mismatch and clears the warning after correction', () => {
+  render(<Locker />);
+  type(/^Password$/, 'temporary test input');
+  type(/^Password again/, 'different input');
+  expect(screen.getByRole('alert').textContent).toContain('do not match');
+  type(/^Password again/, 'temporary test input');
+  expect(screen.queryByRole('alert')).toBeNull();
+});

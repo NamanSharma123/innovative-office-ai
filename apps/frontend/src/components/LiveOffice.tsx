@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { RibbonIcon } from './RibbonIcons';
 import { DOCUMENT_TYPES } from '../lib/catalog';
@@ -33,7 +33,13 @@ function Worksheets({doc}:{doc:LiveDocument}) {
     {!valid && <span role="status">{duplicate?'Name already in use':'Use English or Hindi letters, digits, spaces, _ or -'}</span>}
   </form>;
   return <>
-    <nav ref={nav} className="sheet-list" aria-label="Worksheets">
+    <nav ref={nav} className="sheet-list" aria-label="Worksheets" onKeyDown={e=>{
+        const tabs=Array.from(e.currentTarget.querySelectorAll('button'));
+        const i=tabs.indexOf(e.target as HTMLButtonElement);
+        if (i<0 || e.metaKey || e.ctrlKey || e.altKey) return;
+        const next=e.key==='ArrowRight'?i+1:e.key==='ArrowLeft'?i-1:e.key==='Home'?0:e.key==='End'?tabs.length-1:null;
+        if (next!==null) {e.preventDefault();tabs[(next+tabs.length)%tabs.length]?.focus();}
+      }}>
       {doc.sheets.map((item,i)=><button key={item} className="tool" aria-current={i===active?'page':undefined}
         onClick={()=>{if (i!==active) doc.send('sheet','',i);}}>{item}</button>)}
     </nav>
@@ -48,10 +54,20 @@ function Worksheets({doc}:{doc:LiveDocument}) {
 
 function Tile({doc, zoom}: {doc: LiveDocument; zoom: number}) {
   const input = useRef<HTMLTextAreaElement>(null);
+  const menu=useRef<HTMLDialogElement>(null);
+  function showMenu(x:number,y:number) {
+    const panel=menu.current;
+    if (!panel || panel.open || doc.busy || !doc.id) return;
+    panel.showModal();
+    panel.style.left=Math.max(6,Math.min(x,window.innerWidth-panel.offsetWidth-6))+'px';
+    panel.style.top=Math.max(6,Math.min(y,window.innerHeight-panel.offsetHeight-6))+'px';
+    panel.querySelector('button')?.focus({preventScroll:true});
+  }
   const origin = useRef<number[]>([]);
   const composing = useRef(false);
   const [tw=1,th=1,offset=0,,, ,cx=0,cy=0,cw=0,ch=0,sx=0,sy=0,sw=0,sh=0,horizontal=0] = doc.geometry;
   const sheets = doc.kind === 'sheets';
+  const imageSource = useMemo(()=>picture(doc.png),[doc.png]);
   const cell = doc.cell;
   const [blankEntry,setBlankEntry]=useState(false);
   const setCell = (v:string)=>doc.setCell(v);
@@ -78,8 +94,6 @@ function Tile({doc, zoom}: {doc: LiveDocument; zoom: number}) {
     input.current?.focus({preventScroll:true});
   };
   function commit() {
-    if (cell) doc.send('text',cell);
-    setCell('');
     doc.send('key','Enter');
     input.current?.focus({preventScroll:true});
   }
@@ -88,7 +102,24 @@ function Tile({doc, zoom}: {doc: LiveDocument; zoom: number}) {
     if (sheets) setCell(doc.cell+text);
     else doc.send('text',text);
   }
+  const extra = sheets ? [['addrow','Insert row below'],['addcolumn','Insert column right']] :
+    doc.kind==='writer' ? [['pagebreak','Page break']] : [['duplicate','Duplicate slide']];
+  const commands = [['cut','Cut'],['copy','Copy'],['paste','Paste from document'],['all','Select all'],
+    ['bold','Bold'],['italic','Italic'],['underline','Underline'],['clearformat','Clear formatting'],...extra] as const;
   return <div className="lok-document">
+    <dialog ref={menu} aria-label="Selection actions" className="lok-context"
+      onClose={()=>input.current?.focus({preventScroll:true})}
+      onClick={e=>{if (e.target===e.currentTarget) menu.current?.close();}}
+      onKeyDown={e=>{
+        const buttons=Array.from(e.currentTarget.querySelectorAll('button'));
+        const i=buttons.indexOf(e.target as HTMLButtonElement);
+        const next=e.key==='ArrowDown'?i+1:e.key==='ArrowUp'?i-1:e.key==='Home'?0:e.key==='End'?buttons.length-1:null;
+        if (next!==null) { e.preventDefault(); buttons[(next+buttons.length)%buttons.length]?.focus(); }
+      }}>
+      {commands.map(([op,label])=>op && <button key={op} type="button" onClick={()=>{
+        menu.current?.close(); doc.send(op);
+      }}><RibbonIcon name={op}/>{label}</button>)}
+    </dialog>
     {sheets && <div className="mac-fx"><strong>{address || 'Cell'}</strong><i>ƒx</i>
       <input aria-label="Cell entry" placeholder="Type a value, then press Enter" value={blankEntry ? '' : cell || doc.selection.cell || ''}
         onFocus={e=>e.currentTarget.select()}
@@ -121,10 +152,13 @@ function Tile({doc, zoom}: {doc: LiveDocument; zoom: number}) {
           })}
         </svg>
       </>}
-      <div className="lok-tile" data-kind={doc.kind} data-paper={tw<10000?"a5":tw<12600?"a4":"letter"} onPointerDown={e=>{
+      <div className="lok-tile" data-kind={doc.kind} data-paper={tw<10000?"a5":tw<12600?"a4":"letter"} onContextMenu={e=>{
+        e.preventDefault(); origin.current=[]; showMenu(e.clientX,e.clientY);
+      }} onPointerDown={e=>{
+        if (e.button!==0 || (e.ctrlKey && !e.metaKey)) {origin.current=[];return;}
         e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); origin.current=point(e);
       }} onPointerUp={click} onPointerCancel={()=>{origin.current=[];}}>
-        <img draggable={false} alt={doc.kind+' · LibreOffice'} src={picture(doc.png)} />
+        <img draggable={false} alt={doc.kind+' · LibreOffice'} src={imageSource} />
         <svg viewBox={'0 0 '+tw+' '+th} preserveAspectRatio="none" aria-hidden="true">
           {sw>0 && sh>0 && <rect x={sx-horizontal} y={sy-offset} width={sw} height={sh} fill="#507bfa" fillOpacity=".18"
             stroke="#3264df" strokeWidth="12"/>}
@@ -147,6 +181,11 @@ function Tile({doc, zoom}: {doc: LiveDocument; zoom: number}) {
           onKeyDown={e=>{
             if (e.nativeEvent.isComposing || composing.current) return;
             const key=e.key;
+            if (key==='ContextMenu' || (e.shiftKey && key==='F10')) {
+              e.preventDefault();
+              showMenu(window.innerWidth/2,window.innerHeight/2);
+              return;
+            }
             const shortcut=shortcuts[key.toLowerCase()];
             if ((e.metaKey || e.ctrlKey) && shortcut) {
               e.preventDefault(); doc.send(e.shiftKey && shortcut==='undo'?'redo':shortcut);
@@ -254,7 +293,7 @@ function Commands({doc,zoom,setZoom,actions}: {doc:LiveDocument; zoom:number; se
   const invalid=doc.kind==='sheets' && !/^[\w ]{1,128}$/.test(replacement);
   useEffect(()=>{
     function key(e:KeyboardEvent) {
-      if (e.isComposing || present || document.querySelector('[role=alertdialog]')) return;
+      if (e.isComposing || present || document.querySelector('[role=alertdialog],dialog[open]')) return;
       if (slides && e.key==='F5') { e.preventDefault(); setPresent(true); }
       if (!e.metaKey && !e.ctrlKey) return;
       if (e.key==='p') { e.preventDefault(); if (!doc.busy) doc.send('print'); }

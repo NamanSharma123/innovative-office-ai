@@ -127,3 +127,14 @@ test('large PDF navigation loads only the selected group of thumbnails', async (
   expect(screen.queryByRole('button', { name: 'Go to page 1' })).toBeNull();
   expect(sent.filter(item => (item.body as { side?: number } | null)?.side === 140).length).toBeLessThanOrEqual(12);
 });
+
+test('End and Home navigate the focused PDF preview', async()=>{
+  serve(true, 100);
+  const user=userEvent.setup();
+  render(<PdfTools/>);
+  await user.click(await screen.findByRole('radio',{name:/Extract text/}));
+  await user.click(screen.getByText('Choose a PDF file'));
+  (await screen.findByRole('region',{name:'PDF preview'})).focus();
+  await user.keyboard('{End}');
+  expect(await screen.findByAltText('Page 100 of file1.pdf')).toBeTruthy();
+});

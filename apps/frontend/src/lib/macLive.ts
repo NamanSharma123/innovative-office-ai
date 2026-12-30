@@ -62,6 +62,7 @@ export class LiveDocument {
   cell = '';
   setCell(value: string) {
     this.cell = value;
+    if (value) this.status = '';
     notify();
   }
   busy = false;
@@ -100,16 +101,22 @@ export class LiveDocument {
     if (operation === 'checkpoint' || operation === 'close') {
       window.clearTimeout(this.timer);
       this.pendingSince = 0;
-      if (operation === 'checkpoint' && this.queue.some(item=>item.operation==='checkpoint')) return;
+      if (operation === 'checkpoint' && this.queue.at(-1)?.operation==='checkpoint') return;
     }
-    if (this.cell && !['text','close','view','checkpoint'].includes(operation)) {
+    const applyCell = this.cell && !['text','close','view','checkpoint'].includes(operation);
+    if (this.queue.length >= (applyCell ? 99 : 100)) {
+      this.status = 'Input queue full. Wait before typing again.';
+      notify();
+      return;
+    }
+    if (applyCell) {
       const value = this.cell;
       this.cell = '';
       this.send('text',value);
     }
-    if (this.queue.length >= 100) { this.status = 'Input queue full. Wait before typing again.'; notify(); return; }
+
     const last = this.queue.at(-1);
-    if (operation === 'text' && last?.operation === 'text' && text.length + last.text.length <= 8192) last.text += text;
+    if (this.kind !== 'sheets' && operation === 'text' && last?.operation === 'text' && text.length + last.text.length <= 8192) last.text += text;
     else this.queue.push({operation,text,coords});
     if (!this.busy) void this.drain();
   }
@@ -173,6 +180,7 @@ export class LiveDocument {
           notify();
           continue;
         }
+        if (operation === 'text' && this.kind === 'sheets' && !this.cell) this.cell = text;
         this.queue.length = 0;
         this.status = 'The editor did not respond. Check the document before continuing.';
       }

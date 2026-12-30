@@ -195,9 +195,16 @@ function DraftOffice({kind,launch,active}:{kind:Kind; launch:(resume:boolean)=>v
 
 export function MacRecent({ limit = 10 }: { limit?: number }) {
   const { recent, full } = useDrafts();
+  const [query,setQuery] = useState('');
+  const term = query.trim().normalize().toLowerCase();
+  const matches = recent.map((item,index)=>({item,index})).filter(({item}) =>
+    (item.name+' '+item.kind).normalize().toLowerCase().includes(term));
   return <div className="panel p-3 space-y-3">
     <p className="status-note">{recent.length ? 'Export snapshots from this session' : 'No exports this session.'}</p>
-    {recent.slice(0, limit).map((item, index) => <div className="flex flex-wrap items-center gap-2" key={index}>
+    {recent.length > 0 && <input type="search" className="field" aria-label="Search recent exports"
+      placeholder="Search by file name or editor" value={query} onChange={e=>setQuery(e.target.value)}/>}
+    {recent.length > 0 && !matches.length && <p role="status">No matching exports.</p>}
+    {matches.slice(0, limit).map(({item, index}) => <div className="flex flex-wrap items-center gap-2" key={index}>
       <span className="mr-auto break-all">{item.name}</span>
       <button className="button-quiet" disabled={full} onClick={() => create(item.kind, item.text, item.page, item.format)}>Resume draft</button>
       <button className="link" onClick={() => forget(index)}>Forget</button>
@@ -240,13 +247,17 @@ function LiveRecovery() {
 
 export function MacRecovery() {
   const { copies, message, tabs, busy, full } = useDrafts();
+  const pending = useLive('writer').documents.filter(doc=>doc.dirty || doc.cell || doc.busy);
   const [confirm, setConfirm] = useState('');
   useEffect(() => { void recover('list'); }, []);
   return <Page title="Recovery" icon="recovery" intro="Choose Keep recovery copy in an editor and wait for confirmation before quitting.">
     <LiveRecovery />
     <Section title="Unsaved tabs">
       {tabs.filter(t => t.dirty).map(t => <button key={t.id} className="button-quiet" onClick={() => select(t)}>Resume {t.name}</button>)}
-      {!tabs.some(t => t.dirty) && <p>No unsaved changes</p>}
+      {pending.map(doc=><a key={doc.kind} className="button-quiet" href={'#/'+doc.kind}>
+        Resume {doc.kind} · {doc.name}{doc.cell ? ' · Apply pending cell' : ''}
+      </a>)}
+      {!pending.length && !tabs.some(t => t.dirty) && <p>No unsaved changes</p>}
     </Section>
     <Section title="Local recovery copies">
       <p>Up to 20 copies. Restore opens a new tab. Removing a copy leaves exports untouched.</p>

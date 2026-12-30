@@ -75,6 +75,8 @@ export function App() {
   const floating = !(pinned ?? !(nativeMac && editor));
   const drawer = useRef<HTMLDialogElement>(null);
   const [drawerOpen,setDrawerOpen] = useState(false);
+  const [filter,setFilter] = useState('');
+  const matches = ROUTES.filter(item=>item.label.toLowerCase().includes(filter.trim().toLowerCase()));
   useEditorOverlay(!nativeMac && editor && drawerOpen);
   const menu = useRef<HTMLButtonElement>(null);
   const [narrow, setNarrow] = useState(false);
@@ -137,11 +139,18 @@ export function App() {
           </span>
         </p>
         <div className="sidebar-scroll">
-          {NAV_GROUPS.map((group) => (
+          {floating && <input type="search" className="field" aria-label="Filter dashboard" placeholder="Find a tool"
+            value={filter} onChange={e=>setFilter(e.target.value)} onKeyDown={e=>{
+              if (e.nativeEvent.isComposing) return;
+              if (e.key==='ArrowDown') e.currentTarget.parentElement?.querySelector('a')?.focus();
+              if (e.key==='Enter' && matches.length===1) e.currentTarget.parentElement?.querySelector('a')?.click();
+            }}/>}
+          {floating && !matches.length && <p role="status">No matching tools</p>}
+          {NAV_GROUPS.filter(group=>!floating || matches.some(item=>item.group===group.id)).map((group) => (
             <div key={group.id} className="nav-group">
               {group.name && <p className="nav-group-name">{group.name}</p>}
               <ul>
-                {ROUTES.filter((item) => item.group === group.id).map((item) => (
+                {(floating ? matches : ROUTES).filter((item) => item.group === group.id).map((item) => (
                   <li key={item.id}>
                     <a href={`#/${item.id}`} aria-current={route === item.id ? 'page' : undefined}
                       title={narrow ? item.label : undefined}>
@@ -156,7 +165,7 @@ export function App() {
         </div>
         <div className="sidebar-foot">
           {floating ? <button className="rail-toggle" onClick={()=>{
-            drawer.current?.close(); setDrawerOpen(false); menu.current?.focus(); setPinned(true); setNarrow(false);
+            drawer.current?.close(); setDrawerOpen(false); setFilter(''); menu.current?.focus(); setPinned(true); setNarrow(false);
           }}><Icon name="expand" className="size-5"/>Pin dashboard</button> :
           <button type="button" className="rail-toggle" onClick={() => setNarrow(!narrow)} aria-pressed={narrow}>
             <Icon name={narrow ? 'expand' : 'collapse'} className="size-[1.125rem]" />
@@ -173,7 +182,7 @@ export function App() {
       <button type="button" className="skip-link" onClick={() => document.getElementById('content')?.focus()}>
         Skip to content
       </button>
-      {floating ? <dialog ref={drawer} id="dashboard-dialog" onClose={()=>setDrawerOpen(false)} aria-label="Dashboard" className="dashboard-drawer"
+      {floating ? <dialog ref={drawer} id="dashboard-dialog" onClose={()=>{setDrawerOpen(false);setFilter('');}} aria-label="Dashboard" className="dashboard-drawer"
         onClick={event=>{ if (event.target===event.currentTarget) drawer.current?.close(); }}>
         <button aria-label="Close dashboard" className="drawer-x" onClick={()=>drawer.current?.close()}>
           <Icon name="close" className="size-5" />

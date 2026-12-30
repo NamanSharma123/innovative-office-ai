@@ -39,7 +39,7 @@ export function SingleFile() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const locking = operation === 'lock';
-  const ready = file !== null && (locking ? password.length >= MIN_PASSWORD && password === again : password !== '');
+  const ready = file !== null && (locking ? Array.from(password).length >= MIN_PASSWORD && password === again : password !== '');
 
   const act = async (task: () => Promise<void>) => {
     setBusy(true);
@@ -114,6 +114,7 @@ export function SingleFile() {
           <span className="status-note">At least {MIN_PASSWORD} characters.</span>
         </label>
       )}
+      {locking && again && again !== password && <p role="alert">The passwords do not match.</p>}
       <button type="button" className="button" disabled={busy || !ready} onClick={() => void run()}>
         {locking ? 'Save locked copy' : 'Save unlocked copy'}
       </button>

@@ -1,5 +1,7 @@
 # Tasks
 
+**Offline Desktop — partial.** Check IME, VoiceOver, multi-display focus and resizing, large files, crash and sleep cycles, full toolbar and worksheet management, real translation quality and clean-machine installation. Keep customer Office files and macros gated. Verify Windows and Linux separately.
+
 **2026-12-30 Local Suite — PARTIAL.** Capture offline operation for the entire process tree on clean Windows, Linux and Mac hosts. Verify native worker isolation independently before enabling external Office files or macros. Mac Assistant still requires a vetted runtime, sandbox and protected history. Verify full editing parity and commercial packaging separately.
 
 **2026-12-30 Cross-platform preview — PARTIAL.** Verify the GTK candidate in a real desktop session, Windows native editor focus during drawer changes, and installed packages on clean hosts. Keep untrusted documents and macros gated.

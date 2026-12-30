@@ -84,3 +84,29 @@ test('worksheet tabs show the active value, block duplicate names and accept Hin
   fireEvent.click(button('Add sheet'));
   expect(send).toHaveBeenCalledWith('addsheet','बजट');
 });
+
+test('worksheet arrow navigation moves focus without changing the data',()=>{
+  render(<Editor kind="sheets"/>);
+  fireEvent.keyDown(button('Sheet1'), {key:'ArrowRight'});
+  expect(document.activeElement).toBe(button('Budget'));
+  expect(send).not.toHaveBeenCalled();
+});
+
+test('keyboard context menu preserves selection until an action is chosen',()=>{
+  render(<Editor kind="writer"/>);
+  const panel = document.querySelector<HTMLDialogElement>('.lok-context');
+  if (!panel) throw new Error('Missing selection dialog');
+  panel.showModal = () => panel.setAttribute('open','');
+  panel.close = () => panel.removeAttribute('open');
+  fireEvent.keyDown(screen.getByLabelText('LibreOffice keyboard input'),{key:'F10',shiftKey:true});
+  expect(panel.open).toBe(true);
+  expect(send).not.toHaveBeenCalled();
+  const first = panel.querySelector('button');
+  if (!first) throw new Error('Missing menu action');
+  fireEvent.keyDown(first,{key:'ArrowDown'});
+  expect(document.activeElement?.textContent).toBe('Copy');
+  if (!document.activeElement) throw new Error('Menu focus was lost');
+  fireEvent.click(document.activeElement);
+  expect(send).toHaveBeenCalledWith('copy');
+  expect(panel.open).toBe(false);
+});

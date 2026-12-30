@@ -43,6 +43,7 @@ interface Chosen {
 }
 
 function Preview({ document }: { document: Chosen }) {
+  const [attempt, retry] = useState(0);
   const [page, setPage] = useState(1);
   const [look, setLook] = useState<PdfLook | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -51,24 +52,38 @@ function Preview({ document }: { document: Chosen }) {
     const controller = new AbortController();
     apiPost('/api/v1/ocr/look/', isPdfLook, { body: { document: document.id, page }, signal: controller.signal,
       timeoutMs: 60_000 })
-      .then(({ data }) => setLook(data))
+      .then(({ data }) => { if (!controller.signal.aborted) setLook(data); })
       .catch((error: unknown) => { if (!controller.signal.aborted) setProblem(problemText(error)); });
     return () => controller.abort();
-  }, [document.id, page]);
+  }, [document.id, page, attempt]);
 
-  if (problem) return <p role="alert" className="status-note">{problem}</p>;
-  if (!look?.png) return <p className="status-note">Preparing the preview</p>;
+  if (problem) return <div className="space-y-2">
+    <p role="alert" className="status-note">{problem}</p>
+    <button type="button" className="button-quiet" onClick={()=>{
+      setProblem(null); setLook(null); retry(n=>n+1);
+    }}>Retry preview</button>
+  </div>;
+  if (!look?.png || (look.page ?? 1) !== page) return <p className="status-note">Preparing the preview</p>;
   return (
     <div className="space-y-2">
       <div className="canvas">
         <img src={`data:image/png;base64,${look.png}`} alt={`Preview of ${document.name}, page ${look.page ?? 1}`} />
       </div>
       {look.pages > 1 && (
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button type="button" className="button-quiet" disabled={page <= 1} onClick={() => setPage(page - 1)}>
             Previous page
           </button>
           <span className="status-note">Page {page} of {look.pages}</span>
+          <form className="flex gap-1" onSubmit={e=>{
+            e.preventDefault();
+            const target = Number(new FormData(e.currentTarget).get('page'));
+            if (Number.isInteger(target) && target>=1 && target<=look.pages) setPage(target);
+          }}>
+            <input type="number" name="page" aria-label="Scan page" min={1} max={look.pages}
+              defaultValue={page} required className="field w-20"/>
+            <button className="button-quiet" type="submit">Go</button>
+          </form>
           <button type="button" className="button-quiet" disabled={page >= look.pages} onClick={() => setPage(page + 1)}>
             Next page
           </button>

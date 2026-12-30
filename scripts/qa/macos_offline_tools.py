@@ -26,6 +26,8 @@ STEPS = [
     ("translator-open", "location.hash='#/translator'", "b('Translate')"),
     ("english", "put(q('main textarea'),'This is a book.')", "!b('Translate').disabled"),
     ("hindi", "b('Translate').click()", "/[अ-ह]/.test(output())"),
+    ("edit-translation", "put(document.querySelectorAll('main textarea')[1],'Edited')", "b('Restore translation')"),
+    ("restore-translation", "b('Restore translation').click()", "/[अ-ह]/.test(output())"),
     ("translation-word", "b('Save as Word').click()", "body('Saved translation.docx')"),
     ("translation-text", "b('Save as text').click()", "body('Saved translation.txt')"),
     ("swap", "b('Swap languages').click()", "q('main textarea').lang==='hi'"),

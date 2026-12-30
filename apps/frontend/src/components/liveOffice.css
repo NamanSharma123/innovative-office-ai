@@ -52,3 +52,14 @@
 .lok-show nav { display: flex; justify-content: center; align-items: center; gap: 1rem; padding: .7rem; }
 .lok-show button { border: 1px solid #8891a8; border-radius: .4rem; padding: .3rem .8rem; }
 .lok-show button:disabled { opacity: .45; }
+
+.lok-context {
+  position: fixed; inset: auto; margin: 0; padding: .3rem; width: min(15rem,95vw);
+  max-height: 90vh; overflow-y: auto; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--line); border-radius: .65rem; box-shadow: 0 8px 26px #08102d30;
+}
+.lok-context::backdrop { background: transparent; }
+.lok-context button { display: flex; align-items: center; width: 100%; gap: .7rem; padding: .43rem .7rem; font-size: .87rem; border-radius: .35rem; }
+.lok-context button:nth-child(5), .lok-context button:nth-child(9) { border-top: 1px solid var(--line); }
+.lok-context button:hover, .lok-context button:focus-visible { background: var(--workspace); }
+.lok-context svg { height: 1rem; width: 1rem; }

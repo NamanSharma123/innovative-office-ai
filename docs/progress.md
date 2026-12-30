@@ -1,5 +1,9 @@
 # Progress
 
+## Offline Desktop on Apple Silicon
+
+Updated desktop navigation and filter, selection dialog, worksheet keyboard navigation and queue handling, recovery status, recent export filtering, document previews, password mismatch feedback and translation restoration. Built offline using a separate checkout matching the local runtime changes. Ran npm test, lint, TypeScript checks, scripts/qa/macos_editor_window.py --live and --offline and verified the development DMG checksum. Corrected lint failures in the new tests. See reports/offline-desktop for local evidence. Full feature parity, hardware testing and release acceptance remain open.
+
 ## 2026-12-30 — Local Suite on Apple Silicon
 
 Installed a Python network guard in the desktop launcher and both worker entry points. Waitress initially failed while parsing its default numeric address. Parsing that value works now, while wildcard binds are refused. Verified startup and restart using scripts/qa/source_startup.py. scripts/qa/portable_checks.py passed 8 tests. The installed main process showed a loopback listener only in one socket snapshot. This does not establish zero traffic for the whole process tree.

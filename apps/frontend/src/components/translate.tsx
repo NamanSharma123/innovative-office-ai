@@ -33,6 +33,7 @@ function figures(value: string) {
 function Workbench({ directions, limit }: { directions: string[]; limit: number }) {
   const [direction, setDirection] = useState(directions[0] ?? 'en-hi');
   const [text, setText] = useState('');
+  const [original, setOriginal] = useState<{ text: string; warning: boolean } | null>(null);
   const [result, setResult] = useState<string | null>(null);
   const [numbersDiffer, setNumbersDiffer] = useState(false);
   const [jobId, setJobId] = useState<string | null>(null);
@@ -51,6 +52,7 @@ function Workbench({ directions, limit }: { directions: string[]; limit: number 
         const { data } = await apiGet(`/api/v1/jobs/${jobId}/`, isJob, { signal: controller.signal });
         if (data.state === 'succeeded') {
           const made = await apiGet(`/api/v1/translate/result/${jobId}/`, isTranslation, { signal: controller.signal });
+          setOriginal({text: made.data.text, warning: made.data.numbers_differ});
           setResult(made.data.text);
           setNumbersDiffer(made.data.numbers_differ);
           setMessage('Translated. Read it through before you use it.');
@@ -87,10 +89,14 @@ function Workbench({ directions, limit }: { directions: string[]; limit: number 
   const swap = () => {
     const other = directions.find((id) => id !== direction);
     if (!other || running) return;
-    const carried = result ?? '';
+    const carried = result || text;
+    if (carried.length > limit) {
+      setMessage('Translation exceeds the input limit. Shorten it before swapping languages.');
+      return;
+    }
     setDirection(other);
     clear();
-    setText(carried.slice(0, limit));
+    setText(carried);
   };
 
   const save = async (format: 'txt' | 'docx') => {
@@ -105,6 +111,7 @@ function Workbench({ directions, limit }: { directions: string[]; limit: number 
   };
 
   const clear = () => {
+    setOriginal(null);
     setResult(null);
     setNumbersDiffer(false);
     setJob(null);
@@ -173,6 +180,13 @@ function Workbench({ directions, limit }: { directions: string[]; limit: number 
                 setMessage('Edited translation. Save to keep your changes.');
               }} />
           </label>
+          {original && result !== original.text && (
+            <button className="button-quiet" type="button" onClick={() => {
+              setResult(original.text);
+              setNumbersDiffer(original.warning);
+              setMessage('Original translation restored.');
+            }}>Restore translation</button>
+          )}
           {numbersDiffer && (
             <div role="alert"><Notice>The numbers do not match the original. Check every figure and date.</Notice></div>
           )}
