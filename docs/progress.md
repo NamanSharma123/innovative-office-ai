@@ -1,5 +1,9 @@
 # Progress
 
+## 2026-12-30 — Mac worksheet tabs and formatting feedback
+
+Added worksheet creation and switching, row and column insertion and selected cell feedback to the live editor. Writer reads formatting from LibreOfficeKit callbacks. The synthetic WKWebView run verified the dashboard, recovery, saved DOCX formatting, two worksheet names and Hindi text. [Evidence and remaining limits](macos-final-native.md#worksheet-tabs-and-selection-feedback).
+
 ## 2026-12-30 — Ribbon and desktop drawer
 
 Added a Mac desktop drawer with pinning, a compact quick access area, a collapsible document-specific icon ribbon, an AutoSave switch and per-document clipboard commands. Updated the Cocoa acceptance script and added frontend and native tests. Initial screenshots showed clipped tabs and an extra grid label. Updated the sheet labels and sizing. A frontend test queried two elements with the Page setup label. It now targets the selector by role. All 143 frontend tests and ten targeted native tests passed. Clipboard probes inspected synthetic DOCX, XLSX and PPTX output. The first installed run passed 48 UI steps and DOCX inspection. The final bundle also intercepts the drawer shortcut before the editor to prevent accidental formatting. Full selection feedback, advanced features, independent security review and release acceptance remain open. [Commands, scope and limits](macos-final-native.md#ribbon-and-desktop-drawer).

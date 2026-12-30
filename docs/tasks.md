@@ -1,6 +1,8 @@
 # Tasks
 
-**2026-12-30 Mac ribbon — PARTIAL.** Check active formatting from engine callbacks, keyboard and IME on real hardware, clipboard interoperability and responsive layouts at additional sizes. Preserve restricted external files and macro handling. [Commands, scope and limits](macos-final-native.md#ribbon-and-desktop-drawer).
+**2026-12-30 Mac worksheets — PARTIAL.** Verify rename, deletion, reordering and large workbooks before expanding worksheet management. Test mixed formatting, IME composition and switching with pending edits. Keep general formula entry, macros and untrusted imports gated. [Evidence](macos-final-native.md#worksheet-tabs-and-selection-feedback).
+
+**2026-12-30 Mac ribbon — PARTIAL.** Check mixed formatting from engine callbacks, keyboard and IME on real hardware, clipboard interoperability and responsive layouts at additional sizes. Preserve restricted external files and macro handling. [Commands, scope and limits](macos-final-native.md#ribbon-and-desktop-drawer).
 
 **2026-12-30 Studio toolbar — PARTIAL.** Compare secondary menu and icon commands, side panels, advanced document setup, presentation effects and physical print results. Keep security gates unchanged. [Evidence and limitations](macos-final-native.md#studio-toolbar-on-apple-silicon).
 

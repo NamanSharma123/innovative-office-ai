@@ -168,3 +168,65 @@ class LiveTests(unittest.TestCase):
 
         with self.exercise("writer", "RibbonCopy", edit) as archive:
             self.assertEqual(archive.read("word/document.xml").count(b"RibbonCopy"), 2)
+
+    def test_sheet_input_limits(self):
+        import json
+
+        for name in ("", "  ", "Budget/Report", "Q"*32, "x\0y", "Q:1", "Budget\n"):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                self.api.encode("sheets", "addsheet", name, [2, 0, 0, 0])
+        for index in (0, 31):
+            with self.assertRaises(ValueError):
+                self.api.encode("sheets", "addsheet", "Budget", [index, 0, 0, 0])
+        _, data = self.api.encode("sheets", "addsheet", "बजट 2", [2, 0, 0, 0])
+        self.assertEqual(json.loads(data)["Name"]["value"], "बजट 2")
+        with self.assertRaises(ValueError):
+            self.api.encode("writer", "addsheet", "Budget", [2, 0, 0, 0])
+
+    def test_selection_protocol(self):
+        for payload in (b"cell", b"cell\0", b"cell\0x", b"x\0y\0"*65):
+            with self.assertRaises(OSError):
+                self.api._state(payload)
+        self.assertEqual(self.api._state(b"cell\0\0bold\0false\0"), {"cell": "", "bold": "false"})
+
+    def test_selection_feedback(self):
+        import time
+
+        def edit(send):
+            send("all")
+            send("font", "Arial")
+            send("size", box=[22, 0, 0, 0])
+            send("bold")
+            for bold in ("true", "false"):
+                deadline = time.monotonic() + 3
+                while time.monotonic() < deadline:
+                    state = send("selection")["selection"]
+                    if state.get("bold") == bold and state.get("size") == "22" and state.get("family") == "Arial":
+                        break
+                    time.sleep(.1)
+                else:
+                    self.fail("no formatting feedback")
+                if bold == "true":
+                    send("bold")
+
+        self.exercise("writer", "Native text", edit).close()
+
+    def test_multiple_sheets(self):
+        def edit(send):
+            self.assertEqual(send("selection")["selection"]["cell"], "Item")
+            send("addrow")
+            send("addcolumn")
+            added = send("addsheet", "Budget")
+            self.assertEqual(added["sheets"], ["Sheet1", "Budget"])
+            self.assertEqual(added["geometry"][4], 1)
+            send("text", "भारत")
+            with self.assertRaises(ValueError):
+                send("addsheet", "budget")
+            self.assertEqual(send("sheet", box=[0, 0, 0, 0])["geometry"][4], 0)
+            self.assertEqual(send("sheet", box=[1, 0, 0, 0])["selection"]["cell"], "भारत")
+
+        with self.exercise("sheets", "Item\t10\nPen\t22", edit) as archive:
+            self.assertIn(b'name="Budget"', archive.read("xl/workbook.xml"))
+            self.assertIn(b'r="C3"', archive.read("xl/worksheets/sheet1.xml"))
+            self.assertIn("भारत", archive.read("xl/sharedStrings.xml").decode())
+            self.assertIn(b'r="A1"', archive.read("xl/worksheets/sheet2.xml"))

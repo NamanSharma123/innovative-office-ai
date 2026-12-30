@@ -327,3 +327,37 @@ including final-window.log, screens, native.log, vitest-final.log and dmg-final.
 The final ARM64 development image Innovative-Office-AI-Ribbon-Desktop-arm64.dmg passed
 hdiutil verification. SHA-256 is
 `e652f8ce3e2eb17951fd57716106c476ddf3d7dfec89f7a3dbabd0d340ca698b`.
+
+## Worksheet tabs and selection feedback
+
+30 December 2026. The ARM64 development build includes a matching native helper and parent.
+Upgrade them together because the tile protocol now includes a length-delimited selection block.
+The helper forwards fixed formatting fields and the selected cell through the private pipes.
+The UI refreshes delayed feedback after 650 ms of inactivity and drops stale responses.
+
+Use **+** beside Sheet1 to append a named sheet. The editor accepts up to 30 sheets.
+Names use 1–31 English or Devanagari characters, digits, spaces, underscores or hyphens.
+Use Insert for rows and columns. The entry bar reflects the selected cell. General formula
+input remains restricted. Sheet rename, reordering and deletion are outside this build.
+Existing restrictions on imports and macros remain active.
+
+```sh
+open -n "$HOME/Applications/Innovative Office AI Worksheets.app" --args --data-dir "$HOME/Library/Application Support/InnovativeOfficeAI-Worksheets"
+export PYTHONPATH=apps/backend:apps/desktop IOAI_TEST_BUNDLE="$HOME/Applications/Innovative Office AI Worksheets.app"
+unset IOAI_TEST_HELPER
+.venv/bin/python scripts/qa/macos_editor_window.py --live
+IOAI_TEST_KEYCHAIN=1 .venv/bin/python -m unittest -v tests.native.test_mac_live tests.native.test_mac_checkpoints tests.native.test_mac_workspace tests.native.test_macos_parsers tests.native.test_installed_platform_check tests.native.test_mac_bundle_layout tests.native.test_mac_sheet_formulas tests.native.test_macos_shell
+```
+
+Local evidence under ignored reports/selection includes screens/size.png, screens/sheet-value.png,
+window.log, native.log and limits.log. The QA harness drives WKWebView with synthetic input and
+temporary file picks. The native tests inspect XLSX contents, render a reopened document and
+check PDF output. Physical keyboard and IME acceptance remain open.
+
+The local development image build/Innovative-Office-AI-Worksheets-arm64.dmg passed hdiutil
+verification. Its SHA-256 is `e5332758184a3b54e3678d47960de532a435f8026e467da78ce7da0ad1e949fe`.
+The app is ad hoc signed. Developer ID signing, notarization and clean-machine testing remain open.
+
+Local results for this build were 145 frontend tests, 45 native regression tests and two
+additional input and protocol tests passing. The run using installed assets and helper
+passed 60 WKWebView steps and two file inspections (installed-window.log).

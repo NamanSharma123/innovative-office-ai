@@ -7,6 +7,7 @@ const send = vi.fn();
 vi.mock('../lib/macLive', () => ({
   useLive: (kind: Kind) => {
     const doc = {
+      selection:{bold:'true',italic:'false',cell:'Sample'}, sheets:['Sheet1','Budget'],
       id:'test', name:'Untitled', kind, send, busy:false, dirty:false, autosave:true,
       png:'iVBOR', geometry:[13590,9690,0,1,0,9690,0,0,0,0,0,0,0,0,0],
       cell:'', headers:{rows:[],columns:[]}, thumbnails:new Map(),
@@ -63,4 +64,23 @@ test('Slides prevents deleting the only slide and moving past the deck',()=>{
   fireEvent.click(tab('Slide Show'));
   fireEvent.click(button('Duplicate'));
   expect(send).toHaveBeenCalledWith('duplicate');
+});
+
+test('format buttons reflect engine values',()=>{
+  render(<Editor kind="writer"/>);
+  expect(button('Bold').getAttribute('aria-pressed')).toBe('true');
+  expect(button('Italic').getAttribute('aria-pressed')).toBe('false');
+});
+
+test('worksheet tabs show the active value, block duplicate names and accept Hindi names',()=>{
+  render(<Editor kind="sheets"/>);
+  expect((screen.getByLabelText('Cell entry') as HTMLInputElement).value).toBe('Sample');
+  fireEvent.click(button('Budget'));
+  expect(send).toHaveBeenCalledWith('sheet','',1);
+  fireEvent.click(button('New worksheet'));
+  fireEvent.change(screen.getByLabelText('Worksheet name'),{target:{value:'budget'}});
+  expect(button('Add sheet').hasAttribute('disabled')).toBe(true);
+  fireEvent.change(screen.getByLabelText('Worksheet name'),{target:{value:'बजट'}});
+  fireEvent.click(button('Add sheet'));
+  expect(send).toHaveBeenCalledWith('addsheet','बजट');
 });

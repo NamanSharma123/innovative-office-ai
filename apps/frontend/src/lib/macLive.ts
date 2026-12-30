@@ -4,11 +4,13 @@ import type { Kind, Tab } from './macDrafts';
 
 type Headers = {rows: [string,number][]; columns: [string,number][]};
 export type LiveCopy = {kind:Kind;document:string;modified:number};
-type Reply = {temporary?:boolean;copies?:LiveCopy[];blocked?:number;result: string; headers?: Headers; document?: string; png?: string; geometry?: number[]; name?: string};
+type Reply = {selection?:Record<string,string>;sheets?:string[];temporary?:boolean;copies?:LiveCopy[];blocked?:number;result: string; headers?: Headers; document?: string; png?: string; geometry?: number[]; name?: string};
 const valid = (data: unknown): data is Reply => {
   if (!data || typeof data !== 'object') return false;
   const r = data as Reply;
-  return typeof r.result === 'string' && (!r.document || /^[a-f0-9]{32}$/.test(r.document)) &&
+  return (!r.selection || Object.values(r.selection).every(v=>typeof v==='string' && v.length<=8192)) &&
+    (!r.sheets || (Array.isArray(r.sheets) && r.sheets.length<=30 && r.sheets.every(v=>typeof v==='string'))) &&
+    typeof r.result === 'string' && (!r.document || /^[a-f0-9]{32}$/.test(r.document)) &&
     (!r.png || typeof r.png === 'string') && (!r.geometry || (Array.isArray(r.geometry) &&
       r.geometry.length === 15 && r.geometry.every(Number.isFinite)));
 };
@@ -24,7 +26,7 @@ const reports: Record<string, string> = {
   unavailable: 'The bundled engine could not be found.', failed: 'Engine operation failed. Check the document before retrying.',
   closed: 'This session has ended.',
 };
-const readOnly = new Set(['start','resume','restore','checkpoint','print','copy','find','click','part','view','all','save','pdf','close']);
+const readOnly = new Set(['start','resume','restore','checkpoint','print','copy','sheet','find','click','part','view','all','save','pdf','close']);
 export class LiveDocument {
   readonly kind: Kind;
   readonly queue: Action[] = [];
@@ -36,6 +38,27 @@ export class LiveDocument {
   geometry: number[] = [];
   headers: Headers = {rows: [], columns: []};
   readonly emptySlide: boolean;
+  selection: Record<string,string> = {};
+  sheets: string[] = [];
+  private selectionTimer?: number;
+  private revision = 0;
+  private refreshSelection() {
+    const version = this.revision;
+    window.clearTimeout(this.selectionTimer);
+    this.selectionTimer = window.setTimeout(async()=>{
+      if (this.busy || this.revision!==version || documents.get(this.kind)!==this) return;
+      try {
+        const body={kind:this.kind,operation:'selection',document:this.id};
+        const {data}=await apiPost('/api/v1/macos/live/',valid,{body,timeoutMs:5000});
+        if (data.selection && this.revision===version && documents.get(this.kind)===this) {
+          this.selection=data.selection;
+          notify();
+        }
+      } catch {
+        // The next successful foreground command also returns the engine selection.
+      }
+    },650);
+  }
   cell = '';
   setCell(value: string) {
     this.cell = value;
@@ -72,6 +95,8 @@ export class LiveDocument {
   }
   send(operation: string, text = '', ...coords: number[]) {
     if (!this.id && !['start','resume','restore'].includes(operation)) return;
+    this.revision++;
+    window.clearTimeout(this.selectionTimer);
     if (operation === 'checkpoint' || operation === 'close') {
       window.clearTimeout(this.timer);
       this.pendingSince = 0;
@@ -118,6 +143,9 @@ export class LiveDocument {
         if (data.document) this.id = data.document;
         if (data.geometry && data.png) {
           this.geometry = data.geometry;
+          this.selection = data.selection ?? {};
+          if (data.sheets) this.sheets=data.sheets;
+          this.refreshSelection();
           if (data.headers) this.headers = data.headers;
           this.png = data.png;
           if (this.kind === 'slides') {

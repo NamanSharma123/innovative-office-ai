@@ -97,3 +97,16 @@
   .rb-page .rb-group:has(.editor-actions) { flex-shrink:1; min-width:18rem; }
   .rb-quick .editor-name { display:none; }
 }
+.rb-button[aria-pressed=true] {
+  background:color-mix(in srgb,var(--module) 17%,var(--surface));
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--module) 48%,transparent);
+  color:var(--module);
+}
+.lok .mac-sheet-foot { flex:none; flex-wrap:wrap; gap:.3rem; }
+.sheet-list, .sheet-create { display:flex; align-items:center; gap:.22rem; min-width:0; }
+.sheet-list { max-width:55%; overflow-x:auto; scrollbar-width:thin; }
+.sheet-list button { flex:none; white-space:nowrap; }
+.sheet-list [aria-current] { font-weight:650; color:var(--sheets); box-shadow:inset 0 -2px var(--sheets); }
+.sheet-create { flex-wrap:wrap; }
+.sheet-create input { border:1px solid var(--line); background:var(--surface); color:var(--ink); padding:.25rem; }
+.sheet-add { color:var(--sheets); font-size:1.1rem; }

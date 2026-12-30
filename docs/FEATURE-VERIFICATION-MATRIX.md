@@ -1,5 +1,7 @@
 # Feature verification matrix
 
+**2026-12-30 Mac worksheet tabs and formatting feedback.** Verified creation and switching with a synthetic two-sheet XLSX, Hindi cell feedback, row and column insertion, PDF output and reopening. Verified Writer Bold on and off, Arial and 22 pt. The native test harness uses injected file picks. Manual hardware input and arbitrary workbook compatibility remain open. [Scope](macos-final-native.md#worksheet-tabs-and-selection-feedback).
+
 **2026-12-30 Mac ribbon.** Implemented context-specific tabs, command icons, per-session AutoSave and a pinnable dashboard. Working in instrumented Cocoa for pinning, folding, switching tabs, zoom, editing, recovery and slide playback. Verified 143 frontend tests and 10 native checks. Complete Office feature and accessibility acceptance remain open. [Commands, scope and limits](macos-final-native.md#ribbon-and-desktop-drawer).
 
 **2026-12-30 Studio toolbar.** Implemented restricted toolbar commands and in-window slide show. Working in Cocoa for toolbar expansion, search entry, slide movement and presenting. Verified native file output for heading style, A5, replacements, alignment and slide order. Full parity remains open. [Evidence and limitations](macos-final-native.md#studio-toolbar-on-apple-silicon).

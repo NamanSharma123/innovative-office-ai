@@ -12,6 +12,40 @@ const keys = ['Enter','Backspace','Delete','ArrowLeft','ArrowRight','ArrowUp','A
 const shortcuts: Record<string,string> = { a:'all', b:'bold', i:'italic', u:'underline', z:'undo', s:'save', x:'cut', c:'copy' };
 const picture = (png: string) => 'data:image/png;base64,' + png;
 
+function Worksheets({doc}:{doc:LiveDocument}) {
+  const [adding,setAdding]=useState(false);
+  const [name,setName]=useState('');
+  const active=doc.geometry[4] ?? 0;
+  const duplicate=doc.sheets.some(item=>item.toLowerCase()===name.trim().toLowerCase());
+  const valid=/^(?:[-a-zA-Z0-9_ ]|[\u0900-\u097f]){1,31}$/u.test(name.trim()) && !duplicate;
+  const nav=useRef<HTMLElement>(null);
+  useEffect(()=>{
+    nav.current?.querySelector('[aria-current]')?.scrollIntoView?.({block:'nearest',inline:'nearest'});
+  },[active]);
+  if (adding) return <form className="sheet-create" onSubmit={e=>{
+    e.preventDefault();
+    if (!valid || doc.busy) return;
+    doc.send('addsheet',name.trim());setAdding(false);setName('');
+  }} onKeyDown={e=>{if (e.key==='Escape') setAdding(false);}}>
+    <input autoFocus aria-label="Worksheet name" value={name} maxLength={31} onChange={e=>setName(e.target.value)} />
+    <button className="tool" disabled={!valid || doc.busy}>Add sheet</button>
+    <button className="tool" type="button" onClick={()=>setAdding(false)}>Cancel</button>
+    {!valid && <span role="status">{duplicate?'Name already in use':'Use English or Hindi letters, digits, spaces, _ or -'}</span>}
+  </form>;
+  return <>
+    <nav ref={nav} className="sheet-list" aria-label="Worksheets">
+      {doc.sheets.map((item,i)=><button key={item} className="tool" aria-current={i===active?'page':undefined}
+        onClick={()=>{if (i!==active) doc.send('sheet','',i);}}>{item}</button>)}
+    </nav>
+    <button className="tool sheet-add" aria-label="New worksheet" title="New worksheet" disabled={doc.busy || doc.sheets.length>=30}
+      onClick={()=>{
+        let n=doc.sheets.length+1;
+        while (doc.sheets.some(item=>item.toLowerCase()==='sheet'+n)) n++;
+        setName('Sheet'+n);setAdding(true);
+      }}>+</button>
+  </>;
+}
+
 function Tile({doc, zoom}: {doc: LiveDocument; zoom: number}) {
   const input = useRef<HTMLTextAreaElement>(null);
   const origin = useRef<number[]>([]);
@@ -19,6 +53,7 @@ function Tile({doc, zoom}: {doc: LiveDocument; zoom: number}) {
   const [tw=1,th=1,offset=0,,, ,cx=0,cy=0,cw=0,ch=0,sx=0,sy=0,sw=0,sh=0,horizontal=0] = doc.geometry;
   const sheets = doc.kind === 'sheets';
   const cell = doc.cell;
+  const [blankEntry,setBlankEntry]=useState(false);
   const setCell = (v:string)=>doc.setCell(v);
   const columns = doc.headers.columns;
   const rows = doc.headers.rows;
@@ -55,8 +90,15 @@ function Tile({doc, zoom}: {doc: LiveDocument; zoom: number}) {
   }
   return <div className="lok-document">
     {sheets && <div className="mac-fx"><strong>{address || 'Cell'}</strong><i>ƒx</i>
-      <input aria-label="Cell entry" placeholder="Type a value, then press Enter" value={cell}
-        onChange={e=>setCell(e.target.value)} onKeyDown={e=>{if(e.key==='Enter' && !e.nativeEvent.isComposing) commit();}} />
+      <input aria-label="Cell entry" placeholder="Type a value, then press Enter" value={blankEntry ? '' : cell || doc.selection.cell || ''}
+        onFocus={e=>e.currentTarget.select()}
+        onBlur={()=>setBlankEntry(false)}
+        onChange={e=>{setBlankEntry(!e.target.value);setCell(e.target.value);}}
+        onKeyDown={e=>{
+          if (e.nativeEvent.isComposing) return;
+          if (e.key==='Enter') commit();
+          if (e.key==='Escape') {setCell('');input.current?.focus({preventScroll:true});}
+        }} />
       <button className="tool" onClick={commit}>Apply</button>
     </div>}
     <div className="lok-scroll" data-zoom={zoom}>
@@ -121,7 +163,7 @@ function Tile({doc, zoom}: {doc: LiveDocument; zoom: number}) {
       </div>
     </div>
     {sheets && <div className="mac-sheet-foot">
-      <strong>Sheet1</strong>
+      <Worksheets doc={doc}/>
       <button className="tool" disabled={horizontal===0} onClick={()=>doc.send('part','',offset/th,horizontal/tw-1)}>‹ Columns</button>
       <button className="tool" disabled={horizontal/tw>=4} onClick={()=>doc.send('part','',offset/th,horizontal/tw+1)}>Columns ›</button>
       <span>Drag over data to select a chart range.</span>
@@ -189,9 +231,18 @@ function Presentation({doc,exit}: {doc:LiveDocument;exit:()=>void}) {
 function Commands({doc,zoom,setZoom,actions}: {doc:LiveDocument; zoom:number; setZoom:(n:number)=>void;actions:React.ReactNode}) {
   const [tab,setTab]=useState('Home');
   const [folded,setFolded]=useState(false);
-  const [family,setFamily]=useState('');
-  const [pointSize,setPointSize]=useState(0);
-  const [style,setStyle]=useState('');
+  const [chosenFamily,setFamily]=useState('');
+  const [chosenSize,setPointSize]=useState(0);
+  const [chosenStyle,setStyle]=useState('');
+  const {selection}=doc;
+  const family=selection.family ?? chosenFamily;
+  const pointSize=selection.size===undefined ? chosenSize : Number(selection.size) || 0;
+  const style=selection.style==='Default Paragraph Style'?'Standard':selection.style ?? chosenStyle;
+  function pressed(op:string) {
+    const field=doc.kind==='sheets' && ['left','right','center'].includes(op)
+      ? 'cell'+op.charAt(0).toUpperCase()+op.slice(1) : op;
+    return selection[field]==='true'?true:selection[field]==='false'?false:undefined;
+  }
   const openTab=(name:string)=>{setTab(name);setFolded(false);setSearch(false);};
   const [present,setPresent]=useState(false);
   const [search,setSearch]=useState(false);
@@ -223,24 +274,28 @@ function Commands({doc,zoom,setZoom,actions}: {doc:LiveDocument; zoom:number; se
   function button(op:string,label:string,mode='icon',action=()=>doc.send(op),disabled=false) {
     return <button type="button" className={'rb-button rb-'+mode} data-op={op} aria-label={label}
       title={['cut','copy','paste'].includes(op)?label+' within this document':label}
-      disabled={disabled} onClick={action}>
+      aria-pressed={pressed(op)} disabled={disabled} onClick={action}>
       {mode!=='text' && <RibbonIcon name={op}/>}{mode!=='icon' && label}
     </button>;
   }
   const sizes=Array.from({length:91},(_,i)=>i+6);
-  function resize(n:number) {setPointSize(n);doc.send('size','',n);}
+  function resize(n:number) {
+    const size=Math.max(6,Math.min(96,Math.round(n)));
+    setPointSize(size);doc.send('size','',size);
+  }
   const mark=(op:string,label:string,letter:string)=><button className="rb-button rb-letter" data-op={op}
-    aria-label={label} title={label} onClick={()=>doc.send(op)}>{letter}</button>;
+    aria-pressed={pressed(op)} aria-label={label} title={label} onClick={()=>doc.send(op)}>{letter}</button>;
   const font=group('Font',<div>
     <div className="rb-row">
       <select aria-label="Font family" value={family} onChange={e=>{setFamily(e.target.value);doc.send('font',e.target.value);}}>
-        <option value="" disabled>Font family</option>{fonts.map(f=><option key={f}>{f}</option>)}
+        <option value="" disabled>Font family</option>
+        {family && !fonts.includes(family) && <option disabled value={family}>{family}</option>}{fonts.map(f=><option key={f}>{f}</option>)}
       </select>
       <select aria-label="Font size" value={pointSize || ''} onChange={e=>resize(+e.target.value)}>
         <option value="" disabled>Size</option>{sizes.map(n=><option key={n}>{n}</option>)}
       </select>
-      {button('up','Increase font size','icon',()=>resize((pointSize||12)+1),pointSize===96)}
-      {button('down','Decrease font size','icon',()=>resize((pointSize||12)-1),pointSize===6)}
+      {button('up','Increase font size','icon',()=>resize((pointSize||12)+1),pointSize>=96)}
+      {button('down','Decrease font size','icon',()=>resize((pointSize||12)-1),pointSize>0 && pointSize<=6)}
     </div>
     <div className="rb-row">
       {mark('bold','Bold','B')}{mark('italic','Italic','I')}{mark('underline','Underline','U')}
@@ -332,6 +387,7 @@ function Commands({doc,zoom,setZoom,actions}: {doc:LiveDocument; zoom:number; se
           {button('table','Insert '+cols+' × '+rows,'big',()=>doc.send('table','',cols,rows),
             !Number.isInteger(cols)||!Number.isInteger(rows)||cols<1||cols>12||rows<1||rows>20)}
         </>)}{group('Pages',button('pagebreak','Page break','big'))}</>}
+        {sheets && group('Cells',<>{button('addrow','Row below','text')}{button('addcolumn','Column right','text')}</>)}
         {sheets && group('Charts',button('chart','Chart','big'))}{slides && layout}</>}
       {tab==='Design' && writer && <>{styles}{font}{alignment}</>}
       {tab==='Layout' && writer && <>

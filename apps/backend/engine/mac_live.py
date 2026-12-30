@@ -40,6 +40,7 @@ from jobs.registry import JobFailed
 _COMMON = frozenset(
     [
         "view",
+        "selection",
         "click",
         "drag",
         "key",
@@ -91,6 +92,10 @@ _ALLOWED = {
     "sheets": _COMMON
     | set(
         [
+            "sheet",
+            "addsheet",
+            "addrow",
+            "addcolumn",
             "chart",
             "sortup",
             "sortdown",
@@ -172,7 +177,11 @@ def encode(kind: str, op: str, text: str, box: list[int]) -> tuple[list[int], by
         ):
             raise ValueError
         return box, text.encode()
-    if op == "key":
+    if op == "addsheet":
+        if not 1 <= a <= 30 or not re.fullmatch(r"[a-zA-Z0-9_ \u0900-\u097f-]{1,31}", text) or not text.strip():
+            raise ValueError
+        args = {"Name": {"type": "string", "value": text}, "Index": {"type": "long", "value": a}}
+    elif op == "key":
         if text not in _KEYS:
             raise ValueError
         box = [_KEYS[text], 0, 0, 0]
@@ -227,6 +236,13 @@ def encode(kind: str, op: str, text: str, box: list[int]) -> tuple[list[int], by
     return box, json.dumps(args).encode() if args else b""
 
 
+def _state(data: bytes) -> dict[str, str]:
+    fields = data.decode().split("\0")
+    if len(fields) % 2 != 1 or fields[-1] or len(fields) > 129:
+        raise OSError
+    return dict(zip(fields[:-1:2], fields[1::2], strict=True))
+
+
 class Session:
     def __init__(self, kind: str, text: str, page: int, style: str, saved: bytes | None = None):
         office.validate(kind, text if text.strip() else "x" + text, page, style)
@@ -237,6 +253,7 @@ class Session:
         root = Path(self.folder.name).resolve()
         self.job = root / "job"
         self.copy_id = secrets.token_hex(16)
+        self.names: list[str] = []
         self.parts = 1
         self.total = 0
         try:
@@ -300,6 +317,11 @@ class Session:
         self.folder.cleanup()
 
     def send(self, op: str, text: str = "", box: list[int] | None = None, image: bytes = b"") -> dict[str, Any]:
+        if op == "addsheet":
+            text = text.strip()
+            if self.parts >= 30 or text.casefold() in {item.casefold() for item in self.names}:
+                raise ValueError
+            box = [self.parts+1, 0, 0, 0]
         nums, data = encode(self.kind, op, text, box or [0, 0, 0, 0])
         if op == "image":
             if not image.startswith(b"\x89PNG\r\n\x1a\n") or len(image) > 4194304:
@@ -322,12 +344,28 @@ class Session:
             writer.write(header.encode() + data)
             writer.flush()
             line = reader.readline(256).split()
-            if len(line) != 18 or line[0] != b"tile":
+            if op == "selection":
+                if len(line) != 2 or line[0] != b"selection" or not 0 <= int(line[1]) <= 16384:
+                    raise OSError
+                return {"result": "ok", "selection": _state(reader.read(int(line[1])))}
+            if len(line) != 19 or line[0] != b"tile":
                 raise OSError("helper unavailable")
-            values = [int(n) for n in line[1:-1]]
+            values = [int(n) for n in line[1:-2]]
             length = int(line[-1])
             if not 0 <= length <= 32768:
                 raise OSError
+            state_length = int(line[-2])
+            if not 0 <= state_length <= 16384:
+                raise OSError
+            state = _state(reader.read(state_length))
+            if self.kind == "sheets":
+                if not 1 <= values[4] <= 30:
+                    raise OSError
+                self.names = [state.pop("sheet" + str(i), "") for i in range(values[4])]
+                if not all(self.names):
+                    raise OSError
+                if op == "addsheet" and (values[4] != self.parts+1 or self.names[-1] != text):
+                    values[0] = 0
             header_data = reader.read(length)
             headers = json.loads(header_data) if header_data else {}
             labels = {}
@@ -351,6 +389,8 @@ class Session:
             "result": "ok" if values[0] else "refused",
             "geometry": values[1:],
             "headers": labels,
+            "selection": state,
+            "sheets": self.names,
             "png": base64.b64encode(out.getvalue()).decode(),
         }
 

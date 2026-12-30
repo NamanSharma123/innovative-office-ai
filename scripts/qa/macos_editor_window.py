@@ -86,9 +86,10 @@ if LIVE:
         ("writer-open", "location.hash='#/writer'", "ready()"),
         ("type", "fill('LibreOffice keyboard input','Office report भारत')", "ready()"),
         ("select", "b('Select all').click()", "ready()"),
-        ("bold", "b('Bold').click()", "ready()"),
+        ("bold", "b('Bold').click()", "ready() && b('Bold').getAttribute('aria-pressed')==='true'"),
         ("font", "choose('Font family','Arial')", "ready()"),
-        ("size", "choose('Font size','22')", "ready()"),
+        ("size", "choose('Font size','22')",
+         """ready()&&q('[aria-label="Font size"]').value==='22' && q('[aria-label="Font family"]').value==='Arial'"""),
         ("line", "key('ArrowRight');key('Enter')", "ready()"),
         ("table", "tab('Insert').click()", "b('Insert 3 × 3')"),
         ("writer", "b('Insert 3 × 3').click()", "ready()"),
@@ -102,6 +103,16 @@ if LIVE:
         ("cell", "b('Apply').click()", "ready()"),
         ("sheets", "fill('LibreOffice keyboard input','12')", "q('.mac-fx input').value==='12'"),
         ("apply", "b('Apply').click()", "ready()"),
+        ("add-sheet", "b('New worksheet').click()", "b('Add sheet')"),
+        ("name-sheet", "fill('Worksheet name','Budget')", "!b('Add sheet').disabled"),
+        ("budget", "b('Add sheet').click()", "ready() && b('Budget')?.getAttribute('aria-current')==='page'"),
+        ("budget-value", "fill('Cell entry','भारत')", "q('.mac-fx input').value==='भारत'"),
+        ("commit-budget", "b('Apply').click()", "ready()"),
+        ("sheet-back", "b('Sheet1').click()", "ready() && b('Sheet1')?.getAttribute('aria-current')==='page'"),
+        ("sheet-again", "b('Budget').click()", "ready() && b('Budget')?.getAttribute('aria-current')==='page'"),
+        ("sheet-value", "key('ArrowUp')", "ready() && q('.mac-fx input').value==='भारत'"),
+        ("sheet-file", "tab('File').click()", "b('Save as XLSX')"),
+        ("xlsx", "b('Save as XLSX').click()", "q('.editor-name').textContent.includes('sample.xlsx')"),
         ("slides-open", "location.hash='#/slides'", "b('Duplicate') && ready()"),
         ("slides", "b('Duplicate').click()", "ready() && q('.lok-properties').innerText.includes('2 of 2')"),
         ("moved-up", "b('Move up').click()", "ready() && q('.lok-properties').innerText.includes('1 of 2')"),
@@ -164,7 +175,7 @@ def run(root: Path) -> int:
                 name, action, _ = STEPS[i]
                 STEPS[i] = (name, action, "tab('File')")
                 STEPS.insert(i+1, (name+"-file", "tab('File').click()", "b('Draft editor')"))
-    report = Path("reports/tabs/screens") if LIVE else Path("reports/platform/editor")
+    report = Path("reports/selection/screens") if LIVE else Path("reports/platform/editor")
     report.mkdir(parents=True, exist_ok=True)
     original = macos._queue_native_application_load
     passed = []
@@ -219,6 +230,7 @@ def run(root: Path) -> int:
                         print("PASS", name, flush=True)
                         passed.append(name)
                         if name in (
+                            "size", "budget", "sheet-value",
                             "heading", "sheets", "slides-open", "slides", "preview", "live", "average", "writer",
                             "home-tab", "drawer", "image", "toolbar", "show", "search-term", "recovery", "restored",
                         ):
@@ -260,6 +272,15 @@ def run(root: Path) -> int:
                 print("FAIL saved formatting", flush=True)
                 return 1
             print("PASS saved formatting", flush=True)
+    if LIVE and not result and len(passed) == len(STEPS):
+        import zipfile
+
+        with zipfile.ZipFile(root / "sample.xlsx") as workbook:
+            if (b'Budget' not in workbook.read("xl/workbook.xml")
+                    or "भारत" not in workbook.read("xl/sharedStrings.xml").decode()):
+                print("FAIL saved worksheets", flush=True)
+                return 1
+            print("PASS saved worksheets", flush=True)
     return result or int(len(passed) != len(STEPS))
 
 

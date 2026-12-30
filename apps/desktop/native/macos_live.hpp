@@ -8,10 +8,40 @@
 struct LiveCursor {
     std::mutex lock;
     std::array<int,4> caret{}, selection{};
+    std::map<std::string,std::string> fields;
+    std::string snapshot() {
+        std::lock_guard<std::mutex> guard(lock);
+        std::string result;
+        for (const auto& field : fields) {
+            result += field.first; result += '\0'; result += field.second; result += '\0';
+        }
+        return result;
+    }
     static void changed(int type, const char* payload, void* data) {
-        if (!payload || (type != 1 && type != 2 && type != 17 && type != 6)) return;
+        if (!payload || (type != 1 && type != 2 && type != 17 && type != 6 && type != 8 && type != 19)) return;
         auto& state = *static_cast<LiveCursor*>(data);
         std::lock_guard<std::mutex> guard(state.lock);
+        if (type == 19) {
+            state.fields["cell"] = strlen(payload)<=8192 ? payload : "";
+            return;
+        }
+        if (type == 8) {
+            if (strncmp(payload, ".uno:", 5) || strlen(payload)>150) return;
+            const std::string entry(payload+5);
+            const auto eq = entry.find('=');
+            if (eq==std::string::npos) return;
+            static const std::map<std::string,std::string> supported = {
+                {"Bold","bold"},{"Italic","italic"},{"Underline","underline"},{"Strikeout","strike"},
+                {"SuperScript","superscript"},{"SubScript","subscript"},{"CharFontName","family"},
+                {"FontHeight","size"},{"StyleApply","style"},{"WrapText","wrap"},
+                {"LeftPara","left"},{"CenterPara","center"},{"RightPara","right"},{"JustifyPara","justify"},
+                {"AlignLeft","cellLeft"},{"AlignHorizontalCenter","cellCenter"},{"AlignRight","cellRight"},
+                {"DefaultBullet","bullets"},{"DefaultNumbering","numbers"}
+            };
+            const auto item = supported.find(entry.substr(0,eq));
+            if (item!=supported.end()) state.fields[item->second]=entry.substr(eq+1);
+            return;
+        }
         auto& box = (type == 2 || type == 6) ? state.selection : state.caret;
         if (sscanf(payload, "%d, %d, %d, %d", &box[0], &box[1], &box[2], &box[3]) != 4) box.fill(0);
     }
@@ -22,6 +52,7 @@ static int interactive(LibreOfficeKitDocument* doc, const std::string& base, int
     LiveCursor cursor;
     api->registerCallback(doc, LiveCursor::changed, &cursor);
     static const std::map<std::string, std::string> commands = {
+        {"addsheet","Insert"},{"addrow","InsertRowsAfter"},{"addcolumn","InsertColumnsAfter"},
         {"copy","Copy"},{"cut","Cut"},{"paste","Paste"},
         {"undo","Undo"},{"redo","Redo"},{"all","SelectAll"},{"bold","Bold"},{"italic","Italic"},
         {"underline","Underline"},{"left","LeftPara"},{"center","CenterPara"},{"right","RightPara"},
@@ -56,6 +87,12 @@ static int interactive(LibreOfficeKitDocument* doc, const std::string& base, int
         if (size && fread(body.data(),1,size,stdin)!=static_cast<size_t>(size)) return 21;
         bool ok = true;
         if (op=="stop") break;
+        if (op=="selection") {
+            const auto state = cursor.snapshot();
+            printf("selection %zu\n",state.size());
+            if (fwrite(state.data(),1,state.size(),stdout)!=state.size() || fflush(stdout)) return 24;
+            continue;
+        }
         if (op=="text" || op=="image") {
             ok = api->paste(doc, op=="image" ? "image/png" : "text/plain;charset=utf-8",body.data(),body.size());
         } else if (op=="key") {
@@ -66,6 +103,12 @@ static int interactive(LibreOfficeKitDocument* doc, const std::string& base, int
             api->postMouseEvent(doc,0,a+horizontal,b+offset,count,1,0);
             if (op=="drag") api->postMouseEvent(doc,2,c+horizontal,d+offset,1,1,0);
             api->postMouseEvent(doc,1,(op=="drag"?c:a)+horizontal,(op=="drag"?d:b)+offset,count,1,0);
+        } else if (op=="sheet" && kind==1) {
+            if (a<0 || a>=api->getParts(doc)) ok=false;
+            else {
+                offset=horizontal=0;
+                api->setPart(doc,a);
+            }
         } else if (op=="part") {
             if (kind==2 && a>=0 && a<api->getParts(doc)) api->setPart(doc,a);
             else if (kind==0 && a>=0 && a<100) offset = a*pageHeight;
@@ -84,6 +127,7 @@ static int interactive(LibreOfficeKitDocument* doc, const std::string& base, int
             if (kind==1 && op=="right") command="AlignRight";
             api->postUnoCommand(doc, (".uno:"+command).c_str(),size?body.c_str():nullptr,false);
         } else if (op!="view") return 22;
+        if (op=="addsheet") offset=horizontal=0;
         // Dispatches are processed by LOK's event loop on a separate thread.
         usleep(24000);
         long w=0,h=0;
@@ -114,12 +158,27 @@ static int interactive(LibreOfficeKitDocument* doc, const std::string& base, int
                 free(json);
             }
         }
+        // NUL-separated keys and values. Neither the document nor callbacks choose the field names.
+        std::string state=cursor.snapshot();
+        auto append = [&](const std::string& key,const std::string& value) {
+            state += key; state += '\0'; state += value; state += '\0';
+        };
+        if (kind==1) {
+            if (parts<1 || parts>30) return 25;
+            for (int i=0;i<parts;i++) {
+                char* name=api->getPartName(doc,i);
+                if (!name || strlen(name)>128) { free(name); return 26; }
+                append("sheet"+std::to_string(i),name);
+                free(name);
+            }
+        }
         {
             std::lock_guard<std::mutex> guard(cursor.lock);
             printf("tile %d %d %d %d %d %d %ld",ok,tw,th,offset,parts,part,h);
             for (auto box : {cursor.caret,cursor.selection}) printf(" %d %d %d %d",box[0],box[1],box[2],box[3]);
         }
-        printf(" %d %zu\n",horizontal,headers.size());
+        printf(" %d %zu %zu\n",horizontal,state.size(),headers.size());
+        if (!state.empty()) fwrite(state.data(),1,state.size(),stdout);
         if (!headers.empty()) fwrite(headers.data(),1,headers.size(),stdout);
         if (fwrite(pixels.data(),1,pixels.size(),stdout)!=pixels.size() || fflush(stdout)) return 24;
     }
