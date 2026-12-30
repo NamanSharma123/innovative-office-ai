@@ -1,5 +1,7 @@
 # Tasks
 
+**2026-12-30 Offline Tools — PARTIAL.** Validate multi-file and noisy scan OCR, document translation and independent bilingual review, Locker security assessment, recovery under system power loss and upgrade with real Keychain profiles. Repeat installer acceptance on clean offline hardware before release signing. [Commands and evidence](macos-final-native.md#offline-tools-acceptance-on-apple-silicon).
+
 **2026-12-30 Desktop checks — PARTIAL.** Repeat with physical keyboard, VoiceOver, display changes, sleep and wake and clean-machine offline installation. Confirm native picker cancellation and unsaved work during system quit. [Scope](macos-final-native.md#native-window-and-dashboard-navigation).
 
 **2026-12-30 Mac worksheets — PARTIAL.** Verify rename, deletion, reordering and large workbooks before expanding worksheet management. Test mixed formatting, IME composition and switching with pending edits. Keep general formula entry, macros and untrusted imports gated. [Evidence](macos-final-native.md#worksheet-tabs-and-selection-feedback).

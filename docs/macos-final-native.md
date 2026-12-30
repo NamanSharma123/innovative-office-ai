@@ -401,3 +401,43 @@ changes still require acceptance.
 
 The ad hoc signed Apple Silicon development image build/Innovative-Office-AI-Desktop-Nav-arm64.dmg
 passed hdiutil verification. SHA-256 is `6d07e86953dc84c3df6457ed959ad776ca9edf28075f57d70def755222a179fd`.
+
+## Offline Tools acceptance on Apple Silicon
+
+The Offline Tools development app has a separate profile. Previous profiles and their
+path-bound recovery copies stay with the corresponding installations. Keep the original
+app until you have exported any work you need. No settings or vault migration is implied.
+
+```sh
+open -n "$HOME/Applications/Innovative Office AI Offline Tools.app" --args --data-dir "$HOME/Library/Application Support/InnovativeOfficeAI-OfflineTools"
+export PYTHONPATH=apps/backend:apps/desktop IOAI_TEST_BUNDLE="$HOME/Applications/Innovative Office AI Offline Tools.app"
+unset IOAI_TEST_HELPER
+.venv/bin/python scripts/qa/macos_editor_window.py --offline
+.venv/bin/python scripts/qa/macos_editor_window.py --live
+IOAI_TEST_KEYCHAIN=1 .venv/bin/python -m unittest -v tests.native.test_mac_checkpoints tests.native.test_macos_parsers tests.native.test_installed_platform_check tests.native.test_mac_bundle_layout
+(cd apps/frontend && npm run lint && npm test && npm run build)
+bash scripts/qa/macos_dmg_cycle.sh "$PWD/build/Innovative-Office-AI-Offline-Tools-arm64.dmg" "$HOME/Applications/Innovative Office AI Desktop Nav.app"
+```
+
+Run `.venv/bin/python scripts/qa/macos_packaged_tests.py` with the same exports in a
+checkout outside personal folders with test dependencies available. Keep the test folder
+guard active. The Mac fixture routes synthetic images to the protected service.
+The plain worker case checks refusal when isolation is unavailable. The missing-pack
+test selects an empty directory explicitly. Earlier source-only runs lacked bundled
+workers and OCR files. The shared fixtures originally referenced a Windows font and
+a process runner that refuses macOS. The corrected packaged run passed all 51 cases.
+
+| Area | Evidence on this Mac | Limits |
+| --- | --- | --- |
+| OCR | English PNG and JPEG each matched the same clean 133-character sample. Hindi recognition, scanned PDF selection, ordering, columns, editing, restoration and TXT, XLSX and DOCX exports passed. | No general accuracy claim for phone images, handwriting or complex tables. Multiple separate file batching remains open. |
+| Translation | Both directions, line breaks, numbers, cancellation, missing and substituted packs, edited number warning and TXT and DOCX exports exercised. | Text input only. Independent bilingual review and a disconnected-machine run remain open. |
+| Locker | Single-file round trip matched the input bytes. Incorrect password, tampering, output collisions, vault locking and redaction tests passed. | Independent review outstanding. |
+| Recovery | The 20-copy limit, simulated flush failure and process exit during replacement preserved the last completed copy. A separate abrupt exit after writing a Hindi DOCX allowed authenticated retrieval and packaged validation. | No claim for power loss, edits before a checkpoint, uncommitted cells or Keychain migration. |
+| DMG | Read-only mount, copied ARM64 executable checks after detach, Desktop Nav to Offline Tools profile reuse and removal with marker retained. | Same Mac, disposable folders and headless checks. Clean hardware, Developer ID, notarization and redistribution review remain open. |
+
+Local logs in reports/offline include platform.log, final-native.log, final-tests.log,
+window.log, live/window.log, cycle.log and dmg.log. Cocoa uses the source launcher
+with the installed UI and workers, temporary documents and injected picker answers.
+The standalone executable also launched and completed WebKit navigation.
+The ad hoc signed image was built with IOAI_REQUIRE_TRANSLATION=1 and passed hdiutil
+verification. SHA-256 is `9cc05c5578131875c7387485f60173a0b6f4b5547e88d0d4003731a0bd20aa12`.

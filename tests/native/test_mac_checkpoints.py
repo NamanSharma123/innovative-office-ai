@@ -1,6 +1,7 @@
 """Synthetic files only. Optional Keychain probe uses its own disposable service."""
 import os
 import secrets
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -32,6 +33,41 @@ class Checkpoints(unittest.TestCase):
             self.store.read("writer", self.uid)
         with self.assertRaises(ValueError):
             self.store.write("writer", self.uid, b"third")
+
+    def test_capacity_and_failed_replacement(self):
+        self.store.write("writer", self.uid, b"initial")
+        for i in range(19):
+            self.store.write("sheets", f"{i:032x}", b"other")
+        with self.assertRaises(copies.RecoveryFull):
+            self.store.write("slides", self.uid, b"extra")
+        self.store.write("writer", self.uid, b"replacement")
+        with patch("core.atomic.os.fsync", side_effect=OSError("storage full")), self.assertRaises(OSError):
+            self.store.write("writer", self.uid, b"partial")
+        self.assertEqual(self.store.read("writer", self.uid), b"replacement")
+        self.assertEqual(len(self.store.list_copies()["copies"]), 20)
+        self.assertFalse(list(self.store.folder.glob("*.partial")))
+
+    def test_exit_during_replacement_preserves_committed_copy(self):
+        self.store.write("writer", self.uid, b"committed")
+        child = """
+import os, sys
+from pathlib import Path
+from unittest.mock import patch
+from engine import mac_checkpoints
+with patch.object(mac_checkpoints, "key", return_value=sys.stdin.buffer.read(32)):
+    store = mac_checkpoints.Store(Path(sys.argv[1]))
+    with patch("core.atomic.os.fsync", side_effect=lambda fd: os._exit(42)):
+        store.write("writer", sys.argv[2], b"interrupted")
+"""
+        result = subprocess.run(  # noqa: S603 - synthetic checkpoint process, no shell
+            [sys.executable, "-c", child, str(self.root), self.uid], input=copies.key(False), timeout=30,
+        )
+        self.assertEqual(result.returncode, 42)
+        reopened = copies.Store(self.root)
+        self.assertEqual(reopened.read("writer", self.uid), b"committed")
+        self.assertEqual(len(reopened.list_copies()["copies"]), 1)
+        reopened.write("writer", self.uid, b"next")
+        self.assertEqual(reopened.read("writer", self.uid), b"next")
 
     def test_moved(self):
         self.store.write("slides", self.uid, b"one")
@@ -81,6 +117,43 @@ class NativeChecks(unittest.TestCase):
             doc.save(source)
             with self.assertRaises(ValueError):
                 copies.validate("writer", source.read_bytes())
+
+    @unittest.skipUnless(os.getenv("IOAI_TEST_KEYCHAIN") == "1", "opt in to disposable Keychain test")
+    def test_checkpoint_after_process_exit(self):
+        import Security as sec
+        from docx import Document
+
+        service = "com.innovativeofficeai.test." + secrets.token_hex(16)
+        child = """
+import os, sys
+from pathlib import Path
+from engine import mac_checkpoints as copies
+root = Path(sys.argv[1])
+copies._SERVICE = sys.argv[2]
+copies.Store(root).write("writer", sys.argv[3], (root / "draft.docx").read_bytes())
+os._exit(42)
+"""
+        with tempfile.TemporaryDirectory() as folder, patch.object(copies, "_SERVICE", service):
+            root = Path(folder).resolve()
+            original = root / "draft.docx"
+            doc = Document()
+            doc.add_paragraph("Office test भारत")
+            doc.save(original)
+            uid = secrets.token_hex(16)
+            try:
+                process = subprocess.run(  # noqa: S603 - fixed test source with private paths
+                    [sys.executable, "-c", child, str(root), service, uid], timeout=30,
+                )
+                self.assertEqual(process.returncode, 42)
+                payload = copies.Store(root).read("writer", uid)
+                self.assertEqual(payload, original.read_bytes())
+                contents = Path(os.environ["IOAI_TEST_BUNDLE"]).resolve() / "Contents"
+                self.enterContext(patch.object(sys, "executable", str(contents / "MacOS/Innovative Office AI")))
+                self.enterContext(patch.object(sys, "frozen", True, create=True))
+                self.enterContext(patch.object(sys, "_MEIPASS", str(contents / "Frameworks"), create=True))
+                copies.validate("writer", payload)
+            finally:
+                sec.SecItemDelete({sec.kSecClass: sec.kSecClassGenericPassword, sec.kSecAttrService: service})
 
     @unittest.skipUnless(os.getenv("IOAI_TEST_KEYCHAIN") == "1", "opt in to disposable Keychain test")
     def test_keychain(self):

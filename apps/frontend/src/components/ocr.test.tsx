@@ -59,7 +59,7 @@ test('a scanned PDF can be read for chosen pages only; a picture offers no page 
   await user.click(await screen.findByRole('button', { name: 'Choose a scanned PDF' }));
   await user.type(await screen.findByLabelText('Pages to read'), '2-3');
   await user.click(await screen.findByRole('button', { name: 'Read text' }));
-  await screen.findByRole('textbox');
+  await screen.findByRole('textbox', {name:'Recognised text'});
   expect(sent.find((item) => item.path === '/api/v1/ocr/run/')?.body)
     .toEqual({ document: 'id1', language: 'hin+eng', columns: false, pages: '2-3' });
   cleanup();
@@ -68,4 +68,17 @@ test('a scanned PDF can be read for chosen pages only; a picture offers no page 
   await user.click(await screen.findByRole('button', { name: 'Choose a picture' }));
   await screen.findByRole('button', { name: 'Read text' });
   expect(screen.queryByLabelText('Pages to read')).toBeNull();
+});
+
+test('restore OCR output after an edit without another worker job', async () => {
+  const sent = serve(true);
+  const user = userEvent.setup();
+  render(<OcrTool />);
+  await user.click(await screen.findByRole('button', { name:'Choose a picture' }));
+  await user.click(await screen.findByRole('button', { name:'Read text' }));
+  const output = await screen.findByRole('textbox') as HTMLTextAreaElement;
+  await user.clear(output);
+  await user.click(screen.getByRole('button', {name:'Restore recognised text'}));
+  expect(output.value).toBe('a\tb');
+  expect(sent.filter(item=>item.path.endsWith('/run/'))).toHaveLength(1);
 });

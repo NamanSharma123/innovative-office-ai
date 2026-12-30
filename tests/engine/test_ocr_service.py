@@ -1,6 +1,7 @@
 """OCR service, text outputs and API gate (TEST-OCR-05 on). Real Tesseract and real worker processes."""
 
 import io
+import sys
 import threading
 import zipfile
 from pathlib import Path
@@ -20,7 +21,9 @@ from jobs.registry import JobFailed, JobKind, JobStopped
 
 PROGRAM = ocr.find_tesseract()
 needs_tesseract = pytest.mark.skipif(PROGRAM is None, reason="NOT RUN: a protected Tesseract is not installed")
-FONT = ImageFont.truetype(r"C:\Windows\Fonts\arial.ttf", 40)
+FONT = ImageFont.truetype(
+    "/System/Library/Fonts/Supplemental/Arial.ttf" if sys.platform == "darwin" else r"C:\Windows\Fonts\arial.ttf", 40
+)
 ROWS = [("Item", "Quantity", "Price"), ("Paper", "12", "450"), ("Pencil", "30", "90")]
 
 
@@ -37,6 +40,10 @@ def table(path: Path) -> Path:
 def run(image: Path, tmp_path: Path, **extra: object) -> dict[str, object]:
     temp = tmp_path / "temp"
     temp.mkdir(exist_ok=True)
+    if sys.platform == "darwin":
+        from mac_ocr_fixture import recognize_file
+
+        return recognize_file(image, "eng", temp, **extra)
     params = {"image": str(image), "language": "eng", **extra}
     result = run_process_job(ocr.KIND, "1" * 32, params, temp, threading.Event(), 10**12, lambda _: None)
     assert not list(temp.glob("job-*"))
@@ -176,6 +183,12 @@ def test_a_running_recognition_can_be_stopped(tmp_path: Path) -> None:
     stop.set()
     temp = tmp_path / "temp"
     temp.mkdir()
+    if sys.platform == "darwin":
+        from mac_ocr_fixture import recognize_file
+
+        with pytest.raises(JobStopped):
+            recognize_file(source, "eng", temp, stop)
+        return
     kind = JobKind(name="ocr_image", timeout_seconds=60, target="engine.ocr:recognize", process_limit=4)
     with pytest.raises(JobStopped):
         run_process_job(kind, "2" * 32, {"image": str(source), "language": "eng"}, temp, stop, 10**12, lambda _: None)
@@ -221,10 +234,17 @@ def test_the_whole_flow_over_http(client: Client, where: str) -> None:
     """TEST-OCR-14: an instance turned on by the test, on a picture the test made."""
     service = ocr_views._service
     assert service is not None
+    if where == "plain-worker" and sys.platform == "darwin":
+        # An uncontained test worker is unsupported on macOS. Verify refusal explicitly.
+        service.boundary = UnverifiedBoundary()  # type: ignore[assignment]
+        assert not service.enabled
+        assert client.call("GET", "/api/v1/ocr/")[1]["enabled"] is False
+        return
     if where == "plain-worker":
         # Line coverage cannot be recorded inside the container, so the same flow also runs without it.
         service.boundary = UnverifiedBoundary()  # type: ignore[assignment]
-    service.enabled = True
+    if sys.platform != "darwin":
+        service.enabled = True
     source = table(client.folder / "table.png")
     document_views.set_image_picker(lambda: str(source))
     status, picked = client.call("POST", "/api/v1/ocr/pick/", {"kind": "image"})

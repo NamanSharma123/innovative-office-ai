@@ -1,5 +1,9 @@
 # Progress
 
+## 2026-12-30 — Offline Tools on Mac
+
+Updated OCR restoration, translation number checks, Locker field clearing, recovery capacity feedback and staged language verification. The Cocoa harness passed 27 offline checks and 72 editor checks. The packaged worker suite passed 51 cases, native regressions passed 23 and frontend tests passed 148. Lint, build, DMG verification and a same-host install cycle passed. Initial test collection and worker failures required a temporary checkout, Mac fonts and the packaged isolation path. Independent reviews and clean hardware acceptance remain open. [Commands and evidence](macos-final-native.md#offline-tools-acceptance-on-apple-silicon).
+
 ## 2026-12-30 — Native window and dashboard
 
 Fixed initial frame fitting and the usable minimum in macos.py. Updated App.tsx and index.css for keyboard navigation, compact drawer labels, pinning and focus. The native harness and shell tests cover resizing and navigation. Initial attempts failed before WKWebView attachment and measured only 528 points of content. The corrected run passed 72 checks, including saved-file inspections. Frontend build, lint, 145 frontend tests and eight shell tests passed. [Commands, evidence and open checks](macos-final-native.md#native-window-and-dashboard-navigation).

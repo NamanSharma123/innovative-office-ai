@@ -1,5 +1,7 @@
 # Feature verification matrix
 
+**2026-12-30 Offline Tools.** Implemented OCR text restoration, translation edit warnings, Locker form reset, full checkpoint feedback and pack validation. Working with synthetic documents in Cocoa. Verified five export contents, Locker round trip, interrupted replacement, process restart and same-Mac installation checks. Broader quality, security and distribution acceptance remain pending. [Commands and evidence](macos-final-native.md#offline-tools-acceptance-on-apple-silicon).
+
 **2026-12-30 Native window and dashboard.** Implemented Cocoa content minimum, visible-screen fit, drawer labels and active link focus. Working in WKWebView with synthetic input. Verified usable 520 × 560 minimum, 1220 × 700 resize, 15 labels, Home, End, arrow wrapping, pinning, collapse and expansion. Physical display changes and assistive technology remain open. [Tests and constraints](macos-final-native.md#native-window-and-dashboard-navigation).
 
 **2026-12-30 Mac worksheet tabs and formatting feedback.** Verified creation and switching with a synthetic two-sheet XLSX, Hindi cell feedback, row and column insertion, PDF output and reopening. Verified Writer Bold on and off, Arial and 22 pt. The native test harness uses injected file picks. Manual hardware input and arbitrary workbook compatibility remain open. [Scope](macos-final-native.md#worksheet-tabs-and-selection-feedback).

@@ -68,3 +68,17 @@ test('swap moves the translation into the source box for the other direction; cl
   expect((screen.getByRole('textbox', { name: 'Hindi text' }) as HTMLTextAreaElement).value).toBe('');
   expect((screen.getByRole('button', { name: 'Save as text' }) as HTMLButtonElement).disabled).toBe(true);
 });
+
+test('manual edits recheck English and Hindi amounts and clear stale save status', async () => {
+  serve(['en-hi']);
+  const user = userEvent.setup();
+  render(<TranslatorTool />);
+  await user.type(await screen.findByRole('textbox', {name:'English text'}), 'Total 1,234');
+  await user.click(screen.getByRole('button', {name:'Translate'}));
+  const output = await screen.findByDisplayValue('अनुवाद');
+  await user.type(output, ' १२३');
+  expect(screen.getByRole('alert')).toBeTruthy();
+  await user.type(output, '४');
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.getByRole('status').textContent).toContain('Edited');
+});

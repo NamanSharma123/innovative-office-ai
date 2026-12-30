@@ -5,6 +5,7 @@ import io
 import json
 import os
 import struct
+import sys
 from pathlib import Path
 
 import pytest
@@ -13,9 +14,16 @@ from PIL import Image, ImageDraw, ImageFont
 from engine import ocr
 from jobs.registry import JobFailed
 
+if sys.platform == "darwin":
+    from mac_ocr_fixture import recognize_file
+else:
+    from engine.ocr import recognize_file
+
 PROGRAM = ocr.find_tesseract()
 needs_tesseract = pytest.mark.skipif(PROGRAM is None, reason="NOT RUN: a protected Tesseract is not installed")
-FONT = Path(os.environ.get("SYSTEMROOT", r"C:\Windows")) / "Fonts" / "arial.ttf"
+FONT = Path("/System/Library/Fonts/Supplemental/Arial.ttf") if sys.platform == "darwin" else (
+    Path(os.environ.get("SYSTEMROOT", r"C:\Windows")) / "Fonts" / "arial.ttf"
+)
 LINES = ["Government of India, Department of Records", "Reference number 4821 dated 3 December 2026",
          "The quarterly report is attached for approval."]
 
@@ -34,7 +42,7 @@ def picture(path: Path, kind: str = "PNG") -> Path:
 @pytest.mark.parametrize(("name", "kind"), [("page.png", "PNG"), ("page.jpg", "JPEG")])
 def test_clean_printed_english_is_read_in_the_limited_worker(tmp_path: Path, name: str, kind: str) -> None:
     """TEST-OCR-01"""
-    result = ocr.recognize_file(picture(tmp_path / name, kind), "eng", tmp_path)
+    result = recognize_file(picture(tmp_path / name, kind), "eng", tmp_path)
     expected = " ".join(LINES)
     accuracy = difflib.SequenceMatcher(None, expected, " ".join(result["text"].split()), autojunk=False).ratio()
     report = Path(os.environ.get("IOAI_NATIVE_REPORT_DIR") or tmp_path)
@@ -52,7 +60,7 @@ def test_a_language_that_is_not_installed_is_refused(tmp_path: Path) -> None:
     if "hin" in ocr.installed_languages(PROGRAM):
         pytest.skip("NOT RUN: the Hindi language data is installed here")
     with pytest.raises(JobFailed) as caught:
-        ocr.recognize_file(picture(tmp_path / "page.png"), "hin", tmp_path)
+        recognize_file(picture(tmp_path / "page.png"), "hin", tmp_path)
     assert caught.value.code == "language_unavailable"
 
 
@@ -72,5 +80,5 @@ def test_an_image_declaring_huge_dimensions_is_refused_before_decoding(tmp_path:
     data[16:24] = struct.pack(">II", 60_000, 60_000)
     (tmp_path / "bomb.png").write_bytes(bytes(data))
     with pytest.raises(JobFailed) as caught:
-        ocr.recognize_file(tmp_path / "bomb.png", "eng", tmp_path)
+        recognize_file(tmp_path / "bomb.png", "eng", tmp_path)
     assert caught.value.code == "image_too_large"

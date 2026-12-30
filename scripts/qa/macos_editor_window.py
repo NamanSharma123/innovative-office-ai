@@ -71,7 +71,8 @@ STEPS = [
 ]
 
 
-LIVE = "--live" in sys.argv
+OFFLINE = "--offline" in sys.argv
+LIVE = "--live" in sys.argv and not OFFLINE
 if LIVE:
     JS += """
     const navigate=key=>document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true}));
@@ -132,6 +133,7 @@ if LIVE:
 
 
 def run(root: Path) -> int:
+    global JS
     app = Path(os.environ["IOAI_TEST_BUNDLE"]).resolve(strict=True)
     launcher.DEFAULT_UI_DIRECTORY = app / "Contents/Resources/ui"
     mac_documents.paths = lambda: bundle_paths(app)
@@ -139,7 +141,15 @@ def run(root: Path) -> int:
         helper = Path(os.environ["IOAI_TEST_HELPER"]).resolve(strict=True)
         mac_documents.paths = lambda: (helper, bundle_paths(app)[1])
         launcher.DEFAULT_UI_DIRECTORY = Path("apps/frontend/dist").resolve()
-    if LIVE:
+    if OFFLINE:
+        import macos_offline_tools as tools
+
+        sys.frozen = True
+        sys._MEIPASS = str(app / "Contents/Frameworks")
+        sys.executable = str(app / "Contents/MacOS/Innovative Office AI")
+        JS += tools.prepare(root)
+        STEPS[:] = tools.STEPS
+    elif LIVE:
         from PIL import Image
 
         sys.frozen = True
@@ -195,12 +205,16 @@ def run(root: Path) -> int:
                 STEPS[i] = (name, action, "tab('File')")
                 STEPS.insert(i+1, (name+"-file", "tab('File').click()", "b('Draft editor')"))
     report = Path("reports/desktop/screens") if LIVE else Path("reports/platform/editor")
+    if OFFLINE:
+        report = Path("reports/offline/screens")
     report.mkdir(parents=True, exist_ok=True)
     original = macos._queue_native_application_load
     passed = []
 
     def load(window: Any) -> None:
-        if LIVE:
+        if OFFLINE:
+            tools.pickers(root)
+        elif LIVE:
             from core import document_views
 
             document_views.set_image_picker(lambda: str(root / "test.png"))
@@ -217,7 +231,7 @@ def run(root: Path) -> int:
                     raise AssertionError(f"Unexpected Cocoa content minimum {minimum}")
                 print("PASS native minimum", flush=True)
             view.window().setTitle_("Editor checks · Temporary synthetic documents")
-            if LIVE:
+            if LIVE or OFFLINE:
                 view.window().orderFront_(None)
             else:
                 view.window().orderBack_(None)
@@ -264,6 +278,7 @@ def run(root: Path) -> int:
                         print("PASS", name, flush=True)
                         passed.append(name)
                         if name in (
+                            "ocr-text", "hindi", "translated", "unlocked",
                             "small-drawer", "last-link", "wide-drawer", "collapse",
                             "size", "budget", "sheet-value",
                             "heading", "sheets", "slides-open", "slides", "preview", "live", "average", "writer",
@@ -325,6 +340,8 @@ def run(root: Path) -> int:
                 print("FAIL saved worksheets", flush=True)
                 return 1
             print("PASS saved worksheets", flush=True)
+    if OFFLINE and not result and len(passed) == len(STEPS):
+        tools.verify(root)
     return result or int(len(passed) != len(STEPS))
 
 

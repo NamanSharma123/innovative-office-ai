@@ -1,9 +1,9 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { SingleFile as Locker } from './locker';
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 const type = (label: RegExp, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -24,4 +24,27 @@ describe('Locker', () => {
     expect(screen.getByLabelText<HTMLInputElement>(/^Password$/).value).toBe('');
     expect(screen.queryByLabelText(/^Password again/)).toBeNull();
   });
+});
+
+it('clears both fields on file selection and after a cancelled save', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (path: string) => new Response(JSON.stringify(
+    path.endsWith('/pick/') ? {selected:true, document:{id:'file', name:'sample.txt'}} : {saved:false, name:null}
+  ))));
+  render(<Locker />);
+  const fill = () => {
+    type(/^Password$/, 'synthetic input');
+    type(/^Password again/, 'synthetic input');
+  };
+  const empty = () => {
+    expect(screen.getByLabelText<HTMLInputElement>(/^Password$/).value).toBe('');
+    expect(screen.getByLabelText<HTMLInputElement>(/^Password again/).value).toBe('');
+  };
+  fill();
+  fireEvent.click(screen.getByText('Choose a file to lock'));
+  await screen.findByText('sample.txt');
+  empty();
+  fill();
+  fireEvent.click(screen.getByText('Save locked copy'));
+  await screen.findByRole('status', {name:''});
+  empty();
 });

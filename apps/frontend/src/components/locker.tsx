@@ -57,16 +57,20 @@ export function SingleFile() {
     const { data } = await apiPost('/api/v1/locker/pick/', isPdfPick, {
       body: { kind: locking ? 'plain' : 'locked' }, timeoutMs: DIALOG_MS,
     });
-    if (data.document) setFile(data.document);
+    if (data.document) {
+      setFile(data.document);
+      setPassword('');
+      setAgain('');
+    }
   });
 
   const run = () => act(async () => {
+    setPassword('');
+    setAgain('');
     const { data } = await apiPost('/api/v1/locker/run/', isOcrSave, {
       body: { operation, document: file?.id ?? '', password }, timeoutMs: DIALOG_MS,
     });
     if (!data.saved) return;
-    setPassword('');
-    setAgain('');
     setMessage(locking
       ? `Saved ${data.name}. The original file is unchanged and still readable.`
       : `Saved ${data.name}.`);
@@ -78,7 +82,7 @@ export function SingleFile() {
         <legend className="sr-only">Lock or unlock</legend>
         {(['lock', 'unlock'] as const).map((option) => (
           <label key={option} className="flex items-center gap-2">
-            <input type="radio" name="locker" checked={operation === option} onChange={() => {
+            <input type="radio" name="locker" disabled={busy} checked={operation === option} onChange={() => {
               setOperation(option);
               setFile(null);
               setPassword('');
@@ -99,13 +103,13 @@ export function SingleFile() {
       {file && <p className="break-all">{file.name}</p>}
       <label className="block">
         <span className="font-semibold">Password</span>
-        <input className="field mt-1" type="password" value={password} maxLength={200} autoComplete="off"
+        <input className="field mt-1" type="password" disabled={busy} value={password} maxLength={200} autoComplete="off"
           onChange={(event) => setPassword(event.target.value)} />
       </label>
       {locking && (
         <label className="block">
           <span className="font-semibold">Password again</span>
-          <input className="field mt-1" type="password" value={again} maxLength={200} autoComplete="off"
+          <input className="field mt-1" type="password" disabled={busy} value={again} maxLength={200} autoComplete="off"
             onChange={(event) => setAgain(event.target.value)} />
           <span className="status-note">At least {MIN_PASSWORD} characters.</span>
         </label>

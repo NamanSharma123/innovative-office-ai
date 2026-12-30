@@ -125,7 +125,11 @@ export class LiveDocument {
         this.startData = undefined;
         const {data} = await apiPost('/api/v1/macos/live/',valid,{body,timeoutMs:900000});
         if (operation === 'checkpoint') {
-          this.recovery = data.result === 'ok' ? 'Autosaved ' + new Date().toLocaleTimeString() : 'Autosave failed · Save a copy';
+          if (data.result === 'recovery_full') {
+            this.recovery = 'Recovery full · Save As now, then remove an old copy in Recovery';
+          } else {
+            this.recovery = data.result === 'ok' ? 'Autosaved ' + new Date().toLocaleTimeString() : 'Autosave failed · Save a copy';
+          }
           notify();
           continue;
         }

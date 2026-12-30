@@ -63,6 +63,10 @@ def validate(kind: str, payload: bytes) -> None:
             raise ValueError("invalid document")
 
 
+class RecoveryFull(ValueError):
+    """A new session would exceed the retained checkpoint limit."""
+
+
 class Store:
     def __init__(self, root: Path):
         self.folder = ensure_private_directory(root / "live-recovery", check_contents=True)
@@ -78,7 +82,7 @@ class Store:
             raise ValueError
         exists = target.exists()
         if not exists and len(list(self.folder.glob("*.live"))) >= 20:
-            raise ValueError("recovery full")
+            raise RecoveryFull("recovery full")
         if exists:
             self.read(kind, uid)
         nonce = secrets.token_bytes(12)

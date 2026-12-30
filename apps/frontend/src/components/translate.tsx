@@ -24,6 +24,12 @@ const FINISHED = ['succeeded', 'failed', 'cancelled'];
 const problemText = (error: unknown) =>
   error instanceof ApiError ? TRANSLATE_ERRORS[error.reason ?? ''] ?? error.message : 'The request failed.';
 
+// Compare amounts after manual edits too, accepting Hindi digits and grouping commas.
+function figures(value: string) {
+  const plain = value.replace(/[०-९]/g, d => String(d.charCodeAt(0)-0x966)).replace(/(\d),(?=\d)/g, '$1');
+  return (plain.match(/\d+(?:\.\d+)?/g) ?? []).sort().join('|');
+}
+
 function Workbench({ directions, limit }: { directions: string[]; limit: number }) {
   const [direction, setDirection] = useState(directions[0] ?? 'en-hi');
   const [text, setText] = useState('');
@@ -32,7 +38,8 @@ function Workbench({ directions, limit }: { directions: string[]; limit: number 
   const [jobId, setJobId] = useState<string | null>(null);
   const [job, setJob] = useState<Job | null>(null);
   const [message, setMessage] = useState('');
-  const running = jobId !== null && (job === null || !FINISHED.includes(job.state));
+  const [submitting, setSubmitting] = useState(false);
+  const running = submitting || (jobId !== null && (job === null || !FINISHED.includes(job.state)));
   const chosen = DIRECTIONS[direction] ?? ENGLISH_TO_HINDI;
 
   useEffect(() => {
@@ -42,7 +49,6 @@ function Workbench({ directions, limit }: { directions: string[]; limit: number 
     const poll = async () => {
       try {
         const { data } = await apiGet(`/api/v1/jobs/${jobId}/`, isJob, { signal: controller.signal });
-        setJob(data);
         if (data.state === 'succeeded') {
           const made = await apiGet(`/api/v1/translate/result/${jobId}/`, isTranslation, { signal: controller.signal });
           setResult(made.data.text);
@@ -53,10 +59,15 @@ function Workbench({ directions, limit }: { directions: string[]; limit: number 
         } else if (data.state === 'cancelled') {
           setMessage('Cancelled.');
         }
+        setJob(data);
         if (FINISHED.includes(data.state)) return;
       } catch (error) {
         if (controller.signal.aborted) return;
         setMessage(problemText(error));
+        if (error instanceof ApiError && error.reason === 'result_gone') {
+          setJobId(null);
+          return;
+        }
       }
       timer = setTimeout(() => void poll(), 400);
     };
@@ -103,11 +114,14 @@ function Workbench({ directions, limit }: { directions: string[]; limit: number 
 
   const run = async () => {
     clear();
+    setSubmitting(true);
     try {
       const { data } = await apiPost('/api/v1/translate/run/', isOcrRun, { body: { direction, text } });
       setJobId(data.job_id);
     } catch (error) {
       setMessage(problemText(error));
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -127,7 +141,7 @@ function Workbench({ directions, limit }: { directions: string[]; limit: number 
         <div className="min-w-0 space-y-2">
           <label className="block">
             <span className="font-semibold">{chosen.from} text</span>
-            <textarea className="field mt-1 min-h-72 w-full" lang={chosen.source} value={text} maxLength={limit}
+            <textarea className="field mt-1 min-h-72 w-full" lang={chosen.source} readOnly={running} value={text} maxLength={limit}
               onChange={(event) => { setText(event.target.value); clear(); }} />
           </label>
           <p className="status-note">{text.length} of {limit} characters</p>
@@ -141,7 +155,7 @@ function Workbench({ directions, limit }: { directions: string[]; limit: number 
             <button type="button" className="button-quiet" disabled={running || (!text && !result)} onClick={startOver}>
               Clear
             </button>
-            {running && (
+            {running && jobId && (
               <button type="button" className="button-quiet"
                 onClick={() => void apiPost(`/api/v1/jobs/${jobId}/cancel/`, isJob).catch((error: unknown) => setMessage(problemText(error)))}>
                 Cancel
@@ -153,7 +167,11 @@ function Workbench({ directions, limit }: { directions: string[]; limit: number 
           <label className="block">
             <span className="font-semibold">{chosen.to} translation</span>
             <textarea className="field mt-1 min-h-72 w-full" lang={chosen.target} value={result ?? ''}
-              readOnly={result === null} onChange={(event) => setResult(event.target.value)} />
+              readOnly={result === null} maxLength={limit * 4} onChange={(event) => {
+                setResult(event.target.value);
+                setNumbersDiffer(figures(text) !== figures(event.target.value));
+                setMessage('Edited translation. Save to keep your changes.');
+              }} />
           </label>
           {numbersDiffer && (
             <div role="alert"><Notice>The numbers do not match the original. Check every figure and date.</Notice></div>

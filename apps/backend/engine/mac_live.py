@@ -507,7 +507,10 @@ def dispatch(data: dict[str, Any]) -> dict[str, Any]:
         if session.send("save")["result"] != "ok":
             return {"result": "refused"}
         payload = office.read(session.output("save"))
-        checkpoints.Store(Path(settings.IOAI_DATA_DIR)).write(kind, session.copy_id, payload)
+        try:
+            checkpoints.Store(Path(settings.IOAI_DATA_DIR)).write(kind, session.copy_id, payload)
+        except checkpoints.RecoveryFull:
+            return {"result": "recovery_full"}
         return {"result": "ok"}
     image = b""
     target = None
