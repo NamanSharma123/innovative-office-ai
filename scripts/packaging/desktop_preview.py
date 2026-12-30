@@ -1,14 +1,11 @@
 """Produce an unsigned offline desktop development archive on a native Windows or Ubuntu runner."""
 
-import json
 import os
 import platform
 import shutil
-import sqlite3
 import subprocess
 import sys
 import tempfile
-from contextlib import closing
 from pathlib import Path
 
 from build_alpha import EXCLUDED, check_no_developer_code, module_names, sha256
@@ -70,37 +67,10 @@ def freeze(work: Path) -> Path:
 
 def smoke(folder: Path) -> None:
     exe = folder / (NAME + (".exe" if WINDOWS else ""))
-    with tempfile.TemporaryDirectory(dir=Path.home().resolve()) as directory:
-        for index, label in enumerate(("first", "second", "first", "second")):
-            profile = Path(directory) / label
-            result = subprocess.run(  # noqa: S603 - local build
-                [str(exe), "--check", "--data-dir", str(profile)],
-                cwd=directory,
-                capture_output=True,
-                text=True,
-                timeout=120,
-            )
-            if result.returncode:
-                raise RuntimeError(f"Desktop startup failed ({result.returncode})")
-            status = json.loads(result.stdout)
-            if not (
-                status.get("ready") is True
-                and status.get("clean_shutdown") is True
-                and status.get("debug") is False
-                and status.get("host") == "127.0.0.1"
-                and status.get("ui_files", 0) > 0
-            ):
-                raise RuntimeError("Startup policy failed")
-            (database,) = profile.rglob("app.sqlite3")
-            if not database.resolve().is_relative_to(profile):
-                raise RuntimeError("Profile database outside private directory")
-            with closing(sqlite3.connect(database)) as db, db:
-                if index < 2:
-                    db.execute("CREATE TABLE preview_marker (profile TEXT)")
-                    db.execute("INSERT INTO preview_marker VALUES (?)", (label,))
-                if db.execute("SELECT profile FROM preview_marker").fetchall() != [(label,)]:
-                    raise RuntimeError("Wrong profile after restart")
-            print(TARGET, label, status["ui_files"], "assets, seconds", status["startup_seconds"])
+    sys.path.insert(0, str(ROOT / "scripts/qa"))
+    from profile_checks import verify
+
+    verify([str(exe)])
 
 
 def review(folder: Path) -> None:
@@ -117,9 +87,9 @@ def review(folder: Path) -> None:
         shutil.copy2(ROOT / file, folder)
     shutil.copytree(ROOT / "third_party_licenses", folder / "third_party_licenses")
     instructions = (
-        "Start InnovativeOfficeAI.exe on Windows x64 with WebView2 installed."
+        "Start Start-Office.cmd on Windows x64 with WebView2 installed."
         if WINDOWS
-        else "Run ./start.sh on Ubuntu 24.04 x64 with GTK 3 and WebKitGTK 4.1 installed."
+        else "Run ./start.sh on Ubuntu 24.04 x64 with GTK 3 and WebKitGTK 4.1. Each launch uses a new profile."
     )
     (folder / "README.txt").write_text(
         "Internal unsigned development preview. Synthetic data only.\n"
@@ -129,7 +99,13 @@ def review(folder: Path) -> None:
         "Do not redistribute as a commercial installer.\n",
         encoding="utf-8",
     )
-    if not WINDOWS:
+    if WINDOWS:
+        (folder / "Start-Office.cmd").write_text(
+            '@echo off\nif not defined LOCALAPPDATA exit /b 1\n'
+            '"%~dp0InnovativeOfficeAI.exe" --data-dir "%LOCALAPPDATA%\\InnovativeOfficeAI-Preview"\n',
+            encoding="ascii",
+        )
+    else:
         launcher = folder / "start.sh"
         launcher.write_text("""#!/bin/sh
 set -eu

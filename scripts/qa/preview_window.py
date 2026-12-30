@@ -1,0 +1,85 @@
+"""Hosted source-window probe. No bridge, CLI hook or inspector ships in the archive."""
+import os
+import sys
+import tempfile
+import time
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT / folder) for folder in ("apps/backend", "apps/desktop")]
+UI = ROOT / "apps/frontend/dist"
+PROBE = """(() => {
+ if (document.querySelector('.status-badge')?.textContent !== 'Local service ready') return 'waiting';
+ if (document.querySelector('main .settings-index')) return 'settings';
+ const link = document.querySelector('a[href="#/settings"]');
+ if (link && location.hash !== '#/settings') link.click();
+ return 'home';
+})()"""
+
+
+def check(directory: Path) -> None:
+    from ioai_launcher.app_dirs import configured_directory
+
+    profile = configured_directory(str(directory), dict(os.environ))
+    seen = set()
+    deadline = time.monotonic() + 60
+
+    def finished(value: str) -> bool:
+        if value not in seen:
+            print("Native view", value, flush=True)
+            seen.add(value)
+        return value == "settings" or time.monotonic() > deadline
+
+    if sys.platform == "win32":
+        from ioai_launcher import shell
+
+        def inspect(state: Any, session: Any) -> None:
+            try:
+                while not finished(state.window.run_js(PROBE)):
+                    time.sleep(0.25)
+            finally:
+                state.window.destroy()
+
+        code, reason = shell.run_desktop(profile, UI, inspector=inspect)
+    else:
+        from ioai_launcher import linux_window
+
+        factory = linux_window._guarded_view
+
+        def observed(gtk: Any, soup: Any, session: Any, state: Any) -> Any:
+            class Checked(factory(gtk, soup, session, state)):
+                def on_load_finish(self, view: Any, status: Any) -> None:
+                    super().on_load_finish(view, status)
+                    if state["loaded"] and status == gtk.webkit.LoadEvent.FINISHED:
+                        gtk.glib.timeout_add(250, self.probe)
+
+                def probe(self) -> bool:
+                    self.webview.evaluate_javascript(PROBE, -1, None, None, None, self.result, None)
+                    return False
+
+                def result(self, view: Any, result: Any, *_: Any) -> None:
+                    if finished(view.evaluate_javascript_finish(result).to_string()):
+                        self.window.close()
+                    else:
+                        gtk.glib.timeout_add(250, self.probe)
+
+            return Checked
+
+        linux_window._guarded_view = observed
+        code, reason = linux_window.run_desktop(profile, UI)
+    if code or not {"home", "settings"} <= seen:
+        raise RuntimeError(f"Native verification failed ({code}, {reason})")
+    print("Native navigation and clean shutdown passed")
+
+
+if __name__ == "__main__":
+    from core.local_network import install
+
+    install()
+    os.environ["DJANGO_SETTINGS_MODULE"] = "config.settings.desktop"
+    import django
+
+    django.setup()
+    with tempfile.TemporaryDirectory(dir=Path.home().resolve()) as root:
+        check(Path(root) / "desktop")
