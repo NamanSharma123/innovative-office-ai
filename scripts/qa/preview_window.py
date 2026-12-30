@@ -92,9 +92,13 @@ if __name__ == "__main__":
                 from core import app_settings
 
                 profile = Path(root) / ".ioai-gtk-preview"
+                # Mesa may keep writing its shader cache after the last GTK window closes.
+                # Keep graphics caches out of the disposable home used for profile assertions.
+                cache = os.environ.get("XDG_CACHE_HOME") or str(Path.home() / ".cache")
+                env = dict(os.environ, HOME=root, XDG_CACHE_HOME=cache, MESA_SHADER_CACHE_DISABLE="true")
                 for attempt in range(2):
                     subprocess.run(  # noqa: S603 - fixed QA script in disposable home
-                        [sys.executable, __file__, "--gtk-child"], env=dict(os.environ, HOME=root),
+                        [sys.executable, __file__, "--gtk-child"], env=env,
                         check=True, timeout=80,
                     )
                     if attempt == 0:
