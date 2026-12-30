@@ -1,0 +1,167 @@
+"""Opt-in GTK development window. No external file, editor or parser grants."""
+from __future__ import annotations
+
+import os
+import sys
+from importlib.metadata import version
+from pathlib import Path
+from typing import Any
+
+from core import runtime
+from ioai_launcher.webview_policy import is_app_document
+
+AGENT = "InnovativeOfficeAI-GTK/1.0"
+
+
+def cookie_for_session(session: runtime.Session, soup: Any) -> Any:
+    if runtime.current() is not session:
+        raise RuntimeError("inactive session")
+    value = runtime.redeem_bootstrap_code(runtime.issue_bootstrap_code(), AGENT)
+    if not value:
+        raise RuntimeError("session unavailable")
+    cookie = soup.Cookie.new(runtime.COOKIE_NAME, value, "127.0.0.1", "/api/v1/", -1)
+    cookie.set_http_only(True)
+    cookie.set_same_site_policy(soup.SameSitePolicy.STRICT)
+    return cookie
+
+
+def allow_document(uri: str, session: runtime.Session) -> bool:
+    return uri.startswith(session.origin + "/") and is_app_document(uri, session.authority)
+
+
+def _guarded_view(gtk: Any, soup: Any, session: runtime.Session, state: dict[str, bool]) -> Any:
+    kit = gtk.webkit
+
+    class Guarded(gtk.BrowserView):
+        def __init__(self, window: Any):
+            # The base class starts with local, empty HTML. No app URL until the guard is ready.
+            super().__init__(window)
+            try:
+                view = self.webview
+                context = view.get_context()
+                if not context.is_ephemeral():
+                    raise RuntimeError("persistent context")
+                self.manager.unregister_script_message_handler("jsBridge")
+                settings = view.get_settings()
+                settings.set_user_agent(AGENT)
+                settings.set_enable_developer_extras(False)
+                settings.set_javascript_can_access_clipboard(False)
+                settings.set_enable_page_cache(False)
+                view.connect("permission-request", self.deny)
+                view.connect("load-failed", self.failed)
+                context.connect("download-started", lambda _, download: download.cancel())
+                self.cookie_manager.add_cookie(cookie_for_session(session, soup), None, self.ready, None)
+                gtk.glib.timeout_add_seconds(30, self.timeout)
+            except Exception:
+                gtk.glib.idle_add(self.abort)
+
+        def abort(self) -> bool:
+            state["failed"] = True
+            self.window.close()
+            return False
+
+        def timeout(self) -> bool:
+            if not state["loaded"]:
+                self.abort()
+            return False
+
+        def failed(self, view: Any, event: Any, uri: str, error: Any) -> bool:
+            if uri != "about:blank":
+                self.abort()
+            return True
+
+        def ready(self, manager: Any, result: Any, *_: Any) -> None:
+            try:
+                if manager.add_cookie_finish(result) and runtime.current() is session and not state["failed"]:
+                    state["ready"] = True
+                    self.webview.load_uri(session.origin + "/")
+                    return
+            except Exception:
+                self.abort()
+                return
+            self.abort()
+
+        def deny(self, view: Any, permission: Any) -> bool:
+            permission.deny()
+            return True
+
+        def on_js_bridge_call(self, *_: Any) -> None:
+            # Never use the pywebview bridge or its injected script.
+            return None
+
+        def on_navigation(self, view: Any, decision: Any, kind: Any) -> bool:
+            allowed = False
+            try:
+                if kind == kit.PolicyDecisionType.NAVIGATION_ACTION:
+                    action = decision.get_navigation_action()
+                    uri = action.get_request().get_uri()
+                    allowed = not action.get_frame_name() and (
+                        (not state["ready"] and uri == "about:blank")
+                        or (state["ready"] and allow_document(uri, session))
+                    )
+                elif kind == kit.PolicyDecisionType.RESPONSE:
+                    uri = decision.get_response().get_uri()
+                    allowed = (state["ready"] and allow_document(uri, session)
+                               and decision.is_mime_type_supported())
+            except Exception:
+                allowed = False
+            if allowed:
+                decision.use()
+            else:
+                decision.ignore()
+            return True
+
+        def on_load_finish(self, view: Any, status: Any) -> None:
+            if status == kit.LoadEvent.FINISHED and state["ready"] and allow_document(view.get_uri() or "", session):
+                state["loaded"] = True
+                view.set_opacity(1.0)
+                view.grab_focus()
+                self.pywebview_window.events.loaded.set()
+
+    return Guarded
+
+
+def run_desktop(data_directory: Path, ui_directory: Path) -> tuple[int, str | None]:
+    from ioai_launcher.server import LocalServer, StartupError
+
+    if not sys.platform.startswith("linux") or not (os.getenv("DISPLAY") or os.getenv("WAYLAND_DISPLAY")):
+        return 5, "webview_unavailable"
+    try:
+        if version("pywebview") != "6.2.1":
+            return 5, "unsupported_window_library"
+        import gi
+
+        gi.require_version("WebKit2", "4.1")
+        gi.require_version("Soup", "3.0")
+        import webview
+        from gi.repository import Soup
+        from webview.platforms import gtk
+    except (ImportError, ValueError, RuntimeError):
+        return 5, "webview_unavailable"
+    # A new, empty development profile only. Never reuse customer data in this spike.
+    if data_directory.exists() and (not data_directory.is_dir() or any(data_directory.iterdir())):
+        return 3, "data_directory_unavailable"
+    server = LocalServer(data_directory, ui_directory=ui_directory)
+    try:
+        session = server.start()
+    except StartupError as error:
+        return 3, error.code
+    original = gtk.BrowserView
+    state = {"ready": False, "loaded": False, "failed": False}
+    try:
+        gtk.BrowserView = _guarded_view(gtk, Soup, session, state)
+        webview.settings.update(ALLOW_DOWNLOADS=False, OPEN_EXTERNAL_LINKS_IN_BROWSER=False,
+                                OPEN_DEVTOOLS_IN_DEBUG=False, REMOTE_DEBUGGING_PORT=None)
+        webview.create_window("Innovative Office AI · Linux development", html="<html></html>",
+                              width=1220, height=700, min_size=(520, 560), text_select=True)
+        webview.start(gui="gtk", private_mode=True, debug=False, http_server=False)
+    except Exception:
+        state["failed"] = True
+    finally:
+        gtk.BrowserView = original
+        clean = server.stop()
+    if not clean:
+        return 4, "shutdown_failed"
+    if state["failed"] or not state["loaded"]:
+        return 5, "window_failed"
+    return 0, None
