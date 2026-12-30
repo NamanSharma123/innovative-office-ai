@@ -120,9 +120,15 @@ class LocalServer:
         return session
 
     def _start(self) -> runtime.Session:
+        from ioai_launcher.local_volume import local_volume
+
         if settings.DEBUG:
             raise StartupError("debug_enabled")
         try:
+            for target in (self.data_directory, self.data_directory / "db",
+                           self.logs_directory or self.data_directory / "logs"):
+                if not local_volume(target):
+                    raise StartupError("data_directory_unavailable")
             self.data_directory.mkdir(parents=True, exist_ok=True)
             logs = ensure_private_directory(
                 self.logs_directory or self.data_directory / "logs", check_contents=True

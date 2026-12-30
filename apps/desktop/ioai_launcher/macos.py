@@ -63,6 +63,7 @@ _RESPONSE_HEADERS = frozenset(
         "referrer-policy",
         "server-timing",
         "x-content-type-options",
+        "x-dns-prefetch-control",
         "x-frame-options",
         "x-request-id",
     }

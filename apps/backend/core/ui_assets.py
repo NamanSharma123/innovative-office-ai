@@ -32,6 +32,16 @@ CONTENT_TYPES = {
 _NAME = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9_.-]{0,127}")
 
 
+# Catch literal remote fetches before rendering. CSP and native navigation
+# restrictions remain necessary for dynamic URLs.
+_REMOTE = re.compile(
+    rb"""(?:\b(?:src|href|action|poster)\s*=\s*["']?|url\(\s*["']?|@import\s+["']|"""
+    rb"""\b(?:import|fetch|WebSocket|EventSource|sendBeacon)\s*\(\s*["'])\s*(?:https?:|wss?:)?//""",
+    re.IGNORECASE,
+)
+_ENTRY_ASSET = re.compile(rb"""\b(?:href|src)\s*=\s*["'](/assets/[^"']+)["']""", re.IGNORECASE)
+
+
 class UiBundleError(RuntimeError):
     """The message is a fixed reason without paths."""
 
@@ -70,7 +80,13 @@ def load_bundle(directory: Path) -> Mapping[str, Asset]:
             total += path.stat().st_size
             if total > MAX_TOTAL_BYTES:
                 raise UiBundleError("too_large")
-            bundle[url] = Asset(path.read_bytes(), content_type)
+            content = path.read_bytes()
+            if path.suffix in {".html", ".css", ".js", ".svg"} and _REMOTE.search(content):
+                raise UiBundleError("remote_resource")
+            bundle[url] = Asset(content, content_type)
+        for reference in _ENTRY_ASSET.findall(bundle[INDEX_PATH].content):
+            if reference.decode("ascii", errors="replace") not in bundle:
+                raise UiBundleError("missing_entry_asset")
     except OSError as error:
         raise UiBundleError("unreadable") from error
     return MappingProxyType(bundle)

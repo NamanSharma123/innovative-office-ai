@@ -121,6 +121,28 @@ def _guarded_view(gtk: Any, soup: Any, session: runtime.Session, state: dict[str
     return Guarded
 
 
+def preview_profile(directory: Path) -> bool:
+    """Permit reuse only for our dedicated, private synthetic GTK profile."""
+    from core.private_dirs import verify_contents, verify_private_directory
+    from ioai_launcher.app_dirs import configured_directory
+
+    try:
+        if directory != Path.home() / ".ioai-gtk-preview":
+            return not directory.exists() or (directory.is_dir() and not any(directory.iterdir()))
+        configured_directory(str(directory), dict(os.environ))
+        verify_private_directory(directory)
+        marker = directory / ".gtk-preview-v1"
+        if not any(directory.iterdir()):
+            with marker.open("xb") as handle:
+                handle.write(b"IOAI GTK development")
+            marker.chmod(0o600)
+        verify_contents(directory)
+        return (marker.is_file() and marker.stat().st_size == 20
+                and marker.read_bytes() == b"IOAI GTK development")
+    except (OSError, RuntimeError):
+        return False
+
+
 def run_desktop(data_directory: Path, ui_directory: Path) -> tuple[int, str | None]:
     from ioai_launcher.server import LocalServer, StartupError
 
@@ -138,8 +160,7 @@ def run_desktop(data_directory: Path, ui_directory: Path) -> tuple[int, str | No
         from webview.platforms import gtk
     except (ImportError, ValueError, RuntimeError):
         return 5, "webview_unavailable"
-    # A new, empty development profile only. Never reuse customer data in this spike.
-    if data_directory.exists() and (not data_directory.is_dir() or any(data_directory.iterdir())):
+    if not preview_profile(data_directory):
         return 3, "data_directory_unavailable"
     server = LocalServer(data_directory, ui_directory=ui_directory)
     try:

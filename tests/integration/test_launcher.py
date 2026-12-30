@@ -327,7 +327,11 @@ def test_window_failures_are_shown_to_the_user_with_a_fixed_code(
     """TEST-LAUNCH-07: the window itself is tested in tests/native."""
     shown: list[str] = []
     monkeypatch.setattr("ioai_launcher.__main__.show_error", shown.append)
-    monkeypatch.setattr("ioai_launcher.__main__.sys.platform", "win32")
+    # Mock window dispatch only. File permissions and volume checks use the real OS.
+    from types import SimpleNamespace
+
+    monkeypatch.setattr("ioai_launcher.__main__.sys", SimpleNamespace(platform="win32"))
+    monkeypatch.setattr("core.platform_support.can_open_window", lambda: True)
     monkeypatch.setattr("ioai_launcher.shell.run_desktop", lambda *_: (5, "webview_timeout"))
     assert main(["--data-dir", str(tmp_path / "data"), "--ui-dir", str(fake_ui)]) == 5
     assert shown == ["webview_timeout"]

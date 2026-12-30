@@ -12,7 +12,7 @@ def main() -> int:
     if not all(compileall.compile_dir(ROOT / folder, quiet=1) for folder in ("apps/backend", "apps/desktop")):
         return 1
     suite = unittest.defaultTestLoader.loadTestsFromNames([
-        "test_installed_platform_check", "test_linux_window", "test_local_network",
+        "test_installed_platform_check", "test_linux_window", "test_local_network", "test_offline_storage",
     ])
     result = unittest.TextTestRunner(verbosity=2).run(suite)
     return int(not result.wasSuccessful() or bool(result.skipped))

@@ -178,3 +178,19 @@ def test_real_build_is_loadable_and_compatible_with_the_policy() -> None:
                 assert target in built or target.startswith("data:"), target
         if url.endswith(".js"):
             assert not re.search(r"\beval\(|\bnew Function\(", text), url
+
+
+@pytest.mark.parametrize("payload", [
+    b'<link href="//cdn.invalid/a.css">', b'url(https://example.invalid/font)',
+    b'fetch("https://example.invalid")', b'new WebSocket("wss://example.invalid")',
+])
+def test_remote_asset_rejected_at_startup(fake_ui: Path, payload: bytes) -> None:
+    (fake_ui / "assets/app.js").write_bytes(payload)
+    with pytest.raises(ui_assets.UiBundleError, match="remote_resource"):
+        ui_assets.load_bundle(fake_ui)
+
+
+def test_incomplete_entry_rejected_at_startup(fake_ui: Path) -> None:
+    (fake_ui / "assets/app.js").unlink()
+    with pytest.raises(ui_assets.UiBundleError, match="missing_entry_asset"):
+        ui_assets.load_bundle(fake_ui)

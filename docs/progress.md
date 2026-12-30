@@ -1,5 +1,7 @@
 # Progress
 
+**Offline storage and resources.** Desktop startup now checks local volumes for profiles, database directories and logs. The shell rejects literal remote resource references and missing entry assets. GTK preview reuses only its private marked test folder.
+
 **Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](OFFLINE-DESKTOP-PREVIEW.md).
 
 ## Offline Desktop on Apple Silicon

@@ -1,5 +1,7 @@
 # Tasks
 
+**Offline storage and resources.** Verify native process and helper DNS, TCP and UDP traffic on disconnected and connected machines. Test offline installation on clean OS images with independent accounts before customer rollout.
+
 **Offline development previews.** Test the packaged interactive UI offline on clean machines with separate OS logins. Check access denial between accounts, simultaneous sessions, upgrade and uninstall. Supply reviewed offline dependencies before distribution.
 
 **Offline Desktop — partial.** Check IME, VoiceOver, multi-display focus and resizing, large files, crash and sleep cycles, full toolbar and worksheet management, real translation quality and clean-machine installation. Keep customer Office files and macros gated. Verify Windows and Linux separately.

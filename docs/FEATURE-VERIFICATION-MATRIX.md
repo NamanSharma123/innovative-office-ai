@@ -1,5 +1,7 @@
 # Feature verification matrix
 
+**Offline storage and resources.** Mac source run with the desktop umask passed 194 tests plus 12 subtests. Twelve Windows-only checks skipped. Static UI validation, launch authentication and profile tests do not establish process-wide network isolation.
+
 **Offline development previews.** [Hosted run 52725948130](https://github.com/NamanSharma123/innovative-office-ai/actions/runs/52725948130) at b76b451 passed Windows and Ubuntu native source navigation. Each packaged process reported 20 UI assets across four service checks. Service startup ranged from 45 to 113 ms on Windows, 33 to 49 ms on Ubuntu and 36 to 50 ms on the local installed Mac build. These times exclude UI and editor readiness. Two disposable profiles under one account exercised separate SQLite markers, preferences and synthetic recovery listings. Multi-account isolation and clean-machine acceptance remain open.
 
 **Offline Desktop on ARM64.** 162 UI tests, 76 instrumented Cocoa editor checks and 29 offline tool checks passed. Dashboard filtering, selection menu, DOCX formatting, XLSX worksheets, recovery, translation restore and Locker round trip were exercised with synthetic data. The standalone launch sample averaged 206.43 MiB summed RSS and 1.09 percent CPU over the last ten samples for the app and newly observed WebKit processes. Helper attribution is approximate. This is an idle sample on one Mac, with no loaded editor in that instance. External documents, macros, full platform acceptance and commercial distribution remain open.

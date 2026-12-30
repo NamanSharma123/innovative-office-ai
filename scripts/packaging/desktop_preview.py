@@ -98,7 +98,7 @@ def review(folder: Path) -> None:
     instructions = (
         "Start Start-Office.cmd on Windows x64 with WebView2 installed."
         if WINDOWS
-        else "Run ./start.sh on Ubuntu 24.04 x64 with GTK 3 and WebKitGTK 4.1. Each launch uses a new profile."
+        else "Run ./start.sh on Ubuntu 24.04 x64 with GTK 3 and WebKitGTK 4.1. Data stays in ~/.ioai-gtk-preview."
     )
     (folder / "README.txt").write_text(
         "Internal unsigned development preview. Synthetic data only.\n"
@@ -120,7 +120,7 @@ def review(folder: Path) -> None:
 set -eu
 umask 077
 base=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
-profile=$(mktemp -d "$HOME/ioai-development.XXXXXXXX")
+profile="${HOME:?}/.ioai-gtk-preview"
 exec "$base/InnovativeOfficeAI" --linux-development --data-dir "$profile"
 """)
         launcher.chmod(0o755)

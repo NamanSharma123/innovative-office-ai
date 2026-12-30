@@ -5,7 +5,7 @@ Use synthetic files on test machines. Build services download dependencies and a
 ## Running a preview
 
 * Windows x64 requires WebView2. Extract the ZIP to a local folder. Use Start-Office.cmd where supplied to keep the preview under %LOCALAPPDATA%\\InnovativeOfficeAI-Preview. Earlier archives require an explicit data folder. In PowerShell, run `& .\\InnovativeOfficeAI.exe --data-dir "$env:LOCALAPPDATA\\InnovativeOfficeAI-Preview"`. Respect local application control and signing policies.
-* Ubuntu 24.04 x64 requires GTK 3 and WebKitGTK 4.1. Extract the tar.gz with permissions preserved and run `./start.sh` inside InnovativeOfficeAI. Each GTK preview launch leaves a fresh private ioai-development directory in the user's home. Keep it until test data has been accounted for. The GTK preview does not offer persistent customer profiles.
+* Ubuntu 24.04 x64 requires GTK 3 and WebKitGTK 4.1. Extract the tar.gz with permissions preserved and run `./start.sh` inside InnovativeOfficeAI. GTK stores synthetic test settings in ~/.ioai-gtk-preview across restarts. The browser session is ephemeral. Earlier ioai-development folders stay untouched. Only local ext2/3/4, xfs, btrfs, f2fs and zfs mounts with readable procfs mount information are accepted.
 * On the development Mac, launch the installed ARM64 app with the existing dedicated profile using the command below.
 
 ```sh

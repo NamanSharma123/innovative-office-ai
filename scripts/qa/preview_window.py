@@ -1,6 +1,7 @@
 """Hosted source-window probe. No bridge, CLI hook or inspector ships in the archive."""
 
 import os
+import subprocess
 import sys
 import tempfile
 import time
@@ -82,5 +83,24 @@ if __name__ == "__main__":
     import django
 
     django.setup()
-    with tempfile.TemporaryDirectory(dir=Path.home().resolve()) as root:
-        check(Path(root) / "desktop")
+    if sys.platform.startswith("linux") and sys.argv[1:] == ["--gtk-child"]:
+        os.umask(0o077)
+        check(Path.home() / ".ioai-gtk-preview")
+    else:
+        with tempfile.TemporaryDirectory(dir=Path.home().resolve()) as root:
+            if sys.platform.startswith("linux"):
+                from core import app_settings
+
+                profile = Path(root) / ".ioai-gtk-preview"
+                for attempt in range(2):
+                    subprocess.run(  # noqa: S603 - fixed QA script in disposable home
+                        [sys.executable, __file__, "--gtk-child"], env=dict(os.environ, HOME=root),
+                        check=True, timeout=80,
+                    )
+                    if attempt == 0:
+                        app_settings.save(profile, app_settings.AppSettings(theme="dark"))
+                    elif app_settings.load(profile).theme != "dark":
+                        raise RuntimeError("GTK preferences lost on restart")
+                print("GTK private preview profile survived native restart")
+            else:
+                check(Path(root) / "desktop")
