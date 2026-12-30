@@ -70,6 +70,15 @@ def smoke(folder: Path) -> None:
     sys.path.insert(0, str(ROOT / "scripts/qa"))
     from profile_checks import verify
 
+    with tempfile.TemporaryDirectory(dir=Path.home().resolve()) as root:
+        profile = Path(root) / "unused"
+        rejected = subprocess.run(  # noqa: S603 - packaged executable under test
+            [str(exe), "--check", "--ui-dir", root, "--data-dir", str(profile)],
+            capture_output=True,
+            timeout=60,
+        )
+        if rejected.returncode != 2 or profile.exists():
+            raise RuntimeError("Packaged UI override must be refused before profile creation")
     verify([str(exe)])
 
 
@@ -101,7 +110,7 @@ def review(folder: Path) -> None:
     )
     if WINDOWS:
         (folder / "Start-Office.cmd").write_text(
-            '@echo off\nif not defined LOCALAPPDATA exit /b 1\n'
+            "@echo off\nif not defined LOCALAPPDATA exit /b 1\n"
             '"%~dp0InnovativeOfficeAI.exe" --data-dir "%LOCALAPPDATA%\\InnovativeOfficeAI-Preview"\n',
             encoding="ascii",
         )
@@ -128,7 +137,7 @@ def main() -> None:
         smoke(package)
         name = output / (NAME + "-dev-" + TARGET)
         artifact = Path(shutil.make_archive(str(name), "zip" if WINDOWS else "gztar", package.parent, package.name))
-        (output / "SHA256SUMS.txt").write_text(f"{sha256(artifact)}  {artifact.name}\n", encoding="ascii")
+        (output / "SHA256SUMS.txt").write_text(f"{sha256(artifact)}  {artifact.name}\n", encoding="ascii", newline="\n")
 
 
 if __name__ == "__main__":

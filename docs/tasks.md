@@ -1,5 +1,7 @@
 # Tasks
 
+**Offline development previews.** Test the packaged interactive UI offline on clean machines with separate OS logins. Check access denial between accounts, simultaneous sessions, upgrade and uninstall. Supply reviewed offline dependencies before distribution.
+
 **Offline Desktop — partial.** Check IME, VoiceOver, multi-display focus and resizing, large files, crash and sleep cycles, full toolbar and worksheet management, real translation quality and clean-machine installation. Keep customer Office files and macros gated. Verify Windows and Linux separately.
 
 **2026-12-30 Local Suite — PARTIAL.** Capture offline operation for the entire process tree on clean Windows, Linux and Mac hosts. Verify native worker isolation independently before enabling external Office files or macros. Mac Assistant still requires a vetted runtime, sandbox and protected history. Verify full editing parity and commercial packaging separately.

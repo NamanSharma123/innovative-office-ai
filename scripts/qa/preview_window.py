@@ -1,4 +1,5 @@
 """Hosted source-window probe. No bridge, CLI hook or inspector ships in the archive."""
+
 import os
 import sys
 import tempfile

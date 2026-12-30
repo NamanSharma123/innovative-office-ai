@@ -1,4 +1,5 @@
 """Check two synthetic profiles under one OS login, including restart."""
+
 import json
 import sqlite3
 import subprocess
@@ -70,7 +71,6 @@ def verify(command: list[str]) -> None:
                 if db.execute("SELECT profile FROM preview_marker").fetchall() != [(label,)]:
                     raise RuntimeError("Wrong profile after restart")
             print(sys.platform, label, status["ui_files"], "assets, seconds", status["startup_seconds"])
-
 
 
 if __name__ == "__main__":
