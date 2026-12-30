@@ -29,6 +29,11 @@ static int interactive(LibreOfficeKitDocument* doc, const std::string& base, int
         {"sortup","SortAscending"},{"sortdown","SortDescending"},{"filter","DataFilterAutoFilter"},
         {"chart","InsertObjectChart"},{"percent","NumberFormatPercent"},{"currency","NumberFormatCurrency"},{"merge","ToggleMergeCells"},
         {"newslide","InsertPage"},{"duplicate","DuplicatePage"},{"delete","DeletePage"},
+        {"superscript","SuperScript"},{"subscript","SubScript"},{"clearformat","ResetAttributes"},
+        {"indent","IncrementIndent"},{"outdent","DecrementIndent"},{"single","SpacePara1"},
+        {"double","SpacePara2"},{"pagebreak","InsertPagebreak"},{"wrap","WrapText"},
+        {"decimalup","NumberFormatIncDecimals"},{"decimaldown","NumberFormatDecDecimals"},
+        {"dateformat","NumberFormatDate"},{"front","BringToFront"},{"back","SendToBack"},
         {"layout","AssignLayout"},{"strike","Strikeout"}
     };
     char line[256];

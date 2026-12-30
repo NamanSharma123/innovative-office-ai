@@ -117,7 +117,16 @@ def run(root: Path) -> int:
         sys._MEIPASS = str(app / "Contents/Frameworks")
         sys.executable = str(app / "Contents/MacOS/Innovative Office AI")
         Image.new("RGB", (120, 80), "#407be2").save(root / "test.png")
-        STEPS.insert(9, ("image", "b('Insert image').click()", "ready()"))
+        STEPS[9:9] = [
+            ("image", "b('Insert image').click()", "ready()"),
+            ("toolbar", "b('More formatting').click()", "b('Double spacing')"),
+            ("spacing", "b('Double spacing').click()", "ready()"),
+            ("autosaved", "void 0", "ready() && q('.mac-info').innerText.includes('Autosaved')"),
+            ("close-live", "b('Close document').click()", "b('Discard changes')"),
+            ("close-confirm", "b('Discard changes').click()", "b('Reopen live export')"),
+            ("recovery", "location.hash='#/recovery'", "b('Restore live copy') && !b('Restore live copy').disabled"),
+            ("restored", "b('Restore live copy').click()", "ready() && q('.mac-info').innerText.includes('Restored')"),
+        ]
     report = Path("reports/live/screens") if LIVE else Path("reports/platform/editor")
     report.mkdir(parents=True, exist_ok=True)
     original = macos._queue_native_application_load
@@ -174,7 +183,7 @@ def run(root: Path) -> int:
                         passed.append(name)
                         if name in (
                             "heading", "sheets", "slides-open", "slides", "preview", "live", "average", "writer",
-                            "image",
+                            "image", "toolbar", "recovery", "restored",
                         ):
                             AppHelper.callLater(0.4, capture)
                         else:
@@ -187,7 +196,21 @@ def run(root: Path) -> int:
         AppHelper.callLater(2, start)
 
     macos._queue_native_application_load = load
-    result = launcher.main(["--data-dir", str(root)])
+    if LIVE:
+        import secrets
+
+        import Security as sec
+
+        from engine import mac_checkpoints
+
+        service = "com.innovativeofficeai.test." + secrets.token_hex(16)
+        mac_checkpoints._SERVICE = service
+        try:
+            result = launcher.main(["--data-dir", str(root)])
+        finally:
+            sec.SecItemDelete({sec.kSecClass: sec.kSecClassGenericPassword, sec.kSecAttrService: service})
+    else:
+        result = launcher.main(["--data-dir", str(root)])
     if LIVE and (root / "sample.docx").exists():
         import zipfile
 

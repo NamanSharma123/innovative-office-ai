@@ -195,3 +195,47 @@ The combined run against the Live installation passed 31 targeted Python tests i
 including PDF merge and reopen, OCR in English and Hindi, translation output script checks,
 draft formula restrictions and the four live tests. See reports/live/all-native.log.
 The frontend suite passed 139 tests across 22 files.
+
+## Live Recovery on Apple Silicon
+
+This later build supersedes the earlier live recovery and reopen limits. It targets the Live
+development identity and uses a separate data directory for the local installation.
+
+```sh
+open -n "$HOME/Applications/Innovative Office AI Live Recovery.app" --args --data-dir "$HOME/Library/Application Support/InnovativeOfficeAI-Live-Recovery"
+export PYTHONPATH=apps/backend:apps/desktop
+export IOAI_TEST_BUNDLE="$HOME/Applications/Innovative Office AI Live Recovery.app"
+IOAI_TEST_KEYCHAIN=1 .venv/bin/python -m unittest -v tests.native.test_mac_checkpoints tests.native.test_mac_live tests.native.test_mac_workspace tests.native.test_macos_parsers tests.native.test_installed_platform_check tests.native.test_mac_bundle_layout tests.native.test_mac_sheet_formulas tests.native.test_macos_shell
+.venv/bin/python scripts/qa/macos_editor_window.py --live
+```
+
+After a successful edit the live queue requests a recovery copy after four idle seconds,
+with a request after fifteen seconds of continuous editing. Actual completion depends on
+the queue and engine. In Sheets apply the current cell first. Wait for Autosaved or use
+Save recovery copy before closing. Recovery stores up to 20 encrypted live copies per
+profile, one per live session. A new session needs a free slot. Remove old copies manually.
+Closing or discarding a tab retains its last checkpoint. Restoring creates an untitled
+document. Save As remains necessary for a normal Office file. Edits since the last
+completed checkpoint can be lost on quit or failure.
+
+The recovery key belongs to a dedicated local Keychain service. AES-GCM binds each copy
+to its private path including document type and opaque ID. Changing profiles or moving
+the directory can make recovery unavailable. An encrypted index remembers fingerprints
+of up to 100 distinct live exports. Close the current live document and choose Reopen
+live export in the draft editor to select a matching file. The previous build did not
+issue these receipts. A missing receipt, different content or failed protected validation
+blocks cross-session reopening. The recovered bytes or exact matching export are checked
+in a restricted validator worker with macros prohibited before the in-memory bytes are
+sent to the live helper. This does not provide general customer file access. Independent
+review, rollback protection, real crash tests, retention policy and Keychain behavior
+after signing and upgrades remain outstanding. ADR 0003 and macro addendum gates remain.
+
+The installed app reported successful WebKit navigation. The instrumented source launcher
+used its assets, worker and helper with synthetic pickers and a disposable Keychain service.
+26 UI steps plus exported DOCX inspection passed, including automatic save, close and
+restore of a formatted document with a table and image. A separate two-process check
+wrote and reopened synthetic DOCX, XLSX and PPTX checkpoints and verified receipt matches.
+37 native tests and 139 frontend tests passed. Evidence is in reports/live2 and the
+WKWebView snapshots in reports/live/screens. The expanded formatting group includes
+text position, paragraph spacing, indentation, page break, cell formatting and object
+ordering. Individual command output and full Windows parity remain unverified.

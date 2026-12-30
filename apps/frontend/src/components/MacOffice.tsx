@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { DOCUMENT_TYPES } from '../lib/catalog';
 import { mac, close, create, discard, edit, forget, livePreview, markOpened, recover, run, select, showPage, toggle, travel, useDrafts, type Kind, type Tab } from '../lib/macDrafts';
-import { openLive, useLive } from '../lib/macLive';
+import { openLive, useLive, liveCopies, type LiveCopy } from '../lib/macLive';
 import { LiveOffice } from './LiveOffice';
 import { MacGrid } from './MacGrid';
 import { Page, Section } from './ui';
@@ -205,11 +205,45 @@ export function MacRecent({ limit = 10 }: { limit?: number }) {
   </div>;
 }
 
+function LiveRecovery() {
+  const { current } = useDrafts();
+  const { documents } = useLive('writer');
+  const [items,setItems] = useState<LiveCopy[]>([]);
+  const [notice,setNotice] = useState('Loading…');
+  const [confirm,setConfirm] = useState('');
+  async function refresh(remove?:LiveCopy) {
+    try {
+      if (remove) await liveCopies(remove);
+      const data = await liveCopies();
+      setItems(data?.copies ?? []);
+      setNotice(data?.blocked ? 'Some copies could not be verified.' : data?.copies?.length ? '' : 'No live copies yet.');
+    } catch { setNotice('Could not access recovery copies.'); }
+  }
+  useEffect(()=>{ const timer = window.setTimeout(()=>void refresh(),0); return ()=>window.clearTimeout(timer); },[]);
+  return <Section title="Live Office autosaves">
+    <p>Up to 20 encrypted copies on this Mac. Close the active document of the same type before restoring.</p>
+    <button className="link" onClick={()=>void refresh()}>Refresh autosaves</button>
+    <p role="status">{notice}</p>
+    {items.map(item=><div key={item.document} className="panel flex flex-wrap items-center gap-2 p-3">
+      <span className="mr-auto">{item.kind} · {new Date(item.modified).toLocaleString()}</span>
+      <button className="button" disabled={documents.some(doc=>doc.kind===item.kind)} onClick={()=>{
+        openLive(current(item.kind),false,item.document);
+        location.hash='#/'+item.kind;
+      }}>Restore live copy</button>
+      {confirm===item.document ? <>
+        <button className="button-quiet" onClick={()=>void refresh(item)}>Confirm deletion</button>
+        <button className="link" onClick={()=>setConfirm('')}>Cancel</button>
+      </> : <button className="link" onClick={()=>setConfirm(item.document)}>Delete autosave</button>}
+    </div>)}
+  </Section>;
+}
+
 export function MacRecovery() {
   const { copies, message, tabs, busy, full } = useDrafts();
   const [confirm, setConfirm] = useState('');
   useEffect(() => { void recover('list'); }, []);
   return <Page title="Recovery" icon="recovery" intro="Choose Keep recovery copy in an editor and wait for confirmation before quitting.">
+    <LiveRecovery />
     <Section title="Unsaved tabs">
       {tabs.filter(t => t.dirty).map(t => <button key={t.id} className="button-quiet" onClick={() => select(t)}>Resume {t.name}</button>)}
       {!tabs.some(t => t.dirty) && <p>No unsaved changes</p>}

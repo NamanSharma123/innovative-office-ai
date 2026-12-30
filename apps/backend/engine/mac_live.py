@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 import psutil
+from django.conf import settings
 from PIL import Image
 from rest_framework import serializers
 from rest_framework.generics import GenericAPIView
@@ -27,6 +28,7 @@ from core import document_views, editions
 from core.atomic import atomic_output
 from core.document_access import AccessError, validate_document_path, validate_output_path
 from core.errors import error_response
+from engine import mac_checkpoints as checkpoints
 from engine import mac_documents as office
 from engine import ocr_views
 from engine.pdf import IMAGE_SUFFIXES
@@ -48,6 +50,9 @@ _COMMON = frozenset(
         "italic",
         "underline",
         "strike",
+        "superscript",
+        "subscript",
+        "clearformat",
         "font",
         "size",
         "part",
@@ -56,9 +61,42 @@ _COMMON = frozenset(
     ]
 )
 _ALLOWED = {
-    "writer": _COMMON | set(["left", "center", "right", "justify", "bullets", "numbers", "table", "color"]),
-    "sheets": _COMMON | set(["chart", "sortup", "sortdown", "filter", "percent", "currency", "merge"]),
-    "slides": _COMMON | set(["left", "center", "right", "bullets", "newslide", "duplicate", "delete", "layout"]),
+    "writer": _COMMON
+    | set(
+        [
+            "left",
+            "center",
+            "right",
+            "justify",
+            "bullets",
+            "numbers",
+            "table",
+            "color",
+            "indent",
+            "outdent",
+            "single",
+            "double",
+            "pagebreak",
+        ]
+    ),
+    "sheets": _COMMON
+    | set(
+        [
+            "chart",
+            "sortup",
+            "sortdown",
+            "filter",
+            "percent",
+            "currency",
+            "merge",
+            "wrap",
+            "decimalup",
+            "decimaldown",
+            "dateformat",
+        ]
+    ),
+    "slides": _COMMON
+    | set(["left", "center", "right", "bullets", "newslide", "duplicate", "delete", "layout", "front", "back"]),
 }
 _FONTS = ("Arial", "Times New Roman", "Georgia", "Helvetica", "Courier New", "Verdana", "Kohinoor Devanagari")
 _KEYS = {
@@ -131,6 +169,7 @@ class Session:
         self.folder = tempfile.TemporaryDirectory(prefix="live-office-")
         root = Path(self.folder.name).resolve()
         self.job = root / "job"
+        self.copy_id = secrets.token_hex(16)
         self.parts = 1
         self.total = 0
         try:
@@ -262,7 +301,18 @@ def shutdown() -> None:
 class LiveInput(serializers.Serializer[Any]):
     kind = serializers.ChoiceField(choices=office.KINDS)
     operation = serializers.ChoiceField(
-        choices=sorted(set.union(*map(set, _ALLOWED.values())) | {"start", "close", "resume"})
+        choices=sorted(
+            set.union(*map(set, _ALLOWED.values()))
+            | {
+                "start",
+                "close",
+                "resume",
+                "checkpoint",
+                "copies",
+                "restore",
+                "remove",
+            }
+        )
     )
     document = serializers.RegexField(r"^[0-9a-f]{32}$", required=False)
     text = serializers.CharField(max_length=50000, trim_whitespace=False, allow_blank=True, default="")
@@ -295,7 +345,14 @@ def dispatch(data: dict[str, Any]) -> dict[str, Any]:
     kind, op = data["kind"], data["operation"]
     key = data.get("document", "")
     ext = ".pdf" if op == "pdf" else office.EXT[kind]
-    if op in ("start", "resume"):
+    if op in ("copies", "remove"):
+        store = checkpoints.Store(Path(settings.IOAI_DATA_DIR))
+        if op == "copies":
+            return store.list_copies()
+        store.read(kind, key)
+        store.path(kind, key).unlink()
+        return {"result": "removed"}
+    if op in ("start", "resume", "restore"):
         if len(_sessions) >= 3 or psutil.virtual_memory().available < 512 * 1024**2:
             return {"result": "full"}
         saved = None
@@ -303,10 +360,19 @@ def dispatch(data: dict[str, Any]) -> dict[str, Any]:
             source = pick(op, ext)
             if not source:
                 return {"result": "cancelled"}
-            # Only the trusted in-memory bytes of a previous live export can enter LOK.
-            saved = _saved.get((kind, hashlib.sha256(office.read(source)).digest()))
+            # Require either an in-memory export or a matching authenticated local receipt.
+            selected = office.read(source)
+            saved = _saved.get((kind, hashlib.sha256(selected).digest()))
             if saved is None:
-                return {"result": "unknown"}
+                try:
+                    checkpoints.Store(Path(settings.IOAI_DATA_DIR)).receipt(kind, selected, issue=False)
+                except (OSError, ValueError):
+                    return {"result": "unknown"}
+                saved = selected
+        if op == "restore":
+            saved = checkpoints.Store(Path(settings.IOAI_DATA_DIR)).read(kind, key)
+        if saved is not None:
+            checkpoints.validate(kind, saved)
         session = Session(kind, data["text"], data["page"], data["format"], saved)
         try:
             reply = session.send("view")
@@ -322,6 +388,12 @@ def dispatch(data: dict[str, Any]) -> dict[str, Any]:
     if op == "close":
         _sessions.pop(key).close()
         return {"result": "closed"}
+    if op == "checkpoint":
+        if session.send("save")["result"] != "ok":
+            return {"result": "refused"}
+        payload = office.read(session.output("save"))
+        checkpoints.Store(Path(settings.IOAI_DATA_DIR)).write(kind, session.copy_id, payload)
+        return {"result": "ok"}
     image = b""
     target = None
     if op in ("save", "pdf", "image"):
@@ -340,6 +412,10 @@ def dispatch(data: dict[str, Any]) -> dict[str, Any]:
         with atomic_output(target) as file:
             file.write_bytes(payload)
         if op == "save":
+            try:
+                checkpoints.Store(Path(settings.IOAI_DATA_DIR)).receipt(kind, payload, issue=True)
+            except (OSError, ValueError):
+                reply["temporary"] = True
             _saved[kind, hashlib.sha256(payload).digest()] = payload
             while len(_saved) > 6:
                 _saved.popitem(last=False)

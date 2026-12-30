@@ -1,5 +1,9 @@
 # Progress
 
+## 2026-12-30 — Live recovery and restricted export reopening
+
+Implemented encrypted checkpoints, Keychain access, local export receipts and protected validation in mac_checkpoints and mac_live. Added More formatting in the native helper and Mac editor, plus restore and deletion in Recovery. Installed app navigation succeeded. Cocoa verified Writer autosave and restore with DOCX inspection. Two separate processes wrote and restored all three synthetic formats. Native tests passed 37 checks including tamper, macro marker and external relationship refusals. Frontend tests passed 139. Initial TypeScript and effect lint errors were fixed. Shared pytest failed on the Desktop guard, then missing pytest-django in a temporary checkout. The wider validator suite also needs the test dependencies including openpyxl. Those tests remain unrun. Full toolbar parity, independent security review and crash acceptance remain open. [Commands and scope](macos-final-native.md#live-recovery-on-apple-silicon).
+
 ## 2026-12-30 — Live Apple Silicon editors
 
 Added bounded, persistent LibreOfficeKit helpers, in-window input, formatting, images, tables, charts, filters and slide properties. The installed Live assets passed 19 Cocoa interactions and a DOCX content check. All 32 draft checks passed. The installed app started and the local development DMG verified. [Evidence and limits](macos-final-native.md#live-editor-development-build-on-apple-silicon).

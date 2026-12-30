@@ -154,6 +154,7 @@ function Properties({doc}: {doc: LiveDocument}) {
 }
 
 function Commands({doc,zoom,setZoom}: {doc:LiveDocument; zoom:number; setZoom:(n:number)=>void}) {
+  const [more,setMore]=useState(false);
   const [cols,setCols]=useState(3);
   const [rows,setRows]=useState(3);
   const [table,setTable]=useState(false);
@@ -197,10 +198,19 @@ function Commands({doc,zoom,setZoom}: {doc:LiveDocument; zoom:number; setZoom:(n
         <label>Rows <input type="number" min={1} max={20} value={rows} onChange={e=>setRows(+e.target.value)}/></label>
         <button className="tool" onClick={()=>{doc.send('table','',cols,rows);setTable(false);}}>Insert {cols} × {rows}</button>
       </>}
+      <button className="tool" aria-expanded={more} onClick={()=>setMore(!more)}>More formatting</button>
       <button className="tool ml-auto" disabled={zoom<=60} onClick={()=>setZoom(zoom-10)}>Zoom out</button>
       <button className="tool" onClick={()=>setZoom(100)}>{zoom}%</button>
       <button className="tool" disabled={zoom>=160} onClick={()=>setZoom(zoom+10)}>Zoom in</button>
     </div>
+    {more && <div className="lok-format">
+      {button('clearformat','Clear formatting')}{button('superscript','Superscript')}{button('subscript','Subscript')}
+      {doc.kind==='writer' && <>{button('indent','Increase indent')}{button('outdent','Decrease indent')}
+        {button('single','Single spacing')}{button('double','Double spacing')}{button('pagebreak','Page break')}</>}
+      {doc.kind==='sheets' && <>{button('wrap','Wrap text')}{button('decimalup','Add decimal')}
+        {button('decimaldown','Remove decimal')}{button('dateformat','Date format')}</>}
+      {doc.kind==='slides' && <>{button('front','Bring to front')}{button('back','Send to back')}</>}
+    </div>}
   </div>;
 }
 
@@ -236,6 +246,8 @@ export function LiveOffice({tab,draft}: {tab:Tab; draft:()=>void}) {
       <h1 className="editor-name">{doc.name} {modified?'•':''}</h1>
       <div className="editor-actions">
         <button className="button-quiet" onClick={draft}>Draft editor</button>
+        <button className="button-quiet" disabled={!doc.id || doc.busy || !!doc.cell}
+          onClick={()=>doc.send('checkpoint')}>Save recovery copy</button>
         <button className="button" disabled={!doc.id || doc.busy} onClick={()=>doc.send('save')}>Save as {type?.formats}</button>
         <button className="button-quiet" disabled={!doc.id || doc.busy} onClick={()=>doc.send('pdf')}>Save as PDF</button>
         <button className="button-quiet" disabled={doc.busy} onClick={()=>modified?setConfirm(true):close()}>Close document</button>
@@ -255,11 +267,11 @@ export function LiveOffice({tab,draft}: {tab:Tab; draft:()=>void}) {
         <button className="tool" disabled={!doc.id||page>=(tab.kind==='sheets'?13:99)||(tab.kind==='writer' && offset+16408>=height)}
           onClick={()=>doc.send('part','',page+1,panel)}>›</button>
       </div>}
-      <span role="status">{doc.status || (doc.busy?'Updating…':modified?'Unsaved changes · Save before quitting':'Ready')}</span>
+      <span role="status">{doc.status || (doc.busy?'Updating…':doc.cell?'Apply the cell to autosave':doc.recovery || (modified?'Unsaved changes · Save before quitting':'Ready'))}</span>
       <span>LibreOfficeKit · {type?.name}</span>
     </div>
     {confirm && <div className="editor-confirm" role="alertdialog" aria-label="Unsaved changes"><div className="panel p-5">
-      <p>Discard live edits to {doc.name}? The original draft stays separate.</p>
+      <p>Discard live edits to {doc.name}? Existing autosaves stay in Recovery.</p>
       <button className="button-quiet" onClick={()=>setConfirm(false)}>Cancel</button>
       <button className="button" onClick={close}>Discard changes</button>
     </div></div>}

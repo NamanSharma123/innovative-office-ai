@@ -3,7 +3,8 @@ import { apiPost, type RequestOptions } from './api';
 import type { Kind, Tab } from './macDrafts';
 
 type Headers = {rows: [string,number][]; columns: [string,number][]};
-type Reply = {result: string; headers?: Headers; document?: string; png?: string; geometry?: number[]; name?: string};
+export type LiveCopy = {kind:Kind;document:string;modified:number};
+type Reply = {temporary?:boolean;copies?:LiveCopy[];blocked?:number;result: string; headers?: Headers; document?: string; png?: string; geometry?: number[]; name?: string};
 const valid = (data: unknown): data is Reply => {
   if (!data || typeof data !== 'object') return false;
   const r = data as Reply;
@@ -19,11 +20,11 @@ function notify() { revision++; listeners.forEach(fn => fn()); }
 const reports: Record<string, string> = {
   full: 'Close another live document or free some memory before opening a new one.',
   refused: 'The operation was refused. Check the selection or choose a new filename.',
-  cancelled: 'Cancelled', unknown: 'Choose an unchanged live export from this session.',
+  cancelled: 'Cancelled', unknown: 'Choose an unchanged file saved by this Mac’s live editor.',
   unavailable: 'The bundled engine could not be found.', failed: 'Engine operation failed. Check the document before retrying.',
   closed: 'This session has ended.',
 };
-const readOnly = new Set(['start','resume','click','drag','part','view','all','save','pdf','close']);
+const readOnly = new Set(['start','resume','restore','checkpoint','click','part','view','all','save','pdf','close']);
 export class LiveDocument {
   readonly kind: Kind;
   readonly queue: Action[] = [];
@@ -42,17 +43,31 @@ export class LiveDocument {
   }
   busy = false;
   dirty = false;
+  recovery = '';
+  private timer?: number;
+  private pendingSince = 0;
+  private schedule() {
+    if (!this.pendingSince) this.pendingSince = Date.now();
+    window.clearTimeout(this.timer);
+    this.recovery = 'Autosave pending';
+    this.timer = window.setTimeout(()=>this.send('checkpoint'), Math.max(0,Math.min(4000,this.pendingSince+15000-Date.now())));
+  }
   private startData?: RequestOptions['body'];
-  constructor(tab: Tab, resume: boolean) {
+  constructor(tab: Tab, resume: boolean, restore?:string) {
     this.kind = tab.kind;
-    this.emptySlide = !tab.text && !resume;
-    this.startData = { format: tab.format, page: resume ? 0 : tab.page, text: resume ? '' : tab.text };
+    this.emptySlide = !tab.text && !resume && !restore;
+    this.startData = restore ? {document:restore,format:'plain',page:0,text:''} : { format: tab.format, page: resume ? 0 : tab.page, text: resume ? '' : tab.text };
     this.status = 'Opening LibreOffice…';
-    this.send(resume ? 'resume' : 'start');
+    this.send(restore ? 'restore' : resume ? 'resume' : 'start');
   }
   send(operation: string, text = '', ...coords: number[]) {
-    if (!this.id && !['start','resume'].includes(operation)) return;
-    if (this.cell && !['text','close','view'].includes(operation)) {
+    if (!this.id && !['start','resume','restore'].includes(operation)) return;
+    if (operation === 'checkpoint' || operation === 'close') {
+      window.clearTimeout(this.timer);
+      this.pendingSince = 0;
+      if (operation === 'checkpoint' && this.queue.some(item=>item.operation==='checkpoint')) return;
+    }
+    if (this.cell && !['text','close','view','checkpoint'].includes(operation)) {
       const value = this.cell;
       this.cell = '';
       this.send('text',value);
@@ -74,6 +89,11 @@ export class LiveDocument {
         const body = {kind:this.kind, operation, document:this.id || undefined, text, x,y,width,height, ...this.startData};
         this.startData = undefined;
         const {data} = await apiPost('/api/v1/macos/live/',valid,{body,timeoutMs:900000});
+        if (operation === 'checkpoint') {
+          this.recovery = data.result === 'ok' ? 'Autosaved ' + new Date().toLocaleTimeString() : 'Autosave failed · Save a copy';
+          notify();
+          continue;
+        }
         if (data.result === 'closed' && operation === 'close') {
           documents.delete(this.kind);
           this.queue.length = 0;
@@ -95,10 +115,22 @@ export class LiveDocument {
             this.thumbnails.set(this.geometry[4] ?? 0, this.png);
           }
         }
-        if (!readOnly.has(operation) && (operation !== 'key' || ['Backspace','Delete','Enter'].includes(text))) this.dirty = true;
+        if (operation === 'restore') {
+          this.dirty = true;
+          this.recovery = 'Restored copy · Save as a new file';
+        }
+        if (!readOnly.has(operation) && (operation !== 'key' || ['Backspace','Delete','Enter'].includes(text))) {
+          this.dirty = true;
+          this.schedule();
+        }
         if (data.name && operation === 'save') { this.name = data.name; this.dirty = false; }
-        this.status = data.name ? 'Saved ' + data.name : '';
+        this.status = data.name ? 'Saved ' + data.name + (data.temporary?' · Reopen limited to this session':'') : '';
       } catch {
+        if (operation === 'checkpoint') {
+          this.recovery = 'Autosave failed · Save a copy';
+          notify();
+          continue;
+        }
         this.queue.length = 0;
         this.status = 'The editor did not respond. Check the document before continuing.';
       }
@@ -109,9 +141,9 @@ export class LiveDocument {
   }
 }
 const documents = new Map<Kind,LiveDocument>();
-export function openLive(tab: Tab, resume = false) {
+export function openLive(tab: Tab, resume = false, restore?:string) {
   if (documents.has(tab.kind)) return;
-  documents.set(tab.kind, new LiveDocument(tab, resume));
+  documents.set(tab.kind, new LiveDocument(tab, resume, restore));
   notify();
 }
 export function leaveLive(doc: LiveDocument) {
@@ -122,4 +154,13 @@ export function leaveLive(doc: LiveDocument) {
 export function useLive(kind: Kind) {
   useSyncExternalStore(subscribe, () => revision);
   return {doc: documents.get(kind), documents: Array.from(documents.values())};
+}
+
+export async function liveCopies(remove?: LiveCopy) {
+  const body = remove ? {operation:'remove', kind:remove.kind, document:remove.document} : {operation:'copies',kind:'writer'};
+  const {data} = await apiPost('/api/v1/macos/live/',valid,{body});
+  if (remove && data.result==='removed') return;
+  if (!Array.isArray(data.copies) || !data.copies.every(item=>['writer','sheets','slides'].includes(item.kind)
+    && /^[a-f0-9]{32}$/.test(item.document) && Number.isFinite(item.modified))) throw new Error('Unavailable');
+  return data;
 }
