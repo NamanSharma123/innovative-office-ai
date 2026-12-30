@@ -24,7 +24,7 @@ const reports: Record<string, string> = {
   unavailable: 'The bundled engine could not be found.', failed: 'Engine operation failed. Check the document before retrying.',
   closed: 'This session has ended.',
 };
-const readOnly = new Set(['start','resume','restore','checkpoint','click','part','view','all','save','pdf','close']);
+const readOnly = new Set(['start','resume','restore','checkpoint','print','find','click','part','view','all','save','pdf','close']);
 export class LiveDocument {
   readonly kind: Kind;
   readonly queue: Action[] = [];
@@ -111,7 +111,7 @@ export class LiveDocument {
           if (data.headers) this.headers = data.headers;
           this.png = data.png;
           if (this.kind === 'slides') {
-            if (['newslide','delete'].includes(operation)) this.thumbnails.clear();
+            if (['newslide','delete','up','down','duplicate'].includes(operation)) this.thumbnails.clear();
             this.thumbnails.set(this.geometry[4] ?? 0, this.png);
           }
         }

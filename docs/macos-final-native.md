@@ -239,3 +239,49 @@ wrote and reopened synthetic DOCX, XLSX and PPTX checkpoints and verified receip
 WKWebView snapshots in reports/live/screens. The expanded formatting group includes
 text position, paragraph spacing, indentation, page break, cell formatting and object
 ordering. Individual command output and full Windows parity remain unverified.
+
+## Studio toolbar on Apple Silicon
+
+The comparison target is the command list in apps/frontend/src/components/editor.tsx
+and the three Windows screenshots. Studio adds the following Mac commands to LiveOffice.
+
+- Writer supports paragraph styles, A4, A5 and Letter portrait paper presets, Find next
+  and Replace all. Page navigation uses the engine's first page dimensions.
+- Sheets uses Calc-specific left, centre and right alignment. Find and replace works with
+  restricted replacements. Sheet replacement strings allow letters A–Z, digits, spaces
+  and underscore in the UI. Use Command F to open search in either editor.
+- Slides supports Move up, Move down, numbered list and an in-window presentation.
+  Use F5 or Present, arrow keys to navigate, and Escape to exit. It displays slide images.
+  Animations, transitions and presenter tools remain open.
+- Print or Command P queues the engine-generated PDF for a macOS print panel. The
+  app only requests the panel. There is no confirmation of printer output in the UI.
+
+The local executable launched with its own profile. To run the installed candidate and
+the synthetic checks separately use the following commands.
+
+```sh
+open -n "$HOME/Applications/Innovative Office AI Studio.app" --args --data-dir "$HOME/Library/Application Support/InnovativeOfficeAI-Studio"
+export PYTHONPATH=apps/backend:apps/desktop IOAI_TEST_BUNDLE="$HOME/Applications/Innovative Office AI Studio.app"
+.venv/bin/python -m unittest -v tests.native.test_mac_live
+.venv/bin/python scripts/qa/macos_editor_window.py --live
+```
+
+The first native probe applied a heading and replaced text but left Letter paper and
+general cell alignment unchanged. After correcting the property names and Calc commands,
+the output checks verified A5 page dimensions, Heading 1, replacement text, each horizontal
+alignment and reordered slides inside the exported Office packages. Eight helper tests
+passed. A separate PDFKit check confirmed a print operation requiring user confirmation.
+No print job was sent. The frontend build, lint and 139 tests passed. Lint and frontend tests ran again after the CSS adjustment. The first Cocoa run passed its scripted steps but the toolbar was
+vertically compressed. Studio reserves space for the rows and checks expanded visibility
+in the 1220 by 775 test window. Evidence is in reports/ribbon and reports/live/screens.
+
+Full Windows visual and functional parity remains open. The Windows engine's own menu
+bar, icon strips, side panels, complete style and page dialogs, advanced search options,
+mixed page formats and physical printing still require work or acceptance. Keep the
+existing import, macro and release restrictions. The ad-hoc development build is ARM64.
+
+The Studio run passed 33 Cocoa interactions and a DOCX content check with synthetic
+picker responses. The instrumented shell used the installed assets and helper.
+The installed app separately returned 200 and completed WebKit navigation. The offline
+development DMG passed hdiutil verify with SHA-256
+`401cdf8278181371951d1761c79d1a8e67cb3bc08d8faca413a1dba9beca23e6`.

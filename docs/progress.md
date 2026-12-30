@@ -1,5 +1,9 @@
 # Progress
 
+## 2026-12-30 — Mac Studio toolbar
+
+Added Writer styles and paper presets, search and replacement, Calc alignment, slide order, presentation and PDFKit print confirmation. Initial paper size and cell alignment commands had no effect in exports. The corrected versions passed native output tests. A WKWebView screenshot revealed clipped controls. Fixed flex sizing and verified the expanded toolbar in the final build. Nine native checks, 139 frontend tests, 33 Cocoa UI steps, saved DOCX inspection and DMG verification passed. Full menu and sidebar parity and physical printing remain unverified. [Evidence and limitations](macos-final-native.md#studio-toolbar-on-apple-silicon).
+
 ## 2026-12-30 — Live recovery and restricted export reopening
 
 Implemented encrypted checkpoints, Keychain access, local export receipts and protected validation in mac_checkpoints and mac_live. Added More formatting in the native helper and Mac editor, plus restore and deletion in Recovery. Installed app navigation succeeded. Cocoa verified Writer autosave and restore with DOCX inspection. Two separate processes wrote and restored all three synthetic formats. Native tests passed 37 checks including tamper, macro marker and external relationship refusals. Frontend tests passed 139. Initial TypeScript and effect lint errors were fixed. Shared pytest failed on the Desktop guard, then missing pytest-django in a temporary checkout. The wider validator suite also needs the test dependencies including openpyxl. Those tests remain unrun. Full toolbar parity, independent security review and crash acceptance remain open. [Commands and scope](macos-final-native.md#live-recovery-on-apple-silicon).

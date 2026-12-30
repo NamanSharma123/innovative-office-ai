@@ -95,3 +95,62 @@ class LiveTests(unittest.TestCase):
         with self.exercise("slides", "Title\nBody", edit) as archive:
             for slide in (1, 2):
                 self.assertIn("भारत", archive.read(f"ppt/slides/slide{slide}.xml").decode())
+
+    def test_writer_toolbar(self):
+        def edit(send):
+            send("style", "Heading 1")
+            page = send("paper", box=[14800, 21000, 0, 0])
+            self.assertAlmostEqual(page["geometry"][1], page["geometry"][5], delta=4)
+            send("find", "Apple")
+            send("replace", "Apple\nBerry")
+
+        with self.exercise("writer", "Apple Apple", edit) as archive:
+            xml = archive.read("word/document.xml").decode()
+            self.assertIn('w:pStyle w:val="Heading1"', xml)
+            self.assertIn('w:pgSz w:w="8391" w:h="11906"', xml)
+            self.assertIn("Berry Berry", xml)
+
+    def test_sheet_toolbar(self):
+        def edit(send):
+            send("replace", "Apple\nBerry")
+            for op, x, y in (("center", 500, 100), ("left", 2600, 100), ("right", 500, 350)):
+                send("click", box=[x, y, 1, 0])
+                send(op)
+
+        with self.exercise("sheets", "Apple\t1\nApple\t2", edit) as archive:
+            self.assertIn(b"Berry", archive.read("xl/sharedStrings.xml"))
+            styles = archive.read("xl/styles.xml").decode()
+            for alignment in ("center", "left", "right"):
+                self.assertIn(f'horizontal="{alignment}"', styles)
+
+    def test_slide_order(self):
+        def edit(send):
+            send("part", box=[1, 0, 0, 0])
+            self.assertEqual(send("up")["geometry"][4], 0)
+            self.assertEqual(send("down")["geometry"][4], 1)
+            send("up")
+
+        with self.exercise("slides", "First\fSecond", edit) as archive:
+            self.assertIn(b"Second", archive.read("ppt/slides/slide1.xml"))
+            self.assertIn(b"First", archive.read("ppt/slides/slide2.xml"))
+
+    def test_refuse_invalid_toolbar_arguments(self):
+        for kind, op, text in (("writer", "style", "invalid"), ("writer", "paper", ""),
+                               ("sheets", "replace", "item\n=12"), ("sheets", "replace", "x\na\nb")):
+            with self.assertRaises(ValueError):
+                self.api.encode(kind, op, text, [0]*4)
+
+    def test_confirm_print(self):
+        import AppKit
+        from pypdf import PdfWriter
+
+        from ioai_launcher.macos import _print_operation
+
+        AppKit.NSApplication.sharedApplication()
+        writer = PdfWriter()
+        writer.add_blank_page(width=600, height=800)
+        data = io.BytesIO()
+        writer.write(data)
+        operation = _print_operation(data.getvalue())
+        self.assertIsNotNone(operation)
+        self.assertTrue(operation.showsPrintPanel())

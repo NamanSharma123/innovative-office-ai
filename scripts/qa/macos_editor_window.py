@@ -92,12 +92,19 @@ if LIVE:
         ("writer", "b('Insert 3 × 3').click()", "ready()"),
         ("docx", "b('Save as DOCX').click()", "q('.editor-name').textContent.includes('sample.docx')"),
         ("calc-open", "location.hash='#/sheets'", "b('Chart') && ready()"),
+        ("find", "b('Find and replace').click()", "b('Replace all')"),
+        ("search-term", "fill('Find text','Item')", "q('[aria-label=\"Find text\"]').value==='Item'"),
+        ("dismiss", "q('[aria-label=\"Close search\"]').click()", "!b('Replace all')"),
         ("enter", r"fill('Cell entry','Item')", "q('.mac-fx input').value==='Item'"),
         ("cell", "b('Apply').click()", "ready()"),
         ("sheets", "fill('LibreOffice keyboard input','12')", "q('.mac-fx input').value==='12'"),
         ("apply", "b('Apply').click()", "ready()"),
         ("slides-open", "location.hash='#/slides'", "b('Duplicate') && ready()"),
         ("slides", "b('Duplicate').click()", "ready() && q('.lok-properties').innerText.includes('2 of 2')"),
+        ("moved-up", "b('Move up').click()", "ready() && q('.lok-properties').innerText.includes('1 of 2')"),
+        ("show", "b('Present').click()", "q('.lok-show[open]')"),
+        ("next-slide", "b('Next').click()", "ready() && q('.lok-show span').innerText==='2 / 2'"),
+        ("exit-show", "b('End show').click()", "!q('.lok-show')"),
         ("back", "location.hash='#/writer'", "ready() && q('.editor-name').textContent.includes('sample.docx')"),
     ]
 
@@ -119,7 +126,8 @@ def run(root: Path) -> int:
         Image.new("RGB", (120, 80), "#407be2").save(root / "test.png")
         STEPS[9:9] = [
             ("image", "b('Insert image').click()", "ready()"),
-            ("toolbar", "b('More formatting').click()", "b('Double spacing')"),
+            ("toolbar", "b('More formatting').click()",
+             "b('Double spacing') && q('.lok-tools').scrollHeight <= q('.lok-tools').clientHeight+1"),
             ("spacing", "b('Double spacing').click()", "ready()"),
             ("autosaved", "void 0", "ready() && q('.mac-info').innerText.includes('Autosaved')"),
             ("close-live", "b('Close document').click()", "b('Discard changes')"),
@@ -183,7 +191,7 @@ def run(root: Path) -> int:
                         passed.append(name)
                         if name in (
                             "heading", "sheets", "slides-open", "slides", "preview", "live", "average", "writer",
-                            "image", "toolbar", "recovery", "restored",
+                            "image", "toolbar", "show", "search-term", "recovery", "restored",
                         ):
                             AppHelper.callLater(0.4, capture)
                         else:

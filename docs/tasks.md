@@ -1,5 +1,7 @@
 # Tasks
 
+**2026-12-30 Studio toolbar — PARTIAL.** Compare secondary menu and icon commands, side panels, advanced document setup, presentation effects and physical print results. Keep security gates unchanged. [Evidence and limitations](macos-final-native.md#studio-toolbar-on-apple-silicon).
+
 **2026-12-30 Live Recovery — PARTIAL.** Test abrupt application termination, storage limits, upgrades, hardware input and every formatting action. Run shared security suites in a prepared checkout outside personal folders. Require independent opening and macro review. [Commands and scope](macos-final-native.md#live-recovery-on-apple-silicon).
 
 **2026-12-30 Live Apple Silicon editors — PARTIAL.** Next verify hardware input and IME, full filter and chart interactions, live recovery, multi-document scaling, resource use and isolation. Retain import and macro restrictions. [Evidence and limits](macos-final-native.md#live-editor-development-build-on-apple-silicon).

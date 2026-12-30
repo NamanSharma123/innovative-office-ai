@@ -4,7 +4,7 @@ import { leaveLive, openLive, useLive, type LiveDocument } from '../lib/macLive'
 import type { Tab } from '../lib/macDrafts';
 import './liveOffice.css';
 
-const fonts = ['Arial','Times New Roman','Georgia','Helvetica','Courier New','Verdana','Kohinoor Devanagari'];
+const fonts = ['Liberation Serif','Liberation Sans','Arial','Times New Roman','Georgia','Helvetica','Courier New','Verdana','Kohinoor Devanagari'];
 const keys = ['Enter','Backspace','Delete','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Escape','Home','End'];
 const shortcuts: Record<string,string> = { a:'all', b:'bold', i:'italic', u:'underline', z:'undo', s:'save' };
 const picture = (png: string) => 'data:image/png;base64,' + png;
@@ -74,7 +74,7 @@ function Tile({doc, zoom}: {doc: LiveDocument; zoom: number}) {
           })}
         </svg>
       </>}
-      <div className="lok-tile" data-kind={doc.kind} onPointerDown={e=>{
+      <div className="lok-tile" data-kind={doc.kind} data-paper={tw<10000?"a5":tw<12600?"a4":"letter"} onPointerDown={e=>{
         e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); origin.current=point(e);
       }} onPointerUp={click} onPointerCancel={()=>{origin.current=[];}}>
         <img draggable={false} alt={doc.kind+' · LibreOffice'} src={picture(doc.png)} />
@@ -153,8 +153,55 @@ function Properties({doc}: {doc: LiveDocument}) {
   </>;
 }
 
+function Presentation({doc,exit}: {doc:LiveDocument;exit:()=>void}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [, , , total=1, current=0] = doc.geometry;
+  useEffect(()=>{
+    const panel=dialog.current;
+    panel?.showModal();
+    return ()=>panel?.close();
+  },[]);
+  function go(index:number) {
+    if (!doc.busy && index>=0 && index<total) doc.send('part','',index);
+  }
+  return <dialog className="lok-show" ref={dialog} aria-label="Slide show" onCancel={exit} onKeyDown={e=>{
+    if (['ArrowRight','PageDown','ArrowLeft','PageUp','Home','End'].includes(e.key)) {
+      e.preventDefault();
+      if (e.key==='Home' || e.key==='End') go(e.key==='Home'?0:total-1);
+      else go(current+(['ArrowRight','PageDown'].includes(e.key)?1:-1));
+    }
+  }}>
+    <img src={picture(doc.png)} alt={'Slide '+(current+1)} />
+    <nav>
+      <button disabled={!current || doc.busy} onClick={()=>go(current-1)}>Previous</button>
+      <span aria-live="polite">{current+1} / {total}</span>
+      <button disabled={current+1>=total || doc.busy} onClick={()=>go(current+1)}>Next</button>
+      <button onClick={exit}>End show</button>
+    </nav>
+  </dialog>;
+}
+
 function Commands({doc,zoom,setZoom}: {doc:LiveDocument; zoom:number; setZoom:(n:number)=>void}) {
   const [more,setMore]=useState(false);
+  const [present,setPresent]=useState(false);
+  const [search,setSearch]=useState(false);
+  const [query,setQuery]=useState('');
+  const [replacement,setReplacement]=useState('');
+  const [,,,count=1,current=0]=doc.geometry;
+  const writer=doc.kind==='writer';
+  const slides=doc.kind==='slides';
+  const invalid=doc.kind==='sheets' && !/^[\w ]{1,128}$/.test(replacement);
+  useEffect(()=>{
+    function key(e:KeyboardEvent) {
+      if (e.isComposing || present || document.querySelector('[role=alertdialog]')) return;
+      if (slides && e.key==='F5') { e.preventDefault(); setPresent(true); }
+      if (!e.metaKey && !e.ctrlKey) return;
+      if (e.key==='p') { e.preventDefault(); if (!doc.busy) doc.send('print'); }
+      if (!slides && e.key==='f') { e.preventDefault(); setSearch(true); }
+    }
+    window.addEventListener('keydown',key);
+    return ()=>window.removeEventListener('keydown',key);
+  },[doc,slides,present]);
   const [cols,setCols]=useState(3);
   const [rows,setRows]=useState(3);
   const [table,setTable]=useState(false);
@@ -163,24 +210,59 @@ function Commands({doc,zoom,setZoom}: {doc:LiveDocument; zoom:number; setZoom:(n
   return <div className="editor-tools lok-tools" onChange={event=>{
     if (event.target instanceof HTMLSelectElement) document.querySelector<HTMLTextAreaElement>('.lok-input')?.focus({preventScroll:true});
   }} onMouseDown={e=>{
-    if ((e.target as HTMLElement).closest('button')) e.preventDefault();
+    if ((e.target as HTMLElement).closest('button') && !(e.target as HTMLElement).closest('dialog')) e.preventDefault();
   }}>
     <div className="editor-group">{button('undo','Undo','⌘Z')}{button('redo','Redo','⇧⌘Z')}{button('all','Select all')}</div>
     {doc.kind==='slides' && <div className="editor-group">
       {button('newslide','New slide')}{button('duplicate','Duplicate')}{button('delete','Delete slide')}
+      <button className="tool" disabled={!current || doc.busy} onClick={()=>doc.send('up')}>Move up</button>
+      <button className="tool" disabled={current+1>=count || doc.busy} onClick={()=>doc.send('down')}>Move down</button>
+      <button className="tool" onClick={()=>setPresent(true)}>Present</button>
+      {present && <Presentation doc={doc} exit={()=>setPresent(false)} />}
     </div>}
     <div className="editor-group">
       {button('bold','Bold','⌘B')}{button('italic','Italic','⌘I')}{button('underline','Underline','⌘U')}{button('strike','Strike')}
     </div>
-    {doc.kind!=='sheets' && <div className="editor-group">{button('left','Align left')}{button('center','Centre')}
-      {button('right','Align right')}{doc.kind==='writer' && button('justify','Justify')}{button('bullets','Bullet list')}
-      {doc.kind==='writer' && button('numbers','Numbered list')}</div>}
+    <div className="editor-group">{button('left','Align left')}{button('center','Centre')}
+      {button('right','Align right')}{doc.kind==='writer' && button('justify','Justify')}{doc.kind!=='sheets' && button('bullets','Bullet list')}
+      {doc.kind!=='sheets' && button('numbers','Numbered list')}</div>
+    {!slides && <button className="tool" aria-expanded={search} onClick={()=>setSearch(!search)}>Find and replace</button>}
     {doc.kind==='sheets' && <div className="editor-group">
       {button('sortup','Sort A–Z')}{button('sortdown','Sort Z–A')}{button('filter','AutoFilter')}
       {button('chart','Chart','Drag over your data, including headings, then insert a chart')}
       {button('merge','Merge cells')}{button('currency','Currency')}{button('percent','Percent')}
     </div>}
+    <button className="tool" disabled={doc.busy} onClick={()=>doc.send('print')} title="⌘P">Print</button>
+    {search && <div className="lok-format lok-search" onKeyDown={e=>{
+      if (e.key==='Escape') setSearch(false);
+      if (e.key==='Enter' && !e.nativeEvent.isComposing && query.trim() && e.target instanceof HTMLInputElement)
+        doc.send('find',query);
+    }}>
+      <input aria-label="Find text" autoFocus placeholder="Find" maxLength={180} value={query} onChange={e=>setQuery(e.target.value)} />
+      <input aria-label="Replacement" placeholder="Replace with" maxLength={128} value={replacement}
+        onChange={e=>setReplacement(e.target.value)} />
+      <button className="tool" disabled={doc.busy || !query.trim()} onClick={()=>doc.send('find',query)}>Find next</button>
+      <button className="tool" disabled={doc.busy || !query.trim() || invalid}
+        onClick={()=>doc.send('replace',query+'\n'+replacement)}>Replace all</button>
+      {invalid && <small>Use A–Z, digits, spaces or underscore.</small>}
+      <button className="tool" aria-label="Close search" onClick={()=>setSearch(false)}>×</button>
+    </div>}
     <div className="lok-format">
+      {writer && <>
+        <select aria-label="Styles" value="" onChange={e=>doc.send('style',e.target.value)}>
+          <option value="" disabled>Styles</option>
+          {['Standard','Heading 1','Heading 2','Title','Subtitle','Text Body'].map(name=>
+            <option key={name} value={name}>{name==='Standard'?'Default paragraph':name}</option>)}
+        </select>
+        <select aria-label="Page setup" value="" onChange={e=>{
+          const [width,height]=e.target.value.split(',').map(Number);
+          if (width && height) doc.send('paper','',width,height);
+        }}>
+          <option value="" disabled>Page setup</option>
+          <option value="21000,29700">A4</option><option value="21590,27940">Letter</option>
+          <option value="14800,21000">A5</option>
+        </select>
+      </>}
       <select aria-label="Font family" defaultValue="" onChange={e=>doc.send('font',e.target.value)}>
         <option value="" disabled>Font family</option>{fonts.map(f=><option key={f}>{f}</option>)}
       </select>
@@ -264,7 +346,7 @@ export function LiveOffice({tab,draft}: {tab:Tab; draft:()=>void}) {
       {tab.kind==='slides' ? <span>Slide {part+1} of {parts}</span> : <div>
         <button className="tool" disabled={!doc.id||page===0} onClick={()=>doc.send('part','',page-1,panel)}>‹</button>
         {tab.kind==='writer'?'Page':'Rows'} {page+1}
-        <button className="tool" disabled={!doc.id||page>=(tab.kind==='sheets'?13:99)||(tab.kind==='writer' && offset+16408>=height)}
+        <button className="tool" disabled={!doc.id||page>=(tab.kind==='sheets'?13:99)||(tab.kind==='writer' && offset+(doc.geometry[1] ?? 0)+10>=height)}
           onClick={()=>doc.send('part','',page+1,panel)}>›</button>
       </div>}
       <span role="status">{doc.status || (doc.busy?'Updating…':doc.cell?'Apply the cell to autosave':doc.recovery || (modified?'Unsaved changes · Save before quitting':'Ready'))}</span>

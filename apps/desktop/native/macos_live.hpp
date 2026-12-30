@@ -34,13 +34,15 @@ static int interactive(LibreOfficeKitDocument* doc, const std::string& base, int
         {"double","SpacePara2"},{"pagebreak","InsertPagebreak"},{"wrap","WrapText"},
         {"decimalup","NumberFormatIncDecimals"},{"decimaldown","NumberFormatDecDecimals"},
         {"dateformat","NumberFormatDate"},{"front","BringToFront"},{"back","SendToBack"},
+        {"find","ExecuteSearch"},{"replace","ExecuteSearch"},{"style","StyleApply"},{"paper","AttributePageSize"},
+        {"up","MovePageUp"},{"down","MovePageDown"},
         {"layout","AssignLayout"},{"strike","Strikeout"}
     };
     char line[256];
     const int width = 960;
     int height = kind == 0 ? 1230 : kind == 1 ? 720 : 540;
     std::vector<unsigned char> pixels(width * height * 4);
-    int offset = 0, horizontal = 0;
+    int offset = 0, horizontal = 0, pageHeight = 16408;
     for (;;) {
         alarm(0);
         if (!fgets(line, sizeof(line), stdin)) break;
@@ -65,7 +67,7 @@ static int interactive(LibreOfficeKitDocument* doc, const std::string& base, int
             api->postMouseEvent(doc,1,(op=="drag"?c:a)+horizontal,(op=="drag"?d:b)+offset,count,1,0);
         } else if (op=="part") {
             if (kind==2 && a>=0 && a<api->getParts(doc)) api->setPart(doc,a);
-            else if (kind==0 && a>=0 && a<100) offset = a*16408;
+            else if (kind==0 && a>=0 && a<100) offset = a*pageHeight;
             else if (kind==1 && a>=0 && a<14 && b>=0 && b<5) {
                 offset = a*9690;
                 horizontal = b*13590;
@@ -75,15 +77,30 @@ static int interactive(LibreOfficeKitDocument* doc, const std::string& base, int
             const char* ext = op=="pdf" ? "pdf" : format;
             ok = api->saveAs(doc, (base+"/export."+ext).c_str(),ext,nullptr);
         } else if (commands.count(op)) {
-            api->postUnoCommand(doc, (".uno:"+commands.at(op)).c_str(),size?body.c_str():nullptr,false);
+            std::string command = commands.at(op);
+            if (kind==1 && op=="left") command="AlignLeft";
+            if (kind==1 && op=="center") command="AlignHorizontalCenter";
+            if (kind==1 && op=="right") command="AlignRight";
+            api->postUnoCommand(doc, (".uno:"+command).c_str(),size?body.c_str():nullptr,false);
         } else if (op!="view") return 22;
         // Dispatches are processed by LOK's event loop on a separate thread.
         usleep(24000);
         long w=0,h=0;
         api->getDocumentSize(doc,&w,&h);
         if (w<=0 || h<=0 || api->getTileMode(doc)!=1) return 23;
-        const int tw = kind==2 ? w : kind==1 ? 13590 : 12808, th = kind==2 ? h : kind==1 ? 9690 : 16408;
-        if (kind==0 && offset>=h) offset=0;
+        if (kind==0) {
+            char* rects = api->getPartPageRectangles(doc);
+            int x=0, y=0, pw=0, ph=0;
+            if (rects && sscanf(rects, "%d, %d, %d, %d", &x,&y,&pw,&ph)==4 &&
+                ph>10000 && ph<20000 && y>=0 && y<1000) {
+                int page = offset/pageHeight;
+                pageHeight = ph+2*y;
+                offset = page*pageHeight;
+            }
+            free(rects);
+        }
+        const int tw = kind==1 ? 13590 : w, th = kind==2 ? h : kind==1 ? 9690 : pageHeight;
+        if (kind==0 && offset+10>=h) offset=0;
         api->paintTile(doc,pixels.data(),width,height,horizontal,offset,tw,th);
         const int parts=api->getParts(doc), part=api->getPart(doc);
         std::string headers;

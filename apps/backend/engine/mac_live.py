@@ -7,12 +7,14 @@ import contextlib
 import hashlib
 import io
 import json
+import re
 import secrets
 import socket
 import subprocess
 import tempfile
 import threading
 from collections import OrderedDict
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -77,6 +79,10 @@ _ALLOWED = {
             "single",
             "double",
             "pagebreak",
+            "style",
+            "find",
+            "replace",
+            "paper",
         ]
     ),
     "sheets": _COMMON
@@ -93,12 +99,43 @@ _ALLOWED = {
             "decimalup",
             "decimaldown",
             "dateformat",
+            "left",
+            "center",
+            "right",
+            "find",
+            "replace",
         ]
     ),
     "slides": _COMMON
-    | set(["left", "center", "right", "bullets", "newslide", "duplicate", "delete", "layout", "front", "back"]),
+    | set(
+        [
+            "left",
+            "center",
+            "right",
+            "bullets",
+            "numbers",
+            "up",
+            "down",
+            "newslide",
+            "duplicate",
+            "delete",
+            "layout",
+            "front",
+            "back",
+        ]
+    ),
 }
-_FONTS = ("Arial", "Times New Roman", "Georgia", "Helvetica", "Courier New", "Verdana", "Kohinoor Devanagari")
+_FONTS = (
+    "Liberation Serif",
+    "Liberation Sans",
+    "Arial",
+    "Times New Roman",
+    "Georgia",
+    "Helvetica",
+    "Courier New",
+    "Verdana",
+    "Kohinoor Devanagari",
+)
 _KEYS = {
     "ArrowDown": 1024,
     "ArrowUp": 1025,
@@ -113,6 +150,7 @@ _KEYS = {
     "Delete": 1286,
 }
 _guard = threading.Lock()
+print_pdf: Callable[[bytes], bool] | None = None
 _sessions: dict[str, Session] = {}
 _saved: OrderedDict[tuple[str, bytes], bytes] = OrderedDict()
 
@@ -137,6 +175,32 @@ def encode(kind: str, op: str, text: str, box: list[int]) -> tuple[list[int], by
         box = [_KEYS[text], 0, 0, 0]
     elif op == "click" and c not in (1, 2):
         raise ValueError
+    elif op in ("find", "replace"):
+        needle, _, value = text.partition("\n")
+        if not needle.strip() or len(text) > 512 or clean(text) != text or "\n" in value:
+            raise ValueError
+        if kind == "sheets" and op == "replace" and not re.fullmatch(r"[\w ]{1,128}", value):
+            raise ValueError
+        args = {
+            "SearchItem.SearchString": {"type": "string", "value": needle},
+            "SearchItem.ReplaceString": {"type": "string", "value": value},
+            "SearchItem.Command": {"type": "unsigned short", "value": 3 if op == "replace" else 0},
+            "SearchItem.AlgorithmType": {"type": "short", "value": 0},
+        }
+    elif op == "style":
+        if text not in ("Standard", "Heading 1", "Heading 2", "Title", "Subtitle", "Text Body"):
+            raise ValueError
+        args = {
+            "Style": {"type": "string", "value": text},
+            "FamilyName": {"type": "string", "value": "ParagraphStyles"},
+        }
+    elif op == "paper":
+        if (a, b) not in ((21000, 29700), (21590, 27940), (14800, 21000)):
+            raise ValueError
+        args = {
+            "AttributePageSize.Width": {"type": "long", "value": a},
+            "AttributePageSize.Height": {"type": "long", "value": b},
+        }
     elif op == "font":
         if text not in _FONTS:
             raise ValueError
@@ -307,6 +371,7 @@ class LiveInput(serializers.Serializer[Any]):
                 "start",
                 "close",
                 "resume",
+                "print",
                 "checkpoint",
                 "copies",
                 "restore",
@@ -388,6 +453,13 @@ def dispatch(data: dict[str, Any]) -> dict[str, Any]:
     if op == "close":
         _sessions.pop(key).close()
         return {"result": "closed"}
+    if op == "print":
+        if print_pdf is None or session.send("pdf")["result"] != "ok":
+            return {"result": "refused"}
+        payload = office.read(session.output("pdf"))
+        if not payload.startswith(b"%PDF-") or not print_pdf(payload):
+            return {"result": "refused"}
+        return {"result": "ok"}
     if op == "checkpoint":
         if session.send("save")["result"] != "ok":
             return {"result": "refused"}

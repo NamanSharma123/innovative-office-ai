@@ -452,11 +452,53 @@ def _log_navigation_error(error: Any) -> None:
     log_event(logger, "navigation_failed", logging.ERROR, route="app", status=int(error.code()), error_code=error_code)
 
 
+def _print_operation(payload: bytes) -> Any:
+    import AppKit
+    import Quartz
+    from Foundation import NSData
+
+    data = NSData.dataWithBytes_length_(payload, len(payload))
+    pdf = Quartz.PDFDocument.alloc().initWithData_(data)
+    if pdf is None or not pdf.pageCount():
+        return None
+    operation = pdf.printOperationForPrintInfo_scalingMode_autoRotate_(
+        AppKit.NSPrintInfo.sharedPrintInfo().copy(), Quartz.kPDFPrintPageScaleDownToFit, True,
+    )
+    if operation is not None:
+        operation.setShowsPrintPanel_(True)
+    return operation
+
+
+def _queue_print(payload: bytes) -> bool:
+    from PyObjCTools import AppHelper
+
+    from core import document_views
+
+    if not document_views.dialog_lock.acquire(blocking=False):
+        return False
+
+    def show() -> None:
+        try:
+            operation = _print_operation(payload)
+            if operation is not None:
+                operation.runOperation()
+        finally:
+            document_views.dialog_lock.release()
+
+    try:
+        AppHelper.callAfter(show)
+    except RuntimeError:
+        document_views.dialog_lock.release()
+        return False
+    return True
+
+
 def _register_file_pickers(window: Any, webview: Any) -> None:
     from core import document_views
     from core.document_access import ALLOWED_SUFFIXES
     from core.locker import SUFFIX as LOCKED_SUFFIX
     from core.locker_views import LOCKABLE
+    from engine import mac_live
     from engine.extract import SUFFIXES as TEXT_SUFFIXES
     from engine.pdf import IMAGE_SUFFIXES
 
@@ -481,6 +523,7 @@ def _register_file_pickers(window: Any, webview: Any) -> None:
             return None
         return str(chosen) if isinstance(chosen, str) else str(chosen[0])
 
+    mac_live.print_pdf = _queue_print
     document_views.set_file_picker(lambda: pick(ALLOWED_SUFFIXES))
     document_views.set_save_picker(save)
     document_views.set_image_picker(lambda: pick(IMAGE_SUFFIXES))
@@ -604,6 +647,9 @@ def run_desktop(data_directory: Path, ui_directory: Path) -> tuple[int, str | No
         os.umask(previous_umask)
         reset_manager()
         set_shell_window(None)
+        from engine import mac_live
+
+        mac_live.print_pdf = None
         document_views.set_file_picker(None)
         document_views.set_save_picker(None)
         document_views.set_signed_picker(None)

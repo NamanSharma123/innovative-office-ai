@@ -1,5 +1,7 @@
 # Feature verification matrix
 
+**2026-12-30 Studio toolbar.** Implemented restricted toolbar commands and in-window slide show. Working in Cocoa for toolbar expansion, search entry, slide movement and presenting. Verified native file output for heading style, A5, replacements, alignment and slide order. Full parity remains open. [Evidence and limitations](macos-final-native.md#studio-toolbar-on-apple-silicon).
+
 **2026-12-30 Live Recovery.** Implemented encrypted autosaves and export receipt checks, protected validation and more formatting controls. Working in instrumented Cocoa for Writer autosave, close, restore and export. Verified synthetic three-format checkpoint round trips and targeted rejection cases. Full recovery acceptance, toolbar parity, general imports and macro execution remain open. [Commands and scope](macos-final-native.md#live-recovery-on-apple-silicon).
 
 **2026-12-30 Live Apple Silicon editors — PARTIAL.** Verified synthetic in-window editing and native Office round trips, including XLSX chart references, AutoFilter and PPTX Hindi content. Full toolbar parity, live recovery and external file security acceptance remain open. [Evidence and limits](macos-final-native.md#live-editor-development-build-on-apple-silicon).
