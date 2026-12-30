@@ -1,5 +1,7 @@
 # Feature verification matrix
 
+**2026-12-30 Live Apple Silicon editors — PARTIAL.** Verified synthetic in-window editing and native Office round trips, including XLSX chart references, AutoFilter and PPTX Hindi content. Full toolbar parity, live recovery and external file security acceptance remain open. [Evidence and limits](macos-final-native.md#live-editor-development-build-on-apple-silicon).
+
 **2026-12-30 Apple Silicon draft editors.** Implemented and working in instrumented WKWebView. Verified the 20 synthetic steps for editing, rendering and tab state. Installed development bundle passed startup checks. Full interactive LibreOffice hosting and customer file acceptance remain open. [Scope](macos-final-native.md#editor-workspace-on-30-december-2026).
 
 See the [2026-12-29 ARM64 run](macos-final-native.md) for updated macOS rows. Earlier matrix entries below are historical. Full acceptance remains open.

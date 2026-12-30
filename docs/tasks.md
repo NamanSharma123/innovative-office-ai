@@ -1,5 +1,7 @@
 # Tasks
 
+**2026-12-30 Live Apple Silicon editors — PARTIAL.** Next verify hardware input and IME, full filter and chart interactions, live recovery, multi-document scaling, resource use and isolation. Retain import and macro restrictions. [Evidence and limits](macos-final-native.md#live-editor-development-build-on-apple-silicon).
+
 **2026-12-30 cross-platform release hardening — PARTIAL.** Mac draft sheets now support restricted SUM,
 AVERAGE, COUNT, COUNTA, MIN and MAX over earlier rows in the active column, with validated insertion from
 Formula Builder. Installed-platform smoke gate added; see [native acceptance](testing/native-platform-acceptance.md).

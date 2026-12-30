@@ -1,5 +1,9 @@
 # Progress
 
+## 2026-12-30 — Live Apple Silicon editors
+
+Added bounded, persistent LibreOfficeKit helpers, in-window input, formatting, images, tables, charts, filters and slide properties. The installed Live assets passed 19 Cocoa interactions and a DOCX content check. All 32 draft checks passed. The installed app started and the local development DMG verified. [Evidence and limits](macos-final-native.md#live-editor-development-build-on-apple-silicon).
+
 ## 2026-12-30 — Apple Silicon editor workspace
 
 Implemented draft tabs, per-tab history, Writer paper and heading, a formula bar with local sums, slide thumbnails and reordering, plus optional asynchronous LibreOffice previews in MacOffice, MacGrid and macDrafts. An initial run changed routes during preview and the heading needed a dedicated WebKit input. After fixes, all 20 synthetic steps in scripts/qa/macos_editor_window.py passed. Native workspace tests passed 4 checks. Frontend tests passed 136 checks. The local Editors bundle launched. [Scope, commands and limitations](macos-final-native.md#editor-workspace-on-30-december-2026).

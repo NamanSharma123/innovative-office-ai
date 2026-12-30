@@ -26,7 +26,8 @@ const fill=(name,v)=>{
 };
 """
 STEPS = [
-    ("open", "location.hash='#/writer'", "q('textarea')"),
+    ("open", "location.hash='#/writer'", "b('Draft editor')"),
+    ("draft", "b('Draft editor').click()", "q('textarea')"),
     ("writer", r"fill('Document text','Quarterly review\n\nहिन्दी परीक्षण\n\nProject update for December.')",
      "q('textarea').value.includes('हिन्दी')"),
     ("heading", "b('First line as heading').click()", "q('[data-format=heading]')"),
@@ -34,7 +35,8 @@ STEPS = [
     ("edit", "b('Back to editing').click()", "!q('.mac-preview')"),
     ("side", "b('Live preview').click()", "q('.mac-live')"),
     ("live", "fill('Heading','Quarterly report')", "q('.mac-live img')?.naturalWidth===960"),
-    ("grid", "location.hash='#/sheets'", "q('.mac-cells')"),
+    ("grid", "location.hash='#/sheets'", "b('Draft editor')"),
+    ("draft-grid", "b('Draft editor').click()", "q('.mac-cells')"),
     ("first", "fill('A1','10')", "q('[aria-label=A1]').value==='10'"),
     ("second", "fill('A2','32')", "q('[aria-label=A2]').value==='32'"),
     ("select", "q('[aria-label=A3]').focus()", "q('.mac-fx strong').innerText==='A3'"),
@@ -54,27 +56,79 @@ STEPS = [
     ("insert", "b('Insert into active cell').click()", "q('.mac-fx input').value==='=AVERAGE(A1:A2)'"),
     ("calculate", "q('[aria-label=A4]').blur()", "q('[aria-label=A4]').value==='21'"),
     ("average", "b('Formula Builder').click()", "!q('.mac-builder') && q('[aria-label=A4]').value==='21'"),
-    ("deck", "location.hash='#/slides'", "q('.mac-slide')"),
+    ("deck", "location.hash='#/slides'", "b('Draft editor')"),
+    ("draft-deck", "b('Draft editor').click()", "q('.mac-slide')"),
     ("title", "fill('Slide title','Quarterly review')", "q('.mac-slide input').value==='Quarterly review'"),
     ("body", "fill('Slide text','हिन्दी परीक्षण')", "q('.mac-slide textarea').value==='हिन्दी परीक्षण'"),
     ("duplicate", "b('Duplicate').click()", "q('[aria-label=\"Slide 2\"]')"),
     ("slides", "fill('Slide title','December highlights')", "q('.mac-slide input').value==='December highlights'"),
     ("undo", "b('Undo').click()", "q('.mac-slide input').value==='Quarterly review'"),
     ("redo", "b('Redo').click()", "q('.mac-slide input').value==='December highlights'"),
-    ("return", "location.hash='#/writer'", "q('textarea')?.value.includes('हिन्दी')"),
+    ("return", "location.hash='#/writer'", "b('Draft editor')"),
+    ("return-draft", "b('Draft editor').click()", "q('textarea')?.value.includes('हिन्दी')"),
 ]
+
+
+LIVE = "--live" in sys.argv
+if LIVE:
+    JS += """
+    const ready=()=>!!q('.lok-tile img') && !q('.editor-actions .button').disabled;
+    const key=key=>q('.lok-input').dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true}));
+    const choose=(name,v)=>{
+        const sel=q('[aria-label="'+name+'"]');
+        sel.value=v;
+        sel.dispatchEvent(new Event('change',{bubbles:true}));
+    };
+    """
+    STEPS = [
+        ("writer-open", "location.hash='#/writer'", "ready()"),
+        ("type", "fill('LibreOffice keyboard input','Office report भारत')", "ready()"),
+        ("select", "b('Select all').click()", "ready()"),
+        ("bold", "b('Bold').click()", "ready()"),
+        ("font", "choose('Font family','Arial')", "ready()"),
+        ("size", "choose('Font size','22')", "ready()"),
+        ("line", "key('ArrowRight');key('Enter')", "ready()"),
+        ("table", "b('Insert table').click()", "b('Insert 3 × 3')"),
+        ("writer", "b('Insert 3 × 3').click()", "ready()"),
+        ("docx", "b('Save as DOCX').click()", "q('.editor-name').textContent.includes('sample.docx')"),
+        ("calc-open", "location.hash='#/sheets'", "b('Chart') && ready()"),
+        ("enter", r"fill('Cell entry','Item')", "q('.mac-fx input').value==='Item'"),
+        ("cell", "b('Apply').click()", "ready()"),
+        ("sheets", "fill('LibreOffice keyboard input','12')", "q('.mac-fx input').value==='12'"),
+        ("apply", "b('Apply').click()", "ready()"),
+        ("slides-open", "location.hash='#/slides'", "b('Duplicate') && ready()"),
+        ("slides", "b('Duplicate').click()", "ready() && q('.lok-properties').innerText.includes('2 of 2')"),
+        ("back", "location.hash='#/writer'", "ready() && q('.editor-name').textContent.includes('sample.docx')"),
+    ]
 
 
 def run(root: Path) -> int:
     app = Path(os.environ["IOAI_TEST_BUNDLE"]).resolve(strict=True)
     launcher.DEFAULT_UI_DIRECTORY = app / "Contents/Resources/ui"
     mac_documents.paths = lambda: bundle_paths(app)
-    report = Path("reports/platform/editor")
+    if os.environ.get("IOAI_TEST_HELPER"):
+        helper = Path(os.environ["IOAI_TEST_HELPER"]).resolve(strict=True)
+        mac_documents.paths = lambda: (helper, bundle_paths(app)[1])
+        launcher.DEFAULT_UI_DIRECTORY = Path("apps/frontend/dist").resolve()
+    elif LIVE:
+        from PIL import Image
+
+        sys.frozen = True
+        sys._MEIPASS = str(app / "Contents/Frameworks")
+        sys.executable = str(app / "Contents/MacOS/Innovative Office AI")
+        Image.new("RGB", (120, 80), "#407be2").save(root / "test.png")
+        STEPS.insert(9, ("image", "b('Insert image').click()", "ready()"))
+    report = Path("reports/live/screens") if LIVE else Path("reports/platform/editor")
     report.mkdir(parents=True, exist_ok=True)
     original = macos._queue_native_application_load
     passed = []
 
     def load(window: Any) -> None:
+        if LIVE:
+            from core import document_views
+
+            document_views.set_image_picker(lambda: str(root / "test.png"))
+            document_views.set_save_picker(lambda ext: str(root / ("sample" + ext)))
         original(window)
 
         def start() -> None:
@@ -118,7 +172,10 @@ def run(root: Path) -> int:
                     else:
                         print("PASS", name, flush=True)
                         passed.append(name)
-                        if name in ("heading", "sheets", "slides", "preview", "live", "average"):
+                        if name in (
+                            "heading", "sheets", "slides-open", "slides", "preview", "live", "average", "writer",
+                            "image",
+                        ):
                             AppHelper.callLater(0.4, capture)
                         else:
                             AppHelper.callLater(0.2, step, index + 1)
@@ -131,6 +188,18 @@ def run(root: Path) -> int:
 
     macos._queue_native_application_load = load
     result = launcher.main(["--data-dir", str(root)])
+    if LIVE and (root / "sample.docx").exists():
+        import zipfile
+
+        with zipfile.ZipFile(root / "sample.docx") as doc:
+            if (root / "test.png").exists() and not any(n.startswith("word/media/") for n in doc.namelist()):
+                print("FAIL inserted image", flush=True)
+                return 1
+            xml = doc.read("word/document.xml").decode()
+            if not all(tag in xml for tag in ("Office report", "भारत", "Arial", '<w:tbl>', 'w:val="44"')):
+                print("FAIL saved formatting", flush=True)
+                return 1
+            print("PASS saved formatting", flush=True)
     return result or int(len(passed) != len(STEPS))
 
 

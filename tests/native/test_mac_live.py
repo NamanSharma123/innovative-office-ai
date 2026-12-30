@@ -1,0 +1,97 @@
+"""Synthetic Apple Silicon interactive sessions. Use IOAI_TEST_BUNDLE pointing to a self-contained app."""
+import io
+import os
+import sys
+import unittest
+import zipfile
+from pathlib import Path
+from unittest.mock import patch
+
+from PIL import Image
+
+
+@unittest.skipUnless(sys.platform == "darwin" and os.getenv("IOAI_TEST_BUNDLE"), "requires local Apple bundle")
+class LiveTests(unittest.TestCase):
+    def setUp(self):
+        import django
+
+        os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.desktop")
+        django.setup()
+        from engine import mac_live
+        from engine.mac_bundle import bundle_paths
+
+        self.api = mac_live
+        helper, engine = bundle_paths(Path(os.environ["IOAI_TEST_BUNDLE"]).resolve(strict=True))
+        if os.getenv("IOAI_TEST_HELPER"):
+            helper = Path(os.environ["IOAI_TEST_HELPER"]).resolve(strict=True)
+        self.enterContext(patch.object(mac_live.office, "paths", return_value=(helper, engine)))
+
+    def test_rejected(self):
+        for op, text, x in [("script", "", 0), ("font", "unknown", 0), ("key", "Macro", 0), ("size", "", 999)]:
+            with self.assertRaises(ValueError):
+                self.api.encode("writer", op, text, [x, 0, 0, 0])
+        with self.assertRaises(ValueError):
+            self.api.encode("sheets", "text", "=1+1", [0]*4)
+
+    def exercise(self, kind, text, edit):
+        session = self.api.Session(kind, text, 0, "plain")
+        try:
+            self.assertEqual(session.send("view")["result"], "ok")
+            edit(session.send)
+            self.assertEqual(session.send("save")["result"], "ok")
+            data = session.output("save").read_bytes()
+            self.assertEqual(session.send("pdf")["result"], "ok")
+            self.assertTrue(session.output("pdf").read_bytes().startswith(b"%PDF"))
+        finally:
+            session.close()
+        reopened = self.api.Session(kind, "", 0, "plain", data)
+        try:
+            self.assertTrue(reopened.send("view")["png"].startswith("iVBOR"))
+        finally:
+            reopened.close()
+        return zipfile.ZipFile(io.BytesIO(data))
+
+    def test_writer(self):
+        def edit(send):
+            send("text", "Report भारत")
+            for op in ("all", "bold", "italic", "underline"):
+                send(op)
+            send("size", box=[22, 0, 0, 0])
+            send("font", "Arial")
+            send("key", "ArrowRight")
+            send("key", "Enter")
+            send("table", box=[3, 3, 0, 0])
+            image = io.BytesIO()
+            Image.new("RGB", (110, 62), "orange").save(image, "PNG")
+            send("image", image=image.getvalue())
+
+        with self.exercise("writer", "", edit) as archive:
+            xml = archive.read("word/document.xml").decode()
+            for tag in ("Report", "भारत", "Arial", 'w:sz w:val="44"', "<w:b/>", "<w:i/>", "<w:u ", "<w:tbl>"):
+                self.assertIn(tag, xml)
+            self.assertTrue(any(name.startswith("word/media/") for name in archive.namelist()))
+
+    def test_sheets(self):
+        def edit(send):
+            send("click", box=[3000, 330, 1, 0])
+            send("text", "123")
+            send("filter")
+            send("drag", box=[500, 100, 3100, 640])
+            send("chart")
+
+        with self.exercise("sheets", "Item\tQty\nPen\t20\nInk\t10", edit) as archive:
+            self.assertIn(b"Sheet1!$B$2:$B$3", archive.read("xl/charts/chart1.xml"))
+            sheet = archive.read("xl/worksheets/sheet1.xml")
+            self.assertIn(b'autoFilter ref="A1:B3"', sheet)
+            self.assertIn(b"<v>123</v>", sheet)
+
+    def test_slides(self):
+        def edit(send):
+            send("click", box=[4000, 1500, 2, 0])
+            send("text", " Hello भारत")
+            self.assertEqual(send("duplicate")["geometry"][3], 2)
+            send("layout", box=[3, 0, 0, 0])
+
+        with self.exercise("slides", "Title\nBody", edit) as archive:
+            for slide in (1, 2):
+                self.assertIn("भारत", archive.read(f"ppt/slides/slide{slide}.xml").decode())

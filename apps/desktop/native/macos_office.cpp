@@ -11,6 +11,7 @@
 #include <sys/socket.h>
 #include <unistd.h>
 #include <vector>
+#include "macos_live.hpp"
 
 static bool refused(int result) {
     return result == -1 && (errno == EPERM || errno == EACCES);
@@ -58,7 +59,15 @@ int main(int argc, char **argv) {
         doc->pClass->initializeForRendering(doc, "{}");
         return doc;
     };
-    auto doc = load(inputs[kind]);
+    const bool resume = std::string(argv[6]) == "resume-live";
+    auto doc = load(resume ? std::string("saved.") + formats[kind] : inputs[kind]);
+    if (resume || std::string(argv[6]) == "live") {
+        if (kind == 2 && page < doc->pClass->getParts(doc)) doc->pClass->setPart(doc, page);
+        int result = interactive(doc,base,kind,formats[kind]);
+        doc->pClass->destroy(doc);
+        kit->pClass->destroy(kit);
+        return result;
+    }
     const auto output = std::string("output.") + formats[kind];
     if (!doc->pClass->saveAs(doc, (base + "/" + output).c_str(), formats[kind], nullptr)) return 8;
     doc->pClass->destroy(doc);

@@ -1,0 +1,125 @@
+import { useSyncExternalStore } from 'react';
+import { apiPost, type RequestOptions } from './api';
+import type { Kind, Tab } from './macDrafts';
+
+type Headers = {rows: [string,number][]; columns: [string,number][]};
+type Reply = {result: string; headers?: Headers; document?: string; png?: string; geometry?: number[]; name?: string};
+const valid = (data: unknown): data is Reply => {
+  if (!data || typeof data !== 'object') return false;
+  const r = data as Reply;
+  return typeof r.result === 'string' && (!r.document || /^[a-f0-9]{32}$/.test(r.document)) &&
+    (!r.png || typeof r.png === 'string') && (!r.geometry || (Array.isArray(r.geometry) &&
+      r.geometry.length === 15 && r.geometry.every(Number.isFinite)));
+};
+type Action = { operation: string; text: string; coords: number[] };
+const listeners = new Set<() => void>();
+let revision = 0;
+const subscribe = (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; };
+function notify() { revision++; listeners.forEach(fn => fn()); }
+const reports: Record<string, string> = {
+  full: 'Close another live document or free some memory before opening a new one.',
+  refused: 'The operation was refused. Check the selection or choose a new filename.',
+  cancelled: 'Cancelled', unknown: 'Choose an unchanged live export from this session.',
+  unavailable: 'The bundled engine could not be found.', failed: 'Engine operation failed. Check the document before retrying.',
+  closed: 'This session has ended.',
+};
+const readOnly = new Set(['start','resume','click','drag','part','view','all','save','pdf','close']);
+export class LiveDocument {
+  readonly kind: Kind;
+  readonly queue: Action[] = [];
+  readonly thumbnails = new Map<number,string>();
+  id = '';
+  name = 'Untitled';
+  status = '';
+  png = '';
+  geometry: number[] = [];
+  headers: Headers = {rows: [], columns: []};
+  readonly emptySlide: boolean;
+  cell = '';
+  setCell(value: string) {
+    this.cell = value;
+    notify();
+  }
+  busy = false;
+  dirty = false;
+  private startData?: RequestOptions['body'];
+  constructor(tab: Tab, resume: boolean) {
+    this.kind = tab.kind;
+    this.emptySlide = !tab.text && !resume;
+    this.startData = { format: tab.format, page: resume ? 0 : tab.page, text: resume ? '' : tab.text };
+    this.status = 'Opening LibreOffice…';
+    this.send(resume ? 'resume' : 'start');
+  }
+  send(operation: string, text = '', ...coords: number[]) {
+    if (!this.id && !['start','resume'].includes(operation)) return;
+    if (this.cell && !['text','close','view'].includes(operation)) {
+      const value = this.cell;
+      this.cell = '';
+      this.send('text',value);
+    }
+    if (this.queue.length >= 100) { this.status = 'Input queue full. Wait before typing again.'; notify(); return; }
+    const last = this.queue.at(-1);
+    if (operation === 'text' && last?.operation === 'text' && text.length + last.text.length <= 8192) last.text += text;
+    else this.queue.push({operation,text,coords});
+    if (!this.busy) void this.drain();
+  }
+  private async drain() {
+    this.busy = true;
+    notify();
+    while (this.queue.length) {
+      const next = this.queue.shift();
+      if (!next) break;
+      const {operation,text,coords: [x,y,width,height]} = next;
+      try {
+        const body = {kind:this.kind, operation, document:this.id || undefined, text, x,y,width,height, ...this.startData};
+        this.startData = undefined;
+        const {data} = await apiPost('/api/v1/macos/live/',valid,{body,timeoutMs:900000});
+        if (data.result === 'closed' && operation === 'close') {
+          documents.delete(this.kind);
+          this.queue.length = 0;
+          break;
+        }
+        if (data.result !== 'ok') {
+          if (operation === 'text' && this.kind === 'sheets' && !this.cell) this.cell = text;
+          this.status = reports[data.result] ?? 'Could not complete the operation.';
+          this.queue.length = 0;
+          break;
+        }
+        if (data.document) this.id = data.document;
+        if (data.geometry && data.png) {
+          this.geometry = data.geometry;
+          if (data.headers) this.headers = data.headers;
+          this.png = data.png;
+          if (this.kind === 'slides') {
+            if (['newslide','delete'].includes(operation)) this.thumbnails.clear();
+            this.thumbnails.set(this.geometry[4] ?? 0, this.png);
+          }
+        }
+        if (!readOnly.has(operation) && (operation !== 'key' || ['Backspace','Delete','Enter'].includes(text))) this.dirty = true;
+        if (data.name && operation === 'save') { this.name = data.name; this.dirty = false; }
+        this.status = data.name ? 'Saved ' + data.name : '';
+      } catch {
+        this.queue.length = 0;
+        this.status = 'The editor did not respond. Check the document before continuing.';
+      }
+      notify();
+    }
+    this.busy = false;
+    notify();
+  }
+}
+const documents = new Map<Kind,LiveDocument>();
+export function openLive(tab: Tab, resume = false) {
+  if (documents.has(tab.kind)) return;
+  documents.set(tab.kind, new LiveDocument(tab, resume));
+  notify();
+}
+export function leaveLive(doc: LiveDocument) {
+  if (doc.busy) return;
+  if (doc.id) doc.send('close');
+  else { documents.delete(doc.kind); notify(); }
+}
+export function useLive(kind: Kind) {
+  useSyncExternalStore(subscribe, () => revision);
+  return {doc: documents.get(kind), documents: Array.from(documents.values())};
+}

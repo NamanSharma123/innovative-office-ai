@@ -1,0 +1,368 @@
+"""Bounded LibreOfficeKit sessions for local drafts. No public path, raw UNO or document upload."""
+
+from __future__ import annotations
+
+import base64
+import contextlib
+import hashlib
+import io
+import json
+import secrets
+import socket
+import subprocess
+import tempfile
+import threading
+from collections import OrderedDict
+from pathlib import Path
+from typing import Any
+
+import psutil
+from PIL import Image
+from rest_framework import serializers
+from rest_framework.generics import GenericAPIView
+from rest_framework.request import Request
+from rest_framework.response import Response
+
+from core import document_views, editions
+from core.atomic import atomic_output
+from core.document_access import AccessError, validate_document_path, validate_output_path
+from core.errors import error_response
+from engine import mac_documents as office
+from engine import ocr_views
+from engine.pdf import IMAGE_SUFFIXES
+from engine.text_documents import clean
+from jobs.registry import JobFailed
+
+_COMMON = frozenset(
+    [
+        "view",
+        "click",
+        "drag",
+        "key",
+        "text",
+        "image",
+        "all",
+        "undo",
+        "redo",
+        "bold",
+        "italic",
+        "underline",
+        "strike",
+        "font",
+        "size",
+        "part",
+        "save",
+        "pdf",
+    ]
+)
+_ALLOWED = {
+    "writer": _COMMON | set(["left", "center", "right", "justify", "bullets", "numbers", "table", "color"]),
+    "sheets": _COMMON | set(["chart", "sortup", "sortdown", "filter", "percent", "currency", "merge"]),
+    "slides": _COMMON | set(["left", "center", "right", "bullets", "newslide", "duplicate", "delete", "layout"]),
+}
+_FONTS = ("Arial", "Times New Roman", "Georgia", "Helvetica", "Courier New", "Verdana", "Kohinoor Devanagari")
+_KEYS = {
+    "ArrowDown": 1024,
+    "ArrowUp": 1025,
+    "ArrowLeft": 1026,
+    "ArrowRight": 1027,
+    "Home": 1028,
+    "End": 1029,
+    "Enter": 1280,
+    "Escape": 1281,
+    "Tab": 1282,
+    "Backspace": 1283,
+    "Delete": 1286,
+}
+_guard = threading.Lock()
+_sessions: dict[str, Session] = {}
+_saved: OrderedDict[tuple[str, bytes], bytes] = OrderedDict()
+
+
+def encode(kind: str, op: str, text: str, box: list[int]) -> tuple[list[int], bytes]:
+    """Translate a small set of typed operations. Never pass user-supplied dispatch JSON."""
+    if op not in _ALLOWED[kind] or len(box) != 4 or any(type(n) is not int or not 0 <= n <= 50000 for n in box):
+        raise ValueError
+    a, b, c, _ = box
+    args: dict[str, Any] = {}
+    if op == "text":
+        if not text or len(text) > 8192 or clean(text) != text:
+            raise ValueError
+        if kind == "sheets" and any(
+            cell.lstrip().startswith(("=", "+", "@")) for row in text.splitlines() for cell in row.split("\t")
+        ):
+            raise ValueError
+        return box, text.encode()
+    if op == "key":
+        if text not in _KEYS:
+            raise ValueError
+        box = [_KEYS[text], 0, 0, 0]
+    elif op == "click" and c not in (1, 2):
+        raise ValueError
+    elif op == "font":
+        if text not in _FONTS:
+            raise ValueError
+        args["CharFontName.FamilyName"] = {"type": "string", "value": text}
+    elif op == "size":
+        if not 6 <= a <= 96:
+            raise ValueError
+        args["FontHeight.Height"] = {"type": "float", "value": a}
+    elif op == "color":
+        if a > 5:
+            raise ValueError
+        args["Color"] = {"type": "long", "value": [0, 0x2048B0, 0xAD2525, 0x187954, 0x7437A1, 0xB55508][a]}
+    elif op == "table":
+        if not 1 <= a <= 12 or not 1 <= b <= 20:
+            raise ValueError
+        args = {"Columns": {"type": "long", "value": a}, "Rows": {"type": "long", "value": b}}
+    elif op == "layout":
+        if a not in (0, 1, 3, 19, 20):
+            raise ValueError
+        args["WhatLayout"] = {"type": "long", "value": a}
+    return box, json.dumps(args).encode() if args else b""
+
+
+class Session:
+    def __init__(self, kind: str, text: str, page: int, style: str, saved: bytes | None = None):
+        office.validate(kind, text if text.strip() else "x" + text, page, style)
+        helper, engine = office.paths()
+        office.verify_engine(engine)
+        self.kind = kind
+        self.folder = tempfile.TemporaryDirectory(prefix="live-office-")
+        root = Path(self.folder.name).resolve()
+        self.job = root / "job"
+        self.parts = 1
+        self.total = 0
+        try:
+            (root / "canary").write_bytes(b"private")
+            self.job.mkdir(mode=0o700)
+            if saved is None:
+                office._source(self.job, kind, text, style)
+            else:
+                (self.job / ("saved" + office.EXT[kind])).write_bytes(saved)
+            with socket.create_server(("127.0.0.1", 0)) as server:
+                command = [
+                    "/usr/bin/sandbox-exec",
+                    "-D",
+                    f"PROGRAM={helper}",
+                    "-D",
+                    f"BIN={helper.parent}",
+                    "-D",
+                    f"JOB={self.job}",
+                    "-D",
+                    f"LO={engine}",
+                    "-p",
+                    office._PROFILE,
+                    str(helper),
+                    str(engine / "Contents"),
+                    self.job.as_uri(),
+                    str(server.getsockname()[1]),
+                    str(office.KINDS.index(kind)),
+                    str(page),
+                    "resume-live" if saved else "live",
+                ]
+                self.proc = subprocess.Popen(  # noqa: S603 - fixed sandbox and pinned engine
+                    command,
+                    cwd=self.job,
+                    stdin=subprocess.PIPE,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.DEVNULL,
+                    env={
+                        "HOME": str(self.job),
+                        "TMPDIR": str(self.job) + "/",
+                        "XDG_CACHE_HOME": str(self.job),
+                        "PATH": "/usr/bin:/bin",
+                        "USER": "office",
+                        "LANG": "en_US.UTF-8",
+                    },
+                )
+        except Exception:
+            self.folder.cleanup()
+            raise
+
+    def close(self) -> None:
+        if self.proc.stdin:
+            with contextlib.suppress(OSError):
+                self.proc.stdin.close()
+        try:
+            self.proc.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            self.proc.kill()
+            self.proc.wait()
+        if self.proc.stdout:
+            self.proc.stdout.close()
+        self.folder.cleanup()
+
+    def send(self, op: str, text: str = "", box: list[int] | None = None, image: bytes = b"") -> dict[str, Any]:
+        nums, data = encode(self.kind, op, text, box or [0, 0, 0, 0])
+        if op == "image":
+            if not image.startswith(b"\x89PNG\r\n\x1a\n") or len(image) > 4194304:
+                raise ValueError
+            data = image
+        if op in ("duplicate", "newslide") and self.parts >= 30 or op == "delete" and self.parts <= 1:
+            raise ValueError
+        if self.total + len(data) > 24 * 1024 * 1024:
+            raise ValueError
+        self.total += len(data)
+        if op in ("save", "pdf"):
+            self.output(op).unlink(missing_ok=True)
+        reader, writer = self.proc.stdout, self.proc.stdin
+        if reader is None or writer is None:
+            raise OSError
+        header = " ".join([op, *map(str, nums), str(len(data))]) + "\n"
+        watchdog = threading.Timer(48, self.proc.kill)
+        watchdog.start()
+        try:
+            writer.write(header.encode() + data)
+            writer.flush()
+            line = reader.readline(256).split()
+            if len(line) != 18 or line[0] != b"tile":
+                raise OSError("helper unavailable")
+            values = [int(n) for n in line[1:-1]]
+            length = int(line[-1])
+            if not 0 <= length <= 32768:
+                raise OSError
+            header_data = reader.read(length)
+            headers = json.loads(header_data) if header_data else {}
+            labels = {}
+            for axis in ("rows", "columns"):
+                labels[axis] = [
+                    [str(item["text"])[:6], item["size"]]
+                    for item in headers.get(axis, [])[:100]
+                    if isinstance(item.get("size"), int) and str(item.get("text", "")).isalnum()
+                ]
+            self.parts = values[4]
+            height = (1230, 720, 540)[office.KINDS.index(self.kind)]
+            pixels = reader.read(960 * height * 4)
+            if len(pixels) != 960 * height * 4:
+                raise OSError
+        finally:
+            watchdog.cancel()
+        tile = Image.frombytes("RGBA", (960, height), pixels, "raw", "BGRA")
+        out = io.BytesIO()
+        tile.save(out, "PNG", compress_level=1)
+        return {
+            "result": "ok" if values[0] else "refused",
+            "geometry": values[1:],
+            "headers": labels,
+            "png": base64.b64encode(out.getvalue()).decode(),
+        }
+
+    def output(self, op: str) -> Path:
+        return self.job / ("export" + (".pdf" if op == "pdf" else office.EXT[self.kind]))
+
+
+def shutdown() -> None:
+    with _guard:
+        while _sessions:
+            _sessions.popitem()[1].close()
+        _saved.clear()
+
+
+class LiveInput(serializers.Serializer[Any]):
+    kind = serializers.ChoiceField(choices=office.KINDS)
+    operation = serializers.ChoiceField(
+        choices=sorted(set.union(*map(set, _ALLOWED.values())) | {"start", "close", "resume"})
+    )
+    document = serializers.RegexField(r"^[0-9a-f]{32}$", required=False)
+    text = serializers.CharField(max_length=50000, trim_whitespace=False, allow_blank=True, default="")
+    format = serializers.ChoiceField(choices=["plain", "bold", "heading"], default="plain")
+    page = serializers.IntegerField(min_value=0, max_value=29, default=0)
+    x = serializers.IntegerField(default=0)
+    y = serializers.IntegerField(default=0)
+    width = serializers.IntegerField(default=0)
+    height = serializers.IntegerField(default=0)
+
+
+def pick(op: str, ext: str) -> Path | None:
+    if not document_views.dialog_lock.acquire(blocking=False):
+        raise ValueError
+    try:
+        if op == "image":
+            picker = document_views.image_picker()
+            chosen = picker() if picker else None
+            return validate_document_path(chosen, IMAGE_SUFFIXES) if chosen else None
+        dialog = document_views.signed_picker() if op == "resume" else document_views.save_picker()
+        path = dialog(ext) if dialog else None
+        if not path:
+            return None
+        return validate_document_path(path, (ext,)) if op == "resume" else validate_output_path(path, ext)
+    finally:
+        document_views.dialog_lock.release()
+
+
+def dispatch(data: dict[str, Any]) -> dict[str, Any]:
+    kind, op = data["kind"], data["operation"]
+    key = data.get("document", "")
+    ext = ".pdf" if op == "pdf" else office.EXT[kind]
+    if op in ("start", "resume"):
+        if len(_sessions) >= 3 or psutil.virtual_memory().available < 512 * 1024**2:
+            return {"result": "full"}
+        saved = None
+        if op == "resume":
+            source = pick(op, ext)
+            if not source:
+                return {"result": "cancelled"}
+            # Only the trusted in-memory bytes of a previous live export can enter LOK.
+            saved = _saved.get((kind, hashlib.sha256(office.read(source)).digest()))
+            if saved is None:
+                return {"result": "unknown"}
+        session = Session(kind, data["text"], data["page"], data["format"], saved)
+        try:
+            reply = session.send("view")
+        except Exception:
+            session.close()
+            raise
+        key = secrets.token_hex(16)
+        _sessions[key] = session
+        return {**reply, "document": key}
+    if key not in _sessions or _sessions[key].kind != kind:
+        return {"result": "closed"}
+    session = _sessions[key]
+    if op == "close":
+        _sessions.pop(key).close()
+        return {"result": "closed"}
+    image = b""
+    target = None
+    if op in ("save", "pdf", "image"):
+        target = pick(op, ext)
+        if not target:
+            return {"result": "cancelled"}
+        if op == "image":
+            service = ocr_views.current_ocr_service()
+            if not service or not service.enabled:
+                return {"result": "refused"}
+            image = base64.b64decode(service.look(target, 1)["png"], validate=True)
+    nums = [data[field] for field in ("x", "y", "width", "height")]
+    reply = session.send(op, data["text"], nums, image)
+    if op in ("save", "pdf") and target and reply["result"] == "ok":
+        payload = office.read(session.output(op))
+        with atomic_output(target) as file:
+            file.write_bytes(payload)
+        if op == "save":
+            _saved[kind, hashlib.sha256(payload).digest()] = payload
+            while len(_saved) > 6:
+                _saved.popitem(last=False)
+        reply["name"] = target.name
+    return reply
+
+
+class LiveOffice(GenericAPIView):
+    serializer_class = LiveInput
+
+    def post(self, request: Request) -> Response:
+        form = LiveInput(data=request.data)
+        if not form.is_valid():
+            return error_response(request._request, 400)
+        refused = editions.refusal(request, "office")
+        if refused is not None:
+            return refused
+        if not office.available():
+            return Response({"result": "unavailable"})
+        with _guard:
+            try:
+                return Response(dispatch(form.validated_data))
+            except (AccessError, ValueError, FileExistsError, JobFailed):
+                return Response({"result": "refused"})
+            except (OSError, subprocess.SubprocessError):
+                return Response({"result": "failed"})

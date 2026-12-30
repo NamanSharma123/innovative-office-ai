@@ -19,6 +19,7 @@ UI = ROOT / "apps" / "frontend" / "dist"
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--live-development", action="store_true", help="Use a separate Live bundle identity")
     parser.add_argument("--english-ocr", action="store_true")
     parser.add_argument("--ocr-root", type=Path, default=Path("/opt/homebrew/Cellar/tesseract/5.5.3"),
                         help="Pinned Tesseract 5.5.3 staging directory (build machine only)")
@@ -156,6 +157,9 @@ def main() -> None:
     info_path = APP / "Contents" / "Info.plist"
     with info_path.open("rb") as plist_file:
         info = plistlib.load(plist_file)
+    if args.live_development:
+        info["CFBundleIdentifier"] = "com.innovativeofficeai.desktop.live"
+        info["CFBundleName"] = info["CFBundleDisplayName"] = "Innovative Office AI Live"
     info["WKAppBoundDomains"] = ["ioaiapp:"]
     info["NSHighResolutionCapable"] = True
     with info_path.open("wb") as plist_file:

@@ -268,7 +268,8 @@ def _make_scheme_handler(transport: MacWebKitTransport) -> Any:
 
                 active.connection = http.client.HTTPConnection(
                     "127.0.0.1", self._transport._session.port,
-                    timeout=900 if path == "/api/v1/macos/workspace/" else REQUEST_TIMEOUT_SECONDS,
+                    timeout=900 if path in {"/api/v1/macos/workspace/", "/api/v1/macos/live/"}
+                    else REQUEST_TIMEOUT_SECONDS,
                 )
                 result = self._transport.request(
                     url,

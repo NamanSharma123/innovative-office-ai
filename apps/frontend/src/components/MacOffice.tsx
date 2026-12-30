@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 
 import { DOCUMENT_TYPES } from '../lib/catalog';
-import { close, create, discard, edit, forget, livePreview, markOpened, recover, run, select, showPage, toggle, travel, useDrafts, type Kind, type Tab } from '../lib/macDrafts';
+import { mac, close, create, discard, edit, forget, livePreview, markOpened, recover, run, select, showPage, toggle, travel, useDrafts, type Kind, type Tab } from '../lib/macDrafts';
+import { openLive, useLive } from '../lib/macLive';
+import { LiveOffice } from './LiveOffice';
 import { MacGrid } from './MacGrid';
 import { Page, Section } from './ui';
 import './macOffice.css';
@@ -79,6 +81,18 @@ function Writer({ tab }: { tab: Tab }) {
 }
 
 export function MacOffice({ kind }: { kind: Kind }) {
+  const { current } = useDrafts();
+  const tab = current(kind);
+  const {doc} = useLive(kind);
+  const [draft, setDraft] = useState(!mac || (!!tab.text && !doc));
+  if (!draft) return <LiveOffice tab={tab} draft={()=>setDraft(true)} />;
+  return <DraftOffice kind={kind} launch={resume=>{
+    openLive(tab, resume);
+    setDraft(false);
+  }} active={!!doc} />;
+}
+
+function DraftOffice({kind,launch,active}:{kind:Kind; launch:(resume:boolean)=>void; active:boolean}) {
   const { tabs, current, busy, full } = useDrafts();
   const tab = current(kind);
   const { text, format, png } = tab;
@@ -121,6 +135,9 @@ export function MacOffice({ kind }: { kind: Kind }) {
       <div className="editor-bar">
         <div className="editor-title"><h1 className="editor-name">{tab.name}</h1>{tab.dirty && <span aria-label="Unsaved" className="editor-dot" />}</div>
         <div className="editor-actions">
+          <button className="button" title="Live documents have separate edits. Save them before quitting."
+            onClick={()=>launch(false)}>{active?'Return to live document':'Edit a copy in LibreOffice'}</button>
+          {!active && <button className="button-quiet" onClick={()=>launch(true)}>Reopen live export</button>}
           <button className="button" disabled={empty} onClick={() => void run(tab, 'save')}>Save as {type?.formats}</button>
           <button className="button-quiet" disabled={empty} onClick={() => void run(tab, 'pdf')}>Save as PDF</button>
           <button className="button-quiet" disabled={full} title="Choose an unchanged export from this session" onClick={() => void run(tab, 'resume')}>Reopen export</button>

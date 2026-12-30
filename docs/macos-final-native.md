@@ -128,3 +128,70 @@ export IOAI_TEST_BUNDLE="$HOME/Applications/Innovative Office AI Standalone/Inno
 ```
 
 Windows, Linux, Intel Mac, disconnected clean-machine installation, upgrade and independent security acceptance were not exercised here. Full interactive LibreOffice hosting, commercial redistribution review, signing and notarization remain open.
+
+## Live editor development build on Apple Silicon
+
+On 30 December 2026 the macOS editor gained an interactive LibreOfficeKit session for each
+document type. Native WKWebView displays the document tiles and selection, sends pointer and
+keyboard input, and hosts the suite toolbar. A private helper owns each document and renders
+the result of restricted commands. There is no public UNO listener or external LibreOffice window.
+
+Open Writer, Sheets or Slides from Home. In Writer select text before changing the font.
+In Sheets enter values with Apply, drag across a table including the headings and choose Chart.
+For the six restricted aggregate formulas use Draft editor and Formula Builder. In Slides
+double-click the title or body and use Properties to change the layout. A document stays open
+when switching between the three live tabs. Draft editor keeps a separate copy. Close a live
+document before opening a different draft of that type in LibreOffice.
+
+Save Office copies and PDFs to new filenames before quitting. There is one live document per
+type and no live autosave or recovery. Reopen live export accepts the last six unchanged
+Office outputs in the same running application, using only the retained bytes. Closing the
+application clears this cache. Draft recovery remains separate. General Office imports, macros,
+unrestricted formulas and arbitrary dispatch are unavailable. Keep the existing security gates.
+The local sandbox profile and probes require independent review before distribution.
+
+### Local build and launch
+
+Use the already staged headers, vendor engine, translation packs, OCR assets, Python environment
+and frontend dependencies described above. Use a fresh build destination and install to an
+unused name. The DMG contains the standard filename Innovative Office AI.app.
+
+```sh
+export PYTHONPATH=apps/backend:apps/desktop
+export IOAI_MAC_DIST="$(mktemp -d /private/tmp/ioai-live.XXXXXX)"
+export IOAI_TRANSLATION_MODELS="$HOME/Library/Application Support/InnovativeOfficeAI/translation-models"
+(cd apps/frontend && npm run build)
+.venv/bin/python scripts/packaging/build_macos_app.py --live-development --english-ocr --hindi-ocr --translation --office --office-engine "$HOME/Applications/Innovative Office AI ARM64/Engine/LibreOffice.app"
+bash scripts/packaging/macos_development_dmg.sh "$PWD/build/Innovative-Office-AI-Live-arm64.dmg"
+export IOAI_TEST_BUNDLE="$HOME/Applications/Innovative Office AI Live.app"
+test ! -e "$IOAI_TEST_BUNDLE" && cp -cR "$IOAI_MAC_DIST/Innovative Office AI.app" "$IOAI_TEST_BUNDLE"
+codesign --verify --deep --strict "$IOAI_TEST_BUNDLE"
+open -n "$HOME/Applications/Innovative Office AI Live.app" --args --data-dir "$HOME/Library/Application Support/InnovativeOfficeAI-Live"
+.venv/bin/python -m unittest -v tests.native.test_mac_live
+.venv/bin/python scripts/qa/macos_editor_window.py --live
+.venv/bin/python scripts/qa/macos_editor_window.py
+```
+
+### Local evidence
+
+The instrumented Cocoa source launcher used the installed UI, helper, engine and packaged
+image worker with synthetic picker responses. The 19 live steps and DOCX inspection passed,
+including English and Hindi text, Arial 22 pt, a table and a generated image. Draft mode passed
+32 steps including average, undo and returning to Writer. Native helper tests checked DOCX media,
+XLSX chart references and AutoFilter, PPTX duplication and Hindi text, PDF signatures and
+reopening all three Office formats. See local reports/live/screens, window.log, draft.log
+and native.log. These tests do not measure physical keyboard IME composition, full chart
+editing, all filter dialogs or visual parity with the entire desktop LibreOffice toolbar.
+
+The separately installed executable passed --check --isolation with debug off, PDF and OCR
+probes and clean shutdown. The installed GUI logged app response 200 and navigation finished.
+The development DMG passed hdiutil verify. Its SHA-256 is
+`d449cf2ff0589682f620120b0f8f8af8bfe2a2e9011622bf3b9f9b05ec709229`.
+Only local ad-hoc signing was used. Independent security acceptance, full workflow and
+performance testing, clean-machine installation, Intel testing, distribution review,
+Developer ID signing and notarization remain open.
+
+The combined run against the Live installation passed 31 targeted Python tests in 46.552 s
+including PDF merge and reopen, OCR in English and Hindi, translation output script checks,
+draft formula restrictions and the four live tests. See reports/live/all-native.log.
+The frontend suite passed 139 tests across 22 files.
