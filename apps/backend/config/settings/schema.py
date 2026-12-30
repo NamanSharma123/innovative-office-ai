@@ -22,3 +22,6 @@ SPECTACULAR_SETTINGS = {
         },
     },
 }
+
+# Shared public API only. Platform preview routes are tested with their host.
+ROOT_URLCONF = "config.schema_urls"

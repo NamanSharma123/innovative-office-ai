@@ -1,5 +1,7 @@
 # Tasks
 
+See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 app, Windows per-user setup, Ubuntu DEB, phase checklist and remaining release gates. Use synthetic documents only.
+
 **Offline storage and resources.** Verify native process and helper DNS, TCP and UDP traffic on disconnected and connected machines. Test offline installation on clean OS images with independent accounts before customer rollout.
 
 **Offline development previews.** Test the packaged interactive UI offline on clean machines with separate OS logins. Check access denial between accounts, simultaneous sessions, upgrade and uninstall. Supply reviewed offline dependencies before distribution.

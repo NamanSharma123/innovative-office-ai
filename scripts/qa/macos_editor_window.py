@@ -117,9 +117,14 @@ if LIVE:
         ("budget", "b('Add sheet').click()", "ready() && b('Budget')?.getAttribute('aria-current')==='page'"),
         ("budget-value", "fill('Cell entry','भारत')", "q('.mac-fx input').value==='भारत'"),
         ("commit-budget", "b('Apply').click()", "ready()"),
+        ("open-builder", "b('Formula Builder').click()", "q('.sheet-builder[open]')"),
+        ("range", "b('Build formula').click()", "q('.formula-result code')?.textContent==='=SUM(B2:B50)'"),
+        ("remember", "b('Favorite').click()", "b('Remove favorite')"),
+        ("put-formula", "b('Insert into active cell').click()", "ready() && !q('.sheet-builder[open]')"),
         ("sheet-back", "b('Sheet1').click()", "ready() && b('Sheet1')?.getAttribute('aria-current')==='page'"),
         ("sheet-again", "b('Budget').click()", "ready() && b('Budget')?.getAttribute('aria-current')==='page'"),
         ("sheet-value", "key('ArrowUp')", "ready() && q('.mac-fx input').value==='भारत'"),
+        ("sheet-sum", "key('ArrowDown')", "ready() && q('.mac-fx input').value.includes('SUM')"),
         ("sheet-file", "tab('File').click()", "b('Save as XLSX')"),
         ("xlsx", "b('Save as XLSX').click()", "q('.editor-name').textContent.includes('sample.xlsx')"),
         ("slides-open", "location.hash='#/slides'", "b('Duplicate') && ready()"),
@@ -136,7 +141,9 @@ if LIVE:
         ("history", "location.hash='#/recent'", "b('Pin sample.docx') && b('Pin sample.pdf')"),
         ("pinned", "b('Pin sample.docx').click()", "b('Unpin sample.docx')"),
         ("gallery", "location.hash='#/templates'", """q('[aria-label="Find a sheet or deck"]')"""),
-        ("builder", "location.hash='#/formula'", "b('Build formula')"),
+        ("builder", "location.hash='#/formula'", "b('Build formula') && b('Remove favorite')"),
+        ("reuse", "b('Reuse =SUM(B2:B50)').click()", "b('Build formula')"),
+        ("clear-ranges", "b('Clear session formulas').click()", "!b('Remove favorite')"),
     ]
 
 
@@ -325,7 +332,7 @@ def run(root: Path) -> int:
                         print("PASS", name, round(time.monotonic() - started, 3), flush=True)
                         passed.append(name)
                         if name in (
-                            "answer", "recall", "pinned", "gallery", "builder", "pptx",
+                            "range", "answer", "recall", "pinned", "gallery", "builder", "pptx",
                             "pdf-preview", "pdf-result", "ocr-text", "hindi", "translated", "unlocked",
                             "small-drawer", "last-link", "wide-drawer", "collapse", "context", "filter",
                             "size", "budget", "sheet-value",
@@ -390,7 +397,11 @@ def run(root: Path) -> int:
                     or "भारत" not in workbook.read("xl/sharedStrings.xml").decode()):
                 print("FAIL saved worksheets", flush=True)
                 return 1
-            print("PASS saved worksheets", flush=True)
+            if not any(b'SUM(B2:B50)' in workbook.read(name)
+                       for name in workbook.namelist() if name.startswith("xl/worksheets/")):
+                print("FAIL workbook formula", flush=True)
+                return 1
+            print("PASS saved worksheets and formula", flush=True)
     if OFFLINE and not result and len(passed) == len(STEPS):
         tools.verify(root)
     if LIVE and not result and len(passed) == len(STEPS):

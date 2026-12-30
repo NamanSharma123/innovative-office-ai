@@ -1,5 +1,7 @@
 # Innovative Office AI
 
+See the [offline development record](docs/MASTER-PROGRESS.md) for the updated ARM64 app, Windows per-user setup, Ubuntu DEB, phase checklist and remaining release gates. Use synthetic documents only.
+
 Offline desktop office suite by [Innovative AI Solutions](https://innovativeais.com/). Proprietary software: see [LICENSE](LICENSE).
 
 > **Status: unsigned internal alpha. Not for release or distribution.**

@@ -267,6 +267,26 @@ paths:
               schema:
                 $ref: '#/components/schemas/Forget'
           description: ''
+  /api/v1/documents/recent/pin/:
+    post:
+      operationId: documents_recent_pin_create
+      tags:
+      - documents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Pin'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pin'
+          description: ''
   /api/v1/documents/recovery/:
     get:
       operationId: documents_recovery_retrieve
@@ -2592,6 +2612,19 @@ components:
       required:
       - id
       - name
+    Pin:
+      type: object
+      properties:
+        recent_id:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 1
+          format: int64
+        pinned:
+          type: boolean
+      required:
+      - pinned
+      - recent_id
     Protection:
       type: object
       properties:
@@ -2630,6 +2663,8 @@ components:
         opened_at:
           type: string
           format: date-time
+        pinned:
+          type: boolean
       required:
       - id
       - name
