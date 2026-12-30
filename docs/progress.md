@@ -876,3 +876,13 @@ The first WKWebView pass changed routes during the preview wait. On the next run
 - **Regression on 4a394c5:** 1425 passed, 8 failed, 73 skipped (`reports/full-regression-4a394c5.txt`). 6 failures are collaborator Mac tests that assume POSIX (`os.O_NOFOLLOW`, an exit-code assert) and are not skipped on Windows; 2 were intermittent (`test_translate`, `test_embed_host`; passed on rerun, not explained). The real-model AI test stays deselected (NOT RUN, AI paused).
 - **Installer:** commit 1295156 made `Install.ps1` refuse an unrecognised `.previous` folder instead of moving it aside. Nothing is deleted either way. TEST-UPD-06 asserted the old behaviour and failed on every run; it now asserts the refusal (message, user file kept, nothing installed) and that a recognised leftover is cleared and the install proceeds. `tests/security/test_update_install.py`: 7 passed.
 - **Not done:** no full regression after the 93c7836 pull (targeted tests only); no Windows build of the merged source; Mac test failures left to the collaborator.
+
+## 2026-12-30 - Installed acceptance of the merged build 24596fe
+
+- **Build/install:** built from a clean tree at 24596fe (`build_info.json` dirty:false); installed with `Setup.ps1 -Action Repair -Edition Core` to `D:\InnovativeOfficeAI_Data\installed-20261230-24596fe` (app, engine, translation installed; 64 firewall rules present; earlier installs untouched). Log: `reports/build-24596fe.txt`, `reports/setup-24596fe.txt`. The PyInstaller warning about `rest_framework.schemas` also appears in earlier builds.
+- **Installed-window checks (synthetic data, owner's laptop, free RAM about 1.1 GB, Chrome closed):**
+  - multi-document (Writer, Sheets, Slides, tabs, shutdown): 23 PASS, 0 FAIL (`reports/multidoc-24596fe-m1.txt`);
+  - modules (PDF, OCR English/Hindi, Locker, Translator, Formula, Lite only): 26 PASS, 0 FAIL, and the independent verifier `modules_verify.py` passed all its checks (`reports/modules-24596fe.txt`).
+  - The loopback-only network guard (`core/local_network.py`) did not stop the installed application from starting or any of these workflows.
+- **Not run on this build:** PDF operations check, recovery/kill check, performance check, 4 documents, a full regression after the 93c7836 pull. Settings/Diagnostics build identity not viewed in the window (build_info.json only).
+- **Shortcuts:** Desktop "Innovative Office AI" and Start Menu "Innovative Office AI (alpha)" both point to the 24596fe executable.
