@@ -12,8 +12,8 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 |---|---|---:|---:|---:|
 | 01 | Complete Offline Architecture | 75 / 81 | 92.6% | 7.4% |
 | 02 | Desktop UI And Dashboard | 85 / 132 | 64.4% | 35.6% |
-| 03 | Dynamic Ribbon And Toolbar | 98 / 162 | 60.5% | 39.5% |
-| 04 | Writer | 242 / 249 | 97.2% | 2.8% |
+| 03 | Dynamic Ribbon And Toolbar | 110 / 162 | 67.9% | 32.1% |
+| 04 | Writer | 243 / 249 | 97.6% | 2.4% |
 | 05 | Sheets | 232 / 237 | 97.9% | 2.1% |
 | 06 | Slides | 124 / 129 | 96.1% | 3.9% |
 | 07 | PDF Studio | 69 / 75 | 92.0% | 8.0% |
@@ -32,7 +32,7 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 20 | Performance Optimization | 53 / 114 | 46.5% | 53.5% |
 | 21 | Complete Offline Installation | 61 / 103 | 59.2% | 40.8% |
 | 22 | Commercial Distribution | 0 / 111 | 0.0% | 100.0% |
-| All | All applicable target checks | 1535 / 2263 | 67.8% | 32.2% |
+| All | All applicable target checks | 1548 / 2263 | 68.4% | 31.6% |
 
 ## 01 · Complete Offline Architecture
 
@@ -126,7 +126,7 @@ Mac credits of 2026-12-31 for phase 02 are UI rule tests, service tests and a to
 | ID | Operation | Mac | Windows | Ubuntu |
 |---|---|:---:|:---:|:---:|
 | 03.01 | Application icon | ✓ | · | · |
-| 03.02 | Document name | ✓ | · | · |
+| 03.02 | Document name | ✓ | ✓ | ✓ |
 | 03.03 | Editable document title | ✓ | · | · |
 | 03.04 | Autosave toggle | ✓ | ✓ | ✓ |
 | 03.05 | Save button | ✓ | ✓ | ✓ |
@@ -154,7 +154,7 @@ Mac credits of 2026-12-31 for phase 02 are UI rule tests, service tests and a to
 | 03.27 | View | ✓ | ✓ | ✓ |
 | 03.28 | Help | ✓ | ✓ | ✓ |
 | 03.29 | Clipboard | ✓ | · | · |
-| 03.30 | Font | ✓ | · | · |
+| 03.30 | Font | ✓ | ✓ | ✓ |
 | 03.31 | Paragraph | ✓ | · | · |
 | 03.32 | Styles | ✓ | · | · |
 | 03.33 | Alignment | ✓ | · | · |
@@ -162,16 +162,16 @@ Mac credits of 2026-12-31 for phase 02 are UI rule tests, service tests and a to
 | 03.35 | Cells | ✓ | · | · |
 | 03.36 | Editing | ✓ | · | · |
 | 03.37 | Drawing | ✓ | · | · |
-| 03.38 | Tables | ✓ | · | · |
+| 03.38 | Tables | ✓ | ✓ | ✓ |
 | 03.39 | Illustrations | ✓ | · | · |
 | 03.40 | Page Setup | ✓ | · | · |
 | 03.41 | Review | ✓ | · | · |
-| 03.42 | Context-sensitive toolbar | ✓ | · | · |
+| 03.42 | Context-sensitive toolbar | ✓ | ✓ | ✓ |
 | 03.43 | Active formatting indicators | ✓ | ✓ | ✓ |
-| 03.44 | Selection-aware controls | ✓ | · | · |
+| 03.44 | Selection-aware controls | ✓ | ✓ | ✓ |
 | 03.45 | Native keyboard shortcuts | ✓ | · | · |
 | 03.46 | Hover tooltips | ✓ | · | · |
-| 03.47 | Dropdown menus | ✓ | · | · |
+| 03.47 | Dropdown menus | ✓ | ✓ | ✓ |
 | 03.48 | Color pickers | ✓ | · | · |
 | 03.49 | Font previews | ✓ | · | · |
 | 03.50 | Compact ribbon | ✓ | ✓ | ✓ |
@@ -190,7 +190,7 @@ Mac credits of 2026-12-31 for phase 03: every tab of the three editors was opene
 | 04.02 | Open document | ✓ | ✓ | ✓ |
 | 04.03 | Save | ✓ | ✓ | ✓ |
 | 04.04 | Save As | ✓ | ✓ | ✓ |
-| 04.05 | Print | ✓ | · | · |
+| 04.05 | Print | ✓ | · | ✓ |
 | 04.06 | Print Preview | ✓ | ✓ | ✓ |
 | 04.07 | PDF export | ✓ | ✓ | ✓ |
 | 04.08 | Close | ✓ | ✓ | ✓ |
@@ -269,6 +269,8 @@ Mac credits of 2026-12-31 for phase 03: every tab of the three editors was opene
 | 04.81 | RTF | ✓ | ✓ | ✓ |
 | 04.82 | TXT | ✓ | ✓ | ✓ |
 | 04.83 | Supported legacy formats after security acceptance | · | · | · |
+
+Windows and Ubuntu credits of 2027-01-01 for 03.02, 03.30, 03.38, 03.42, 03.44 and 03.47 are named steps in the real window on hosted x64 runners (runs 53124694035 and 53128230583): the file name after saving, choosing a font and size from the list, inserting a table and its own tab, and buttons that follow the selection; the font, text and table were found in the saved file. 04.05 is credited on Ubuntu only: the system's print dialog opened and was cancelled, and the same job printed to a file was not blank. On Windows the dialog was a stand-in, so 04.05 stays open there. Nothing was printed on paper.
 
 ## 05 · Sheets
 

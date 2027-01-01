@@ -6,6 +6,16 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](OFFLINE-DESKTOP-PREVIEW.md).
 
+## 2027-01-01: printing works on Ubuntu (nothing pushed from here on)
+
+The owner asked to push nothing again; this entry and later work are local only.
+
+- **Implemented:** f9d9e33, pushed before that request: GTK's print operation in place of a dialog class that Python cannot use.
+- **Works (real GTK window, hosted runner, sample data):** tour 69 of 69 steps, editing and printing 93 of 93, settings 29 of 29, performance 9 of 9 (typing to picture p95 121 ms, navigation p95 240 ms).
+- **Verified:** run 53128230583. The system's print dialog opened once and was cancelled; the same job printed to a file held a page that is not blank. The ledger gained 7 Ubuntu and 6 Windows checks, the latter from run 53124694035.
+- **Failed:** none in the Ubuntu window parts.
+- **Blocked or NOT RUN:** the Ubuntu engine tests and the Windows run of f9d9e33 had not finished when this was written; paper printing; PDF Studio's own printing (07.23); the print dialog on Windows.
+
 ## 2027-01-01: the live editor works on Windows; work moved to `main`
 
 - **Implemented:** the engine's hidden document window gets the keyboard within its own process, so typing and commands reach the document (f086269); the network check of the container no longer races with Windows' own two-second limit (fe8bb59); Ubuntu prints with GTK's print operation, from pixels made in the parser sandbox, and Windows shares that code (f9d9e33); open editors are closed with the application on Windows too. All branches on GitHub except `main` were deleted at the owner's request; each was fully contained in `main`.
