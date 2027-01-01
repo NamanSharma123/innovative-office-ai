@@ -26,6 +26,8 @@ PROGRAM = f"/opt/{SLUG}"
 EXE = f"{PROGRAM}/InnovativeOfficeAI"
 USER = "1500:1500"
 failures = 0
+# What a person chose before an upgrade: none of it is the default.
+CHOICES = {"theme": "dark", "retention_hours": 48, "low_disk_gb": 3, "ribbon_compact": True}
 
 
 def check(name: str, passed: bool, detail: str = "") -> None:
@@ -121,6 +123,27 @@ def editors(computer: Computer) -> None:
                   f"{reply.returncode} {files} {reply.stderr}")
 
 
+def folders(computer: Computer) -> None:
+    """Started without a folder of its own, the program follows the XDG rules and keeps its files from other people."""
+    computer.run("useradd", "-m", "-u", "1600", "neighbour")
+    for label, chosen, place in (
+        ("XDG_DATA_HOME", {"XDG_DATA_HOME": "/home/person/elsewhere"}, "/home/person/elsewhere"),
+        ("a relative XDG_DATA_HOME is ignored", {"XDG_DATA_HOME": "relative"}, "/home/person/.local/share"),
+    ):
+        reply = computer.run("sh", "-c", f"cd /home/person && {EXE} --check", user=USER, HOME="/home/person", **chosen)
+        made = f"{place}/innovative-office-ai"
+        found = computer.run("find", made, "-name", "app.sqlite3").stdout
+        check(f"{label}: the files are there", '"ready": true' in reply.stdout and "app.sqlite3" in found,
+              reply.stdout + reply.stderr + found)
+        # Anything that the group or others may use, and what a second person on this computer can list.
+        loose = computer.run("find", made, "-perm", "/077").stdout
+        seen = computer.run("ls", made, user="1600:1600")
+        check(f"{label}: only this person can open them", found != "" and not loose.strip() and seen.returncode != 0,
+              loose + seen.stdout)
+    left = computer.run("sh", "-c", "ls -d /home/person/relative; find /tmp /var/tmp -user person").stdout
+    check("nothing is left in other places", not left.strip(), left)
+
+
 def started(computer: Computer, label: str) -> None:
     reply = computer.run(EXE, "--check", "--isolation", "--data-dir", "/home/person/data", user=USER,
                          HOME="/home/person")
@@ -172,6 +195,8 @@ def main() -> int:
         computer = Computer(f"{kit}:/media/offline kit:ro", f"{inputs}:/inputs:ro", f"{screen}:/screen:ro")
         try:
             reply = computer.run("sh", "-c", "cat /proc/net/dev | tail -n +3; command -v python3 git node curl wget")
+            built = computer.run("sh", "-c", "command -v gcc cc g++ make cmake ld rustc cargo").stdout
+            check("the computer has no developer tools", not built.strip(), built)
             check("the computer has no network, Python, Git or Node.js", reply.stdout.split(":")[0].strip() == "lo"
                   and "/" not in reply.stdout, reply.stdout)
             added = computer.run("useradd", "-m", "-u", "1500", "person")
@@ -203,7 +228,11 @@ def main() -> int:
                   and computer.run("test", "-x", f"{PROGRAM}/start.sh").returncode == 0, entry)
             window(computer, pictures)
 
+            folders(computer)
+
             computer.run("sh", "-c", "echo mine > /home/person/data/mine.txt", user=USER)
+            computer.run("sh", "-c", "umask 077; cat > /home/person/data/settings.json", user=USER,
+                         send=json.dumps(CHOICES))
             shutil.copytree(kit, newer)
             upgrade(newer)
             computer.run("mkdir", "/newer")
@@ -214,6 +243,8 @@ def main() -> int:
             new = computer.run("dpkg-query", "-W", "-f", "${Version}", SLUG).stdout
             check("a newer kit upgrades it", reply.returncode == 0 and new == old + "+next", new + reply.stderr)
             started(computer, "upgraded")
+            kept = json.loads(computer.run("cat", "/home/person/data/settings.json").stdout or "{}")
+            check("the person's settings stay after an upgrade", kept | CHOICES == kept, str(kept))
 
             reply = computer.run("apt-get", "remove", "-y", SLUG)
             left = computer.run("sh", "-c", f"ls -A {PROGRAM} /usr/share/applications/{SLUG}.desktop 2>/dev/null"

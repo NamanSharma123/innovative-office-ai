@@ -101,7 +101,7 @@ jobs:
         if: matrix.part == 'tests'
         env:
           PYTHONPATH: ${{ github.workspace }}\apps\backend;${{ github.workspace }}\apps\desktop
-        run: python -X utf8 -m pytest -q -rA --tb=short --show-capture=no -p no:cacheprovider --durations=10 tests/native/test_mac_live.py tests/native/test_mac_ribbon.py tests/native/test_mac_tools.py tests/native/test_mac_editor_rows.py tests/native/test_mac_workspace.py tests/native/test_mac_checkpoints.py tests/contract/test_windows_editor.py
+        run: python -X utf8 -m pytest -q -rA --tb=short --show-capture=no -p no:cacheprovider --durations=10 tests/native/test_mac_live.py tests/native/test_mac_ribbon.py tests/native/test_mac_tools.py tests/native/test_mac_editor_rows.py tests/native/test_mac_workspace.py tests/native/test_mac_checkpoints.py tests/native/test_system_services.py tests/contract/test_windows_editor.py
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         if: matrix.part != 'tests'
         with:

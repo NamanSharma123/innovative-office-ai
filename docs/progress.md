@@ -6,6 +6,17 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](OFFLINE-DESKTOP-PREVIEW.md).
 
+## 2027-01-01: checks for data folders, upgrades, templates and two system services (local only)
+
+- **Implemented, checks only; the product is not changed:**
+  - Ubuntu installation: the installed program follows `XDG_DATA_HOME`, ignores a relative one, leaves nothing elsewhere, and a second person cannot list or open the files (18.18, 18.21); no developer tools on the computer (21.49); settings stay after an upgrade (22.17). The preview's window still keeps its own folder `~/.ioai-gtk-preview`, so 18.18 is about the program, not that window.
+  - Windows installation: files in this person's LocalAppData, closed to others, none in the roaming folder (18.12); settings and documents stay after an upgrade (22.17, 22.18).
+  - `tests/native/test_system_services.py`, Windows and Ubuntu: a translation saved as a PDF by the real engine (09.15); File Explorer opened with the file selected, and on Ubuntu the system's `xdg-open` given the folder (14.17); own templates under the account's real key, and a changed one refused (18.09).
+- **Found:** the Windows installation of e88eb20 passed every step except the size (1993 MB).
+- **Verified on this Mac:** the translation as a PDF with the real engine; the Ubuntu tests for the folder and the templates with stand-ins for `xdg-open` and the key store; the Python tests.
+- **NOT RUN:** all of it on Windows and Ubuntu, because it is not pushed. No row is credited.
+- **Not written:** 18.19 (`XDG_CONFIG_HOME` is not used: settings lie with the data), 18.20 and 18.22, battery (20.18), pictures of the Windows window for phase 02.
+
 ## 2027-01-01: Windows results of e88eb20
 
 - **Works on hosted Windows (run 53170835791):** a saved file of 900 lines opens in 3.2 s (6.7 s before, limit 4 s), new worksheets 2.7 s, slides 3.0 s (6.1 s each before). One measurement each on hosted computers that differ, so how much of this comes from the correction is not known. No office engine before and after a document. Office to PDF, long lists (15 of 50 rows drawn, p95 17 ms), 5 requests for 200 letters, and progress passed.

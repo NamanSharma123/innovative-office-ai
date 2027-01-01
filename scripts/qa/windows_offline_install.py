@@ -28,6 +28,8 @@ sys.path[:0] = [str(ROOT / folder) for folder in ("scripts/packaging", "apps/bac
 TITLE = "Innovative Office AI (Preview)"
 KEY = rf"Software\Microsoft\Windows\CurrentVersion\Uninstall\{TITLE}"
 SETUP = "InnovativeOfficeAI-Setup.exe"
+# What a person chose before an upgrade: none of it is the default.
+CHOICES = {"theme": "dark", "retention_hours": 48, "low_disk_gb": 3, "ribbon_compact": True}
 failures = 0
 
 
@@ -325,6 +327,18 @@ def main() -> int:
         mine = data / "mine.txt"
         mine.parent.mkdir(exist_ok=True)
         mine.write_text("mine", encoding="ascii")
+        # Where the window that was opened from the Start menu put its files, and who may open them.
+        rights = subprocess.run([str(system("icacls.exe")), str(data / "db")], capture_output=True, text=True,  # noqa: S603
+                                check=False).stdout
+        check("the program's files are in this person's LocalAppData, closed to others",
+              (data / "db/app.sqlite3").is_file() and bool(rights) and not any(
+                  name in rights for name in ("Everyone", "BUILTIN\\Users", "Authenticated Users")), rights)
+        roaming = [item.name for item in Path(os.environ["APPDATA"]).iterdir() if "innovative" in item.name.lower()]
+        check("nothing is in the roaming folder", not roaming, roaming)
+        (data / "settings.json").write_text(json.dumps(CHOICES), encoding="utf-8")
+        letter = Path.home() / "Documents/ioai-letter.docx"
+        letter.parent.mkdir(exist_ok=True)
+        letter.write_bytes(b"a document of this person")
 
         (target / "app/NOTICE.md").unlink()
         (target / "app/_internal/ui/index.html").write_bytes(b"damaged")
@@ -339,6 +353,11 @@ def main() -> int:
         check("the translator's files are not doubled",
               not (target / "app/_internal/translation-models/translation-models").exists())
         started(target, work / "data", "upgraded")
+        started(target, data, "upgraded, with this person's files")
+        kept = json.loads((data / "settings.json").read_text(encoding="utf-8"))
+        check("the person's settings stay after an upgrade", kept | CHOICES == kept, kept)
+        check("the person's documents stay after an upgrade", mine.read_text(encoding="ascii") == "mine"
+              and letter.read_bytes() == b"a document of this person")
         done = install(kit)
         check("an older setup does not replace it", done.returncode == 1 and not changed(next_kit, target),
               done.stdout)
@@ -348,7 +367,7 @@ def main() -> int:
                               timeout=600, check=False)
         check("removal takes the program, its shortcuts and its entry away", done.returncode == 0
               and not target.exists() and not links() and not entry(), done.stdout + done.stderr)
-        check("the person's files stay", mine.read_text(encoding="ascii") == "mine"
+        check("the person's files stay", mine.read_text(encoding="ascii") == "mine" and letter.is_file()
               and (data / "db/app.sqlite3").is_file())
     print("failures:", failures)
     return 1 if failures else 0
