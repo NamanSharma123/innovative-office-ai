@@ -23,6 +23,7 @@ MAX_ENTRIES = 2_000
 MAX_PIXELS = 40_000_000
 MAX_TEXT = 5_000_000
 PREVIEW_SIDE = 900
+PRINT_SIDE = 2_400                    # an A4 page at a little over 200 dots per inch
 PREVIEW_MIN_SIDE, PREVIEW_MAX_SIDE = 120, 2_000   # thumbnail to zoomed page; any claimed page size stays bounded
 MAX_QUERY = 100
 MAX_HITS = 500
@@ -146,6 +147,25 @@ def _preview(data: bytes, page: int, target: Path, side: int = PREVIEW_SIDE) -> 
     finally:
         document.close()
     return {"pages": count, "page": page}
+
+
+def _pixels(data: bytes, page: int, target: Path) -> dict[str, Any]:
+    """One page as plain blue, green and red bytes, each row filled up to four bytes, for a printer."""
+    import pypdfium2
+
+    document = pypdfium2.PdfDocument(data)
+    try:
+        if not 1 <= page <= min(len(document), MAX_PRINT_PAGES):
+            raise JobFailed("invalid_pages")
+        selected = document[page - 1]
+        width, height = selected.get_size()
+        if width <= 0 or height <= 0:
+            raise JobFailed("damaged_pdf")
+        picture = selected.render(scale=PRINT_SIDE / max(width, height)).to_pil().convert("RGB")
+    finally:
+        document.close()
+    target.write_bytes(picture.tobytes("raw", "BGR", (picture.width * 3 + 3) // 4 * 4))
+    return {"width": picture.width, "height": picture.height}
 
 
 def _search(data: bytes, query: str) -> dict[str, Any]:
@@ -463,6 +483,8 @@ def run(params: dict[str, Any], workdir: Path, report: Callable[[int], None]) ->
             return _preview(inputs[0], int(options.get("page", 1)), staging / "page.png", side)
         if operation == "search":
             return _search(inputs[0], str(options.get("query", "")))
+        if operation == "pixels":
+            return _pixels(inputs[0], int(options.get("page", 1)), staging / "page.raw")
         if operation == "print":
             return _printable(inputs[0], staging / "print.pdf")
         if operation not in OUTPUT_SUFFIXES:

@@ -2,7 +2,7 @@ name: Editors on Windows
 on:
   push:
     branches: [feature/cross-platform-office]
-    paths: ['apps/desktop/native/**', 'apps/backend/jobs/**', 'apps/backend/engine/windows_bundle.py', 'scripts/dev/*office*', '.github/workflows/windows-office.yml']
+    paths: ['apps/desktop/native/**', 'apps/backend/jobs/**', 'apps/backend/engine/windows_bundle.py', 'scripts/dev/*office*', 'apps/desktop/ioai_launcher/**', 'scripts/qa/*editor*', '.github/workflows/windows-office.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -52,3 +52,53 @@ jobs:
           name: windows-editor-pictures
           path: ${{ runner.temp }}\pictures
           if-no-files-found: ignore
+  window:
+    needs: editors
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [tests, tour, live, settings, perf]
+    env:
+      IOAI_TEST_OFFICE: C:\ioai-office
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.14'
+      - name: Install hash-locked runtime and test tools
+        run: |
+          python -m pip install -q --require-hashes --only-binary=:all: -r requirements/build.lock
+          python -m pip install -q --require-hashes --no-build-isolation --only-binary=:all: --no-binary=proxy-tools -r requirements/runtime.lock
+          python -m pip install -q --require-hashes --only-binary=:all: -r requirements/test.lock -r requirements/dev.lock
+      - name: Look for an engine kept from an earlier run
+        id: kept
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: C:\ioai-office\office-engine
+          key: windows-office-engine-26.8.3
+      - name: Get the pinned office engine and build the editor's library
+        run: python -X utf8 scripts/dev/fetch_office_engine_windows.py $env:IOAI_TEST_OFFICE
+      - name: Let the container read the program files
+        run: python scripts/dev/grant_parser_runtime.py
+      - name: Editor tests with the real engine
+        if: matrix.part == 'tests'
+        env:
+          PYTHONPATH: ${{ github.workspace }}\apps\backend;${{ github.workspace }}\apps\desktop
+        run: python -X utf8 -m pytest -q -rA --tb=short --show-capture=no -p no:cacheprovider --durations=10 tests/native/test_mac_live.py tests/native/test_mac_ribbon.py tests/native/test_mac_tools.py tests/native/test_mac_editor_rows.py tests/native/test_mac_workspace.py tests/native/test_mac_checkpoints.py tests/contract/test_windows_editor.py
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        if: matrix.part != 'tests'
+        with:
+          node-version: '24'
+      - name: Build the page
+        if: matrix.part != 'tests'
+        working-directory: apps/frontend
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+      - name: The editors in the real window
+        if: matrix.part != 'tests'
+        run: python -X utf8 scripts/qa/windows_editor_window.py $env:IOAI_TEST_OFFICE ${{ matrix.part }}

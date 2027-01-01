@@ -355,8 +355,7 @@ paths:
   /api/v1/documents/recent/reveal/:
     post:
       operationId: documents_recent_reveal_create
-      description: Shows a listed document in Finder. The document is not opened.
-        Only on macOS.
+      description: Shows a listed document in its folder. The document is not opened.
       tags:
       - documents
       requestBody:

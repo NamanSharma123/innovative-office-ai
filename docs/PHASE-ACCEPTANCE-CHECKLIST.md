@@ -10,8 +10,8 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 
 | Phase | Development checks | Passed / applicable | Coverage | Unverified |
 |---|---|---:|---:|---:|
-| 01 | Complete Offline Architecture | 71 / 81 | 87.7% | 12.3% |
-| 02 | Desktop UI And Dashboard | 57 / 132 | 43.2% | 56.8% |
+| 01 | Complete Offline Architecture | 75 / 81 | 92.6% | 7.4% |
+| 02 | Desktop UI And Dashboard | 58 / 132 | 43.9% | 56.1% |
 | 03 | Dynamic Ribbon And Toolbar | 72 / 162 | 44.4% | 55.6% |
 | 04 | Writer | 160 / 249 | 64.3% | 35.7% |
 | 05 | Sheets | 155 / 237 | 65.4% | 34.6% |
@@ -19,7 +19,7 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 07 | PDF Studio | 69 / 75 | 92.0% | 8.0% |
 | 08 | Document OCR | 66 / 66 | 100.0% | 0.0% |
 | 09 | Offline Translator | 46 / 48 | 95.8% | 4.2% |
-| 10 | Secure Locker | 39 / 46 | 84.8% | 15.2% |
+| 10 | Secure Locker | 40 / 46 | 87.0% | 13.0% |
 | 11 | Formula Builder | 37 / 45 | 82.2% | 17.8% |
 | 12 | Templates | 75 / 117 | 64.1% | 35.9% |
 | 13 | Autosave And Recovery | 27 / 48 | 56.2% | 43.8% |
@@ -27,12 +27,12 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 15 | Offline AI Assistant | 7 / 150 | 4.7% | 95.3% |
 | 16 | External Office File Compatibility | 0 / 105 | 0.0% | 100.0% |
 | 17 | Macro Execution | 0 / 63 | 0.0% | 100.0% |
-| 18 | Multi-User Data Isolation | 21 / 44 | 47.7% | 52.3% |
-| 19 | Security Verification | 48 / 81 | 59.3% | 40.7% |
-| 20 | Performance Optimization | 38 / 114 | 33.3% | 66.7% |
+| 18 | Multi-User Data Isolation | 34 / 44 | 77.3% | 22.7% |
+| 19 | Security Verification | 56 / 81 | 69.1% | 30.9% |
+| 20 | Performance Optimization | 49 / 114 | 43.0% | 57.0% |
 | 21 | Complete Offline Installation | 61 / 103 | 59.2% | 40.8% |
 | 22 | Commercial Distribution | 0 / 111 | 0.0% | 100.0% |
-| All | All applicable target checks | 1182 / 2263 | 52.2% | 47.8% |
+| All | All applicable target checks | 1220 / 2263 | 53.9% | 46.1% |
 
 ## 01 · Complete Offline Architecture
 
@@ -40,7 +40,7 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 |---|---|:---:|:---:|:---:|
 | 01.01 | Fully local application startup | ✓ | ✓ | ✓ |
 | 01.02 | Automatic backend initialization | ✓ | ✓ | ✓ |
-| 01.03 | Automatic worker initialization | ✓ | · | · |
+| 01.03 | Automatic worker initialization | ✓ | ✓ | ✓ |
 | 01.04 | Secure ephemeral loopback communication | ✓ | ✓ | ✓ |
 | 01.05 | Authentication bootstrap | ✓ | ✓ | ✓ |
 | 01.06 | Single-use bootstrap credentials | ✓ | ✓ | ✓ |
@@ -53,7 +53,7 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 01.13 | External navigation restrictions | ✓ | · | · |
 | 01.14 | External resource restrictions | ✓ | · | · |
 | 01.15 | DNS prefetch restrictions | ✓ | ✓ | ✓ |
-| 01.16 | Local asset verification | ✓ | · | · |
+| 01.16 | Local asset verification | ✓ | ✓ | ✓ |
 | 01.17 | Private application storage | ✓ | ✓ | ✓ |
 | 01.18 | Local SQLite database | ✓ | ✓ | ✓ |
 | 01.19 | Database WAL mode where supported | ✓ | ✓ | ✓ |
@@ -112,7 +112,7 @@ Mac credits added 2026-12-30 are source-level development tests on Apple Silicon
 | 02.38 | Command palette | ✓ | · | · |
 | 02.39 | Quick actions | ✓ | · | · |
 | 02.40 | Template gallery | ✓ | · | ✓ |
-| 02.41 | Local service status | ✓ | · | ✓ |
+| 02.41 | Local service status | ✓ | ✓ | ✓ |
 | 02.42 | Application version | ✓ | · | ✓ |
 | 02.43 | User preferences | ✓ | · | · |
 | 02.44 | Storage information | ✓ | · | · |
@@ -511,7 +511,7 @@ Windows credits of 2027-01-01 for phase 09 (GitHub run 53099962849, hosted x64, 
 | 10.11 | Integrity verification | ✓ | ✓ | ✓ |
 | 10.12 | Tamper detection | ✓ | ✓ | ✓ |
 | 10.13 | Batch protection where supported | ✓ | ✓ | ✓ |
-| 10.14 | DPAPI or approved alternative | n/a | · | · |
+| 10.14 | DPAPI or approved alternative | n/a | ✓ | · |
 | 10.15 | Keychain | ✓ | · | · |
 | 10.16 | Secret Service or approved alternative | n/a | · | · |
 
@@ -769,15 +769,15 @@ Windows and Ubuntu credits of 2027-01-01 (GitHub run 53097800106, hosted x64 run
 |---|---|:---:|:---:|:---:|
 | 18.01 | Application settings | ✓ | ✓ | ✓ |
 | 18.02 | SQLite database | ✓ | ✓ | ✓ |
-| 18.03 | Recent files | ✓ | · | · |
-| 18.04 | Recovery files | ✓ | · | · |
-| 18.05 | Temporary files | ✓ | · | · |
-| 18.06 | Logs | ✓ | · | ✓ |
-| 18.07 | AI history | ✓ | · | · |
-| 18.08 | Private vault | ✓ | · | · |
+| 18.03 | Recent files | ✓ | ✓ | ✓ |
+| 18.04 | Recovery files | ✓ | ✓ | ✓ |
+| 18.05 | Temporary files | ✓ | ✓ | ✓ |
+| 18.06 | Logs | ✓ | ✓ | ✓ |
+| 18.07 | AI history | ✓ | ✓ | · |
+| 18.08 | Private vault | ✓ | ✓ | ✓ |
 | 18.09 | User templates | ✓ | · | · |
-| 18.10 | Preferences | ✓ | · | · |
-| 18.11 | Credential storage | ✓ | · | · |
+| 18.10 | Preferences | ✓ | ✓ | ✓ |
+| 18.11 | Credential storage | ✓ | ✓ | · |
 | 18.12 | LocalAppData | n/a | · | n/a |
 | 18.13 | Restricted Windows permissions | n/a | ✓ | n/a |
 | 18.14 | Library/Application Support | ✓ | n/a | n/a |
@@ -799,7 +799,7 @@ Mac credits of 2026-12-31 for phase 18 use two separate home folders and keys un
 | 19.01 | Threat modeling | · | · | · |
 | 19.02 | Secure local transport | ✓ | · | · |
 | 19.03 | Authentication | ✓ | ✓ | ✓ |
-| 19.04 | Credential protection | ✓ | · | · |
+| 19.04 | Credential protection | ✓ | ✓ | ✓ |
 | 19.05 | Session expiration | ✓ | ✓ | ✓ |
 | 19.06 | Input validation | ✓ | ✓ | ✓ |
 | 19.07 | Document validation | ✓ | ✓ | ✓ |
@@ -810,8 +810,8 @@ Mac credits of 2026-12-31 for phase 18 use two separate home folders and keys un
 | 19.12 | Restricted native bridge | ✓ | · | · |
 | 19.13 | Parser isolation | ✓ | ✓ | ✓ |
 | 19.14 | Editor isolation | ✓ | · | · |
-| 19.15 | Worker isolation | ✓ | · | · |
-| 19.16 | Network isolation | ✓ | · | · |
+| 19.15 | Worker isolation | ✓ | ✓ | ✓ |
+| 19.16 | Network isolation | ✓ | ✓ | ✓ |
 | 19.17 | Macro isolation | · | · | · |
 | 19.18 | Secure logging | ✓ | ✓ | ✓ |
 | 19.19 | Sensitive data redaction | ✓ | ✓ | ✓ |
@@ -824,7 +824,7 @@ Mac credits of 2026-12-31 for phase 18 use two separate home folders and keys un
 | 19.26 | System Integrity Protection | ✓ | n/a | n/a |
 | 19.27 | Windows Defender | n/a | · | n/a |
 | 19.28 | System firewall | ✓ | · | · |
-| 19.29 | Operating system sandbox protections | ✓ | · | · |
+| 19.29 | Operating system sandbox protections | ✓ | ✓ | ✓ |
 
 Mac credits in Phase 19 are development tests, not an independent security review. 19.13 was checked in the packaged app for PDF and OCR workers only. 19.20 and 19.21 cover the verification code with test keys; the product trusts no release key yet. 19.12, 19.14, 19.16, 19.22, 19.23, 19.26, 19.28 and 19.29 are covered by `tests/native/test_mac_package.py` and `tests/native/test_macos_shell.py`. Open on Mac: 19.01 (the model is written; owner approval and independent review are pending, see `security/threat-model/MAC-APPROVAL-SHEET.md`), 19.17 (macros stay off; running them needs a separate test machine), 19.24 (needs a legal review, prepared in `docs/legal/MAC-LICENSE-REVIEW.md`) and 19.25 (needs a Developer ID).
 
@@ -856,17 +856,17 @@ Windows and Ubuntu credits of 2027-01-01 in phases 01, 18 and 19 come from tests
 | 20.18 | Battery impact | ✓ | · | · |
 | 20.19 | Lazy initialization | ✓ | · | · |
 | 20.20 | Deferred module loading | ✓ | · | · |
-| 20.21 | Resource scheduling | ✓ | · | · |
-| 20.22 | Controlled worker pools | ✓ | · | · |
+| 20.21 | Resource scheduling | ✓ | ✓ | ✓ |
+| 20.22 | Controlled worker pools | ✓ | ✓ | ✓ |
 | 20.23 | Model unloading | ✓ | · | · |
-| 20.24 | Memory cleanup | ✓ | · | · |
-| 20.25 | Efficient SQLite queries | ✓ | · | · |
+| 20.24 | Memory cleanup | ✓ | ✓ | · |
+| 20.25 | Efficient SQLite queries | ✓ | ✓ | ✓ |
 | 20.26 | Pagination | ✓ | · | · |
 | 20.27 | Virtualized lists | ✓ | · | · |
 | 20.28 | Optimized rendering | ✓ | · | · |
 | 20.29 | Debounced UI updates | ✓ | · | · |
-| 20.30 | Background job processing | ✓ | · | · |
-| 20.31 | Safe cancellation | ✓ | · | · |
+| 20.30 | Background job processing | ✓ | ✓ | ✓ |
+| 20.31 | Safe cancellation | ✓ | ✓ | ✓ |
 | 20.32 | Progress indicators | ✓ | · | · |
 | 20.33 | Interactive dashboard within 5 seconds | ✓ | · | · |
 | 20.34 | Warm startup within 3 seconds | ✓ | · | · |

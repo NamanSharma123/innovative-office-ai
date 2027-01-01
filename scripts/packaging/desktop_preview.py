@@ -22,8 +22,9 @@ LANGUAGES = os.environ.get("IOAI_PACKAGE_LANGUAGES")
 DEPENDS = ("libgtk-3-0t64", "libwebkit2gtk-4.1-0", "gir1.2-gtk-3.0", "gir1.2-webkit2-4.1", "libgirepository-2.0-0",
            "libtesseract5", "tesseract-ocr-eng", "libenchant-2-2", "hunspell-en-us", "hunspell-en-gb", "hunspell-hi",
            "fontconfig", "fonts-liberation", "fonts-lohit-deva", "libxinerama1", "libcups2t64", "libnss3")
-# A folder made by scripts/dev/fetch_office_engine.py: the private office engine and the editor's library.
-OFFICE = None if WINDOWS else os.environ.get("IOAI_PACKAGE_OFFICE")
+# A folder made by scripts/dev/fetch_office_engine.py or fetch_office_engine_windows.py: the private office engine and
+# the editor's library.
+OFFICE = os.environ.get("IOAI_PACKAGE_OFFICE")
 
 
 def language_files(folder: Path) -> list[str]:
@@ -96,13 +97,14 @@ def freeze(work: Path) -> Path:
     subprocess.run(args, cwd=work, check=True, env=env)  # noqa: S603 - fixed local build entry
     check_no_developer_code(work / "build")
     if OFFICE:
-        from engine import linux_bundle
+        from engine import linux_bundle, windows_bundle
 
-        helper, engine = linux_bundle.packaged(Path(OFFICE).resolve(strict=True))
-        linux_bundle.verify_engine(engine)
+        bundle = windows_bundle if WINDOWS else linux_bundle
+        helper, engine = bundle.packaged(Path(OFFICE).resolve(strict=True))
+        bundle.verify_engine(engine)
         inside = work / "dist" / NAME / "_internal"
         shutil.copy2(helper, inside)
-        shutil.copytree(engine, inside / linux_bundle.ENGINE, symlinks=True)
+        shutil.copytree(engine, inside / bundle.ENGINE, symlinks=True)
     return work / "dist" / NAME
 
 

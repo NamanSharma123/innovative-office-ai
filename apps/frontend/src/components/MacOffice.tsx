@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { DOCUMENT_TYPES } from '../lib/catalog';
 import { mac, close, create, discard, edit, forget, livePreview, markOpened, recover, run, select, showPage, toggle, travel, useDrafts, type Kind, type Tab } from '../lib/macDrafts';
-import { computer, linux, shortcut } from '../lib/device';
+import { computer, pc, shortcut } from '../lib/device';
 import { openLive, useLive, liveCopies, type LiveCopy } from '../lib/macLive';
 import { savePreferences, usePreferences } from '../lib/preferences';
 import { LiveOffice } from './LiveOffice';
@@ -120,7 +120,7 @@ function DraftOffice({kind,launch,active}:{kind:Kind; launch:(resume:boolean,end
   }
   return <div className="editor-page">
     <fieldset className="editor-stage mac-office" disabled={busy} onKeyDown={e => {
-      if (!(e.metaKey || (linux && e.ctrlKey)) || e.nativeEvent.isComposing) return;
+      if (!(e.metaKey || (pc && e.ctrlKey)) || e.nativeEvent.isComposing) return;
       const key = e.key.toLowerCase();
       if (key === 's') { e.preventDefault(); if (!empty) void run(tab, 'save'); }
       if (key === 'z') { e.preventDefault(); travel(tab, e.shiftKey ? 'redo' : 'undo'); }

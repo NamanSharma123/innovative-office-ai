@@ -6,6 +6,13 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](OFFLINE-DESKTOP-PREVIEW.md).
 
+## 2027-01-01: Live editor in the Windows window (local only, not pushed)
+
+**Implemented.** `ioai_launcher/windows_editor.py`: printing through the system's print dialog, full screen, and the question before unsaved documents are closed. A PDF is not read in the application: the parser's container turns each page into plain pixels (`PdfService.pixels`). `engine/windows_shell.py`: spelling with Windows' own checker and "Show in folder", both without a command line. The page shows the live editor on Windows only when the engine is part of the installation; otherwise the existing LibreOffice editor stays. The preview package can carry the engine. `scripts/qa/windows_editor_window.py` and a `window` job repeat the shared window steps there.
+**Verified on this Mac only:** the parts that do not need Windows (`tests/contract/test_windows_editor.py`), and that the Mac's tests, page build, lint and page tests still pass.
+**NOT RUN on Windows:** all of the above, and the three corrections to the engine's start. The owner asked not to push, and no Windows computer is available here. None of it is credited.
+**Ledger.** Results of run 53110014031 (commit dcdfefc) were compared with the open rows. Passed tests already showed 22 Windows and 16 Ubuntu rows: workers and job queue, private storage, encryption with Windows data protection, parser isolation, credentials and database queries. Now 1220 of 2263 (Mac 611, Windows 164, Ubuntu 445).
+
 ## 2027-01-01: One set of window checks for all systems (local only, not pushed)
 
 **Implemented.** The Mac's window steps moved to `scripts/qa/editor_tour.py` and follow today's ribbon. `linux_editor_window.py` has four parts: tour, live (editing, recovery, zoom, slide show, print dialog), settings (themes, backup, template search and favourites, autosave times) and perf.

@@ -19,7 +19,7 @@ from core.atomic import atomic_output
 from core.document_access import AccessError, validate_document_path, validate_output_path
 from core.errors import error_response, reason_response, rejection_response
 from core.logging_config import log_event
-from engine import macro_source, recovery
+from engine import macro_source, recovery, windows_shell
 from engine.adapter import EXTENSIONS
 from engine.generate import MAX_BODY, MAX_TITLE, ContentRefused, normalize_content
 from engine.macro_policy import current_policy
@@ -353,7 +353,7 @@ class LocateResultSerializer(serializers.Serializer[Any]):
 
 
 class RecentRevealView(GenericAPIView[Any]):
-    """Shows a listed document in Finder. The document is not opened. Only on macOS."""
+    """Shows a listed document in its folder. The document is not opened."""
 
     serializer_class = RevealResultSerializer
 
@@ -361,7 +361,7 @@ class RecentRevealView(GenericAPIView[Any]):
         data = _validated(RecentChoiceSerializer, request)
         if data is None:
             return error_response(request._request, 400)
-        if _service is None or sys.platform not in ("darwin", "linux"):
+        if _service is None or sys.platform not in ("darwin", "linux", "win32"):
             return error_response(request._request, 503)
         entry = RecentFile.objects.filter(pk=data["recent_id"]).first()
         if entry is None:
@@ -370,10 +370,13 @@ class RecentRevealView(GenericAPIView[Any]):
             path = validate_document_path(str(entry.path))
             # -R selects the file and never opens it; on Linux its folder opens. The validated path is absolute, so it
             # cannot be an option.
-            show = ["/usr/bin/open", "-R", str(path)] if sys.platform == "darwin" else [
-                "/usr/bin/xdg-open", str(path.parent)]
-            subprocess.run(show, check=True, timeout=10,  # noqa: S603
-                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            if sys.platform == "win32":
+                windows_shell.show_in_folder(path)
+            else:
+                show = ["/usr/bin/open", "-R", str(path)] if sys.platform == "darwin" else [
+                    "/usr/bin/xdg-open", str(path.parent)]
+                subprocess.run(show, check=True, timeout=10,  # noqa: S603
+                               stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except AccessError as error:
             log_event(logger, "document_refused", logging.WARNING, error_code=error.code)
             return error_response(request._request, 404 if error.code == "not_found" else 400)

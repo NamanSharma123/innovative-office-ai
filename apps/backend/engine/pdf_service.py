@@ -15,7 +15,7 @@ from typing import Any
 from core.atomic import atomic_output
 from core.private_dirs import ensure_private_directory
 from engine import pdf_stamp
-from engine.pdf import MAX_TOTAL_BYTES, OUTPUT_SUFFIXES, output_suffix
+from engine.pdf import MAX_TOTAL_BYTES, OUTPUT_SUFFIXES, PRINT_SIDE, output_suffix
 from jobs.manager import MAX_QUEUED, JobManager
 from jobs.models import Job
 from jobs.parser_boundary import ParserBoundary, checked_result
@@ -30,7 +30,9 @@ QUICK_TIMEOUT_SECONDS = 30
 # (ADR 0006) has been verified on this computer in this run; otherwise they are refused (threat model SR-08, SR-10).
 # A code constant: no setting, option, variable or request can bypass the verification.
 PDF_USER_FILES_ENABLED = True
-_OUTPUT_NAMES = ("page.png", "print.pdf", *sorted({f"result{suffix}" for suffix in OUTPUT_SUFFIXES.values()}))
+_OUTPUT_NAMES = (
+    "page.png", "page.raw", "print.pdf", *sorted({f"result{suffix}" for suffix in OUTPUT_SUFFIXES.values()}),
+)
 
 _WORKER = JobKind(
     name="pdf_worker", timeout_seconds=TIMEOUT_SECONDS, target="engine.pdf:run",
@@ -117,6 +119,22 @@ class PdfService:
 
     def printable(self, source: Path) -> bytes:
         """The pages as pictures in a PDF made by the worker, for the system's print window."""
+        return self._quick("print", source, {}, "print.pdf", TIMEOUT_SECONDS)[1]
+
+    def pixels(self, source: Path, page: int) -> dict[str, Any]:
+        """One page for the Windows printer. The worker is not trusted, so its figures must fit its bytes."""
+        result, payload = self._quick("pixels", source, {"page": page}, "page.raw", QUICK_TIMEOUT_SECONDS)
+        width, height = result.get("width"), result.get("height")
+        if not (type(width) is int and type(height) is int and 0 < width <= 2 * PRINT_SIDE
+                and 0 < height <= 2 * PRINT_SIDE):
+            raise JobFailed("damaged_pdf")
+        stride = (width * 3 + 3) // 4 * 4
+        if len(payload) != stride * height:
+            raise JobFailed("damaged_pdf")
+        return {"width": width, "height": height, "stride": stride, "pixels": payload}
+
+    def _quick(self, operation: str, source: Path, options: dict[str, Any], name: str,
+               seconds: float) -> tuple[dict[str, Any], bytes]:
         if not self.enabled:
             raise JobFailed("pdf_disabled")
         if not self._quick_lock.acquire(timeout=QUICK_TIMEOUT_SECONDS):
@@ -126,13 +144,13 @@ class PdfService:
         try:
             staging = self._staging(job_id)
             params: dict[str, Any] = {
-                "operation": "print", "inputs": [str(source)], "staging": str(staging), "options": {},
+                "operation": operation, "inputs": [str(source)], "staging": str(staging), "options": options,
             }
             try:
-                self._worker(job_id, params, threading.Event(), TIMEOUT_SECONDS, lambda _: None)
+                result = self._worker(job_id, params, threading.Event(), seconds, lambda _: None)
             except JobStopped:
                 raise JobFailed("timeout") from None
-            return (staging / "print.pdf").read_bytes()
+            return result, (staging / name).read_bytes()
         finally:
             if staging is not None:
                 remove_workdir(staging)

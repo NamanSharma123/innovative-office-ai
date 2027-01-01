@@ -40,7 +40,7 @@ JOB_DISK_BYTES = 1024 * 1024 * 1024
 _DISK_CHECK_SECONDS = 0.25
 # A failed check is tried again after this long; a passing check is kept for the run.
 RETRY_SECONDS = 30
-_NUMBERS = frozenset({"pages", "page", "files", "bytes", "input_bytes", "output_bytes", "total"})
+_NUMBERS = frozenset({"width", "height", "pages", "page", "files", "bytes", "input_bytes", "output_bytes", "total"})
 _MAX_MATCHES = 500   # search hits: page and count per page, nothing else
 _PROPERTIES = frozenset({"title", "author", "subject", "creator", "producer"})
 _WORKER_ARGUMENTS = ("-s", "-P", "-B", "-m")

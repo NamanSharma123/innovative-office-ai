@@ -24,7 +24,7 @@ from core import runtime
 from core.logging_config import log_event
 from engine.embed import registry as embed_registry
 from engine.embed.views import reset_manager
-from ioai_launcher import file_dialogs, webview_policy, window_failure
+from ioai_launcher import file_dialogs, webview_policy, window_failure, windows_editor
 from ioai_launcher.profile_dirs import ProfileDirectory, remove_stale_profiles
 from ioai_launcher.server import LocalServer, StartupError
 
@@ -90,6 +90,9 @@ def _install_guards(browser: Any, session: runtime.Session, state: ShellState) -
         state.settings[name] = bool(getattr(settings, name))
     if any(state.settings[name] != value for name, value in wanted.items()):
         raise RuntimeError("a WebView2 setting was not applied")
+    if windows_editor.available():
+        # Tells the page which editor this window has. It grants nothing: every request is still checked.
+        settings.UserAgent = windows_editor.AGENT
 
     def navigation_starting(_: Any, args: Any) -> None:
         if not webview_policy.is_app_document(str(args.Uri), session.authority):
@@ -255,6 +258,7 @@ def run_desktop(
 
         embed_registry.set_shell_window(shell_handle)
         file_dialogs.connect(window, webview.FileDialog, lambda: dialog_folder())
+        windows_editor.connect(window)
         threading.Thread(target=_watch_guards, args=(state, guard_timeout), daemon=True).start()
         if inspector is not None:
             window.events.loaded += lambda: _run_once(state, inspector, session)

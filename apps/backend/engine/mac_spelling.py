@@ -1,5 +1,5 @@
-"""Spelling with the checker that is part of macOS, and on Linux with Enchant and the installed dictionaries. It works
-on this computer; nothing is sent anywhere or learned."""
+"""Spelling with the checker that is part of macOS, and on Linux with Enchant and the installed dictionaries, and on
+Windows with the checker that is part of it. It works on this computer; nothing is sent anywhere or learned."""
 
 from __future__ import annotations
 
@@ -22,6 +22,10 @@ def check(text: str, language: str) -> list[dict[str, Any]]:
     if sys.platform == "linux":
         with _ENCHANT:
             return _check_linux(text, language)
+    if sys.platform == "win32":
+        from engine import windows_shell
+
+        return windows_shell.spelling(_WORD.finditer(text), _WINDOWS[language], LIMIT)
     return _on_main(lambda: _check(text, language))
 
 
@@ -30,6 +34,8 @@ _ENCHANT = threading.Lock()
 _LETTERS = r"[^\W\d_\u0900-\u097f]|[\u0900-\u0963\u0971-\u097f\u200c\u200d]"
 _WORD = re.compile(rf"(?:{_LETTERS})+(?:['\u2019](?:{_LETTERS})+)*")
 _DICTIONARIES = {"en": ("en_US", "en_GB"), "en_IN": ("en_IN", "en_GB"), "en_GB": ("en_GB",), "hi": ("hi_IN", "hi")}
+
+_WINDOWS = {"en": ("en-US", "en-GB"), "en_IN": ("en-IN", "en-GB"), "en_GB": ("en-GB",), "hi": ("hi-IN",)}
 
 
 def _check_linux(text: str, language: str) -> list[dict[str, Any]]:
