@@ -307,3 +307,11 @@ The live editor's allow-list grew by about 50 fixed commands (formatting, tables
 - **Package.** The build refuses native code that loads libraries from outside the application, and works out the oldest macOS version from the files inside. The application carries its component list and license texts.
 - **Isolation of the package.** The editor helper refuses to work without its sandbox. The packaged application ran with developer tools and the internet denied by an outer sandbox. Its open files and sockets were its own, and its sockets stayed on this computer. Test: `tests/native/test_mac_package.py`.
 - **Open:** Developer ID signature, notarization and stapling, so Gatekeeper rejects the package today; macro boundary, not tested because macros may run only on a separate test machine; a second real account; a clean Mac; legal license review; owner approval of this model.
+
+## Addendum 2027-01-01: live editor on Ubuntu and Windows
+Draft, by the author; not independently reviewed. Design, walls and remaining risks: `docs/adr/0014-live-editor-on-windows-and-ubuntu.md`.
+
+- **New surface:** a private LibreOffice per document on both systems, loaded as a library after the walls are up; the system's print dialog; on Windows also the spelling checker and the call that shows a file in its folder.
+- **Shown by tests on hosted machines:** the engine's process cannot read a file outside its folder, reach the network or start a process (`test_linux_worker.py`, the engine's own check, and on Windows Writer with every wall up). The PDF and recognition workers keep the walls of ADR 0006.
+- **Not shown:** packet capture, Windows 11 on a real computer, Sheets and Slides on Windows, printing on Windows.
+- **Unchanged:** files from elsewhere are not opened, and macros do not run.
