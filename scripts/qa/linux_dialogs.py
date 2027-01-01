@@ -114,7 +114,7 @@ def work(session: Any, person: Person, folder: Path, done: list[str]) -> None:
             raise RuntimeError("the recognised text was not saved")
         done.append("picture picked, read and saved")
 
-    call("vault/create/", {"password": "a long enough password"})
+    call("vault/create/", {"password": "a long enough password"}, 201)
     names = [folder / "a.txt", folder / "b.txt"]
     for name in names:
         name.write_text("private", encoding="utf-8")
