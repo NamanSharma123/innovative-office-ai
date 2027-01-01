@@ -136,6 +136,9 @@ static int interactive(LibreOfficeKitDocument* doc, const std::string& base, int
         std::string op(token), body(size, ' ');
         if (size && fread(body.data(),1,size,stdin)!=static_cast<size_t>(size)) return 21;
         bool ok = true;
+#ifdef _WIN32
+        focus_document();
+#endif
         // Objects without a place of their own are put in the middle of what the user sees.
         if (kind==0) api->setClientVisibleArea(doc,0,offset,12240,pageHeight);
         if (kind==1) api->setClientVisibleArea(doc,horizontal,offset,13590,9690);

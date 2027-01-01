@@ -14,6 +14,7 @@ import sys
 import tempfile
 import threading
 import time
+import traceback
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -178,8 +179,12 @@ def check(engine: Path, pictures: Path, mode: str) -> int:
             return True
 
         GLib.timeout_add(300, answer)
-        show_print_dialog(gtk, payload)
-        print("print dialog closed", flush=True)
+        try:
+            show_print_dialog(gtk, payload)
+            print("print dialog closed", flush=True)
+        except BaseException:
+            traceback.print_exc(file=sys.stdout)
+            raise
 
     linux_window._show_print_dialog = watched
     code, reason = linux_window.run_desktop(Path.home() / ".ioai-gtk-preview", UI)

@@ -133,6 +133,12 @@ int main(int argc, char **argv) {
         return result;
     }
     const auto output = std::string("output.") + formats[kind];
+#if defined(_WIN32) && defined(IOAI_DIAGNOSIS)
+    const bool focused = focus_document();
+    const bool typed = doc->pClass->paste(doc, "text/plain;charset=utf-8", "typed here", 10);
+    usleep(50000);
+    fprintf(stderr, "focus %d, typed %d\n", focused, typed);
+#endif
     if (!doc->pClass->saveAs(doc, (base + "/" + output).c_str(), formats[kind], nullptr)) return 8;
 #ifdef _WIN32
     stage("saved");

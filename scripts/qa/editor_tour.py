@@ -31,6 +31,11 @@ const drawerVisible=()=>{
 // Save in the Quick Access bar is off while the document works. A draft has no such button.
 const busy=()=>!!q('.rb-access [aria-label=Save]')?.disabled;
 const ready=()=>!!q('.lok-tile img') && !busy();
+// A size given to the window includes its frame on Windows.
+const sized=(w,h)=>{
+    const frame=window.chrome?.webview ? [24,60] : [0,0];
+    return innerWidth<=w && innerWidth>=w-frame[0] && innerHeight<=h && innerHeight>=h-frame[1];
+};
 const key=key=>q('.lok-input').dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true}));
 const choose=(name,v)=>{
     const sel=q('[aria-label="'+name+'"]');
@@ -237,14 +242,14 @@ def live_steps() -> list[tuple[str, str, str]]:
             {key:'B',bubbles:true,metaKey:true,shiftKey:true,cancelable:true}))""", "q('.dashboard-drawer[open]')"),
         ("active-link", "void 0", """document.activeElement===q('.sidebar a[aria-current="page"]')
             && b('Open dashboard').getAttribute('aria-expanded')==='true'"""),
-        ("small-drawer", "void 0", """innerWidth===520 && innerHeight===560 && labels().length===16
+        ("small-drawer", "void 0", """sized(520,560) && labels().length===16
             && labels().every(el=>el.offsetWidth>10 && getComputedStyle(el).clipPath==='none')
           && b('Pin dashboard').offsetHeight>0&&b('Pin dashboard').getBoundingClientRect().bottom<=innerHeight"""),
         ("last-link", "navigate('End')", "document.activeElement.hash==='#/settings'"),
         ("wrap-down", "navigate('ArrowDown')", "document.activeElement.hash==='#/home'"),
         ("wrap-up", "navigate('ArrowUp')", "document.activeElement.hash==='#/settings'"),
         ("first-link", "navigate('Home')", "document.activeElement.hash==='#/home'"),
-        ("wide-drawer", "void 0", "innerWidth===1220 && innerHeight===700 && drawerVisible()"),
+        ("wide-drawer", "void 0", "sized(1220,700) && drawerVisible()"),
         ("shortcut-clean", "b('Close dashboard').click()",
          "ready() && !title().includes('•') && !q('.dashboard-drawer[open]')"),
         ("drawer", "b('Open dashboard').click()", "drawerVisible()"),

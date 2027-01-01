@@ -85,6 +85,39 @@ static void usleep(unsigned microseconds) {
         engine_thread::wait();
     }
 }
+#ifdef IOAI_DIAGNOSIS
+static void stage(const char* name) { fprintf(stderr, "[%llu] %s\n", GetTickCount64(), name); fflush(stderr); }
+#else
+static void stage(const char*) {}
+#endif
+// LibreOffice sends typing and commands to the frame that is active, and on Windows a frame becomes active only when
+// its window has the keyboard. The document's window is hidden and never gets it by itself. This gives it the keyboard
+// within this process alone: the window in front, and where the user's keys go, do not change.
+static BOOL CALLBACK larger_frame(HWND window, LPARAM found) {
+    wchar_t name[32] = L"";
+    RECT box{};
+    GetClassNameW(window, name, 32);
+    GetWindowRect(window, &box);
+#ifdef IOAI_DIAGNOSIS
+    fprintf(stderr, "window %ls visible %d enabled %d owned %d size %ldx%ld\n", name, IsWindowVisible(window),
+            IsWindowEnabled(window), GetWindow(window, GW_OWNER) != nullptr, box.right - box.left, box.bottom - box.top);
+#endif
+    if (wcscmp(name, L"SALFRAME") || !IsWindowEnabled(window)) return TRUE;
+    auto& best = *reinterpret_cast<std::pair<HWND, long long>*>(found);
+    const long long area = static_cast<long long>(box.right - box.left) * (box.bottom - box.top);
+    if (!best.first || area > best.second) best = {window, area};
+    return TRUE;
+}
+static bool focus_document() {
+    if (GetFocus()) return true;
+    std::pair<HWND, long long> best{nullptr, 0};
+    EnumThreadWindows(GetCurrentThreadId(), larger_frame, reinterpret_cast<LPARAM>(&best));
+    if (!best.first) return false;
+    SetFocus(best.first);
+    // The engine passes the news on with a message to itself, so its loop has to run before the next command.
+    usleep(30000);
+    return GetFocus() != nullptr;
+}
 // Reads on a thread of its own, so that the engine's loop goes on between two requests without using the processor.
 static char* next_line(char* line, int size) {
     static HANDLE wanted = CreateEventW(nullptr, FALSE, FALSE, nullptr);
@@ -109,11 +142,6 @@ static char* next_line(char* line, int size) {
     while (!done) engine_thread::wait();
     return found;
 }
-#ifdef IOAI_DIAGNOSIS
-static void stage(const char* name) { fprintf(stderr, "[%llu] %s\n", GetTickCount64(), name); fflush(stderr); }
-#else
-static void stage(const char*) {}
-#endif
 static void setenv(const char* name, const char* value, int) { _putenv_s(name, value); }
 
 static bool denied(const wchar_t* path, DWORD access, DWORD how) {

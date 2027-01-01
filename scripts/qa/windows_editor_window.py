@@ -86,6 +86,9 @@ def check(engine: Path, folder: Path, mode: str) -> int:
                          f" (action: {said}; check: {value})"), flush=True)
                 if not good(value):
                     failed.append(name)
+                    print("   ", js("(()=>'window '+[innerWidth,innerHeight]+' screen '+[screen.width,screen.height]+"
+                                    "' status: '+(document.querySelector('.mac-info [role=status]')?.innerText"
+                                    " ?? 'none'))()"), flush=True)
                 if len(failed) > 8:
                     break
             end = time.monotonic() + 60
