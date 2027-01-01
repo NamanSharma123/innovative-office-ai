@@ -77,7 +77,7 @@ def check(engine: Path, folder: Path, mode: str) -> int:
                 if name in ("small-drawer", "wide-drawer"):
                     state.window.resize(*((520, 560) if name == "small-drawer" else (1220, 700)))
                 before, value = time.monotonic(), ""
-                said = js(f"{helpers}{action}; return 'done'; }})()")
+                said = editor_tour.act(js, helpers, action)
                 while time.monotonic() - before < seconds and not good(value):
                     value = js(f"{helpers}const r=({wanted}); return typeof r==='string' && r ? r : String(!!r); }})()")
                     time.sleep(0.1)

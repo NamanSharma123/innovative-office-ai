@@ -1,5 +1,8 @@
 """The tour of every tab of the three editors, shared by the Mac and Ubuntu window checks: (name, action, check)."""
 
+import time
+from collections.abc import Callable
+
 JS = """(()=>{
 const q=s=>document.querySelector(s);
 // The name is a text box in the ribbon and a heading elsewhere.
@@ -309,3 +312,15 @@ def perf_tour() -> list[tuple[str, str, str]]:
         ("typing-long", "window.measured=''; again(30,250,'typing in 900 lines',i=>keys('klmnopq'[i%7]))",
          "window.measured"),
     ]
+
+
+def act(js: Callable[[str], str], helpers: str, action: str) -> str:
+    """Does one step, once the document is not busy: while it copies itself for recovery its buttons are off, and a
+    click then is lost. A draft has no Save button that could come on, so the wait is short."""
+    end = time.monotonic() + 5
+    while time.monotonic() < end:
+        said = js(f"{helpers}if (q('[data-op=save]')?.disabled) return 'busy'; {action}; return 'done'; }})()")
+        if said != "busy":
+            return said
+        time.sleep(0.1)
+    return js(f"{helpers}{action}; return 'done'; }})()")

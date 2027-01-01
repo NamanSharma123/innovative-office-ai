@@ -130,7 +130,7 @@ def check(engine: Path, pictures: Path, mode: str) -> int:
                             size = (520, 560) if name == "small-drawer" else (1220, 700)
                             gtk.glib.idle_add(lambda size=size: self.window.resize(*size))
                         before = time.monotonic()
-                        said = self.js(f"{helpers}{action}; return 'done'; }})()")
+                        said = editor_tour.act(self.js, helpers, action)
                         good = ""
                         while time.monotonic() - before < step_seconds:
                             good = self.js(
