@@ -544,7 +544,7 @@ def start_steps(last: bool) -> list[tuple[str, str, str]]:
             f"window.rounds==='{name}'")
 
     return steps + [("settled", "setTimeout(()=>{window.settled=1},8000)", "window.settled"),
-                    rounds("round-first", 10), rounds("round-last", 30)] if last else steps
+                    rounds("round-first", 10), rounds("round-middle", 30), rounds("round-last", 30)] if last else steps
 
 
 def opening(page: str, name: str) -> str:

@@ -11,8 +11,8 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | Phase | Development checks | Passed / applicable | Coverage | Unverified |
 |---|---|---:|---:|---:|
 | 01 | Complete Offline Architecture | 75 / 81 | 92.6% | 7.4% |
-| 02 | Desktop UI And Dashboard | 100 / 132 | 75.8% | 24.2% |
-| 03 | Dynamic Ribbon And Toolbar | 114 / 162 | 70.4% | 29.6% |
+| 02 | Desktop UI And Dashboard | 110 / 132 | 83.3% | 16.7% |
+| 03 | Dynamic Ribbon And Toolbar | 154 / 162 | 95.1% | 4.9% |
 | 04 | Writer | 243 / 249 | 97.6% | 2.4% |
 | 05 | Sheets | 232 / 237 | 97.9% | 2.1% |
 | 06 | Slides | 125 / 129 | 96.9% | 3.1% |
@@ -23,16 +23,16 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 11 | Formula Builder | 39 / 45 | 86.7% | 13.3% |
 | 12 | Templates | 115 / 117 | 98.3% | 1.7% |
 | 13 | Autosave And Recovery | 44 / 48 | 91.7% | 8.3% |
-| 14 | Recent Documents | 53 / 57 | 93.0% | 7.0% |
+| 14 | Recent Documents | 55 / 57 | 96.5% | 3.5% |
 | 15 | Offline AI Assistant | 7 / 150 | 4.7% | 95.3% |
 | 16 | External Office File Compatibility | 30 / 105 | 28.6% | 71.4% |
 | 17 | Macro Execution | 3 / 63 | 4.8% | 95.2% |
 | 18 | Multi-User Data Isolation | 34 / 44 | 77.3% | 22.7% |
 | 19 | Security Verification | 56 / 81 | 69.1% | 30.9% |
-| 20 | Performance Optimization | 53 / 114 | 46.5% | 53.5% |
-| 21 | Complete Offline Installation | 64 / 103 | 62.1% | 37.9% |
+| 20 | Performance Optimization | 78 / 114 | 68.4% | 31.6% |
+| 21 | Complete Offline Installation | 78 / 103 | 75.7% | 24.3% |
 | 22 | Commercial Distribution | 63 / 111 | 56.8% | 43.2% |
-| All | All applicable target checks | 1672 / 2263 | 73.9% | 26.1% |
+| All | All applicable target checks | 1763 / 2263 | 77.9% | 22.1% |
 
 ## 01 · Complete Offline Architecture
 
@@ -80,7 +80,7 @@ Mac credits added 2026-12-30 are source-level development tests on Apple Silicon
 | 02.04 | Aurora Midnight theme | ✓ | ✓ | ✓ |
 | 02.05 | System appearance mode | ✓ | ✓ | ✓ |
 | 02.06 | Consistent visual hierarchy | ✓ | · | · |
-| 02.07 | High-quality locally bundled SVG icons | ✓ | · | · |
+| 02.07 | High-quality locally bundled SVG icons | ✓ | ✓ | ✓ |
 | 02.08 | Consistent typography | ✓ | · | · |
 | 02.09 | Professional spacing | ✓ | · | · |
 | 02.10 | Smooth animations | ✓ | · | · |
@@ -106,13 +106,13 @@ Mac credits added 2026-12-30 are source-level development tests on Apple Silicon
 | 02.30 | Settings | ✓ | ✓ | ✓ |
 | 02.31 | Diagnostics | ✓ | ✓ | ✓ |
 | 02.32 | Create new document | ✓ | ✓ | ✓ |
-| 02.33 | Open existing supported document | ✓ | · | · |
+| 02.33 | Open existing supported document | ✓ | ✓ | ✓ |
 | 02.34 | Recent files | ✓ | ✓ | ✓ |
 | 02.35 | Pinned documents | ✓ | ✓ | ✓ |
-| 02.36 | Favorite actions | ✓ | · | · |
-| 02.37 | Search | ✓ | · | · |
+| 02.36 | Favorite actions | ✓ | ✓ | ✓ |
+| 02.37 | Search | ✓ | ✓ | ✓ |
 | 02.38 | Command palette | ✓ | ✓ | ✓ |
-| 02.39 | Quick actions | ✓ | · | · |
+| 02.39 | Quick actions | ✓ | ✓ | ✓ |
 | 02.40 | Template gallery | ✓ | ✓ | ✓ |
 | 02.41 | Local service status | ✓ | ✓ | ✓ |
 | 02.42 | Application version | ✓ | ✓ | ✓ |
@@ -127,15 +127,15 @@ Mac credits of 2026-12-31 for phase 02 are UI rule tests, service tests and a to
 |---|---|:---:|:---:|:---:|
 | 03.01 | Application icon | ✓ | · | · |
 | 03.02 | Document name | ✓ | ✓ | ✓ |
-| 03.03 | Editable document title | ✓ | · | · |
+| 03.03 | Editable document title | ✓ | · | ✓ |
 | 03.04 | Autosave toggle | ✓ | ✓ | ✓ |
 | 03.05 | Save button | ✓ | ✓ | ✓ |
 | 03.06 | Undo | ✓ | ✓ | ✓ |
 | 03.07 | Redo | ✓ | ✓ | ✓ |
 | 03.08 | Quick Access Toolbar | ✓ | · | · |
-| 03.09 | Document search | ✓ | · | · |
-| 03.10 | Editing mode | ✓ | · | · |
-| 03.11 | Local export and sharing options | ✓ | · | · |
+| 03.09 | Document search | ✓ | ✓ | ✓ |
+| 03.10 | Editing mode | ✓ | ✓ | ✓ |
+| 03.11 | Local export and sharing options | ✓ | ✓ | ✓ |
 | 03.12 | Window controls | ✓ | · | · |
 | 03.13 | File | ✓ | ✓ | ✓ |
 | 03.14 | Home | ✓ | ✓ | ✓ |
@@ -153,32 +153,32 @@ Mac credits of 2026-12-31 for phase 02 are UI rule tests, service tests and a to
 | 03.26 | Review | ✓ | ✓ | ✓ |
 | 03.27 | View | ✓ | ✓ | ✓ |
 | 03.28 | Help | ✓ | ✓ | ✓ |
-| 03.29 | Clipboard | ✓ | · | · |
+| 03.29 | Clipboard | ✓ | ✓ | ✓ |
 | 03.30 | Font | ✓ | ✓ | ✓ |
-| 03.31 | Paragraph | ✓ | · | · |
-| 03.32 | Styles | ✓ | · | · |
-| 03.33 | Alignment | ✓ | · | · |
-| 03.34 | Number | ✓ | · | · |
-| 03.35 | Cells | ✓ | · | · |
-| 03.36 | Editing | ✓ | · | · |
-| 03.37 | Drawing | ✓ | · | · |
+| 03.31 | Paragraph | ✓ | ✓ | ✓ |
+| 03.32 | Styles | ✓ | ✓ | ✓ |
+| 03.33 | Alignment | ✓ | ✓ | ✓ |
+| 03.34 | Number | ✓ | ✓ | ✓ |
+| 03.35 | Cells | ✓ | ✓ | ✓ |
+| 03.36 | Editing | ✓ | ✓ | ✓ |
+| 03.37 | Drawing | ✓ | ✓ | ✓ |
 | 03.38 | Tables | ✓ | ✓ | ✓ |
-| 03.39 | Illustrations | ✓ | · | · |
-| 03.40 | Page Setup | ✓ | · | · |
-| 03.41 | Review | ✓ | · | · |
+| 03.39 | Illustrations | ✓ | ✓ | ✓ |
+| 03.40 | Page Setup | ✓ | ✓ | ✓ |
+| 03.41 | Review | ✓ | ✓ | · |
 | 03.42 | Context-sensitive toolbar | ✓ | ✓ | ✓ |
 | 03.43 | Active formatting indicators | ✓ | ✓ | ✓ |
 | 03.44 | Selection-aware controls | ✓ | ✓ | ✓ |
-| 03.45 | Native keyboard shortcuts | ✓ | · | · |
-| 03.46 | Hover tooltips | ✓ | · | · |
+| 03.45 | Native keyboard shortcuts | ✓ | ✓ | ✓ |
+| 03.46 | Hover tooltips | ✓ | ✓ | ✓ |
 | 03.47 | Dropdown menus | ✓ | ✓ | ✓ |
-| 03.48 | Color pickers | ✓ | · | · |
-| 03.49 | Font previews | ✓ | · | · |
+| 03.48 | Color pickers | ✓ | ✓ | ✓ |
+| 03.49 | Font previews | ✓ | ✓ | ✓ |
 | 03.50 | Compact ribbon | ✓ | ✓ | ✓ |
 | 03.51 | Expandable ribbon | ✓ | ✓ | ✓ |
 | 03.52 | Context menus | ✓ | ✓ | ✓ |
-| 03.53 | Toolbar overflow handling | ✓ | · | · |
-| 03.54 | Ribbon customization | ✓ | · | · |
+| 03.53 | Toolbar overflow handling | ✓ | ✓ | ✓ |
+| 03.54 | Ribbon customization | ✓ | ✓ | ✓ |
 
 Mac credits of 2026-12-31 for phase 03: every tab of the three editors was opened in the real Mac window, and commands were checked in the saved files. 03.24: animations are written into the PPTX and play in PowerPoint or LibreOffice; the show inside the application displays the complete slide. 03.20 makes one PDF of letters from a typed or pasted list. 03.11 makes files on this computer; nothing is sent.
 
@@ -473,6 +473,8 @@ Mac credits of 2026-12-31 for phase 08 use clean generated print. They say nothi
 
 Windows credits of 2027-01-01 for phase 08 (GitHub run 53099962849, hosted x64, real Tesseract 5.4.0 and the real models): clean generated print, read inside the parser container; screen behaviour is a browser-DOM test. A page of Hindi was held to 95% similarity. In an earlier run a picture of two Hindi words was read with one wrong vowel sign.
 
+Credits of 2027-01-01 from c16d3f4 (runs 53144722726 Windows, 53144722489 Ubuntu), all in the real window of the application run from its source on hosted x64 computers: 02.07, 02.33 (only files saved by this editor), 02.36, 02.37, 02.39 and 14.18 from the dashboard steps; phase 03 from one command of each group, found again in the saved files; 20.02, 20.03, 20.15, 20.16, 20.33, 20.34 and 20.37 from five counted launches and 20 seconds of rest; 20.05, 20.06 and 20.08 to 20.10 from timed steps. Not credited: 03.08 (Quick Access) on both, because the toolbar kept an old state; 03.03 on Windows and 03.41 on Ubuntu, whose steps were wrong; 20.38 on Windows, where memory grew by 79.5 MB.
+
 Credits of 2027-01-01 from a6576ba (runs 53133772065 Windows, 53133772097 Ubuntu): 02.21, 02.22, 02.23, 02.25, 02.29, 02.38, 02.44, 22.21, 22.24 and 22.25 from the settings and screens part of the real window check on both systems; 03.06 and 03.07 on Windows; on Ubuntu undo failed there and passed in run 53142859910, after the step waited for its button.
 
 Ubuntu credits of 2027-01-01 for phase 08 (GitHub run 53102864903, hosted x64, Ubuntu's Tesseract 5.3.4): the same tests, read inside the Linux parser sandbox. On two damaged pages one small "s" was read as a capital; those pages are held to 98% likeness. A packaged Ubuntu build was not tried.
@@ -645,7 +647,7 @@ Windows credits for 13.07 to 13.09, 13.16 and 10.10 are from run 53128230654: th
 | 14.15 | Clear history | ✓ | ✓ | ✓ |
 | 14.16 | Locate missing file | ✓ | ✓ | ✓ |
 | 14.17 | Open containing folder | ✓ | · | · |
-| 14.18 | Reopen document | ✓ | · | · |
+| 14.18 | Reopen document | ✓ | ✓ | ✓ |
 | 14.19 | Duplicate document | ✓ | ✓ | ✓ |
 
 Mac credits are development tests, not native-window acceptance. 14.06 shows the name of the containing folder only; the full path is deliberately not shown. 14.17 was shown with the real Finder. 14.18 was shown with the real engine and works only for files this Mac's editor saved and nobody changed since; other files stay closed (ADR 0003). 14.10 is separate from pins.
@@ -851,21 +853,21 @@ Windows and Ubuntu credits of 2027-01-01 in phases 01, 18 and 19 come from tests
 | ID | Operation | Mac | Windows | Ubuntu |
 |---|---|:---:|:---:|:---:|
 | 20.01 | Cold startup | ✓ | · | · |
-| 20.02 | Warm startup | ✓ | · | · |
-| 20.03 | Time to interactive dashboard | ✓ | · | · |
+| 20.02 | Warm startup | ✓ | ✓ | ✓ |
+| 20.03 | Time to interactive dashboard | ✓ | ✓ | ✓ |
 | 20.04 | Writer readiness | ✓ | · | · |
-| 20.05 | Sheets readiness | ✓ | · | · |
-| 20.06 | Slides readiness | ✓ | · | · |
+| 20.05 | Sheets readiness | ✓ | ✓ | ✓ |
+| 20.06 | Slides readiness | ✓ | ✓ | ✓ |
 | 20.07 | Document opening | ✓ | · | · |
-| 20.08 | Document saving | ✓ | · | · |
-| 20.09 | Tab switching | ✓ | · | · |
-| 20.10 | Large document handling | ✓ | · | · |
+| 20.08 | Document saving | ✓ | ✓ | ✓ |
+| 20.09 | Tab switching | ✓ | ✓ | ✓ |
+| 20.10 | Large document handling | ✓ | ✓ | ✓ |
 | 20.11 | PDF processing | ✓ | · | · |
 | 20.12 | OCR processing | ✓ | · | · |
 | 20.13 | Translation speed | ✓ | · | · |
 | 20.14 | AI generation speed | ✓ | · | · |
-| 20.15 | Memory usage | ✓ | · | · |
-| 20.16 | CPU usage | ✓ | · | · |
+| 20.15 | Memory usage | ✓ | ✓ | ✓ |
+| 20.16 | CPU usage | ✓ | ✓ | ✓ |
 | 20.17 | Disk usage | ✓ | · | · |
 | 20.18 | Battery impact | ✓ | · | · |
 | 20.19 | Lazy initialization | ✓ | · | · |
@@ -882,12 +884,12 @@ Windows and Ubuntu credits of 2027-01-01 in phases 01, 18 and 19 come from tests
 | 20.30 | Background job processing | ✓ | ✓ | ✓ |
 | 20.31 | Safe cancellation | ✓ | ✓ | ✓ |
 | 20.32 | Progress indicators | ✓ | · | · |
-| 20.33 | Interactive dashboard within 5 seconds | ✓ | · | · |
-| 20.34 | Warm startup within 3 seconds | ✓ | · | · |
+| 20.33 | Interactive dashboard within 5 seconds | ✓ | ✓ | ✓ |
+| 20.34 | Warm startup within 3 seconds | ✓ | ✓ | ✓ |
 | 20.35 | Ordinary module navigation within 300 ms | ✓ | ✓ | ✓ |
 | 20.36 | Responsive typing and scrolling | ✓ | ✓ | ✓ |
-| 20.37 | No persistent unnecessary background CPU usage | ✓ | · | · |
-| 20.38 | No uncontrolled memory growth | ✓ | · | · |
+| 20.37 | No persistent unnecessary background CPU usage | ✓ | ✓ | ✓ |
+| 20.38 | No uncontrolled memory growth | ✓ | · | ✓ |
 
 Mac credits of 2026-12-31 for phase 20 were measured on one Apple M1 with 8 GB (numbers in `docs/benchmarks/baseline.md`). 20.01 is a start with the application's files dropped from the file cache, not a restart of the Mac; the very first start of a new copy took about 9 seconds while macOS checked it. 20.18 is the power figure of `top` at rest, not a battery run-down. 20.27: a worksheet draws only what is in view and long lists skip rows out of view. 20.30 to 20.32 are the job queue, its cancel and its progress; jobs in a separate process are Windows only. 20.36 was timed in the real window by script, not judged by a person.
 
@@ -900,8 +902,8 @@ Mac credits of 2026-12-31 for phase 20 were measured on one Apple M1 with 8 GB (
 | 21.03 | Start Menu shortcut | n/a | ✓ | n/a |
 | 21.04 | Offline WebView2 provisioning where needed | n/a | · | n/a |
 | 21.05 | File associations with user approval | n/a | · | n/a |
-| 21.06 | Repair | n/a | · | n/a |
-| 21.07 | Upgrade | n/a | · | n/a |
+| 21.06 | Repair | n/a | ✓ | n/a |
+| 21.07 | Upgrade | n/a | ✓ | n/a |
 | 21.08 | Uninstall | n/a | ✓ | n/a |
 | 21.09 | Native .app bundle | ✓ | n/a | n/a |
 | 21.10 | DMG or PKG | ✓ | n/a | n/a |
@@ -923,12 +925,12 @@ Mac credits of 2026-12-31 for phase 20 were measured on one Apple M1 with 8 GB (
 | 21.26 | Python runtime | ✓ | ✓ | ✓ |
 | 21.27 | Django backend | ✓ | ✓ | ✓ |
 | 21.28 | Compiled React frontend | ✓ | ✓ | ✓ |
-| 21.29 | Desktop runtime | ✓ | · | ✓ |
-| 21.30 | Approved Office editing engine | ✓ | · | ✓ |
-| 21.31 | PDF libraries | ✓ | · | ✓ |
-| 21.32 | OCR runtime | ✓ | · | ✓ |
-| 21.33 | Hindi OCR data | ✓ | · | ✓ |
-| 21.34 | English OCR data | ✓ | · | ✓ |
+| 21.29 | Desktop runtime | ✓ | ✓ | ✓ |
+| 21.30 | Approved Office editing engine | ✓ | ✓ | ✓ |
+| 21.31 | PDF libraries | ✓ | ✓ | ✓ |
+| 21.32 | OCR runtime | ✓ | ✓ | ✓ |
+| 21.33 | Hindi OCR data | ✓ | ✓ | ✓ |
+| 21.34 | English OCR data | ✓ | ✓ | ✓ |
 | 21.35 | Translation runtime | ✓ | · | ✓ |
 | 21.36 | Translation language packs | ✓ | · | ✓ |
 | 21.37 | AI runtime | ✓ | · | · |
@@ -936,20 +938,20 @@ Mac credits of 2026-12-31 for phase 20 were measured on one Apple M1 with 8 GB (
 | 21.39 | Locally licensed fonts | ✓ | · | · |
 | 21.40 | Templates | ✓ | · | · |
 | 21.41 | Icons | ✓ | · | · |
-| 21.42 | Required native libraries | ✓ | · | ✓ |
+| 21.42 | Required native libraries | ✓ | ✓ | ✓ |
 | 21.43 | License notices | ✓ | · | · |
-| 21.44 | Python installation | ✓ | · | ✓ |
-| 21.45 | Node.js installation | ✓ | · | ✓ |
-| 21.46 | Git | ✓ | · | ✓ |
-| 21.47 | GitHub | ✓ | · | ✓ |
+| 21.44 | Python installation | ✓ | ✓ | ✓ |
+| 21.45 | Node.js installation | ✓ | ✓ | ✓ |
+| 21.46 | Git | ✓ | ✓ | ✓ |
+| 21.47 | GitHub | ✓ | ✓ | ✓ |
 | 21.48 | Terminal commands | ✓ | · | · |
 | 21.49 | Developer tools | ✓ | · | · |
-| 21.50 | Internet access | ✓ | · | ✓ |
+| 21.50 | Internet access | ✓ | ✓ | ✓ |
 | 21.51 | Manual dependency configuration | ✓ | · | · |
 
 Mac credits of 2026-12-31 for phase 21: 21.44 to 21.51 were checked by running the packaged app in an outer sandbox that denies developer tools and the internet, with an empty environment. This is not a clean machine; that check is NOT RUN. 21.39 means the fonts inside LibreOffice; the interface uses system fonts. 21.15 to 21.17 need the owner's Apple Developer ID. The app needs macOS 27.2 or later because of its recognition libraries.
 
-Windows, 2027-01-01: the setup program installed on a hosted Windows computer with its network closed, without administrator rights, with both shortcuts and its entry in Windows Settings; the installed program started and stopped (run 53142859898). That credits 21.01 to 21.03: an unsigned EXE, no MSI. It was not a clean computer. WebView2 provisioning, repair, upgrade, removal and the contents of the package are not credited: the check stopped by its own mistake before them. 21.05 stays closed: the application may not open Office files from elsewhere yet (ADR 0003).
+Windows, 2027-01-01: the setup program installed on a hosted Windows computer with its network closed, without administrator rights, with both shortcuts and its entry in Windows Settings; the installed program started and stopped (run 53142859898). That credits 21.01 to 21.03: an unsigned EXE, no MSI. It was not a clean computer. Run 53144722517 went on: repair, upgrade, refusal of an older version and removal passed, the installed window opened from its shortcut and closed, and PDF, recognition and the three editors worked from the installed files (21.06, 21.07, 21.29 to 21.34, 21.42, 21.44 to 21.47, 21.50; developer tools were only kept out of the environment). Not credited: translation (21.35, 21.36), which failed there, and WebView2 provisioning (21.04), because that computer already had the runtime. 21.05 stays closed: the application may not open Office files from elsewhere yet (ADR 0003).
 
 ## 22 · Commercial Distribution
 

@@ -8,8 +8,10 @@ the program get an environment that does not name those tools. Generated files o
 """
 
 import ctypes
+import dataclasses
 import json
 import os
+import platform
 import shutil
 import subprocess
 import sys
@@ -184,9 +186,23 @@ def tools(target: Path, work: Path) -> None:
 
         def translation(direction: str, text: str) -> tuple[bool, object]:
             out = staging(direction)
-            run_process_job(translate_service._WORKER, uuid.uuid4().hex, {
-                "models": str(inside / "translation-models"), "direction": direction, "text": text,
-                "staging": str(out)}, jobs, threading.Event(), deadline(), lambda _: None)
+
+            def work(kind: Any) -> None:
+                run_process_job(kind, uuid.uuid4().hex, {
+                    "models": str(inside / "translation-models"), "direction": direction, "text": text,
+                    "staging": str(out)}, jobs, threading.Event(), deadline(), lambda _: None)
+
+            try:
+                work(translate_service._WORKER)
+            except Exception:
+                # Still a failure. The same work with four times the memory tells a limit from a missing part.
+                try:
+                    work(dataclasses.replace(translate_service._WORKER, memory_limit_bytes=4 * 1024 ** 3))
+                    print("   with 4 GB of memory it works, on", platform.processor(), flush=True)
+                except Exception as error:
+                    print("   with 4 GB of memory:", getattr(error, "code", type(error).__name__), "on",
+                          platform.processor(), flush=True)
+                raise
             found = json.loads((out / "result.json").read_text(encoding="utf-8"))["text"]
             good = "office" in found.lower() if direction == "hi-en" else any(
                 "\u0900" <= letter <= "\u097f" for letter in found)

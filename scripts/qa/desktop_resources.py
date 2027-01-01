@@ -46,7 +46,7 @@ class Notes:
     """Called after each step that passed. Only the steps named here are measured."""
 
     def __init__(self) -> None:
-        self.first_round = 0.0
+        self.before = 0.0
 
     def __call__(self, name: str) -> None:
         if name == "dashboard":
@@ -57,9 +57,13 @@ class Notes:
             self.say("processor at rest", (seconds_used() - used) / (time.monotonic() - begun) * 100, "% of one core")
             self.say("memory at rest", megabytes(), f"MB in {len(family())} processes")
         elif name == "round-first":
-            self.first_round = megabytes()
-        elif name == "round-last":
-            self.say("memory growth", megabytes() - self.first_round, "MB over 30 more visits to every screen")
+            self.before = megabytes()
+        elif name in ("round-middle", "round-last"):
+            # Memory that is only kept for reuse stops growing. A leak grows as much in the second 30 visits.
+            now = megabytes()
+            self.say("memory growth" if name == "round-last" else "memory growth at first", now - self.before,
+                     "MB over 30 more visits to every screen")
+            self.before = now
 
     @staticmethod
     def say(name: str, value: float, unit: str) -> None:

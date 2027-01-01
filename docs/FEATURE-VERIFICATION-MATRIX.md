@@ -16,7 +16,7 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **2027-01-01 Signed licences, updates and guides.** Implemented: PASS for the checks, with no production key. Working: PARTIAL, the licence panel was opened in the Mac window; no real licence or update can be imported. Verified: PASS with throwaway test keys on all three systems. Guides: written, names checked, human review NOT RUN.
 
-**2027-01-01 Windows setup program.** Implemented: PASS, except file associations (ADR 0003). Working: PARTIAL (run 53142859898, hosted computer, its network closed): installs, makes both shortcuts and its Settings entry, and the program starts and stops. Verified: PARTIAL; refuses a changed file, a planted file and a changed list. Installed tools and window, repair, upgrade and removal: NOT RUN, the check itself stopped first.
+**2027-01-01 Windows setup program.** Implemented: PASS, except file associations (ADR 0003). Working: PARTIAL (run 53144722517, hosted computer, its network closed): installs, repairs, upgrades, refuses an older version and removes; the installed window, PDF, recognition and the three editors work; installed translation FAILS. Verified: PARTIAL; not on a clean computer, not without the WebView2 Runtime, unsigned.
 
 **2027-01-01 Printing from the editors on Ubuntu.** Implemented: PASS. Working: PASS in the real GTK window on a hosted runner (the system's dialog opened and was cancelled). Verified: PARTIAL, the same job printed to a file was not blank (run 53128230583); paper printing NOT RUN.
 

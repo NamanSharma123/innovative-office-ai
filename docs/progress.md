@@ -6,6 +6,14 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](OFFLINE-DESKTOP-PREVIEW.md).
 
+## 2027-01-01: the whole Windows installation check, and 91 more rows
+
+- **Works (hosted Windows, network closed):** run 53144722517: installation, repair, upgrade, refusal of an older version and removal; the installed window, PDF, recognition in Hindi and English, and the three editors. Windows engine tests: 110 passed, 3 skipped (53144722726).
+- **Ledger:** 52 Windows and 39 Ubuntu rows more: 1763 of 2263 (Mac 646, Windows 557, Ubuntu 560).
+- **Failed:** translation in the installed Windows program (`job_error`), while the same tests pass from source. Suspected, not shown: Intel's library needs more memory on some processors than the worker may use, as on Ubuntu before. It is now switched off on Windows as well, and a failing check tries again with 4 GB and names the processor.
+- **Changed after a failure:** the memory check now makes two rounds of 30 visits and applies its unchanged limit of 60 MB to the second; the first is printed too. Memory kept for reuse stops growing, a leak does not.
+- **Blocked or NOT RUN:** these corrections on Windows and Ubuntu; WebView2 provisioning; a clean computer.
+
 ## 2027-01-01: the toolbar could keep an old state (local only)
 
 - **Found in run 53144722489 (Ubuntu) and 53144722726 (Windows):** after a command the page reads the engine's state 0.65 s later. An autosave in that time cancelled the read and nothing planned it again, so Undo, Redo or Bold could show an old state until the next command. This also explains, without proof, the undo step that failed on Ubuntu in a6576ba.
