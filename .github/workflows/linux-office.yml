@@ -110,15 +110,6 @@ jobs:
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
         run: xvfb-run -a -s "-screen 0 1440x900x24" dbus-run-session -- sh -c 'openbox & exec python scripts/qa/linux_editor_window.py /home/runner/linux-office "$RUNNER_TEMP/pictures" ${{ matrix.part }}' 
-      # Shows whether drawing without layers is faster on a machine without a graphics card. Decides nothing.
-      - name: Time the window again without layers, for comparison
-        if: always() && matrix.part == 'perf'
-        continue-on-error: true
-        timeout-minutes: 5
-        env:
-          LIBGL_ALWAYS_SOFTWARE: '1'
-          WEBKIT_DISABLE_COMPOSITING_MODE: '1'
-        run: xvfb-run -a -s "-screen 0 1440x900x24" dbus-run-session -- sh -c 'openbox & exec python scripts/qa/linux_editor_window.py /home/runner/linux-office "$RUNNER_TEMP/without-layers" perf'
       - name: Keep the pictures of the window
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

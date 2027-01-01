@@ -241,6 +241,9 @@ def check(engine: Path, pictures: Path, mode: str) -> int:
         if mode not in ("more", "perf", "start") and (
                 not file.is_file() or part not in zipfile.ZipFile(file).namelist()):
             failed.append(f"{file.name} was not written")
+    from ioai_launcher.linux_window import has_graphics_card
+
+    print("graphics card:", has_graphics_card())
     print(f"{mode}: {len(steps)} steps, failed: {failed}, window: {code} {reason}")
     return 1 if failed or code else 0
 

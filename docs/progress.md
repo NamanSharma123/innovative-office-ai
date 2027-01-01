@@ -6,6 +6,13 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](OFFLINE-DESKTOP-PREVIEW.md).
 
+## 2027-01-01: Ubuntu navigation (local only)
+
+- **Found:** on a computer without a graphics card WebKit draws every layer with the processor and then joins them. On one hosted computer (run 53155763853) navigation p95 was 242 ms with layers and 61 ms without; typing 138 and 71 ms, scrolling 116 and 76 ms, ribbon tabs 98 and 17 ms. All steps passed both ways. The second pass ran later, so part of the gain may come from a warm file cache.
+- **Implemented:** `linux_window.py` switches layers off only if no graphics card can be used (`/dev/dri/renderD*`, or software drawing asked for). With a card nothing changes. The page uses no 3D effects, which need layers. The comparison step is taken out of the workflow.
+- **Verified on this Mac:** 611 Python tests passed, 117 skipped, among them 3 new ones with a stand-in for GTK.
+- **Blocked or NOT RUN:** the real Ubuntu window, because it is not pushed; an Ubuntu computer with a graphics card. 20.35 on Ubuntu is not credited.
+
 ## 2027-01-01: speed results, and the two open failures (corrections local only)
 
 - **Works on hosted Windows and Ubuntu (run 53158329506):** all speed tests. Slowest of five, Windows / Ubuntu: PDF page 0.45 / 0.18 s; 100 pages joined 0.37 / 0.21 s; text of 50 pages 0.58 / 0.21 s; one page recognised to DOCX 2.31 / 2.01 s; about a page translated to Hindi 1.20 / 0.87 s, to English 1.16 / 0.83 s.
