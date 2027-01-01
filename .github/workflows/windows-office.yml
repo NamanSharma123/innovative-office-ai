@@ -1,7 +1,7 @@
 name: Editors on Windows
 on:
   push:
-    branches: [feature/cross-platform-office]
+    branches: [main]
     paths: ['apps/desktop/native/**', 'apps/backend/jobs/**', 'apps/backend/engine/windows_bundle.py', 'scripts/dev/*office*', 'apps/desktop/ioai_launcher/**', 'scripts/qa/*editor*', '.github/workflows/windows-office.yml']
   workflow_dispatch:
 permissions:

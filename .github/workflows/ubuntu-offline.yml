@@ -1,7 +1,7 @@
 name: Ubuntu installation without internet
 on:
   push:
-    branches: [feature/cross-platform-office]
+    branches: [main]
     paths: ['apps/**', 'requirements/**', 'scripts/packaging/**', 'scripts/qa/ubuntu_offline_install.py', '.github/workflows/ubuntu-offline.yml']
   workflow_dispatch:
 permissions:

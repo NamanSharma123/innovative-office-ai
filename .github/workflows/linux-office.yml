@@ -1,7 +1,7 @@
 name: Editors on Ubuntu
 on:
   push:
-    branches: [feature/cross-platform-office]
+    branches: [main]
     paths: ['apps/**', 'tests/native/**', 'scripts/qa/linux_editor_window.py', 'scripts/qa/editor_tour.py', 'scripts/dev/fetch_office_engine.py', '.github/workflows/linux-office.yml']
   workflow_dispatch:
 permissions:

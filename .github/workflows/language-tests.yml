@@ -3,7 +3,7 @@ name: Recognition and translation tests
 # with a pinned SHA-256. The product itself downloads nothing.
 on:
   push:
-    branches: [feature/cross-platform-office]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read

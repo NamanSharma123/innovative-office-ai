@@ -3,7 +3,7 @@ name: Service tests
 # report NOT RUN; a skipped test is not a pass.
 on:
   push:
-    branches: [feature/cross-platform-office]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read

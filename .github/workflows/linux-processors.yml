@@ -2,7 +2,7 @@ name: Translation on different processors
 # Hosted machines have different processors, and which one a job gets is chance. Runs only when its parts change.
 on:
   push:
-    branches: [feature/cross-platform-office]
+    branches: [main]
     paths: ['scripts/dev/diagnose_linux_translation.py', 'apps/backend/jobs/linux_worker.py', 'apps/backend/engine/translate.py', '.github/workflows/linux-processors.yml']
 permissions:
   contents: read
