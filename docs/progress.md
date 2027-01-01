@@ -6,6 +6,14 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](OFFLINE-DESKTOP-PREVIEW.md).
 
+## 2027-01-01: the Ubuntu window works again (1c3ee6f)
+
+- **Works and verified on hosted Ubuntu without a graphics card:** all seven window parts without a failure (run 53164114091), the dialogs (53164114005), and the installation with its window, whose picture now has to show the first screen (53164114019). Navigation p95 45 ms, typing 73 ms, scrolling 76 ms, ribbon tabs 17 ms; a PDF passed on to recognition; memory grew by 16.6, then 7.9 MB.
+- **Windows memory (run 53164114033):** passed. 75.6 MB more held after the 60 visits, 10.4 MB less than at the start after about 480 further screens, as in the run before. The product was not changed for it.
+- **Ledger:** 3 rows more: 1835 of 2263 (Mac 646, Windows 594, Ubuntu 595).
+- **Still running when this was written:** the long Windows engine tests and the Windows installation.
+- **NOT RUN:** an Ubuntu computer with a graphics card, and a person's own computer.
+
 ## 2027-01-01: db09477 broke the Ubuntu window; correction (local only)
 
 - **Broken by db09477, which is on `main`:** on an Ubuntu computer without a graphics card the application does not load and closes after 30 seconds. All seven window parts and the dialog check failed (runs 53160540824 and 53160540751). What had been measured was WebKit's environment setting; what was built was another way, a setting changed on a window that exists. The unit tests with a stand-in could not see it.

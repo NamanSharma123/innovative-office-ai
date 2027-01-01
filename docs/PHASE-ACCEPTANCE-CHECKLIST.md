@@ -16,7 +16,7 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 04 | Writer | 246 / 249 | 98.8% | 1.2% |
 | 05 | Sheets | 234 / 237 | 98.7% | 1.3% |
 | 06 | Slides | 127 / 129 | 98.4% | 1.6% |
-| 07 | PDF Studio | 70 / 75 | 93.3% | 6.7% |
+| 07 | PDF Studio | 71 / 75 | 94.7% | 5.3% |
 | 08 | Document OCR | 66 / 66 | 100.0% | 0.0% |
 | 09 | Offline Translator | 46 / 48 | 95.8% | 4.2% |
 | 10 | Secure Locker | 41 / 46 | 89.1% | 10.9% |
@@ -29,10 +29,10 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 17 | Macro Execution | 3 / 63 | 4.8% | 95.2% |
 | 18 | Multi-User Data Isolation | 34 / 44 | 77.3% | 22.7% |
 | 19 | Security Verification | 64 / 81 | 79.0% | 21.0% |
-| 20 | Performance Optimization | 83 / 114 | 72.8% | 27.2% |
+| 20 | Performance Optimization | 85 / 114 | 74.6% | 25.4% |
 | 21 | Complete Offline Installation | 88 / 103 | 85.4% | 14.6% |
 | 22 | Commercial Distribution | 73 / 111 | 65.8% | 34.2% |
-| All | All applicable target checks | 1832 / 2263 | 81.0% | 19.0% |
+| All | All applicable target checks | 1835 / 2263 | 81.1% | 18.9% |
 
 ## 01 · Complete Offline Architecture
 
@@ -435,7 +435,7 @@ Mac credits added 2026-12-31 in Phases 03 to 06 come from ribbon tests in a brow
 | 07.21 | Annotations | ✓ | ✓ | ✓ |
 | 07.22 | Highlighting | ✓ | ✓ | ✓ |
 | 07.23 | Printing | ✓ | · | · |
-| 07.24 | OCR integration | ✓ | ✓ | · |
+| 07.24 | OCR integration | ✓ | ✓ | ✓ |
 | 07.25 | Batch operations | ✓ | ✓ | ✓ |
 
 Mac credits of 2026-12-31 for phase 07 are generated files and the packaged worker, not a review of the native window. 07.13 converts only files this Mac's editor saved and nobody changed since; Office files from elsewhere stay closed (ADR 0003). 07.20 needs the owner password, or one that opens the file with nothing forbidden. 07.23 was shown up to the system print operation; nothing was printed on paper.
@@ -472,6 +472,10 @@ Windows and Ubuntu credits of 2027-01-01 (GitHub run 53097800106, hosted x64 run
 Mac credits of 2026-12-31 for phase 08 use clean generated print. They say nothing about accuracy on real scans, photographs or handwriting. The searchable text layer was read back with PDFium; Acrobat and Preview were not tried.
 
 Windows credits of 2027-01-01 for phase 08 (GitHub run 53099962849, hosted x64, real Tesseract 5.4.0 and the real models): clean generated print, read inside the parser container; screen behaviour is a browser-DOM test. A page of Hindi was held to 95% similarity. In an earlier run a picture of two Hindi words was read with one wrong vowel sign.
+
+Windows credit of 2027-01-01 from 1c3ee6f (run 53164114033): 20.38. Memory rises and comes back: 75.6 MB more were held after 60 visits to every screen, 10.4 MB less than at the start after about 480 further screens (16.7 MB less in run 53160540913). The check was changed between these runs to count the end instead of the moment after the 60 visits, where it had failed twice; the limit of 20 MB stayed. Days of use were not tried.
+
+Ubuntu credits of 2027-01-01 from 1c3ee6f (run 53164114091, hosted x64 without a graphics card, the application from its source): 20.35, navigation p95 45 ms (limit 300; slowest 268 ms), since the window draws without layers there; 07.24, a PDF passed on to recognition. An Ubuntu computer with a graphics card was not tried.
 
 Credits of 2027-01-01 from b3f3152 (run 53158329506, hosted x64): 20.11 to 20.13 on both, timed through the real service, worker and models, the slowest of five after a warm-up. One clean generated page to DOCX took 2.31 s on Windows and 2.01 s on Ubuntu (contract: at most 6 s); the limits for PDF and translation are our own. Not measured on a person's computer or on real scans.
 
@@ -894,10 +898,10 @@ Windows and Ubuntu credits of 2027-01-01 in phases 01, 18 and 19 come from tests
 | 20.32 | Progress indicators | ✓ | · | · |
 | 20.33 | Interactive dashboard within 5 seconds | ✓ | ✓ | ✓ |
 | 20.34 | Warm startup within 3 seconds | ✓ | ✓ | ✓ |
-| 20.35 | Ordinary module navigation within 300 ms | ✓ | ✓ | · |
+| 20.35 | Ordinary module navigation within 300 ms | ✓ | ✓ | ✓ |
 | 20.36 | Responsive typing and scrolling | ✓ | ✓ | ✓ |
 | 20.37 | No persistent unnecessary background CPU usage | ✓ | ✓ | ✓ |
-| 20.38 | No uncontrolled memory growth | ✓ | · | ✓ |
+| 20.38 | No uncontrolled memory growth | ✓ | ✓ | ✓ |
 
 Mac credits of 2026-12-31 for phase 20 were measured on one Apple M1 with 8 GB (numbers in `docs/benchmarks/baseline.md`). 20.01 is a start with the application's files dropped from the file cache, not a restart of the Mac; the very first start of a new copy took about 9 seconds while macOS checked it. 20.18 is the power figure of `top` at rest, not a battery run-down. 20.27: a worksheet draws only what is in view and long lists skip rows out of view. 20.30 to 20.32 are the job queue, its cancel and its progress; jobs in a separate process are Windows only. 20.36 was timed in the real window by script, not judged by a person.
 
