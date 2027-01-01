@@ -10,29 +10,29 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 
 | Phase | Development checks | Passed / applicable | Coverage | Unverified |
 |---|---|---:|---:|---:|
-| 01 | Complete Offline Architecture | 75 / 81 | 92.6% | 7.4% |
+| 01 | Complete Offline Architecture | 79 / 81 | 97.5% | 2.5% |
 | 02 | Desktop UI And Dashboard | 117 / 132 | 88.6% | 11.4% |
-| 03 | Dynamic Ribbon And Toolbar | 157 / 162 | 96.9% | 3.1% |
-| 04 | Writer | 244 / 249 | 98.0% | 2.0% |
-| 05 | Sheets | 232 / 237 | 97.9% | 2.1% |
-| 06 | Slides | 125 / 129 | 96.9% | 3.1% |
+| 03 | Dynamic Ribbon And Toolbar | 159 / 162 | 98.1% | 1.9% |
+| 04 | Writer | 246 / 249 | 98.8% | 1.2% |
+| 05 | Sheets | 234 / 237 | 98.7% | 1.3% |
+| 06 | Slides | 127 / 129 | 98.4% | 1.6% |
 | 07 | PDF Studio | 69 / 75 | 92.0% | 8.0% |
 | 08 | Document OCR | 66 / 66 | 100.0% | 0.0% |
 | 09 | Offline Translator | 46 / 48 | 95.8% | 4.2% |
 | 10 | Secure Locker | 41 / 46 | 89.1% | 10.9% |
-| 11 | Formula Builder | 39 / 45 | 86.7% | 13.3% |
-| 12 | Templates | 115 / 117 | 98.3% | 1.7% |
+| 11 | Formula Builder | 45 / 45 | 100.0% | 0.0% |
+| 12 | Templates | 117 / 117 | 100.0% | 0.0% |
 | 13 | Autosave And Recovery | 48 / 48 | 100.0% | 0.0% |
 | 14 | Recent Documents | 55 / 57 | 96.5% | 3.5% |
 | 15 | Offline AI Assistant | 7 / 150 | 4.7% | 95.3% |
 | 16 | External Office File Compatibility | 30 / 105 | 28.6% | 71.4% |
 | 17 | Macro Execution | 3 / 63 | 4.8% | 95.2% |
 | 18 | Multi-User Data Isolation | 34 / 44 | 77.3% | 22.7% |
-| 19 | Security Verification | 56 / 81 | 69.1% | 30.9% |
-| 20 | Performance Optimization | 76 / 114 | 66.7% | 33.3% |
-| 21 | Complete Offline Installation | 78 / 103 | 75.7% | 24.3% |
+| 19 | Security Verification | 60 / 81 | 74.1% | 25.9% |
+| 20 | Performance Optimization | 77 / 114 | 67.5% | 32.5% |
+| 21 | Complete Offline Installation | 86 / 103 | 83.5% | 16.5% |
 | 22 | Commercial Distribution | 69 / 111 | 62.2% | 37.8% |
-| All | All applicable target checks | 1782 / 2263 | 78.7% | 21.3% |
+| All | All applicable target checks | 1815 / 2263 | 80.2% | 19.8% |
 
 ## 01 · Complete Offline Architecture
 
@@ -50,8 +50,8 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 01.10 | Origin validation | ✓ | ✓ | ✓ |
 | 01.11 | CSRF protection | ✓ | ✓ | ✓ |
 | 01.12 | Content Security Policy | ✓ | ✓ | ✓ |
-| 01.13 | External navigation restrictions | ✓ | · | · |
-| 01.14 | External resource restrictions | ✓ | · | · |
+| 01.13 | External navigation restrictions | ✓ | ✓ | ✓ |
+| 01.14 | External resource restrictions | ✓ | ✓ | ✓ |
 | 01.15 | DNS prefetch restrictions | ✓ | ✓ | ✓ |
 | 01.16 | Local asset verification | ✓ | ✓ | ✓ |
 | 01.17 | Private application storage | ✓ | ✓ | ✓ |
@@ -132,7 +132,7 @@ Mac credits of 2026-12-31 for phase 02 are UI rule tests, service tests and a to
 | 03.05 | Save button | ✓ | ✓ | ✓ |
 | 03.06 | Undo | ✓ | ✓ | ✓ |
 | 03.07 | Redo | ✓ | ✓ | ✓ |
-| 03.08 | Quick Access Toolbar | ✓ | · | · |
+| 03.08 | Quick Access Toolbar | ✓ | ✓ | ✓ |
 | 03.09 | Document search | ✓ | ✓ | ✓ |
 | 03.10 | Editing mode | ✓ | ✓ | ✓ |
 | 03.11 | Local export and sharing options | ✓ | ✓ | ✓ |
@@ -262,7 +262,7 @@ Mac credits of 2026-12-31 for phase 03: every tab of the three editors was opene
 | 04.74 | Hindi | ✓ | ✓ | ✓ |
 | 04.75 | Unicode | ✓ | ✓ | ✓ |
 | 04.76 | Indic text shaping | ✓ | ✓ | ✓ |
-| 04.77 | IME input | ✓ | · | · |
+| 04.77 | IME input | ✓ | ✓ | ✓ |
 | 04.78 | Mixed-language paragraphs | ✓ | ✓ | ✓ |
 | 04.79 | DOCX | ✓ | ✓ | ✓ |
 | 04.80 | ODT | ✓ | ✓ | ✓ |
@@ -294,7 +294,7 @@ Windows credits for 02.12 and 06.35 are from run 53128230654: the window at 520 
 | 05.14 | Move worksheet | ✓ | ✓ | ✓ |
 | 05.15 | Freeze panes | ✓ | ✓ | ✓ |
 | 05.16 | Split view | ✓ | ✓ | ✓ |
-| 05.17 | Zoom | ✓ | · | · |
+| 05.17 | Zoom | ✓ | ✓ | ✓ |
 | 05.18 | Font formatting | ✓ | ✓ | ✓ |
 | 05.19 | Cell background | ✓ | ✓ | ✓ |
 | 05.20 | Borders | ✓ | ✓ | ✓ |
@@ -367,7 +367,7 @@ Windows credits for 02.12 and 06.35 are from run 53128230654: the window at 520 
 | 06.03 | Duplicate slide | ✓ | ✓ | ✓ |
 | 06.04 | Delete slide | ✓ | ✓ | ✓ |
 | 06.05 | Reorder slides | ✓ | ✓ | ✓ |
-| 06.06 | Slide thumbnails | ✓ | · | · |
+| 06.06 | Slide thumbnails | ✓ | ✓ | ✓ |
 | 06.07 | Slide navigation | ✓ | ✓ | ✓ |
 | 06.08 | Sections | ✓ | ✓ | ✓ |
 | 06.09 | Slide layouts | ✓ | ✓ | ✓ |
@@ -473,6 +473,8 @@ Mac credits of 2026-12-31 for phase 08 use clean generated print. They say nothi
 
 Windows credits of 2027-01-01 for phase 08 (GitHub run 53099962849, hosted x64, real Tesseract 5.4.0 and the real models): clean generated print, read inside the parser container; screen behaviour is a browser-DOM test. A page of Hindi was held to 95% similarity. In an earlier run a picture of two Hindi words was read with one wrong vowel sign.
 
+Credits of 2027-01-01 from c0eddd1 (runs 53152449946 Windows, 53152449917 Ubuntu, 53152449981 Windows installation, 53152449972 Ubuntu installation), hosted x64: 01.13, 01.14, 04.77 (a composed Hindi word, sent as the browser's own composition events), 05.17, 06.06, 11.01, 11.06, 11.15, 12.34, 19.11 and 19.12 from the window part `more`, and 03.08 from the toolbar steps after the ribbon commands, on both; 20.05 on Windows again (a new sheet in 5.9 s); 21.35 and 21.36 on Windows from both directions of translation in the installed program; 21.39 to 21.41 on both, because the check of the installed files found fonts, templates and icons. That same check failed on one licence name in each package (clr-loader, pygobject), so 19.22, 19.23, 21.43, 22.28 and 22.32 are **not** credited. Also not credited: 07.24 (failed on both), 20.35 on Ubuntu (navigation p95 392 ms, limit 300), and 20.38 on Windows, where the check passed by 0.4 MB with memory still growing evenly (58.7, then 59.6 MB).
+
 Credits of 2027-01-01 from b3e24a6 (runs 53147793980 Windows, 53147794047 Ubuntu, 53147794052 service tests, 53147793989 Windows installation): 02.13 (moving through the menu with the keyboard), 13.04, 13.05, 22.10 and 22.15 on both; 03.03, 04.05 (to a PDF file through Windows' own printer), 22.34 and 22.35 on Windows, and 03.01 from the picture of the installed window; 03.41 on Ubuntu, and 02.01, 02.02, 02.06, 02.08 and 02.09 there from four pictures of the real window and the same page tests as on the Mac, looked at by the developer only. **Two credits were taken back:** 20.05 on Windows, because in this run a new sheet had not appeared after 8 seconds nor later, and 20.35 on Ubuntu, where navigation took 379 ms (p95) against 300 ms. The check had called both steps passed; it now fails when a limit is crossed.
 
 Credits of 2027-01-01 from c16d3f4 (runs 53144722726 Windows, 53144722489 Ubuntu), all in the real window of the application run from its source on hosted x64 computers: 02.07, 02.33 (only files saved by this editor), 02.36, 02.37, 02.39 and 14.18 from the dashboard steps; phase 03 from one command of each group, found again in the saved files; 20.02, 20.03, 20.15, 20.16, 20.33, 20.34 and 20.37 from five counted launches and 20 seconds of rest; 20.05, 20.06 and 20.08 to 20.10 from timed steps. Not credited: 03.08 (Quick Access) on both, because the toolbar kept an old state; 03.03 on Windows and 03.41 on Ubuntu, whose steps were wrong; 20.38 on Windows, where memory grew by 79.5 MB.
@@ -535,12 +537,12 @@ Windows and Ubuntu credits of 2027-01-01 (GitHub run 53097800106, hosted x64 run
 
 | ID | Operation | Mac | Windows | Ubuntu |
 |---|---|:---:|:---:|:---:|
-| 11.01 | Function search | ✓ | · | · |
+| 11.01 | Function search | ✓ | ✓ | ✓ |
 | 11.02 | Function categories | ✓ | ✓ | ✓ |
 | 11.03 | Guided formula creation | ✓ | ✓ | ✓ |
 | 11.04 | Cell range selection | ✓ | ✓ | ✓ |
 | 11.05 | Function parameter descriptions | ✓ | ✓ | ✓ |
-| 11.06 | Formula examples | ✓ | · | · |
+| 11.06 | Formula examples | ✓ | ✓ | ✓ |
 | 11.07 | Real-time validation | ✓ | ✓ | ✓ |
 | 11.08 | Syntax error reporting | ✓ | ✓ | ✓ |
 | 11.09 | Formula preview | ✓ | ✓ | ✓ |
@@ -549,7 +551,7 @@ Windows and Ubuntu credits of 2027-01-01 (GitHub run 53097800106, hosted x64 run
 | 11.12 | Insert formula into selected spreadsheet cell | ✓ | ✓ | ✓ |
 | 11.13 | Recent formulas | ✓ | ✓ | ✓ |
 | 11.14 | Favorite formulas | ✓ | ✓ | ✓ |
-| 11.15 | English and Hindi descriptions | ✓ | · | · |
+| 11.15 | English and Hindi descriptions | ✓ | ✓ | ✓ |
 
 11.04, 11.05, 11.08 and 11.11 on Mac are browser-DOM development tests of 2026-12-30, not native-window or packaged-app acceptance. 11.04 is a typed single-column range, not selection by dragging on a sheet. 11.08 reports a malformed range; formulas themselves are assembled by fixed rules.
 
@@ -592,7 +594,7 @@ Windows and Ubuntu credits of 2027-01-01 are the same engine and browser-DOM tes
 | 12.31 | Locally stored templates | ✓ | ✓ | ✓ |
 | 12.32 | Professional thumbnails | ✓ | ✓ | ✓ |
 | 12.33 | Search | ✓ | ✓ | ✓ |
-| 12.34 | Categories | ✓ | · | · |
+| 12.34 | Categories | ✓ | ✓ | ✓ |
 | 12.35 | Favorites | ✓ | ✓ | ✓ |
 | 12.36 | Create from template | ✓ | ✓ | ✓ |
 | 12.37 | Custom user templates | ✓ | ✓ | ✓ |
@@ -824,8 +826,8 @@ Mac credits of 2026-12-31 for phase 18 use two separate home folders and keys un
 | 19.08 | Private storage | ✓ | ✓ | ✓ |
 | 19.09 | Security headers | ✓ | ✓ | ✓ |
 | 19.10 | Content Security Policy | ✓ | ✓ | ✓ |
-| 19.11 | External navigation denial | ✓ | · | · |
-| 19.12 | Restricted native bridge | ✓ | · | · |
+| 19.11 | External navigation denial | ✓ | ✓ | ✓ |
+| 19.12 | Restricted native bridge | ✓ | ✓ | ✓ |
 | 19.13 | Parser isolation | ✓ | ✓ | ✓ |
 | 19.14 | Editor isolation | ✓ | · | · |
 | 19.15 | Worker isolation | ✓ | ✓ | ✓ |
@@ -858,7 +860,7 @@ Windows and Ubuntu credits of 2027-01-01 in phases 01, 18 and 19 come from tests
 | 20.02 | Warm startup | ✓ | ✓ | ✓ |
 | 20.03 | Time to interactive dashboard | ✓ | ✓ | ✓ |
 | 20.04 | Writer readiness | ✓ | · | · |
-| 20.05 | Sheets readiness | ✓ | · | ✓ |
+| 20.05 | Sheets readiness | ✓ | ✓ | ✓ |
 | 20.06 | Slides readiness | ✓ | ✓ | ✓ |
 | 20.07 | Document opening | ✓ | · | · |
 | 20.08 | Document saving | ✓ | ✓ | ✓ |
@@ -933,13 +935,13 @@ Mac credits of 2026-12-31 for phase 20 were measured on one Apple M1 with 8 GB (
 | 21.32 | OCR runtime | ✓ | ✓ | ✓ |
 | 21.33 | Hindi OCR data | ✓ | ✓ | ✓ |
 | 21.34 | English OCR data | ✓ | ✓ | ✓ |
-| 21.35 | Translation runtime | ✓ | · | ✓ |
-| 21.36 | Translation language packs | ✓ | · | ✓ |
+| 21.35 | Translation runtime | ✓ | ✓ | ✓ |
+| 21.36 | Translation language packs | ✓ | ✓ | ✓ |
 | 21.37 | AI runtime | ✓ | · | · |
 | 21.38 | Approved AI model packs | ✓ | · | · |
-| 21.39 | Locally licensed fonts | ✓ | · | · |
-| 21.40 | Templates | ✓ | · | · |
-| 21.41 | Icons | ✓ | · | · |
+| 21.39 | Locally licensed fonts | ✓ | ✓ | ✓ |
+| 21.40 | Templates | ✓ | ✓ | ✓ |
+| 21.41 | Icons | ✓ | ✓ | ✓ |
 | 21.42 | Required native libraries | ✓ | ✓ | ✓ |
 | 21.43 | License notices | ✓ | · | · |
 | 21.44 | Python installation | ✓ | ✓ | ✓ |

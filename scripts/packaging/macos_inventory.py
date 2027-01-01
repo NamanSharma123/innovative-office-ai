@@ -81,7 +81,9 @@ def python_packages() -> dict[str, metadata.Distribution]:
 
 # What the package declares, where its metadata is free text and not an SPDX expression.
 DECLARED = {
+    "clr-loader": "MIT",  # its package names no licence; the LICENSE file of pythonnet/clr-loader does
     "pypdfium2": "BSD-3-Clause AND Apache-2.0",  # and the parts of PDFium, whose texts are included one by one
+    "pygobject": "LGPL-2.1-or-later",
     "pywebview": "BSD-3-Clause",
     "sqlparse": "BSD-3-Clause",
     "waitress": "ZPL-2.1",

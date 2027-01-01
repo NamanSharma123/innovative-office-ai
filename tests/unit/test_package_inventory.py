@@ -29,6 +29,9 @@ def test_who_owns_a_file(place: str, owner: str | None) -> None:
 def test_a_file_of_nobody_is_reported_and_the_engine_is_left_out(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(inventory, "ubuntu_owner", lambda name: None)
+    version = inventory.metadata.version
+    # Only the computer that builds the package has PyInstaller.
+    monkeypatch.setattr(inventory.metadata, "version", lambda name: "1" if name == "pyinstaller" else version(name))
     for name in ("_internal/strange.dll", "_internal/office-engine/own.dll", "InnovativeOfficeAI.exe"):
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / name).write_bytes(b"MZ..")

@@ -82,6 +82,19 @@ jobs:
           key: windows-office-engine-26.8.3
       - name: Get the pinned office engine and build the editor's library
         run: python -X utf8 scripts/dev/fetch_office_engine_windows.py $env:IOAI_TEST_OFFICE
+      - name: Install the pinned Tesseract
+        if: matrix.part == 'more'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = Join-Path $env:RUNNER_TEMP 'tesseract-setup.exe'
+          Invoke-WebRequest 'https://github.com/UB-Mannheim/tesseract/releases/download/v5.4.0.20240606/tesseract-ocr-w64-setup-5.4.0.20240606.exe' -OutFile $setup
+          # The value the Windows Package Manager publishes for this version.
+          if ((Get-FileHash $setup -Algorithm SHA256).Hash -ne 'C885FFF6998E0608BA4BB8AB51436E1C6775C2BAFC2559A19B423E18678B60C9') { throw 'Not the published file' }
+          $done = Start-Process $setup -ArgumentList '/S' -Wait -PassThru
+          if ($done.ExitCode -ne 0) { throw "Setup ended with $($done.ExitCode)" }
+          & 'C:\Program Files\Tesseract-OCR\tesseract.exe' --version
+          Get-ChildItem 'C:\Program Files\Tesseract-OCR\tessdata\*.traineddata' | Select-Object Name, Length
+          Get-ChildItem C:\Windows\Fonts\Nirmala*, C:\Windows\Fonts\mangal* | Select-Object Name
       - name: Let the container read the program files
         run: python scripts/dev/grant_parser_runtime.py $env:IOAI_TEST_OFFICE
       - name: Editor tests with the real engine

@@ -80,6 +80,13 @@ def check(engine: Path, folder: Path, mode: str) -> int:
         def good(value: str) -> bool:
             return value not in ("", "false", "None") and not value.startswith("error ")
 
+        def collect() -> None:
+            from System import Action  # type: ignore[import-not-found]
+
+            state.control.Invoke(Action(lambda: state.control.CoreWebView2.CallDevToolsProtocolMethodAsync(
+                "HeapProfiler.collectGarbage", "{}")))
+
+        measure.collect = collect
         try:
             for name, action, wanted in steps:
                 if name in editor_tour.SIZES:

@@ -15,7 +15,9 @@ import psutil
 
 LAUNCHES = 6  # the first fills the file cache and is not counted
 REST_SECONDS = 20
-LIMITS = {"start to dashboard": 3000, "processor at rest": 3.0, "memory growth": 60.0}
+LIMITS = {"start to dashboard": 3000, "processor at rest": 3.0, "memory growth": 60.0, "memory kept": 20.0}
+# Only WebView2 can be told to collect the page's garbage, so Windows must report this one.
+OPTIONAL = set() if sys.platform == "win32" else {"memory kept"}
 
 
 def family() -> list[psutil.Process]:
@@ -60,6 +62,19 @@ class Notes:
 
     def __init__(self) -> None:
         self.before = 0.0
+        self.kept = 0.0
+        # Makes the page drop what it no longer uses. The browser does so late, which looks like a leak.
+        self.collect: Callable[[], None] | None = None
+
+    def held(self) -> float:
+        """What is left after two collections: a second one frees what the first has released."""
+        if self.collect is None:
+            return 0.0
+        for _ in range(2):
+            self.collect()
+            time.sleep(2)
+        print("after collecting:", parts(), flush=True)
+        return megabytes()
 
     def __call__(self, name: str) -> None:
         if name == "dashboard":
@@ -70,6 +85,7 @@ class Notes:
             self.say("processor at rest", (seconds_used() - used) / (time.monotonic() - begun) * 100, "% of one core")
             self.say("memory at rest", megabytes(), f"MB in {len(family())} processes")
         elif name == "round-first":
+            self.kept = self.held()
             self.before = megabytes()
             print("memory by process:", parts(), flush=True)
         elif name in ("round-middle", "round-last"):
@@ -79,14 +95,9 @@ class Notes:
                      "MB over 30 more visits to every screen")
             self.before = now
             print("memory by process:", parts(), flush=True)
-            if name == "round-last" and sys.platform == "win32":
-                # Not counted: only shows how much was waiting for .NET to collect it.
-                from System import GC  # type: ignore[import-not-found]
-
-                GC.Collect()
-                GC.WaitForPendingFinalizers()
-                time.sleep(2)
-                print(f"after .NET collected: {megabytes():.1f} MB:", parts(), flush=True)
+            if name == "round-last" and self.collect is not None:
+                self.say("memory kept", self.held() - self.kept,
+                         "MB more after 60 visits to every screen and collecting")
 
     @staticmethod
     def say(name: str, value: float, unit: str) -> None:
@@ -123,6 +134,8 @@ def summary(outputs: list[str]) -> list[str]:
     problems = []
     for name, limit in LIMITS.items():
         values = found[name]
+        if not values and name in OPTIONAL:
+            continue
         if not values:
             problems.append(f"{name} was not measured")
             continue

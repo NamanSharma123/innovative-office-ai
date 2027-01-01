@@ -473,6 +473,7 @@ def more_steps() -> list[tuple[str, str, str]]:
     """What the page must not be able to do in this window, and parts of the screens that no other tour touches."""
     row = "[...document.querySelectorAll('.function-row')].map(t=>t.innerText)"
     text = "document.body.innerText"
+    pick = "[...document.querySelectorAll('button')].find(t=>/Choose a PDF file|Add a PDF file/.test(t.innerText))"
 
     def find(words: str) -> str:
         return ("(t=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(t,'" + words
@@ -530,8 +531,9 @@ def more_steps() -> list[tuple[str, str, str]]:
         # A slide gets its small picture when it is shown.
         ("slide-pictures", "document.querySelectorAll('.lok-slides button')[0].click()", "ready() && "
          "[...document.querySelectorAll('.lok-slides img')].filter(t=>t.naturalWidth>50).length===2"),
-        ("pdf-open", "location.hash='#/pdf'; setTimeout(()=>[...document.querySelectorAll('button')].find("
-         "t=>/Choose a PDF file|Add a PDF file/.test(t.innerText))?.click(),800)", "b('Read text with OCR')"),
+        # The screen first checks on this computer that the PDF reader is closed in. That can take some seconds.
+        ("pdf-screen", "location.hash='#/pdf'", f"{pick}"),
+        ("pdf-open", f"{pick}.click()", "b('Read text with OCR')"),
         ("pdf-to-ocr", "b('Read text with OCR').click()",
          f"q('h1').innerText==='Document OCR' && {text}.includes('in.pdf')"),
     ]
@@ -584,9 +586,13 @@ def perf_tour() -> list[tuple[str, str, str]]:
         ("rules", rules, "window.finish"),
         ("navigation", f"""(async()=>{{const list=[]; for(let i=0;i<5;i++) for(const page of {pages}){{
             const was=q('h1')?.innerText,t=performance.now(); location.hash='#/'+page;
-            await until(()=>q('h1')&&q('h1').innerText!==was); await frame();
+            await until(()=>q('h1')&&q('h1').innerText!==was); const shown=performance.now(); await frame();
             const took=performance.now()-t; list.push(took);
-            if(took>150) window.slow=(window.slow||'')+' '+page+':'+Math.round(took);}}
+            const late=performance.getEntriesByType('resource')
+                .filter(e=>e.startTime>t && e.name.endsWith('.js')).length;
+            if(took>150) window.slow=(window.slow||'')+
+                ` ${{i}}/${{page}}:${{Math.round(shown-t)}}+${{Math.round(took-shown+t)}}`+
+                (late ? ` (${{late}} scripts)` : '');}}
             finish('navigation',list,300);}})()""", "window.measured && window.measured+(window.slow||'')"),
         ("writer", "window.measured=''; location.hash='#/writer'", "ready() && tab('Home')"),
         ("typing", "again(40,250,'typing to picture',i=>keys('abcdefghij'[i%10]))", "window.measured"),

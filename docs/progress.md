@@ -6,6 +6,17 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](OFFLINE-DESKTOP-PREVIEW.md).
 
+## 2027-01-01: results of c0eddd1, and corrections of what failed (corrections local only)
+
+- **Works on hosted Windows and Ubuntu:** Undo and Redo after the ribbon commands (within 2 s), all 60 command steps, editing, tabs and settings; a new sheet on Windows in 5.9 s; translation both ways in the installed Windows program.
+- **Failed, and corrected here:** a PDF passed on to recognition (Ubuntu's runner had no Tesseract; on Windows the check clicked before the screen was ready, and its runner had no Tesseract either); the licence names of clr-loader and pygobject, which their packages do not declare (MIT, LGPL-2.1-or-later); a unit test that needed PyInstaller. These were faults of the checks and of the list of parts, not of the editors.
+- **Failed, not corrected:** Ubuntu's navigation, p95 392 ms (limit 300), mostly the first visit to a screen. Not reproduced: Chrome on this Mac slowed 12 times stays below 300 ms. The check now prints how each slow visit divides, and times the window once more without layers, for comparison.
+- **Windows memory:** 58.7 MB, then 59.6 MB over 30 rounds each (limit 60). It passed by 0.4 MB and is **not** credited. All of it is in the page's process; .NET held nothing, so the earlier suspicion of pywebview was wrong. In Chrome on this Mac the same page holds no more after garbage collection than at the start, so late collection is likely, **not established** on Windows. The check now collects the page's garbage before and after 60 visits and fails above 20 MB. The product is unchanged and the old limit stays.
+- **Verified:** unit, contract, security and integration tests 605 passed, 117 skipped on this Mac; real Mac window: `more` and speed without a failure, navigation p95 37 ms.
+- **Ledger:** 33 rows more: 1815 of 2263 (Mac 646, Windows 584, Ubuntu 585).
+- **Still running:** the long Windows engine tests of c0eddd1; the shared check on a hosted Mac was cancelled.
+- **Blocked or NOT RUN:** every correction above on Windows and Ubuntu, because it is not pushed.
+
 ## 2027-01-01: translation in the Windows setup, a sheet that never opened, and a new window part (local only)
 
 - **Found, translation:** the Windows setup lacks `sentencepiece.libs`, the C++ runtime that SentencePiece's loader needs. `build_alpha.py` copied it, `desktop_preview.py`, which makes the setup, did not. This fits a failure that happens only in the installed program.
