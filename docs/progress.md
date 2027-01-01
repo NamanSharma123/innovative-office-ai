@@ -6,6 +6,14 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](OFFLINE-DESKTOP-PREVIEW.md).
 
+## 2027-01-01: speed of PDF tools, recognition and translation (local only)
+
+- **Implemented:** `tests/engine/test_speed.py`, and a step of its own in `language-tests.yml` on Windows and Ubuntu. It times from the request until the finished result has been fetched, with the real local service, protected worker and models, one warm-up and five counted runs; the slowest decides. Each result is checked too. Only the limit of one printed page to DOCX (6 s) is from the contract; the others are our own and wide.
+- **Works, measured on this Mac (M1, 8 GB, from source), slowest of five:** a PDF page shown 0.22 s; two files of 50 pages joined 0.23 s; text of 50 pages 0.28 s; one sentence translated 0.77 s to Hindi and 0.63 s to English; about a page (228 and 180 words) 1.22 s and 1.06 s.
+- **Verified:** 3 passed, 1 skipped; with a limit set too low the test fails.
+- **NOT RUN:** recognition through the service on this Mac, because a worker started from source may not read the files of the installed application, which is right; everything here on Windows and Ubuntu, because it is not pushed. No row of the ledger is credited yet (20.11 to 20.13).
+- **c0eddd1, last result:** the long Windows engine tests: 110 passed, 3 skipped. 025d482 is pushed.
+
 ## 2027-01-01: results of c0eddd1, and corrections of what failed (corrections local only)
 
 - **Works on hosted Windows and Ubuntu:** Undo and Redo after the ribbon commands (within 2 s), all 60 command steps, editing, tabs and settings; a new sheet on Windows in 5.9 s; translation both ways in the installed Windows program.

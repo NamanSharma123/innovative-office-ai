@@ -54,6 +54,11 @@ jobs:
       - name: Run the tests
         shell: bash
         run: python -X utf8 -m pytest -q -rA --tb=short --show-capture=no -p no:cacheprovider --durations=10 tests/engine/test_ocr.py tests/engine/test_ocr_pages.py tests/engine/test_ocr_service.py tests/engine/test_ocr_languages.py tests/engine/test_translate.py
+      # Alone and last of the tests: nothing may run beside it.
+      - name: Time PDF tools, recognition and translation
+        if: always()
+        shell: bash
+        run: python -X utf8 -m pytest -q -rs --tb=short --show-capture=no -p no:cacheprovider tests/engine/test_speed.py
   recognition:
     name: recognition (ubuntu-24.04)
     runs-on: ubuntu-24.04
@@ -98,6 +103,10 @@ jobs:
         run: python scripts/dev/diagnose_linux_translation.py "$IOAI_TRANSLATION_MODELS"
       - name: Run the tests
         run: python -m pytest -q -rA --tb=short --show-capture=no -p no:cacheprovider --durations=10 tests/engine/test_ocr.py tests/engine/test_ocr_pages.py tests/engine/test_ocr_service.py tests/engine/test_ocr_languages.py tests/engine/test_translate.py tests/security/test_linux_worker.py tests/security/test_linux_recognition.py
+      # Alone and last of the tests: nothing may run beside it.
+      - name: Time PDF tools, recognition and translation
+        if: always()
+        run: python -m pytest -q -rs --tb=short --show-capture=no -p no:cacheprovider tests/engine/test_speed.py
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
