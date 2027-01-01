@@ -28,7 +28,9 @@ const drawerVisible=()=>{
     return drawer && drawer.getBoundingClientRect().left===0 &&
         document.elementFromPoint(50,100)?.closest('.dashboard-drawer')===drawer;
 };
-const ready=()=>!!q('.lok-tile img') && !q('[data-op=save]')?.disabled;
+// Save in the Quick Access bar is off while the document works. A draft has no such button.
+const busy=()=>!!q('.rb-access [aria-label=Save]')?.disabled;
+const ready=()=>!!q('.lok-tile img') && !busy();
 const key=key=>q('.lok-input').dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true}));
 const choose=(name,v)=>{
     const sel=q('[aria-label="'+name+'"]');
@@ -318,8 +320,9 @@ def act(js: Callable[[str], str], helpers: str, action: str) -> str:
     """Does one step, once the document is not busy: while it copies itself for recovery its buttons are off, and a
     click then is lost. A draft has no Save button that could come on, so the wait is short."""
     end = time.monotonic() + 5
+    busy = "if (q('.rb-access [aria-label=Save]')?.disabled) return 'busy'"
     while time.monotonic() < end:
-        said = js(f"{helpers}if (q('[data-op=save]')?.disabled) return 'busy'; {action}; return 'done'; }})()")
+        said = js(f"{helpers}{busy}; {action}; return 'done'; }})()")
         if said != "busy":
             return said
         time.sleep(0.1)

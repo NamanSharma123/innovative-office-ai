@@ -2,7 +2,7 @@ name: Editors on Windows
 on:
   push:
     branches: [main]
-    paths: ['apps/desktop/native/**', 'apps/backend/jobs/**', 'apps/backend/engine/windows_bundle.py', 'scripts/dev/*office*', 'apps/desktop/ioai_launcher/**', 'scripts/qa/*editor*', '.github/workflows/windows-office.yml']
+    paths: ['apps/desktop/native/**', 'apps/backend/jobs/**', 'apps/backend/engine/windows_bundle.py', 'scripts/dev/*office*', 'scripts/dev/grant_parser_runtime.py', 'apps/desktop/ioai_launcher/**', 'scripts/qa/*editor*', '.github/workflows/windows-office.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -83,7 +83,7 @@ jobs:
       - name: Get the pinned office engine and build the editor's library
         run: python -X utf8 scripts/dev/fetch_office_engine_windows.py $env:IOAI_TEST_OFFICE
       - name: Let the container read the program files
-        run: python scripts/dev/grant_parser_runtime.py
+        run: python scripts/dev/grant_parser_runtime.py $env:IOAI_TEST_OFFICE
       - name: Editor tests with the real engine
         if: matrix.part == 'tests'
         env:

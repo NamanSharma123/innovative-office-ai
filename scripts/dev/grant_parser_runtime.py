@@ -4,7 +4,8 @@
 
 Adds one read-and-execute entry, for a capability that only this product's containers hold, to the project's Python
 interpreter, its virtual environment's packages and `apps/backend`. An installed copy gets the same from its installer.
-Nothing else on the computer is changed.
+Folders named on the command line, such as the one that holds the office engine, get the same entry. Nothing else on
+the computer is changed.
 """
 
 import sys
@@ -20,7 +21,7 @@ from jobs.parser_boundary import runtime_folders  # noqa: E402
 def main() -> int:
     _, sid = appcontainer.runtime_capability()
     print("capability", sid)
-    for folder in runtime_folders():
+    for folder in (*runtime_folders(), *(Path(name).resolve(strict=True) for name in sys.argv[1:])):
         appcontainer.grant(folder, sid, "(RX)")
         print("granted read:", folder)
     return 0

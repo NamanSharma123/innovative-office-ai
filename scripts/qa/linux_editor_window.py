@@ -52,7 +52,7 @@ def saving() -> list[tuple[str, str, str]]:
 
 def printing() -> list[tuple[str, str, str]]:
     return [
-        ("print-open", "location.hash='#/writer'", "ready() && tab('File')"),
+        ("print-open", "location.hash='#/writer'", "q('.rb-side[data-module=writer]') && ready() && tab('File')"),
         ("print-file", "tab('File').click()", "b('Print')"),
         ("print", "b('Print').click(); setTimeout(()=>{window.seen=1},3000)", "window.seen && ready()"),
     ]
@@ -152,6 +152,9 @@ def check(engine: Path, pictures: Path, mode: str) -> int:
                 except Exception as error:
                     failed.append(f"{type(error).__name__}: {error}")
                 finally:
+                    limit = time.monotonic() + 15
+                    while mode == "live" and not printed and time.monotonic() < limit:
+                        time.sleep(0.2)  # the dialog opens after the page has its answer
                     gtk.glib.idle_add(self.window.destroy)
 
         return Checked
