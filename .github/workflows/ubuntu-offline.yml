@@ -1,0 +1,62 @@
+name: Ubuntu installation without internet
+on:
+  push:
+    branches: [feature/cross-platform-office]
+    paths: ['apps/**', 'requirements/**', 'scripts/packaging/**', 'scripts/qa/ubuntu_offline_install.py', '.github/workflows/ubuntu-offline.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ubuntu-offline-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  install:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.14'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Build shared UI
+        working-directory: apps/frontend
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+      - name: Install the locked build tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -qq --no-install-recommends -y libgirepository-2.0-dev libcairo2-dev gir1.2-gtk-3.0 gir1.2-webkit2-4.1 fonts-liberation dpkg-dev
+          python -m pip install -q --require-hashes --only-binary=:all: -r requirements/build.lock
+          python -m pip install -q --require-hashes --no-build-isolation --only-binary=:all: --no-binary=proxy-tools -r requirements/runtime.lock
+          python -m pip install -q --require-hashes -r requirements/gtk-build.lock
+          python -m pip install -q --require-hashes --only-binary=:all: -r requirements/packaging.lock
+      - name: Keep the converted language files between runs
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: /home/runner/language-files
+          key: language-files-${{ runner.os }}-${{ hashFiles('scripts/dev/fetch_language_files.py', 'apps/backend/engine/translate.py') }}
+      - name: Get the pinned language files
+        run: python scripts/dev/fetch_language_files.py /home/runner/language-files
+      - name: Build the package with the language files
+        env:
+          IOAI_PACKAGE_LANGUAGES: /home/runner/language-files
+        run: python scripts/packaging/desktop_preview.py
+      - name: Collect Ubuntu's packages for a computer without internet
+        run: python scripts/packaging/ubuntu_offline_kit.py build/preview/*.deb "$RUNNER_TEMP/kit"
+      - name: Install, use, upgrade and remove it on a bare Ubuntu without network
+        run: python scripts/qa/ubuntu_offline_install.py "$RUNNER_TEMP/kit" "$RUNNER_TEMP/pictures"
+      # The kit itself is not stored: it holds Ubuntu's packages and is unsigned.
+      - name: Keep the picture of the window
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ubuntu-window
+          path: ${{ runner.temp }}/pictures/
+          if-no-files-found: ignore
+          retention-days: 7

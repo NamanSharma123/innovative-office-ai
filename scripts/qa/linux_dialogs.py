@@ -153,8 +153,11 @@ def check() -> None:
         if not linux_window.preview_profile(profile):
             raise SystemExit("the profile was not accepted")
         for direction in ("en-hi", "hi-en"):
-            shutil.copytree(Path(models) / direction, profile / "translation-models" / direction,
-                            copy_function=shutil.copyfile)
+            # Not copytree: it would also copy the folder's permissions, and the profile must stay private.
+            target = profile / "translation-models" / direction
+            target.mkdir(parents=True)
+            for file in (Path(models) / direction).iterdir():
+                shutil.copyfile(file, target / file.name)
     person, done, failed = Person(), [], []  # type: ignore[var-annotated]
     factory = linux_window._guarded_view
 

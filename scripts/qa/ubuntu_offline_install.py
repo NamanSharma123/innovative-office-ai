@@ -1,0 +1,198 @@
+"""Installs the offline kit on a bare Ubuntu 24.04 with no network, uses the application, upgrades and removes it.
+
+    python scripts/qa/ubuntu_offline_install.py <kit folder> <folder for the pictures of the window>
+
+The computer is a container without any network, Python, Git or Node.js; the application runs as an ordinary user.
+It shares the build computer's kernel and has no desktop, so this is not a test on a real clean computer. A virtual
+screen is added from a separate folder for the last step only. Generated files only.
+"""
+
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT / "scripts" / "packaging"), str(ROOT / "apps" / "backend")]
+
+from ubuntu_offline_kit import DOCKER, IMAGE, download  # noqa: E402
+
+SLUG = "innovative-office-ai-preview"
+PROGRAM = f"/opt/{SLUG}"
+EXE = f"{PROGRAM}/InnovativeOfficeAI"
+USER = "1000:1000"
+failures = 0
+
+
+def check(name: str, passed: bool, detail: str = "") -> None:
+    global failures
+    failures += not passed
+    print(f"{'PASS' if passed else 'FAIL'} {name}" + ("" if passed else f": {detail[-1500:]}"), flush=True)
+
+
+class Computer:
+    def __init__(self, *folders: str) -> None:
+        mounts = [part for folder in folders for part in ("-v", folder)]
+        self.name = subprocess.run(  # noqa: S603 - fixed tool
+            [DOCKER, "run", "-d", "--rm", "--network", "none", *mounts, IMAGE, "sleep", "1200"],
+            check=True, capture_output=True, text=True).stdout.strip()
+
+    def run(self, *command: str, user: str = "0", send: str | None = None, timeout: int = 300,
+            **environment: str) -> subprocess.CompletedProcess[str]:
+        options = [part for key, value in environment.items() for part in ("-e", f"{key}={value}")]
+        return subprocess.run(  # noqa: S603 - fixed tool, a container made above
+            [DOCKER, "exec", "-i", "-u", user, *options, self.name, *command],
+            input=send, capture_output=True, text=True, timeout=timeout, check=False)
+
+    def close(self) -> None:
+        subprocess.run([DOCKER, "kill", self.name], capture_output=True, check=False)  # noqa: S603
+
+
+def make_inputs(folder: Path) -> None:
+    from PIL import Image, ImageDraw, ImageFont
+    from pypdf import PdfWriter
+
+    writer = PdfWriter()
+    writer.add_blank_page(200, 100)
+    writer.write(folder / "in.pdf")
+    picture = Image.new("L", (1100, 220), 255)
+    font = ImageFont.truetype("/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf", 48)
+    ImageDraw.Draw(picture).text((50, 70), "The office is open on Monday.", font=font, fill=0)
+    picture.save(folder / "in.png")
+
+
+def tools(computer: Computer) -> None:
+    """Each tool in the installed program's own sandboxed worker, with the protocol the application uses."""
+    def work(name: str, target: str, params: dict[str, object], sources: tuple[str, ...] = ()) -> str:
+        job = f"/home/person/job-{name}"
+        computer.run("mkdir", "-m", "700", job, user=USER)
+        for source in sources:
+            computer.run("cp", f"/inputs/{source}", job, user=USER)
+        params = {key: value.replace("JOB", job) if isinstance(value, str) else value for key, value in params.items()}
+        request = json.dumps({"target": target, "params": params, "workdir": job}) + "\n"
+        reply = computer.run(EXE, "--worker", "jobs.linux_worker", user=USER, send=request, HOME=job, TMPDIR=job,
+                             IOAI_WORKER_MODULE="jobs.worker_main", IOAI_WORKER_JOB=job,
+                             IOAI_WORKER_MEMORY=str(1024 ** 3))
+        return f"{reply.stdout} {reply.stderr} " + computer.run("cat", f"{job}/result.json").stdout
+
+    found = work("pdf", "engine.pdf:run", {"operation": "preview", "inputs": ["JOB/in.pdf"], "staging": "JOB",
+                                           "options": {"page": 1}}, ("in.pdf",))
+    check("installed PDF tool draws a page", '"page": 1' in found, found)
+    found = work("ocr", "engine.ocr:recognize", {
+        "image": "JOB/in.png", "language": "hin+eng", "program": "/usr/share/tesseract-ocr/5", "staging": "JOB",
+        "language_dir": f"{PROGRAM}/_internal/language-data"}, ("in.png",))
+    check("installed recognition reads a picture with Hindi and English", "office is open" in found, found)
+    for direction, text, wanted in (("en-hi", "The office is open.", "\\u0915"), ("hi-en", "कार्यालय खुला है।", "office")):
+        found = work(direction, "engine.translate:translate", {
+            "models": f"{PROGRAM}/_internal/translation-models", "direction": direction, "text": text,
+            "staging": "JOB"})
+        seen = found if direction == "hi-en" else json.dumps(found)
+        check(f"installed translation {direction}", '"text"' in found and wanted in seen.replace("\\\\", "\\"), found)
+
+
+def started(computer: Computer, label: str) -> None:
+    reply = computer.run(EXE, "--check", "--isolation", "--data-dir", "/home/person/data", user=USER,
+                         HOME="/home/person")
+    try:
+        state = json.loads(reply.stdout)
+    except ValueError:
+        state = {}
+    check(f"{label}: starts, no network, as an ordinary user", state.get("ready") is True
+          and state.get("clean_shutdown") is True and state.get("debug") is False, reply.stdout + reply.stderr)
+    print("  ", reply.stdout.strip()[:600])
+
+
+def window(computer: Computer, pictures: Path) -> None:
+    reply = computer.run("sh", "-c", "dpkg -i /screen/*.deb 2>&1 | tail -3")
+    shell = ("export HOME=/home/person; Xvfb :7 -screen 0 1280x800x24 >/dev/null 2>&1 & sleep 2; export DISPLAY=:7;"
+             f" timeout -s INT 25 {PROGRAM}/start.sh > /home/person/window.log 2>&1 & sleep 18;"
+             " DISPLAY=:7 xwininfo -root -tree; DISPLAY=:7 xwd -root -silent -out /home/person/window.xwd;"
+             " ps -A -o args | grep -c '[I]nnovativeOfficeAI'")
+    reply = computer.run("sh", "-c", shell, user=USER, LIBGL_ALWAYS_SOFTWARE="1")
+    log = computer.run("cat", "/home/person/window.log").stdout
+    check("the installed window opens", "Innovative Office AI" in reply.stdout, reply.stdout + reply.stderr + log)
+    subprocess.run([DOCKER, "cp", f"{computer.name}:/home/person/window.xwd", str(pictures)], check=False)  # noqa: S603
+
+
+def main() -> int:
+    kit, pictures = Path(sys.argv[1]).resolve(strict=True), Path(sys.argv[2]).resolve()
+    pictures.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory() as raw:
+        inputs, screen, newer = (Path(raw) / name for name in ("inputs", "screen", "newer"))
+        inputs.mkdir()
+        Path(raw).chmod(0o755)
+        make_inputs(inputs)
+        download(screen, "xvfb", "x11-utils", "x11-apps", "procps")
+        computer = Computer(f"{kit}:/media/offline kit:ro", f"{inputs}:/inputs:ro", f"{screen}:/screen:ro")
+        try:
+            reply = computer.run("sh", "-c", "cat /proc/net/dev | tail -n +3; command -v python3 git node curl wget")
+            check("the computer has no network, Python, Git or Node.js", reply.stdout.split(":")[0].strip() == "lo"
+                  and "/" not in reply.stdout, reply.stdout)
+            computer.run("useradd", "-m", "-u", "1000", "person")
+            before = time.monotonic()
+            reply = computer.run("sh", "/media/offline kit/Install.sh")
+            check("installs from the kit alone", reply.returncode == 0, reply.stdout + reply.stderr)
+            print(f"   {time.monotonic() - before:.0f} seconds")
+            if reply.returncode:
+                return 1
+            started(computer, "installed")
+            tools(computer)
+            entry = computer.run("cat", f"/usr/share/applications/{SLUG}.desktop").stdout
+            check("the menu entry points to the program", f"Exec=/{PROGRAM.strip('/')}/start.sh" in entry
+                  and computer.run("test", "-x", f"{PROGRAM}/start.sh").returncode == 0, entry)
+            window(computer, pictures)
+
+            computer.run("sh", "-c", "echo mine > /home/person/data/mine.txt", user=USER)
+            shutil.copytree(kit, newer)
+            upgrade(newer)
+            computer.run("mkdir", "/newer")
+            subprocess.run([DOCKER, "cp", f"{newer}/.", f"{computer.name}:/newer"], check=True)  # noqa: S603
+            shutil.rmtree(newer)
+            old = computer.run("dpkg-query", "-W", "-f", "${Version}", SLUG).stdout
+            reply = computer.run("sh", "/newer/Install.sh")
+            new = computer.run("dpkg-query", "-W", "-f", "${Version}", SLUG).stdout
+            check("a newer kit upgrades it", reply.returncode == 0 and new == old + "+next", new + reply.stderr)
+            started(computer, "upgraded")
+
+            reply = computer.run("apt-get", "remove", "-y", SLUG)
+            left = computer.run("sh", "-c", f"ls -A {PROGRAM} /usr/share/applications/{SLUG}.desktop 2>/dev/null"
+                                ).stdout
+            check("removal takes the program and the menu entry away", reply.returncode == 0 and not left.strip(), left)
+            check("the person's files stay", computer.run("cat", "/home/person/data/mine.txt").stdout == "mine\n"
+                  and computer.run("test", "-f", "/home/person/data/db/app.sqlite3").returncode == 0)
+        finally:
+            computer.close()
+    print("failures:", failures)
+    return 1 if failures else 0
+
+
+def upgrade(kit: Path) -> None:
+    """The same program under a higher version number."""
+    from ubuntu_offline_kit import sha256
+
+    packages = kit / "packages"
+    package = next(packages.glob(f"{SLUG}_*.deb"))
+    tree = kit / "tree"
+    subprocess.run(["/usr/bin/dpkg-deb", "-R", package, tree], check=True)  # noqa: S603
+    control = tree / "DEBIAN" / "control"
+    text = control.read_text(encoding="ascii")
+    version = next(line for line in text.splitlines() if line.startswith("Version: "))
+    control.write_text(text.replace(version, version + "+next"), encoding="ascii")
+    package.unlink()
+    subprocess.run(["/usr/bin/dpkg-deb", "--root-owner-group", "-Zgzip", "-z1", "--build", tree,  # noqa: S603
+                    packages / f"{SLUG}_next_amd64.deb"], check=True, stdout=subprocess.DEVNULL)
+    shutil.rmtree(tree)
+    index = subprocess.run(["/usr/bin/dpkg-scanpackages", "--multiversion", "."], cwd=packages, check=True,  # noqa: S603
+                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout
+    (packages / "Packages").write_bytes(index)
+    (kit / "SHA256SUMS.txt").unlink()
+    (kit / "SHA256SUMS.txt").write_text("".join(
+        f"{sha256(file)}  {file.relative_to(kit).as_posix()}\n" for file in sorted(kit.rglob("*")) if file.is_file()
+    ), encoding="ascii")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

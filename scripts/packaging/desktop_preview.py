@@ -8,12 +8,40 @@ import sys
 import tempfile
 from pathlib import Path
 
-from build_alpha import EXCLUDED, check_no_developer_code, module_names, sha256
-
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "apps" / "backend"))
+
+from build_alpha import EXCLUDED, check_no_developer_code, module_names, sha256  # noqa: E402
+
 NAME = "InnovativeOfficeAI"
 WINDOWS = sys.platform == "win32"
 TARGET = "windows-x64" if WINDOWS else "ubuntu-24.04-x64"
+# A folder made by scripts/dev/fetch_language_files.py. Without it the preview has no Hindi reading and no translation.
+LANGUAGES = os.environ.get("IOAI_PACKAGE_LANGUAGES")
+# Ubuntu's own packages. A computer without internet gets them from the offline kit (ubuntu_offline_kit.py).
+DEPENDS = ("libgtk-3-0t64", "libwebkit2gtk-4.1-0", "gir1.2-gtk-3.0", "gir1.2-webkit2-4.1", "libgirepository-2.0-0",
+           "libtesseract5", "tesseract-ocr-eng")
+
+
+def language_files(folder: Path) -> list[str]:
+    """PyInstaller options for the Hindi recognition data and both translation models, each checked against its pin."""
+    from engine.ocr import APP_LANGUAGE_DATA
+    from engine.translate import MODELS, verified
+
+    hindi = folder / "hin.traineddata"
+    if sha256(hindi) != APP_LANGUAGE_DATA["hin"]:
+        raise RuntimeError("Unrecognised Hindi recognition data")
+    options = ["--add-data", f"{hindi}{os.pathsep}language-data"]
+    for direction, files in MODELS.items():
+        if not verified(folder, direction):
+            raise RuntimeError("Unrecognised translation model")
+        notices = [name for name in ("README.md", "LICENSE", "LICENSE-CC-BY-4.0")
+                   if (folder / direction / name).is_file()]
+        if "LICENSE" not in notices:
+            raise RuntimeError("Translation model without its licence")
+        for name in (*files, *notices):
+            options.extend(["--add-data", f"{folder / direction / name}{os.pathsep}translation-models/{direction}"])
+    return options
 
 
 def freeze(work: Path) -> Path:
@@ -54,6 +82,8 @@ def freeze(work: Path) -> Path:
         modules.extend(["webview.platforms.gtk", "gi.repository.Gtk", "gi.repository.WebKit2", "gi.repository.Soup"])
     for name in ("pypdfium2", "pypdfium2_raw", "ctranslate2", "sentencepiece"):
         args.extend(["--collect-all", name])
+    if LANGUAGES:
+        args.extend(language_files(Path(LANGUAGES).resolve(strict=True)))
     for name in modules:
         args.extend(["--hidden-import", name])
     for name in EXCLUDED:
@@ -104,8 +134,10 @@ def review(folder: Path) -> None:
         "Internal unsigned development preview. Synthetic data only.\n"
         + instructions
         + "\nPython and the compiled UI are included. No online setup.\n"
-        "No Office engine, OCR data, translation packs or AI models are shipped here.\n"
-        "Do not redistribute as a commercial installer.\n",
+        + ("Hindi recognition data and the English and Hindi translation models are included.\n"
+           "No Office engine or AI models are shipped here.\n" if LANGUAGES else
+           "No Office engine, OCR data, translation packs or AI models are shipped here.\n")
+        + "Do not redistribute as a commercial installer.\n",
         encoding="utf-8",
     )
     if WINDOWS:
@@ -187,8 +219,7 @@ Section: office
 Priority: optional
 Architecture: amd64
 Maintainer: Innovative Office AI <development@innovative-office-ai.invalid>
-Depends: libgtk-3-0t64, libwebkit2gtk-4.1-0, gir1.2-gtk-3.0, gir1.2-webkit2-4.1, libgirepository-2.0-0
-Recommends: tesseract-ocr, tesseract-ocr-hin
+Depends: {", ".join(DEPENDS)}
 Description: Innovative Office AI desktop development preview
  Synthetic tests only. Requires Ubuntu 24.04 with desktop dependencies.
 """, encoding="ascii")
