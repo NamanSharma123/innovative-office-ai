@@ -151,7 +151,8 @@ def test_an_interrupted_upgrade_is_put_right(tmp_path: Path) -> None:
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows installer")
 def test_recovery_and_cleanup_never_delete_other_files(tmp_path: Path) -> None:
-    """TEST-UPD-06: user files stop an automatic repair, and a leftover old copy neither blocks nor is lost."""
+    """TEST-UPD-06: user files stop an automatic repair; an unrecognised old copy stops it and is never lost;
+    a recognised leftover old copy is cleared and does not block."""
     package = tmp_path / "package"
     (package / "app").mkdir(parents=True)
     (package / "app" / "new.txt").write_bytes(b"new")
@@ -170,10 +171,19 @@ def test_recovery_and_cleanup_never_delete_other_files(tmp_path: Path) -> None:
     (target / ".ioai-installed").write_text("Innovative Office AI internal alpha", encoding="utf-8")
     (aside / ".ioai-installed").unlink()
     (aside / "notes.txt").write_bytes(b"keep")
+    # Since the installer refuses an unrecognised old copy, it stops and touches nothing.
+    refused = installer(*arguments)
+    assert refused.returncode != 0
+    assert "Unrecognized previous copy" in refused.stdout + refused.stderr
+    assert (aside / "notes.txt").read_bytes() == b"keep"
+    assert not (target / "app" / "new.txt").exists()
+
+    # A recognised leftover (it carries our marker) is cleared and the installation goes ahead.
+    (aside / "notes.txt").unlink()
+    (aside / ".ioai-installed").write_text("Innovative Office AI internal alpha", encoding="utf-8")
     done = installer(*arguments)
     assert done.returncode == 0, done.stdout + done.stderr
     assert (target / "app" / "new.txt").read_bytes() == b"new"
-    assert [p.read_bytes() for p in tmp_path.glob("*.previous*/notes.txt")] == [b"keep"]
 
 
 def test_no_new_update_is_imported_while_one_waits(monkeypatch: pytest.MonkeyPatch) -> None:

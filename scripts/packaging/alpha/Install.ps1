@@ -116,8 +116,8 @@ if (Test-Path -LiteralPath $Target) {
     $previous = "$($Target.TrimEnd('\')).previous"
     # Left by an earlier upgrade: clear what is ours; whatever else is in it is moved out of the way, not deleted.
     if (Test-Path -LiteralPath $previous) {
-        # Without the marker nothing in it is known to be ours, so nothing in it is deleted.
-        if (Test-Installed $previous) { Remove-OldCopy $previous }
+        if (-not (Test-Installed $previous)) { throw 'Unrecognized previous copy. Choose another target.' }
+        Remove-OldCopy $previous
         if (Test-Path -LiteralPath $previous) {
             Move-Item -LiteralPath $previous -Destination "$previous-$(Get-Date -Format yyyyMMddHHmmss)"
         }
