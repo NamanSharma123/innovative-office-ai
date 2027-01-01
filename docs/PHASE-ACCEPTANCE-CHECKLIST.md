@@ -12,7 +12,7 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 |---|---|---:|---:|---:|
 | 01 | Complete Offline Architecture | 75 / 81 | 92.6% | 7.4% |
 | 02 | Desktop UI And Dashboard | 100 / 132 | 75.8% | 24.2% |
-| 03 | Dynamic Ribbon And Toolbar | 112 / 162 | 69.1% | 30.9% |
+| 03 | Dynamic Ribbon And Toolbar | 114 / 162 | 70.4% | 29.6% |
 | 04 | Writer | 243 / 249 | 97.6% | 2.4% |
 | 05 | Sheets | 232 / 237 | 97.9% | 2.1% |
 | 06 | Slides | 125 / 129 | 96.9% | 3.1% |
@@ -30,9 +30,9 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 18 | Multi-User Data Isolation | 34 / 44 | 77.3% | 22.7% |
 | 19 | Security Verification | 56 / 81 | 69.1% | 30.9% |
 | 20 | Performance Optimization | 53 / 114 | 46.5% | 53.5% |
-| 21 | Complete Offline Installation | 61 / 103 | 59.2% | 40.8% |
+| 21 | Complete Offline Installation | 64 / 103 | 62.1% | 37.9% |
 | 22 | Commercial Distribution | 63 / 111 | 56.8% | 43.2% |
-| All | All applicable target checks | 1667 / 2263 | 73.7% | 26.3% |
+| All | All applicable target checks | 1672 / 2263 | 73.9% | 26.1% |
 
 ## 01 · Complete Offline Architecture
 
@@ -130,8 +130,8 @@ Mac credits of 2026-12-31 for phase 02 are UI rule tests, service tests and a to
 | 03.03 | Editable document title | ✓ | · | · |
 | 03.04 | Autosave toggle | ✓ | ✓ | ✓ |
 | 03.05 | Save button | ✓ | ✓ | ✓ |
-| 03.06 | Undo | ✓ | ✓ | · |
-| 03.07 | Redo | ✓ | ✓ | · |
+| 03.06 | Undo | ✓ | ✓ | ✓ |
+| 03.07 | Redo | ✓ | ✓ | ✓ |
 | 03.08 | Quick Access Toolbar | ✓ | · | · |
 | 03.09 | Document search | ✓ | · | · |
 | 03.10 | Editing mode | ✓ | · | · |
@@ -473,7 +473,7 @@ Mac credits of 2026-12-31 for phase 08 use clean generated print. They say nothi
 
 Windows credits of 2027-01-01 for phase 08 (GitHub run 53099962849, hosted x64, real Tesseract 5.4.0 and the real models): clean generated print, read inside the parser container; screen behaviour is a browser-DOM test. A page of Hindi was held to 95% similarity. In an earlier run a picture of two Hindi words was read with one wrong vowel sign.
 
-Credits of 2027-01-01 from a6576ba (runs 53133772065 Windows, 53133772097 Ubuntu): 02.21, 02.22, 02.23, 02.25, 02.29, 02.38, 02.44, 22.21, 22.24 and 22.25 from the settings and screens part of the real window check on both systems; 03.06 and 03.07 on Windows only, because undo failed on Ubuntu.
+Credits of 2027-01-01 from a6576ba (runs 53133772065 Windows, 53133772097 Ubuntu): 02.21, 02.22, 02.23, 02.25, 02.29, 02.38, 02.44, 22.21, 22.24 and 22.25 from the settings and screens part of the real window check on both systems; 03.06 and 03.07 on Windows; on Ubuntu undo failed there and passed in run 53142859910, after the step waited for its button.
 
 Ubuntu credits of 2027-01-01 for phase 08 (GitHub run 53102864903, hosted x64, Ubuntu's Tesseract 5.3.4): the same tests, read inside the Linux parser sandbox. On two damaged pages one small "s" was read as a capital; those pages are held to 98% likeness. A packaged Ubuntu build was not tried.
 
@@ -895,9 +895,9 @@ Mac credits of 2026-12-31 for phase 20 were measured on one Apple M1 with 8 GB (
 
 | ID | Operation | Mac | Windows | Ubuntu |
 |---|---|:---:|:---:|:---:|
-| 21.01 | Native EXE/MSI installer | n/a | · | n/a |
-| 21.02 | Desktop shortcut | n/a | · | n/a |
-| 21.03 | Start Menu shortcut | n/a | · | n/a |
+| 21.01 | Native EXE/MSI installer | n/a | ✓ | n/a |
+| 21.02 | Desktop shortcut | n/a | ✓ | n/a |
+| 21.03 | Start Menu shortcut | n/a | ✓ | n/a |
 | 21.04 | Offline WebView2 provisioning where needed | n/a | · | n/a |
 | 21.05 | File associations with user approval | n/a | · | n/a |
 | 21.06 | Repair | n/a | · | n/a |
@@ -949,7 +949,7 @@ Mac credits of 2026-12-31 for phase 20 were measured on one Apple M1 with 8 GB (
 
 Mac credits of 2026-12-31 for phase 21: 21.44 to 21.51 were checked by running the packaged app in an outer sandbox that denies developer tools and the internet, with an empty environment. This is not a clean machine; that check is NOT RUN. 21.39 means the fonts inside LibreOffice; the interface uses system fonts. 21.15 to 21.17 need the owner's Apple Developer ID. The app needs macOS 27.2 or later because of its recognition libraries.
 
-Windows, 2027-01-01: a setup program (21.01 to 21.04, 21.06, 21.07 and the contents of the package) is written but NOT RUN on Windows, so nothing is credited. 21.05 stays closed: the application may not open Office files from elsewhere yet (ADR 0003).
+Windows, 2027-01-01: the setup program installed on a hosted Windows computer with its network closed, without administrator rights, with both shortcuts and its entry in Windows Settings; the installed program started and stopped (run 53142859898). That credits 21.01 to 21.03: an unsigned EXE, no MSI. It was not a clean computer. WebView2 provisioning, repair, upgrade, removal and the contents of the package are not credited: the check stopped by its own mistake before them. 21.05 stays closed: the application may not open Office files from elsewhere yet (ADR 0003).
 
 ## 22 · Commercial Distribution
 

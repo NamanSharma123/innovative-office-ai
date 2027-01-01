@@ -6,6 +6,13 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](OFFLINE-DESKTOP-PREVIEW.md).
 
+## 2027-01-01: the Windows setup installs (ddf1a73)
+
+- **Works (hosted Windows, network closed by firewall rules with a control):** the setup installs in 71 seconds without administrator rights, makes the Start menu and desktop shortcuts and the entry in Windows Settings, and the installed program starts and stops with its parser container on. It refuses a changed file, a planted file and a changed list.
+- **Verified:** run 53142859898 up to that point; run 53142859910 (Ubuntu): all parts, editing 95 of 95 with undo and redo; service tests 53142859825 on both systems. The ledger gained 3 Windows and 2 Ubuntu rows: 1672 of 2263 (Mac 646, Windows 505, Ubuntu 521).
+- **Failed:** the installation check stopped before the installed tools, because it did not start Django. Corrected; a broken part no longer hides the later ones. Tried here with the Mac application: PDF and the three editors passed. Recognition and translation failed in that trial: translation is run this way on Windows only, and recognition could not read its language files, probably because the trial reached them through links.
+- **Blocked or NOT RUN:** installed tools and window, repair, upgrade and removal on Windows; a computer without the WebView2 Runtime; a clean computer.
+
 ## 2027-01-01: remaining window steps for dashboard, ribbon and speed (local only)
 
 - **Implemented:** a new part `commands` of the shared window check (one command of each ribbon group, the title bar, Quick Access, customising, a narrow window) that afterwards looks for 14 results in the saved DOCX, XLSX and PPTX; 11 more dashboard steps in `settings` (names of controls, local pictures only, favourite and quick action, opening a saved file again); five more times in `perf` (ribbon tab, saving, new sheet and deck, change of document); a new part `start` for Windows and Ubuntu (`scripts/qa/desktop_resources.py`: start to dashboard, processor and memory at rest, memory growth). A time over its limit is now marked in the output. Both parts are in the two GitHub workflows.
