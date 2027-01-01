@@ -117,6 +117,10 @@ def test_pin_survives_recent_limit_and_forget_removes_it(running: tuple[runtime.
         record_opened(data / f"{number}.docx")
     items = call(session, "GET", url)[1]
     assert len(items) == 50 and items[0] == {**entry, "pinned": True}
+    unpinned = {**payload, "pinned": False}
+    assert call(session, "POST", url+"pin/", unpinned) == (200, unpinned)
+    assert not any(item.get("pinned") for item in call(session, "GET", url)[1])
+    assert call(session, "POST", url+"pin/", payload) == (200, payload)
     assert call(session, "POST", url+"forget/", {"recent_id": entry["id"]}) == (200, {"removed": 1})
     assert call(session, "POST", url+"pin/", payload)[0] == 409
 

@@ -17,6 +17,9 @@ This does **not** apply to LibreOffice. ADR 0002 measured that AppContainer cann
 ## Packaged program: a failure found and fixed (2026-12-07)
 In the packaged program PDFium did not start inside the container (Windows error 1114), so the self-check failed and the program refused PDF and picture files. Cause, reproduced in a minimal frozen program: the worker pointed its standard output at `NUL`, which closed the handle the process had been started with. Marking that handle "protect from close" before the redirect fixes it (`jobs/worker_main.py`). Containment is unchanged. Ruled out by experiment: access lists, job limits, environment, DLL search path, thread-local slot use, executable resources and startup hooks. Why ordinary Python is unaffected was not investigated.
 
+## Null device closed to a container (2027-01-01)
+On hosted Windows Server the system refuses `NUL` to a container, so the worker ended at its start and PDF stayed off. The worker now falls back to its error output, which every launcher points at that device, and recognition gives Tesseract an empty pipe instead of `NUL`. `scripts/dev/diagnose_parser_container.py` shows such causes.
+
 ## Internal review, 2026-12-07 (a read-only AI agent; not an independent assessment)
 No direct escape found. Fixed, with tests TEST-ISO-09..11: size limits on the files the application reads back (4 MB text, 32 MB preview); a disk limit per job; checks of every value a parser returns; a failed self-check is retried after 30 s instead of lasting the whole run; more container names; the container's entry is removed from a job folder after the job; nothing is used if the processes of a job cannot be confirmed gone. Recorded below as residual: drives without access lists, the loopback-only network check, and the content of the files a parser produces.
 

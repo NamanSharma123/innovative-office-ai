@@ -16,23 +16,23 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 04 | Writer | 82 / 249 | 32.9% | 67.1% |
 | 05 | Sheets | 78 / 237 | 32.9% | 67.1% |
 | 06 | Slides | 43 / 129 | 33.3% | 66.7% |
-| 07 | PDF Studio | 25 / 75 | 33.3% | 66.7% |
+| 07 | PDF Studio | 47 / 75 | 62.7% | 37.3% |
 | 08 | Document OCR | 22 / 66 | 33.3% | 66.7% |
 | 09 | Offline Translator | 16 / 48 | 33.3% | 66.7% |
-| 10 | Secure Locker | 14 / 46 | 30.4% | 69.6% |
-| 11 | Formula Builder | 19 / 45 | 42.2% | 57.8% |
+| 10 | Secure Locker | 39 / 46 | 84.8% | 15.2% |
+| 11 | Formula Builder | 37 / 45 | 82.2% | 17.8% |
 | 12 | Templates | 39 / 117 | 33.3% | 66.7% |
-| 13 | Autosave And Recovery | 16 / 48 | 33.3% | 66.7% |
-| 14 | Recent Documents | 19 / 57 | 33.3% | 66.7% |
+| 13 | Autosave And Recovery | 18 / 48 | 37.5% | 62.5% |
+| 14 | Recent Documents | 51 / 57 | 89.5% | 10.5% |
 | 15 | Offline AI Assistant | 7 / 150 | 4.7% | 95.3% |
 | 16 | External Office File Compatibility | 0 / 105 | 0.0% | 100.0% |
 | 17 | Macro Execution | 0 / 63 | 0.0% | 100.0% |
 | 18 | Multi-User Data Isolation | 21 / 44 | 47.7% | 52.3% |
-| 19 | Security Verification | 40 / 81 | 49.4% | 50.6% |
+| 19 | Security Verification | 47 / 81 | 58.0% | 42.0% |
 | 20 | Performance Optimization | 38 / 114 | 33.3% | 66.7% |
 | 21 | Complete Offline Installation | 43 / 103 | 41.7% | 58.3% |
 | 22 | Commercial Distribution | 0 / 111 | 0.0% | 100.0% |
-| All | All applicable target checks | 695 / 2263 | 30.7% | 69.3% |
+| All | All applicable target checks | 801 / 2263 | 35.4% | 64.6% |
 
 ## 01 · Complete Offline Architecture
 
@@ -406,31 +406,31 @@ Mac credits added 2026-12-31 in Phases 03 to 06 come from ribbon tests in a brow
 
 | ID | Operation | Mac | Windows | Ubuntu |
 |---|---|:---:|:---:|:---:|
-| 07.01 | Open PDF | ✓ | · | · |
-| 07.02 | Native PDF preview | ✓ | · | · |
-| 07.03 | Page thumbnails | ✓ | · | · |
-| 07.04 | Merge PDFs | ✓ | · | · |
-| 07.05 | Split PDF | ✓ | · | · |
-| 07.06 | Extract pages | ✓ | · | · |
-| 07.07 | Delete pages | ✓ | · | · |
-| 07.08 | Rotate pages | ✓ | · | · |
-| 07.09 | Rearrange pages | ✓ | · | · |
-| 07.10 | Compress PDF | ✓ | · | · |
-| 07.11 | Image to PDF | ✓ | · | · |
-| 07.12 | PDF to image | ✓ | · | · |
+| 07.01 | Open PDF | ✓ | · | ✓ |
+| 07.02 | Native PDF preview | ✓ | · | ✓ |
+| 07.03 | Page thumbnails | ✓ | · | ✓ |
+| 07.04 | Merge PDFs | ✓ | · | ✓ |
+| 07.05 | Split PDF | ✓ | · | ✓ |
+| 07.06 | Extract pages | ✓ | · | ✓ |
+| 07.07 | Delete pages | ✓ | · | ✓ |
+| 07.08 | Rotate pages | ✓ | · | ✓ |
+| 07.09 | Rearrange pages | ✓ | · | ✓ |
+| 07.10 | Compress PDF | ✓ | · | ✓ |
+| 07.11 | Image to PDF | ✓ | · | ✓ |
+| 07.12 | PDF to image | ✓ | · | ✓ |
 | 07.13 | Office to PDF | ✓ | · | · |
-| 07.14 | PDF text extraction | ✓ | · | · |
-| 07.15 | Search | ✓ | · | · |
-| 07.16 | Zoom | ✓ | · | · |
-| 07.17 | Watermark | ✓ | · | · |
-| 07.18 | Page numbering | ✓ | · | · |
-| 07.19 | Password protection | ✓ | · | · |
-| 07.20 | Authorized password removal | ✓ | · | · |
-| 07.21 | Annotations | ✓ | · | · |
-| 07.22 | Highlighting | ✓ | · | · |
+| 07.14 | PDF text extraction | ✓ | · | ✓ |
+| 07.15 | Search | ✓ | · | ✓ |
+| 07.16 | Zoom | ✓ | · | ✓ |
+| 07.17 | Watermark | ✓ | · | ✓ |
+| 07.18 | Page numbering | ✓ | · | ✓ |
+| 07.19 | Password protection | ✓ | · | ✓ |
+| 07.20 | Authorized password removal | ✓ | · | ✓ |
+| 07.21 | Annotations | ✓ | · | ✓ |
+| 07.22 | Highlighting | ✓ | · | ✓ |
 | 07.23 | Printing | ✓ | · | · |
 | 07.24 | OCR integration | ✓ | · | · |
-| 07.25 | Batch operations | ✓ | · | · |
+| 07.25 | Batch operations | ✓ | · | ✓ |
 
 Mac credits of 2026-12-31 for phase 07 are generated files and the packaged worker, not a review of the native window. 07.13 converts only files this Mac's editor saved and nobody changed since; Office files from elsewhere stay closed (ADR 0003). 07.20 needs the owner password, or one that opens the file with nothing forbidden. 07.23 was shown up to the system print operation; nothing was printed on paper.
 
@@ -490,19 +490,19 @@ Mac credits of 2026-12-31 for phase 08 use clean generated print. They say nothi
 
 | ID | Operation | Mac | Windows | Ubuntu |
 |---|---|:---:|:---:|:---:|
-| 10.01 | Encrypt files | ✓ | · | · |
-| 10.02 | Decrypt authorized files | ✓ | · | · |
-| 10.03 | Lock document copies | ✓ | · | · |
-| 10.04 | Unlock document copies | ✓ | · | · |
-| 10.05 | Password confirmation | ✓ | · | · |
-| 10.06 | Password strength indicator | ✓ | · | · |
-| 10.07 | Secure password entry | ✓ | · | · |
-| 10.08 | Automatic locking | ✓ | · | · |
-| 10.09 | Local encrypted vault | ✓ | · | · |
-| 10.10 | Secure temporary storage | ✓ | · | · |
-| 10.11 | Integrity verification | ✓ | · | · |
-| 10.12 | Tamper detection | ✓ | · | · |
-| 10.13 | Batch protection where supported | ✓ | · | · |
+| 10.01 | Encrypt files | ✓ | ✓ | ✓ |
+| 10.02 | Decrypt authorized files | ✓ | ✓ | ✓ |
+| 10.03 | Lock document copies | ✓ | ✓ | ✓ |
+| 10.04 | Unlock document copies | ✓ | ✓ | ✓ |
+| 10.05 | Password confirmation | ✓ | ✓ | ✓ |
+| 10.06 | Password strength indicator | ✓ | ✓ | ✓ |
+| 10.07 | Secure password entry | ✓ | ✓ | ✓ |
+| 10.08 | Automatic locking | ✓ | ✓ | ✓ |
+| 10.09 | Local encrypted vault | ✓ | ✓ | ✓ |
+| 10.10 | Secure temporary storage | ✓ | · | ✓ |
+| 10.11 | Integrity verification | ✓ | ✓ | ✓ |
+| 10.12 | Tamper detection | ✓ | ✓ | ✓ |
+| 10.13 | Batch protection where supported | ✓ | ✓ | ✓ |
 | 10.14 | DPAPI or approved alternative | n/a | · | · |
 | 10.15 | Keychain | ✓ | · | · |
 | 10.16 | Secret Service or approved alternative | n/a | · | · |
@@ -514,19 +514,19 @@ Mac credits for 10.05 to 10.12 are development tests of the vault and its screen
 | ID | Operation | Mac | Windows | Ubuntu |
 |---|---|:---:|:---:|:---:|
 | 11.01 | Function search | ✓ | · | · |
-| 11.02 | Function categories | ✓ | · | · |
+| 11.02 | Function categories | ✓ | ✓ | ✓ |
 | 11.03 | Guided formula creation | ✓ | ✓ | ✓ |
-| 11.04 | Cell range selection | ✓ | · | · |
-| 11.05 | Function parameter descriptions | ✓ | · | · |
+| 11.04 | Cell range selection | ✓ | ✓ | ✓ |
+| 11.05 | Function parameter descriptions | ✓ | ✓ | ✓ |
 | 11.06 | Formula examples | ✓ | · | · |
-| 11.07 | Real-time validation | ✓ | · | · |
-| 11.08 | Syntax error reporting | ✓ | · | · |
+| 11.07 | Real-time validation | ✓ | ✓ | ✓ |
+| 11.08 | Syntax error reporting | ✓ | ✓ | ✓ |
 | 11.09 | Formula preview | ✓ | ✓ | ✓ |
-| 11.10 | Result preview | ✓ | · | · |
-| 11.11 | Copy formula | ✓ | · | · |
+| 11.10 | Result preview | ✓ | ✓ | ✓ |
+| 11.11 | Copy formula | ✓ | ✓ | ✓ |
 | 11.12 | Insert formula into selected spreadsheet cell | ✓ | · | · |
-| 11.13 | Recent formulas | ✓ | · | · |
-| 11.14 | Favorite formulas | ✓ | · | · |
+| 11.13 | Recent formulas | ✓ | ✓ | ✓ |
+| 11.14 | Favorite formulas | ✓ | ✓ | ✓ |
 | 11.15 | English and Hindi descriptions | ✓ | · | · |
 
 11.04, 11.05, 11.08 and 11.11 on Mac are browser-DOM development tests of 2026-12-30, not native-window or packaged-app acceptance. 11.04 is a typed single-column range, not selection by dragging on a sheet. 11.08 reports a malformed range; formulas themselves are assembled by fixed rules.
@@ -594,7 +594,7 @@ Mac credits of 2026-12-31 for phase 12: each template was opened and saved by th
 | 13.11 | Restore document | ✓ | · | · |
 | 13.12 | Recovery dashboard | ✓ | · | · |
 | 13.13 | Recovery retention settings | ✓ | · | · |
-| 13.14 | Safe temporary file cleanup | ✓ | · | · |
+| 13.14 | Safe temporary file cleanup | ✓ | ✓ | ✓ |
 | 13.15 | Save confirmation before closing dirty documents | ✓ | · | · |
 | 13.16 | Multiple-document recovery | ✓ | · | · |
 
@@ -604,25 +604,25 @@ Mac credits of 2026-12-31 for phase 12: each template was opened and saved by th
 
 | ID | Operation | Mac | Windows | Ubuntu |
 |---|---|:---:|:---:|:---:|
-| 14.01 | Recently created documents | ✓ | · | · |
-| 14.02 | Recently opened documents | ✓ | · | · |
+| 14.01 | Recently created documents | ✓ | ✓ | ✓ |
+| 14.02 | Recently opened documents | ✓ | ✓ | ✓ |
 | 14.03 | Recently saved documents | ✓ | · | · |
-| 14.04 | Last modified date | ✓ | · | · |
-| 14.05 | File type | ✓ | · | · |
-| 14.06 | File location | ✓ | · | · |
-| 14.07 | File size | ✓ | · | · |
-| 14.08 | Pin | ✓ | · | · |
-| 14.09 | Unpin | ✓ | · | · |
-| 14.10 | Favorites | ✓ | · | · |
-| 14.11 | Search | ✓ | · | · |
-| 14.12 | Filter | ✓ | · | · |
-| 14.13 | Sort | ✓ | · | · |
-| 14.14 | Remove from recent list | ✓ | · | · |
-| 14.15 | Clear history | ✓ | · | · |
-| 14.16 | Locate missing file | ✓ | · | · |
+| 14.04 | Last modified date | ✓ | ✓ | ✓ |
+| 14.05 | File type | ✓ | ✓ | ✓ |
+| 14.06 | File location | ✓ | ✓ | ✓ |
+| 14.07 | File size | ✓ | ✓ | ✓ |
+| 14.08 | Pin | ✓ | ✓ | ✓ |
+| 14.09 | Unpin | ✓ | ✓ | ✓ |
+| 14.10 | Favorites | ✓ | ✓ | ✓ |
+| 14.11 | Search | ✓ | ✓ | ✓ |
+| 14.12 | Filter | ✓ | ✓ | ✓ |
+| 14.13 | Sort | ✓ | ✓ | ✓ |
+| 14.14 | Remove from recent list | ✓ | ✓ | ✓ |
+| 14.15 | Clear history | ✓ | ✓ | ✓ |
+| 14.16 | Locate missing file | ✓ | ✓ | ✓ |
 | 14.17 | Open containing folder | ✓ | · | · |
 | 14.18 | Reopen document | ✓ | · | · |
-| 14.19 | Duplicate document | ✓ | · | · |
+| 14.19 | Duplicate document | ✓ | ✓ | ✓ |
 
 Mac credits are development tests, not native-window acceptance. 14.06 shows the name of the containing folder only; the full path is deliberately not shown. 14.17 was shown with the real Finder. 14.18 was shown with the real engine and works only for files this Mac's editor saved and nobody changed since; other files stay closed (ADR 0003). 14.10 is separate from pins.
 
@@ -786,21 +786,21 @@ Mac credits of 2026-12-31 for phase 18 use two separate home folders and keys un
 | 19.04 | Credential protection | ✓ | · | · |
 | 19.05 | Session expiration | ✓ | ✓ | ✓ |
 | 19.06 | Input validation | ✓ | ✓ | ✓ |
-| 19.07 | Document validation | ✓ | · | · |
+| 19.07 | Document validation | ✓ | ✓ | ✓ |
 | 19.08 | Private storage | ✓ | ✓ | ✓ |
 | 19.09 | Security headers | ✓ | ✓ | ✓ |
 | 19.10 | Content Security Policy | ✓ | ✓ | ✓ |
 | 19.11 | External navigation denial | ✓ | · | · |
 | 19.12 | Restricted native bridge | ✓ | · | · |
-| 19.13 | Parser isolation | ✓ | · | · |
+| 19.13 | Parser isolation | ✓ | · | ✓ |
 | 19.14 | Editor isolation | ✓ | · | · |
 | 19.15 | Worker isolation | ✓ | · | · |
 | 19.16 | Network isolation | ✓ | · | · |
 | 19.17 | Macro isolation | · | · | · |
 | 19.18 | Secure logging | ✓ | ✓ | ✓ |
 | 19.19 | Sensitive data redaction | ✓ | ✓ | ✓ |
-| 19.20 | Signed update verification | ✓ | · | · |
-| 19.21 | Offline license verification | ✓ | · | · |
+| 19.20 | Signed update verification | ✓ | ✓ | ✓ |
+| 19.21 | Offline license verification | ✓ | ✓ | ✓ |
 | 19.22 | Dependency inventory | ✓ | · | · |
 | 19.23 | Software bill of materials | ✓ | · | · |
 | 19.24 | Third-party license review | · | · | · |
