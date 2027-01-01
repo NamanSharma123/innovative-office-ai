@@ -44,7 +44,7 @@ def build(raw: Path, output: Path) -> None:
     for name, extra in ((windows_bundle.HELPER, ""), ("ioai-office-diagnosis.dll", "/DIOAI_DIAGNOSIS")):
         lines.append(f'cl /nologo /std:c++17 /EHsc /O2 /MD /LD /utf-8 /GS /guard:cf /W3 /D_CRT_SECURE_NO_WARNINGS '
                      f'/DNOMINMAX {extra} /I "{raw / "include"}" "{source}" /Fe:"{output / name}" '
-                     f'/link /guard:cf ws2_32.lib || exit /b 1')
+                     f'/link /guard:cf ws2_32.lib user32.lib || exit /b 1')
     script = raw / "build.cmd"
     script.write_text("\r\n".join(lines) + "\r\n", encoding="utf-8")
     subprocess.run(["cmd.exe", "/d", "/c", str(script)], cwd=raw, check=True, timeout=600)  # noqa: S603, S607
