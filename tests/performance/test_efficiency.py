@@ -123,7 +123,7 @@ def test_heavy_libraries_and_engines_wait_until_they_are_needed(tmp_path: Path) 
 def test_a_stopped_or_too_large_worker_is_gone_at_once(tmp_path: Path) -> None:
     """TEST-PERF-05: what a worker had loaded (a language model, a document) goes with its process."""
     from jobs import macos_worker
-    from jobs.parser_boundary import _environment
+    from jobs.parser_boundary import worker_environment
     from jobs.process_runner import python_command
 
     work = tmp_path.resolve() / "work"
@@ -133,7 +133,7 @@ def test_a_stopped_or_too_large_worker_is_gone_at_once(tmp_path: Path) -> None:
 
     def run(memory: int, stop: threading.Event) -> None:
         # The validator reads its request to the end of the line; without one it waits for ever.
-        macos_worker.run(python_command("engine.validator_worker"), _environment(work), work, {"path": "none"},
+        macos_worker.run(python_command("engine.validator_worker"), worker_environment(work), work, {"path": "none"},
                          memory, stop, time.monotonic() + 30, lambda _: None)
 
     class Watched(original):  # type: ignore[misc,valid-type]

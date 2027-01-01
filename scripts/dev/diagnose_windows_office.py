@@ -1,0 +1,86 @@
+"""Developer step for Windows: starts the office engine once for each kind, closed in and, to compare, open.
+
+    python scripts/dev/diagnose_windows_office.py <folder of fetch_office_engine_windows.py> [<folder for pictures>]
+
+Generated text only. Ends with 0 only if all three kinds drew a page and exported a PDF with all walls up.
+Codes: 2 to 12 come from macos_office.cpp, 14 is its deadline, 41 to 48 name an open wall, 30 the library itself.
+"""
+
+import json
+import os
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT / "apps" / "backend"), str(ROOT / "apps" / "desktop")]
+
+from PIL import Image  # noqa: E402
+
+from engine import mac_documents as office  # noqa: E402
+from engine import windows_bundle  # noqa: E402
+from jobs import appcontainer, parser_boundary, windows_office  # noqa: E402
+
+HEIGHTS = (1230, 720, 540)
+
+
+def attempt(way: str, folder: Path, index: int, pictures: Path | None) -> bool:
+    kind = office.KINDS[index]
+    helper, engine = windows_bundle.packaged(folder)
+    with (tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as raw,
+          socket.create_server(("127.0.0.1", 0)) as server):
+        root = Path(raw).resolve()
+        (root / "canary").write_bytes(b"private")
+        job = root / "job"
+        job.mkdir()
+        office._source(job, kind, "Title\nReport\nहिन्दी", "plain")
+        arguments = [str(helper), str(engine), str(job), str(server.getsockname()[1]), str(index), "0", "pdf"]
+        started, said = time.monotonic(), ""
+        try:
+            if way == "open":
+                arguments[0] = str(folder / "ioai-office-diagnosis.dll")
+                environment = parser_boundary.worker_environment(job)
+                environment[windows_office.VARIABLE] = json.dumps(arguments)
+                done = subprocess.run(  # noqa: S603 - this project's own worker
+                    parser_boundary.worker_command("jobs.windows_office"), cwd=job, env=environment, timeout=75,
+                    stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", check=False)
+                code: object = done.returncode
+                said = (done.stdout + done.stderr)[-1500:]
+            else:
+                running = windows_office.Engine(arguments, job, restrict_ui=way == "closed")
+                try:
+                    code = running.wait(75)
+                except subprocess.TimeoutExpired:
+                    running.kill()
+                    code = f"no end, {running.wait(20)}"
+                running.stdin.close()
+                running.stdout.close()
+        except (OSError, subprocess.SubprocessError) as error:
+            code = f"{type(error).__name__}: {error} / {error.__cause__}"
+        files = sorted(path.name for path in job.iterdir())
+        print(f"{way} {kind}: code {code}, {time.monotonic() - started:.1f} s, {files}", said, flush=True)
+        page = job / "page.raw"
+        if pictures and page.is_file():
+            Image.frombytes("RGBA", (960, HEIGHTS[index]), page.read_bytes(), "raw", "BGRA").save(
+                pictures / f"{way}-{kind}.png")
+        return code == 0 and {"page.raw", "output.pdf"} <= set(files)
+
+
+def main() -> int:
+    folder = Path(sys.argv[1]).resolve(strict=True)
+    pictures = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else None
+    if pictures:
+        pictures.mkdir(parents=True, exist_ok=True)
+    _, sid = appcontainer.runtime_capability()
+    appcontainer.grant(folder, sid, "(RX)")
+    passed = {way: [attempt(way, folder, index, pictures) for index in range(3)]
+              for way in ("open", "windows-allowed", "closed")}
+    print(passed, os.cpu_count(), "processors")
+    return 0 if all(passed["closed"]) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

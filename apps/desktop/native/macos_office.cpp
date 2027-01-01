@@ -2,24 +2,32 @@
 // One app-generated document per invocation. No arbitrary paths, commands or macros from the view.
 #define LOK_USE_UNSTABLE_API
 #include <LibreOfficeKit/LibreOfficeKit.h>
-#include <arpa/inet.h>
 #include <cerrno>
 #include <cstdio>
 #include <cstdlib>
+#include <mutex>
+#include <string>
+#include <vector>
+#ifdef _WIN32
+#include "windows_office.hpp"
+#else
+#include <arpa/inet.h>
 #include <dlfcn.h>
 #include <fcntl.h>
-#include <string>
 #include <sys/socket.h>
 #include <unistd.h>
-#include <vector>
+#endif
 #include "macos_live.hpp"
 
-#ifdef __APPLE__
+#ifdef _WIN32
+static const char PROGRAMS[] = "\\program";
+#elif defined(__APPLE__)
 static const char PROGRAMS[] = "/Resources", MERGED[] = "/Frameworks/libmergedlo.dylib";
 #else
 static const char PROGRAMS[] = "/program", MERGED[] = "/program/libmergedlo.so";
 #endif
 
+#ifndef _WIN32
 static bool refused(int result) {
     return result == -1 && (errno == EPERM || errno == EACCES);
 }
@@ -40,22 +48,50 @@ static bool isolated(int port) {
     if (!child) _exit(1);
     return refused(child);
 }
+#endif
 
+#ifdef _WIN32
+extern "C" __declspec(dllexport) int ioai_office(int argc, char **argv) {
+    _setmode(_fileno(stdin), _O_BINARY);
+    _setmode(_fileno(stdout), _O_BINARY);
+    alarm(40);
+    if (argc != 7) return 2;
+#ifndef IOAI_DIAGNOSIS  // Only the developer's comparison build leaves this out.
+    if (const int wall = open_wall(atoi(argv[3]))) return 40 + wall;
+#endif
+#else
 int main(int argc, char **argv) {
     alarm(40);
     if (argc != 7 || !isolated(atoi(argv[3]))) return 2;
+#endif
     const int kind = atoi(argv[4]), page = atoi(argv[5]);
     if (kind < 0 || kind > 2 || page < 0 || page >= 30) return 3;
     const char* inputs[] = {"input.docx", "input.ods", "input.odp"};
     const char* formats[] = {"docx", "xlsx", "pptx"};
     const std::string bundle(argv[1]), base(argv[2]), resources = bundle + PROGRAMS;
+#ifdef _WIN32
+    setenv("URE_BOOTSTRAP", ("vnd.sun.star.pathname:" + resources + "\\fundamental.ini").c_str(), 1);
+#else
     setenv("URE_BOOTSTRAP", ("vnd.sun.star.pathname:" + resources + "/fundamentalrc").c_str(), 1);
+#endif
     setenv("SAL_USE_VCLPLUGIN", "svp", 1);
     setenv("SAL_DISABLE_OPENCL", "1", 1);
+#ifdef _WIN32
+    wchar_t folder[MAX_PATH];
+    if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, resources.c_str(), -1, folder, MAX_PATH)) return 4;
+    SetDllDirectoryW(folder);
+    auto lib = LoadLibraryExW((std::wstring(folder) + L"\\mergedlo.dll").c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
+    if (!lib) return 4;
+#else
     auto lib = dlopen((bundle + MERGED).c_str(), RTLD_NOW | RTLD_LOCAL);
     if (!lib) return 4;
+#endif
     using Hook = LibreOfficeKit* (*)(const char*, const char*);
+#ifdef _WIN32
+    auto hook = reinterpret_cast<Hook>(GetProcAddress(lib, "libreofficekit_hook_2"));
+#else
     auto hook = reinterpret_cast<Hook>(dlsym(lib, "libreofficekit_hook_2"));
+#endif
     if (!hook) return 5;
     auto kit = hook(resources.c_str(), (base + "/profile").c_str());
     if (!kit) return 6;

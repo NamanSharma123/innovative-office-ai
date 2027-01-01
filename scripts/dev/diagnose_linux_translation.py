@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "apps" / "backend"))
 
-from jobs.parser_boundary import _environment  # noqa: E402
+from jobs.parser_boundary import worker_environment  # noqa: E402
 
 MEMORY = 1024 ** 3
 CHILD = """
@@ -47,7 +47,7 @@ def main() -> int:
                     job = Path(raw).resolve()
                     shutil.copytree(models, job / "folder-models")
                     chosen = {"CT2_FORCE_CPU_ISA": isa, "CT2_USE_MKL": mkl}
-                    environment = {**_environment(job), "CT2_VERBOSE": "1",   # the product's own environment
+                    environment = {**worker_environment(job), "CT2_VERBOSE": "1",   # the product's own environment
                                    **{name: value for name, value in chosen.items() if value}}
                     if not isa and not mkl:
                         environment["CT2_VERBOSE"] = "2"

@@ -19,7 +19,7 @@ from core.private_dirs import ensure_private_directory
 from engine import mac_documents as office
 from engine.validator import Result
 from jobs import linux_worker, macos_worker
-from jobs.parser_boundary import _environment, sandbox_verified
+from jobs.parser_boundary import sandbox_verified, worker_environment
 from jobs.process_runner import python_command
 from jobs.registry import JobStopped
 
@@ -93,7 +93,7 @@ def validate(kind: str, payload: bytes) -> None:
         source.write_bytes(payload)
         try:
             answer = (linux_worker if sys.platform == "linux" else macos_worker).run(
-                python_command("engine.validator_worker"), _environment(root), root,
+                python_command("engine.validator_worker"), worker_environment(root), root,
                 {"path": str(source), "allow_macros": False}, 512 * 1024**2,
                 threading.Event(), time.monotonic() + 20, lambda _: None,
             )

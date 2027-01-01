@@ -917,7 +917,7 @@ def _validate_sandboxed(path: Path, workdir: Path, request: dict[str, Any], seco
         copy = folder.resolve() / ("input" + path.suffix)
         shutil.copyfile(path, copy)
         reply = parser_boundary.posix_worker().run(
-            python_command("engine.validator_worker"), parser_boundary._environment(folder), folder.resolve(),
+            python_command("engine.validator_worker"), parser_boundary.worker_environment(folder), folder.resolve(),
             {**request, "path": str(copy)}, VALIDATION_MEMORY_BYTES, threading.Event(),
             time.monotonic() + seconds, lambda _: None,
         )

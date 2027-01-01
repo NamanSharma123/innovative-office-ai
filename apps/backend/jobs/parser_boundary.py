@@ -43,7 +43,7 @@ RETRY_SECONDS = 30
 _NUMBERS = frozenset({"pages", "page", "files", "bytes", "input_bytes", "output_bytes", "total"})
 _MAX_MATCHES = 500   # search hits: page and count per page, nothing else
 _PROPERTIES = frozenset({"title", "author", "subject", "creator", "producer"})
-_WORKER_ARGUMENTS = ("-s", "-P", "-B", "-m", "jobs.worker_main")
+_WORKER_ARGUMENTS = ("-s", "-P", "-B", "-m")
 # What the probe must report as true. `child_refused` is added for parsers that get no child processes.
 _REQUIRED = ("libraries", "read_refused", "list_refused", "write_refused", "network_refused", "own_folder_writable")
 
@@ -55,14 +55,14 @@ def runtime_folders() -> list[Path]:
     return [Path(sys.base_prefix), Path(sysconfig.get_paths()["purelib"]), BACKEND_ROOT]
 
 
-def _command() -> list[str]:
+def worker_command(module: str = "jobs.worker_main") -> list[str]:
     if getattr(sys, "frozen", False):
-        return [sys.executable, "--worker", "jobs.worker_main"]
+        return [sys.executable, "--worker", module]
     # Not the virtual environment's launcher: it starts a second process.
-    return [str(getattr(sys, "_base_executable", sys.executable)), *_WORKER_ARGUMENTS]
+    return [str(getattr(sys, "_base_executable", sys.executable)), *_WORKER_ARGUMENTS, module]
 
 
-def _environment(workdir: Path) -> dict[str, str]:
+def worker_environment(workdir: Path) -> dict[str, str]:
     environment = clean_environment(workdir)
     # Windows requires the variable to exist; the job's folder is the only place the worker may write.
     environment["LOCALAPPDATA"] = str(workdir)
@@ -180,14 +180,14 @@ class ParserBoundary:
         if sys.platform in ("darwin", "linux"):
             run = posix_worker().run
             request = {"target": target, "params": params, "workdir": str(workdir)}
-            return run(_command(), _environment(workdir), workdir, request, kind.memory_limit_bytes,
+            return run(worker_command(), worker_environment(workdir), workdir, request, kind.memory_limit_bytes,
                        stop, deadline, report)
         with appcontainer.container() as identity:
             appcontainer.grant(workdir, identity.sid_text, "(M)")
             try:
                 request = {"target": target, "params": params, "workdir": str(workdir)}
                 return run_worker(
-                    _command(), _environment(workdir), workdir, request, kind.memory_limit_bytes,
+                    worker_command(), worker_environment(workdir), workdir, request, kind.memory_limit_bytes,
                     1 if no_children else kind.process_limit, stop, deadline, report,
                     contain=(identity, no_children),
                 )

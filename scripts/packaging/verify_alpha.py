@@ -65,7 +65,7 @@ def contained_requests(exe: str, job: Path, internal: Path, temp: Path) -> None:
     from jobs.registry import JobKind
 
     (job / "note.txt").write_text("Packaged check of a document", encoding="utf-8")
-    parser_boundary._command = lambda: [exe, "--worker", "jobs.worker_main"]
+    parser_boundary.worker_command = lambda module="jobs.worker_main": [exe, "--worker", module]
     boundary = parser_boundary.ParserBoundary(ensure_private_directory(temp))
     cases = (
         ("contained packaged PDF preview", "engine.pdf:run", True,
@@ -269,7 +269,7 @@ def main(archive: str) -> int:
     job.mkdir()
     # No shipped job uses this worker yet, so a missing target shows only that the mode starts and answers.
     request = {"target": "jobs.absent:run", "params": {}, "workdir": str(job)}
-    done = run([exe, "--worker", "jobs.worker_main"], json.dumps(request).encode() + b"\n")
+    done = run([exe, "--worker", module], json.dumps(request).encode() + b"\n")
     check("job worker mode answers", b'{"error": "job_error"}' in done.stdout, done.stderr.decode(errors="replace"))
     done = run([exe, "--worker", "os"])
     check("any other worker name refused", done.returncode == 2, str(done.returncode))
@@ -283,7 +283,7 @@ def main(archive: str) -> int:
     # Synthetic inputs made here, run through the PACKAGED worker: shows the shipped native libraries load and work.
     # These run outside the container; the protected-area check above covers the container.
     for name, request, expected in native_requests(job, internal):
-        done = run([exe, "--worker", "jobs.worker_main"], json.dumps(request).encode() + b"\n")
+        done = run([exe, "--worker", module], json.dumps(request).encode() + b"\n")
         text = done.stdout.decode(errors="replace")
         check(name, expected in text, text[-400:] + done.stderr.decode(errors="replace"))
     contained_requests(exe, job, internal, work / "contained")
@@ -309,7 +309,7 @@ def main(archive: str) -> int:
             request = {"target": "engine.translate:translate", "workdir": str(job), "params": {
                 "models": str(internal / "translation-models"), "direction": direction, "text": text,
                 "staging": str(job)}}
-            done = run([exe, "--worker", "jobs.worker_main"], json.dumps(request).encode() + b"\n")
+            done = run([exe, "--worker", module], json.dumps(request).encode() + b"\n")
             check(f"packaged worker translates {direction}", b'"sentences": 1' in done.stdout,
                   done.stdout.decode(errors="replace") + done.stderr.decode(errors="replace"))
     else:

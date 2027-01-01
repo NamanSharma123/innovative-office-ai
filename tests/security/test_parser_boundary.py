@@ -92,14 +92,14 @@ def attacker(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     code = ensure_private_directory(tmp_path / "attacker")
     (code / "attacker_target.py").write_text(ATTACKER, encoding="utf-8")
     appcontainer.grant(code, appcontainer.runtime_capability()[1], "(RX)")
-    original = parser_boundary._environment
+    original = parser_boundary.worker_environment
 
     def environment(workdir: Path) -> dict[str, str]:
         values = original(workdir)
         values["PYTHONPATH"] = f"{code}{os.pathsep}{values['PYTHONPATH']}"
         return values
 
-    monkeypatch.setattr(parser_boundary, "_environment", environment)
+    monkeypatch.setattr(parser_boundary, "worker_environment", environment)
     yield
 
 
@@ -182,7 +182,7 @@ def test_a_worker_that_does_not_finish_is_killed_and_its_folder_removed(
 
 def test_the_gate_stays_closed_when_the_probe_cannot_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """TEST-ISO-04: fail closed; no ordinary process is used instead."""
-    monkeypatch.setattr(parser_boundary, "_command", lambda: [str(tmp_path / "no-such-program.exe")])
+    monkeypatch.setattr(parser_boundary, "worker_command", lambda *_: [str(tmp_path / "no-such-program.exe")])
     instance = ParserBoundary(ensure_private_directory(tmp_path / "tmp"))
     assert instance.verified(no_children=True) is False
 

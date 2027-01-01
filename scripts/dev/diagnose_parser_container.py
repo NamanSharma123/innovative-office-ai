@@ -26,7 +26,7 @@ from jobs.registry import JobKind  # noqa: E402
 
 
 def main() -> int:
-    print("command", parser_boundary._command())
+    print("command", parser_boundary.worker_command())
     for folder in parser_boundary.runtime_folders():
         print("program folder", folder, "| really", folder.resolve())
     passed = True
