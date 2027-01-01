@@ -6,6 +6,13 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](OFFLINE-DESKTOP-PREVIEW.md).
 
+## 2027-01-01: Windows results of e88eb20
+
+- **Works on hosted Windows (run 53170835791):** a saved file of 900 lines opens in 3.2 s (6.7 s before, limit 4 s), new worksheets 2.7 s, slides 3.0 s (6.1 s each before). One measurement each on hosted computers that differ, so how much of this comes from the correction is not known. No office engine before and after a document. Office to PDF, long lists (15 of 50 rows drawn, p95 17 ms), 5 requests for 200 letters, and progress passed.
+- **Failed, both open:** the first Writer document was not ready after 8 s, and the slowest of three cold starts took 9.3 s (limit 6 s; the others 5.2 and 6.5 s).
+- **Ledger:** 9 rows more, all Windows: 1861 of 2263 (Mac 646, Windows 605, Ubuntu 610).
+- **Still running when this was written:** the long Windows engine tests and the Windows installation.
+
 ## 2027-01-01: the size of the Windows application, and where opening spends its time (local only)
 
 - **Found, size:** LibreOffice's package for Windows holds 120 languages, 1514 MB unpacked; the packages used for macOS and Linux hold English only. 739 MB in 5181 files are word lists (385 MB), menu texts (262 MB) and settings (91 MB) for languages that this application does not use: it never shows the engine's menus, and checks spelling with Windows itself.
