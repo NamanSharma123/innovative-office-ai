@@ -6,6 +6,16 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](OFFLINE-DESKTOP-PREVIEW.md).
 
+## 2027-01-01: the toolbar could keep an old state (local only)
+
+- **Found in run 53144722489 (Ubuntu) and 53144722726 (Windows):** after a command the page reads the engine's state 0.65 s later. An autosave in that time cancelled the read and nothing planned it again, so Undo, Redo or Bold could show an old state until the next command. This also explains, without proof, the undo step that failed on Ubuntu in a6576ba.
+- **Implemented:** `macLive.ts` plans the read again when the queue is empty. Two steps of the check were wrong as well: the comment's button was pressed after the next tab had opened, and the document's name kept its edit box open on Windows, because a window in the background sends no focus event.
+- **Works (real Mac window with the new page):** commands 62 and editing 96 reported checks, no failure.
+- **Verified:** a new test fails with the old code and passes with the new one; page tests 269 passed, types and lint clean.
+- **Results of c16d3f4 otherwise:** the new speed steps and the new dashboard steps passed on both systems; start to dashboard p95 1.6 s on Ubuntu and 2.3 s on Windows; processor at rest 0.6% and 0.9% of one core.
+- **Failed:** memory after 30 more visits to every screen grew by 79.5 MB on Windows, over the limit of 60 MB chosen for this check (Ubuntu 21 MB). The cause is not known.
+- **Blocked or NOT RUN:** the corrections on Windows and Ubuntu, because they are not pushed; the installed Mac application of 1 January does not hold them.
+
 ## 2027-01-01: the Windows setup installs (ddf1a73)
 
 - **Works (hosted Windows, network closed by firewall rules with a control):** the setup installs in 71 seconds without administrator rights, makes the Start menu and desktop shortcuts and the entry in Windows Settings, and the installed program starts and stops with its parser container on. It refuses a changed file, a planted file and a changed list.

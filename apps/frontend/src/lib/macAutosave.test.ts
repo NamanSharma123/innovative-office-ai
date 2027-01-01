@@ -1,7 +1,8 @@
+import { renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import type { Tab } from './macDrafts';
-import { convertToPdf, LiveDocument, openLive } from './macLive';
+import { convertToPdf, LiveDocument, openLive, useLive } from './macLive';
 
 const post = vi.hoisted(() => vi.fn());
 const chosen = vi.hoisted(() => ({ value: null as { live_autosave_seconds?: number } | null }));
@@ -81,4 +82,28 @@ test('Office to PDF reports what happened, including a file from elsewhere', asy
   expect(await convertToPdf('sheets')).toContain('saved by this Mac');
   post.mockRejectedValue(new Error('gone'));
   expect(await convertToPdf('slides')).toContain('Nothing was saved');
+});
+
+test('an autosave right after a command does not leave the toolbar with an old state', async () => {
+  chosen.value = { live_autosave_seconds: 15 };
+  let redo = 'enabled';
+  post.mockImplementation((_path, _check, { body }) => Promise.resolve({ data: {
+    document: 'a'.repeat(32), result: body.operation === 'close' ? 'closed' : 'ok',
+    ...(body.operation === 'checkpoint' ? {} : { geometry: Array(15).fill(1), png: 'AAAA', selection: { canredo: redo } }),
+  } }));
+  for (const open of renderHook(() => useLive('writer')).result.current.documents) open.send('close');
+  await vi.advanceTimersByTimeAsync(0);
+  openLive(tab('writer'));
+  const doc = renderHook(() => useLive('writer')).result.current.doc as LiveDocument;
+  await vi.advanceTimersByTimeAsync(0);
+  doc.send('redo');
+  await vi.advanceTimersByTimeAsync(100);
+  // The engine reports the new state a moment after its answer, and meanwhile the copy is made.
+  redo = 'disabled';
+  doc.send('checkpoint');
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(doc.selection.canredo).toBe('disabled');
+  const reads = post.mock.calls.length;
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(post.mock.calls.length).toBe(reads);
 });

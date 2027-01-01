@@ -61,7 +61,7 @@ const ask=(v,action)=>{
     const t=q('.rb-ask input');
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(t,v);
     t.dispatchEvent(new Event('input',{bubbles:true}));
-    setTimeout(()=>b(action).click(),100);
+    setTimeout(()=>{ b(action).click(); window.asked=v; },100);
 };
 const quick=name=>q('.rb-access [aria-label="'+name+'"]');
 const tick=name=>[...document.querySelectorAll('dialog[open] label')].find(t=>t.innerText.trim()===name)
@@ -265,7 +265,8 @@ def command_steps() -> list[tuple[str, str, str]]:
         ("suggesting", "choose('Editing mode','suggest')", "ready() && !q('#rb-panel fieldset').disabled && "
          "q('[aria-label=\"Editing mode\"]').value==='suggest'"),
         ("editing", "choose('Editing mode','edit')", "ready() && q('[aria-label=\"Editing mode\"]').value==='edit'"),
-        ("comment", "pick('Review','comment',()=>ask('Please check','Add'))", "did('comment')"),
+        ("comment", "pick('Review','comment',()=>ask('Please check','Add'))",
+         "did('comment') && window.asked==='Please check'"),
         ("landscape", "pick('Layout','orientation',()=>b('Landscape').click())", "did('orientation')"),
         ("shape", "pick('Insert','shapes',()=>b('Rectangle').click())", "did('shapes')"),
         ("leave-shape", "key('Escape')", "ready()"),
@@ -277,7 +278,10 @@ def command_steps() -> list[tuple[str, str, str]]:
             ['pointerdown',...Array(8).fill('pointermove'),'pointerup'].forEach((n,i)=>setTimeout(()=>go(n,i),i*40))""",
          "!b('Add drawing').disabled"),
         ("drawing", "b('Add drawing').click()", "ready() && !q('.rb-pen')"),
-        ("name", "fill('Document name','Yearly report'); q('.editor-name').blur()", "title()==='Yearly report'"),
+        # A window that is not in front sends no event when a box loses the keyboard, so the step sends it as well.
+        ("name", "fill('Document name','Yearly report'); const t=q('.editor-name'); t.blur(); "
+         "t.dispatchEvent(new FocusEvent('focusout',{bubbles:true}))",
+         "title()==='Yearly report' && q('.rb-name h1').textContent==='Yearly report'"),
         ("customise", "tab('View').click(); setTimeout(()=>b('Customise').click(),300)",
          "q('dialog[open][aria-label=\"Customise the ribbon\"]')"),
         ("quick-add", "tick('Italic')", "quick('Italic')"),

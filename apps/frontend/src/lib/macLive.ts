@@ -78,6 +78,8 @@ export class LiveDocument {
   sheets: string[] = [];
   private selectionTimer?: number;
   private revision = 0;
+  /** The engine's state after the last command was not read yet. */
+  private stale = false;
   private refreshSelection() {
     const version = this.revision;
     window.clearTimeout(this.selectionTimer);
@@ -89,6 +91,7 @@ export class LiveDocument {
         const body={kind:this.kind,operation:sharp?'sharp':'selection',document:this.id};
         const {data}=await apiPost('/api/v1/macos/live/',valid,{body,timeoutMs:5000});
         if (data.selection && this.revision===version && documents.get(this.kind)===this) {
+          this.stale=false;
           this.selection=data.selection;
           if (sharp && data.png) {
             this.png=data.png;
@@ -259,7 +262,7 @@ export class LiveDocument {
           this.geometry = data.geometry;
           this.selection = data.selection ?? {};
           if (data.sheets) this.sheets=data.sheets;
-          this.refreshSelection();
+          this.stale=true;
           if (data.headers) this.headers = data.headers;
           this.png = data.png;
           if (this.kind === 'slides') {
@@ -300,6 +303,8 @@ export class LiveDocument {
       notify();
     }
     this.busy = false;
+    // An autosave or another command in between takes the place of a planned read, so it is planned again here.
+    if (this.stale) this.refreshSelection();
     notify();
   }
 }
