@@ -1,11 +1,13 @@
-# Installs the UNSIGNED internal alpha for the current user. No administrator rights; no registry changes,
-# file associations or services. Without -EditorProtection no firewall rule is added and there is no prompt.
+# Installs the UNSIGNED internal alpha for the current user. No administrator rights, file associations or services;
+# no registry changes except with -Register. Without -EditorProtection no firewall rule is added and there is no prompt.
 #   -Target     folder to install into (must not exist, unless -Upgrade)
 #   -Upgrade    replace an installed copy in -Target; the old copy is restored if anything fails, and also when an
 #               earlier upgrade was interrupted
 #   -Source     the unpacked package to install (default: the folder of this script)
 #   -Provision  JSON with default settings for this installation (theme, retention_hours, low_disk_gb)
 #   -NoShortcut no Start menu entry
+#   -DesktopShortcut  also a shortcut on this user's desktop
+#   -Register   list the program in Windows Settings, Apps, for this user, so that it can be removed there
 #   -LogFile    append what happened to this file
 #   -EditorProtection  also add the firewall rules that keep LibreOffice off the network (needed to create documents).
 #                      Windows asks for administrator permission unless this PowerShell is already elevated.
@@ -13,6 +15,8 @@
 param(
     [string]$Target = (Join-Path $env:LOCALAPPDATA 'Programs\InnovativeOfficeAI-alpha'),
     [switch]$NoShortcut,
+    [switch]$DesktopShortcut,
+    [switch]$Register,
     [switch]$Upgrade,
     [string]$Provision,
     [string]$LogFile,
@@ -135,8 +139,10 @@ try {
     # The optional translation files stay through an upgrade.
     if ($previous) {
         $translation = Join-Path $previous 'app\_internal\translation-models'
-        if (Test-Path -LiteralPath $translation) {
-            Copy-Item -LiteralPath $translation -Destination (Join-Path $Target 'app\_internal\translation-models') -Recurse
+        $shipped = Join-Path $Target 'app\_internal\translation-models'
+        # A package that brings these files itself replaces them; copying into that folder would nest a second one.
+        if ((Test-Path -LiteralPath $translation) -and -not (Test-Path -LiteralPath $shipped)) {
+            Copy-Item -LiteralPath $translation -Destination $shipped -Recurse
         }
     }
     # PDF and picture files are read inside a Windows AppContainer. This lets that container, and no other
@@ -161,16 +167,38 @@ if ($previous) {
     }
     Remove-OldCopy $previous
 }
-if (-not $NoShortcut) {
-    $link = Join-Path ([Environment]::GetFolderPath('Programs')) 'Innovative Office AI (alpha).lnk'
-    if ($preview) { $link = Join-Path ([Environment]::GetFolderPath('Programs')) 'Innovative Office AI (Preview).lnk' }
-    $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
+$title = 'Innovative Office AI (alpha)'
+if ($preview) { $title = 'Innovative Office AI (Preview)' }
+function New-Link([string]$Folder) {
+    $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $Folder "$title.lnk"))
     $shortcut.TargetPath = Join-Path $Target 'app\InnovativeOfficeAI.exe'
     $shortcut.WorkingDirectory = Join-Path $Target 'app'
     if ($preview) {
         $shortcut.Arguments = '--data-dir "' + (Join-Path $env:LOCALAPPDATA 'InnovativeOfficeAI-Preview') + '"'
     }
     $shortcut.Save()
+}
+if (-not $NoShortcut) { New-Link ([Environment]::GetFolderPath('Programs')) }
+if ($DesktopShortcut) { New-Link ([Environment]::GetFolderPath('DesktopDirectory')) }
+if ($Register) {
+    $version = '0'
+    $file = Join-Path $Target 'VERSION.txt'
+    if (Test-Path -LiteralPath $file) { $version = (Get-Content -LiteralPath $file -Raw).Trim() }
+    $bytes = (Get-ChildItem -LiteralPath $Target -Recurse -File -Force | Measure-Object -Property Length -Sum).Sum
+    $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    $remove = "`"$powershell`" -NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $Target 'Uninstall.ps1')`""
+    $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$title"
+    New-Item -Path $key -Force | Out-Null
+    $texts = @{
+        DisplayName = $title; DisplayVersion = $version; Publisher = 'Innovative AI Solutions'
+        DisplayIcon = (Join-Path $Target 'app\InnovativeOfficeAI.exe'); InstallLocation = $Target
+        UninstallString = $remove; QuietUninstallString = $remove
+    }
+    foreach ($name in $texts.Keys) { New-ItemProperty -Path $key -Name $name -Value $texts[$name] -Force | Out-Null }
+    $numbers = @{ EstimatedSize = [int]($bytes / 1KB); NoModify = 1; NoRepair = 1 }
+    foreach ($name in $numbers.Keys) {
+        New-ItemProperty -Path $key -Name $name -Value $numbers[$name] -PropertyType DWord -Force | Out-Null
+    }
 }
 Write-Log "Installed to $Target"
 if ($EditorProtection) {

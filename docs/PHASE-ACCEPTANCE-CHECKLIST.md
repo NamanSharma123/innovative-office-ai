@@ -11,11 +11,11 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | Phase | Development checks | Passed / applicable | Coverage | Unverified |
 |---|---|---:|---:|---:|
 | 01 | Complete Offline Architecture | 75 / 81 | 92.6% | 7.4% |
-| 02 | Desktop UI And Dashboard | 85 / 132 | 64.4% | 35.6% |
+| 02 | Desktop UI And Dashboard | 86 / 132 | 65.2% | 34.8% |
 | 03 | Dynamic Ribbon And Toolbar | 110 / 162 | 67.9% | 32.1% |
 | 04 | Writer | 243 / 249 | 97.6% | 2.4% |
 | 05 | Sheets | 232 / 237 | 97.9% | 2.1% |
-| 06 | Slides | 124 / 129 | 96.1% | 3.9% |
+| 06 | Slides | 125 / 129 | 96.9% | 3.1% |
 | 07 | PDF Studio | 69 / 75 | 92.0% | 8.0% |
 | 08 | Document OCR | 66 / 66 | 100.0% | 0.0% |
 | 09 | Offline Translator | 46 / 48 | 95.8% | 4.2% |
@@ -32,7 +32,7 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 20 | Performance Optimization | 53 / 114 | 46.5% | 53.5% |
 | 21 | Complete Offline Installation | 61 / 103 | 59.2% | 40.8% |
 | 22 | Commercial Distribution | 0 / 111 | 0.0% | 100.0% |
-| All | All applicable target checks | 1548 / 2263 | 68.4% | 31.6% |
+| All | All applicable target checks | 1550 / 2263 | 68.5% | 31.5% |
 
 ## 01 · Complete Offline Architecture
 
@@ -85,7 +85,7 @@ Mac credits added 2026-12-30 are source-level development tests on Apple Silicon
 | 02.09 | Professional spacing | ✓ | · | · |
 | 02.10 | Smooth animations | ✓ | · | · |
 | 02.11 | Clear hover and selected states | ✓ | · | · |
-| 02.12 | Responsive desktop layout | ✓ | · | ✓ |
+| 02.12 | Responsive desktop layout | ✓ | ✓ | ✓ |
 | 02.13 | Keyboard accessibility | ✓ | · | · |
 | 02.14 | High-DPI and Retina support | ✓ | · | · |
 | 02.15 | Home | ✓ | ✓ | ✓ |
@@ -272,6 +272,8 @@ Mac credits of 2026-12-31 for phase 03: every tab of the three editors was opene
 
 Windows and Ubuntu credits of 2027-01-01 for 03.02, 03.30, 03.38, 03.42, 03.44 and 03.47 are named steps in the real window on hosted x64 runners (runs 53124694035 and 53128230583): the file name after saving, choosing a font and size from the list, inserting a table and its own tab, and buttons that follow the selection; the font, text and table were found in the saved file. 04.05 is credited on Ubuntu only: the system's print dialog opened and was cancelled, and the same job printed to a file was not blank. On Windows the dialog was a stand-in, so 04.05 stays open there. Nothing was printed on paper.
 
+Windows credits for 02.12 and 06.35 are from run 53128230654: the window at 520 × 560 and wide with the dashboard open, and a slide show that filled the screen and left it again.
+
 ## 05 · Sheets
 
 | ID | Operation | Mac | Windows | Ubuntu |
@@ -394,7 +396,7 @@ Windows and Ubuntu credits of 2027-01-01 for 03.02, 03.30, 03.38, 03.42, 03.44 a
 | 06.32 | Transitions | ✓ | ✓ | ✓ |
 | 06.33 | Animations | ✓ | ✓ | ✓ |
 | 06.34 | Slideshow | ✓ | ✓ | ✓ |
-| 06.35 | Fullscreen presentation | ✓ | · | ✓ |
+| 06.35 | Fullscreen presentation | ✓ | ✓ | ✓ |
 | 06.36 | Presenter view | ✓ | ✓ | ✓ |
 | 06.37 | Speaker notes | ✓ | ✓ | ✓ |
 | 06.38 | Slide timings | ✓ | ✓ | ✓ |
@@ -938,6 +940,8 @@ Mac credits of 2026-12-31 for phase 20 were measured on one Apple M1 with 8 GB (
 | 21.51 | Manual dependency configuration | ✓ | · | · |
 
 Mac credits of 2026-12-31 for phase 21: 21.44 to 21.51 were checked by running the packaged app in an outer sandbox that denies developer tools and the internet, with an empty environment. This is not a clean machine; that check is NOT RUN. 21.39 means the fonts inside LibreOffice; the interface uses system fonts. 21.15 to 21.17 need the owner's Apple Developer ID. The app needs macOS 27.2 or later because of its recognition libraries.
+
+Windows, 2027-01-01: a setup program (21.01 to 21.04, 21.06, 21.07 and the contents of the package) is written but NOT RUN on Windows, so nothing is credited. 21.05 stays closed: the application may not open Office files from elsewhere yet (ADR 0003).
 
 ## 22 · Commercial Distribution
 

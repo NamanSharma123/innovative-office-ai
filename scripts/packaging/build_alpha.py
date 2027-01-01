@@ -101,14 +101,14 @@ def native_closure(program: Path) -> list[Path]:
     return [program / "tesseract.exe", *(chosen[name] for name in sorted(chosen))]
 
 
-def add_recognition(internal: Path, package: Path) -> None:
+def add_recognition(internal: Path, package: Path, language_data: Path = LANGUAGE_DATA) -> None:
     """Puts Tesseract, English and Hindi data, and a record of exactly what was copied into the package."""
     from engine.ocr import APP_LANGUAGE_DATA, find_tesseract
 
     program = find_tesseract()
     if program is None:
         raise SystemExit("Tesseract is not installed in a protected folder")
-    hindi = LANGUAGE_DATA / "hin.traineddata"
+    hindi = language_data / "hin.traineddata"
     if not hindi.is_file() or sha256(hindi) != APP_LANGUAGE_DATA["hin"]:
         raise SystemExit("the Hindi language data is missing or not the pinned file")
     target = internal / "tesseract"
@@ -117,13 +117,13 @@ def add_recognition(internal: Path, package: Path) -> None:
     for source in files:
         shutil.copyfile(source, target / source.name)
     shutil.copyfile(program / "tessdata" / "eng.traineddata", target / "tessdata" / "eng.traineddata")
-    (internal / "language-data").mkdir()
+    (internal / "language-data").mkdir(exist_ok=True)
     shutil.copyfile(hindi, internal / "language-data" / "hin.traineddata")
     notices = package / "third_party_licenses" / "tesseract"
     notices.mkdir(parents=True)
     shutil.copyfile(program / "doc" / "LICENSE", notices / "TESSERACT-LICENSE")
     shutil.copyfile(program / "doc" / "AUTHORS", notices / "TESSERACT-AUTHORS")
-    shutil.copyfile(LANGUAGE_DATA / "LICENSE", notices / "tessdata_fast-LICENSE")
+    shutil.copyfile(language_data / "LICENSE", notices / "tessdata_fast-LICENSE")
     copied = [*sorted(target.rglob("*")), internal / "language-data" / "hin.traineddata"]
     (notices / "NATIVE-FILES.txt").write_text(
         "Copied from an installed Tesseract build. DISTRIBUTION BLOCKED: the licence texts of the libraries beside\n"

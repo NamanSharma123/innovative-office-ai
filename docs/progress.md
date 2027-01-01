@@ -6,6 +6,15 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](OFFLINE-DESKTOP-PREVIEW.md).
 
+## 2027-01-01: Windows setup program (local only, NOT RUN on Windows)
+
+- **Implemented:** `scripts/packaging/windows_setup.py` (one EXE for this user: installs, repairs, upgrades, refuses an older version, a changed package, too little space or too long a folder; installs Microsoft's WebView2 Runtime from the setup folder if the computer lacks it), `windows_kit.py` (builds it with the package's hash inside), Tesseract and the office engine in the Windows package, and optional desktop shortcut and Windows Settings entry in `Install.ps1` and `Uninstall.ps1`. `scripts/qa/windows_offline_install.py` and the workflow `windows-offline.yml` install it with the network closed to it, use every tool, repair, upgrade and remove it.
+- **Corrected:** an upgrade with a package that holds the translation files itself would have copied the old ones inside the new folder.
+- **Works:** nothing is claimed for Windows. On this Mac the program was built as a trial and refused to run, as it must.
+- **Verified:** 15 tests of its decisions with stand-ins for Windows, lint and strict types. The PowerShell scripts were not run or parsed: no PowerShell is available here.
+- **Also read today:** run 53128230654 (Windows, f9d9e33): tour 69 of 69, editing 93 of 93, settings 29 of 29, performance 9 of 9. Its engine tests had not finished. Run 53128230583 (Ubuntu) passed completely, engine tests 95 passed, 3 skipped. Two more Windows rows are credited.
+- **Blocked or NOT RUN:** everything above on Windows; the owner asked not to push. File associations wait for ADR 0003. The EXE is unsigned. Microsoft's runtime installer is not in the source; passing it on needs Microsoft's terms, and Tesseract's libraries still lack a licence review.
+
 ## 2027-01-01: printing works on Ubuntu (nothing pushed from here on)
 
 The owner asked to push nothing again; this entry and later work are local only.

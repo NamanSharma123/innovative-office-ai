@@ -22,6 +22,8 @@ sys.path[:0] = [str(ROOT / "apps" / "backend"), str(ROOT / "apps" / "desktop")]
 from engine import ocr, translate  # noqa: E402
 
 HINDI = "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/hin.traineddata"
+HINDI_LICENSE = ("https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/LICENSE",
+                 "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30")
 MODELS = {
     "en-hi": ("https://object.pouta.csc.fi/Tatoeba-MT-models/eng-hin/opus+bt-2021-04-10.zip",
               "3988f1d0a82aaeed4e4bf0ca914312cf8f37008be3c3f0a8d67f83cdbf8d1121"),
@@ -72,6 +74,9 @@ def main() -> int:
     hindi = output / "hin.traineddata"
     if not hindi.is_file() or digest(hindi) != ocr.APP_LANGUAGE_DATA["hin"]:
         download(HINDI, ocr.APP_LANGUAGE_DATA["hin"], hindi)
+    terms = output / "LICENSE"
+    if not terms.is_file() or digest(terms) != HINDI_LICENSE[1]:
+        download(*HINDI_LICENSE, terms)
     print("recognition data: ready")
     if len(sys.argv) == 3:
         return 0

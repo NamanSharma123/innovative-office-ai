@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "apps" / "backend"))
 
-from build_alpha import EXCLUDED, check_no_developer_code, module_names, sha256  # noqa: E402
+from build_alpha import EXCLUDED, add_recognition, check_no_developer_code, module_names, sha256  # noqa: E402
 
 NAME = "InnovativeOfficeAI"
 WINDOWS = sys.platform == "win32"
@@ -48,6 +48,21 @@ def language_files(folder: Path) -> list[str]:
     return options
 
 
+def windows_icon(work: Path) -> Path:
+    icon = work / "app.ico"
+    if not icon.is_file():
+        subprocess.run(  # noqa: S603 - fixed local tool
+            [sys.executable, "-I", str(ROOT / "scripts/packaging/make_icon.py"), str(icon)], check=True)
+    return icon
+
+
+def revision() -> str:
+    serial = os.environ.get("GITHUB_RUN_NUMBER", "0")
+    if not serial.isascii() or not serial.isdecimal():
+        raise ValueError("Invalid preview revision")
+    return serial
+
+
 def freeze(work: Path) -> Path:
     backend = ROOT / "apps/backend"
     desktop = ROOT / "apps/desktop"
@@ -78,7 +93,7 @@ def freeze(work: Path) -> Path:
         f"{ui}{os.pathsep}ui",
     ]
     if WINDOWS:
-        args.extend(["--hide-console", "hide-early"])
+        args.extend(["--hide-console", "hide-early", "--icon", str(windows_icon(work))])
         modules.append("webview.platforms.edgechromium")
         for file in ("uno_worker.py", "editor_agent.py"):
             args.extend(["--add-data", f"{backend / 'engine' / file}{os.pathsep}engine"])
@@ -139,6 +154,8 @@ def review(folder: Path) -> None:
     for file in ("LICENSE", "NOTICE.md"):
         shutil.copy2(ROOT / file, folder)
     shutil.copytree(ROOT / "third_party_licenses", folder / "third_party_licenses")
+    if WINDOWS and LANGUAGES:  # Ubuntu takes Tesseract from its own package.
+        add_recognition(folder / "_internal", folder, Path(LANGUAGES))
     instructions = (
         "Start Start-Office.cmd on Windows x64 with WebView2 installed."
         if WINDOWS
@@ -180,6 +197,7 @@ def windows_preview(package: Path, work: Path) -> Path:
     package.rename(folder / "app")
     for script in ("Install.ps1", "Uninstall.ps1"):
         shutil.copy2(ROOT / "scripts/packaging/alpha" / script, folder)
+    (folder / "VERSION.txt").write_text(f"0.1.0-dev{revision()}\n", encoding="ascii")
     (folder / "README-ALPHA.txt").write_text(
         "Unsigned development preview only. Requires WebView2. See app/README.txt.\n"
         "If local policy permits scripts, use .\\Install.ps1 for this account. "
@@ -201,7 +219,7 @@ def windows_preview(package: Path, work: Path) -> Path:
 
     def run(script: Path, *args: str) -> None:
         subprocess.run(  # noqa: S603 - checked in installer, no elevation or policy override
-            [shell, "-NoProfile", "-NonInteractive", "-File", script, *args], check=True, timeout=240, env=setup_env
+            [shell, "-NoProfile", "-NonInteractive", "-File", script, *args], check=True, timeout=900, env=setup_env
         )
 
     for flags in ((), ("-Upgrade",)):
@@ -219,10 +237,7 @@ def windows_preview(package: Path, work: Path) -> Path:
 def debian_preview(package: Path, work: Path, output: Path) -> Path:
     """Build a relocatable development payload, then check the real extracted files."""
     slug = "innovative-office-ai-preview"
-    serial = os.environ.get("GITHUB_RUN_NUMBER", "0")
-    if not serial.isascii() or not serial.isdecimal():
-        raise ValueError("Invalid preview revision")
-    version = f"0.1.0~dev{serial}"
+    version = f"0.1.0~dev{revision()}"
     tree = work / "deb-root"
     destination = Path("opt") / slug
     shutil.copytree(package, tree / destination, symlinks=True)
@@ -276,6 +291,13 @@ def main() -> None:
         smoke(package)
         if WINDOWS:
             package = windows_preview(package, Path(tmp))
+            if OFFICE:
+                import windows_kit
+
+                # Too large to be packed twice: the folder itself is the result.
+                kit = windows_kit.make(package, Path(tmp), windows_icon(Path(tmp).resolve()))
+                shutil.move(kit, output / kit.name)
+                return
         name = output / (NAME + "-dev-" + TARGET)
         artifact = Path(shutil.make_archive(str(name), "zip" if WINDOWS else "gztar", package.parent, package.name))
         packages = [artifact]
