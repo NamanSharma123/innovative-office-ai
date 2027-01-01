@@ -123,10 +123,12 @@ def _install_guards(browser: Any, session: runtime.Session, state: ShellState) -
     def resource_requested(sender: Any, args: Any) -> None:
         # Any failure leaves the request without a credential, so it fails closed at the server.
         try:
-            request = args.Request
             context = next(
-                (name for name, value in script_contexts if args.ResourceContext == value), "other"
+                (name for name, value in script_contexts if args.ResourceContext == value), None
             )
+            if context is None:
+                return
+            request = args.Request
             if webview_policy.should_attach_credential(
                 str(request.Uri), str(sender.Source), context, session.authority
             ):
@@ -179,6 +181,13 @@ def _patch_pywebview(session: runtime.Session, state: ShellState) -> None:
     edge_chrome.on_webview_ready = on_webview_ready
     edge_chrome.on_new_window_request = on_new_window_request
     edge_chrome.on_script_notify = on_script_notify
+
+    def ignore(_: Any, __: Any, ___: Any) -> None:
+        """The library copies the headers of every request and reply for events that nothing here listens to. Each copy
+        holds objects of WebView2 until .NET happens to collect them."""
+
+    edge_chrome.on_web_resource_request = ignore
+    edge_chrome.on_web_resource_response = ignore
 
 
 def dialog_folder() -> str:

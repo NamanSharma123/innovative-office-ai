@@ -7,6 +7,7 @@ memory includes it. They are not figures of an installed application. macos_perf
 import math
 import re
 import subprocess
+import sys
 import time
 from collections.abc import Callable
 
@@ -38,6 +39,18 @@ def megabytes() -> float:
     return total(lambda process: process.memory_full_info().uss / 1024 ** 2)
 
 
+def parts() -> str:
+    """The same memory for each process, to tell which one grows. The first is the application itself."""
+    found = []
+    for process in family():
+        try:
+            kind = next((word[7:] for word in process.cmdline() if word.startswith("--type=")), process.name())
+            found.append(f"{kind} {process.memory_full_info().uss / 1024 ** 2:.1f}")
+        except psutil.Error:
+            continue
+    return ", ".join(found)
+
+
 def seconds_used() -> float:
     return total(lambda process: sum(process.cpu_times()[:2]))
 
@@ -58,12 +71,22 @@ class Notes:
             self.say("memory at rest", megabytes(), f"MB in {len(family())} processes")
         elif name == "round-first":
             self.before = megabytes()
+            print("memory by process:", parts(), flush=True)
         elif name in ("round-middle", "round-last"):
             # Memory that is only kept for reuse stops growing. A leak grows as much in the second 30 visits.
             now = megabytes()
             self.say("memory growth" if name == "round-last" else "memory growth at first", now - self.before,
                      "MB over 30 more visits to every screen")
             self.before = now
+            print("memory by process:", parts(), flush=True)
+            if name == "round-last" and sys.platform == "win32":
+                # Not counted: only shows how much was waiting for .NET to collect it.
+                from System import GC  # type: ignore[import-not-found]
+
+                GC.Collect()
+                GC.WaitForPendingFinalizers()
+                time.sleep(2)
+                print(f"after .NET collected: {megabytes():.1f} MB:", parts(), flush=True)
 
     @staticmethod
     def say(name: str, value: float, unit: str) -> None:

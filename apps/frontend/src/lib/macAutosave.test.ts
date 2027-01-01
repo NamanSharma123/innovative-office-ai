@@ -103,7 +103,27 @@ test('an autosave right after a command does not leave the toolbar with an old s
   doc.send('checkpoint');
   await vi.advanceTimersByTimeAsync(1000);
   expect(doc.selection.canredo).toBe('disabled');
-  const reads = post.mock.calls.length;
   await vi.advanceTimersByTimeAsync(5000);
+  const reads = post.mock.calls.length;
+  await vi.advanceTimersByTimeAsync(20_000);
   expect(post.mock.calls.length).toBe(reads);
+});
+
+test.each([1000, 3000])('a state that the engine reports %i ms late still reaches the toolbar', async (late) => {
+  chosen.value = { live_autosave_seconds: 0 };
+  let redo = 'enabled';
+  post.mockImplementation((_path, _check, { body }) => Promise.resolve({ data: {
+    document: 'a'.repeat(32), result: body.operation === 'close' ? 'closed' : 'ok',
+    geometry: Array(15).fill(1), png: 'AAAA', selection: { canredo: redo },
+  } }));
+  for (const open of renderHook(() => useLive('writer')).result.current.documents) open.send('close');
+  await vi.advanceTimersByTimeAsync(0);
+  openLive(tab('writer'));
+  const doc = renderHook(() => useLive('writer')).result.current.doc as LiveDocument;
+  await vi.advanceTimersByTimeAsync(10_000);
+  doc.send('redo');
+  await vi.advanceTimersByTimeAsync(late);
+  redo = 'disabled';
+  await vi.advanceTimersByTimeAsync(4000);
+  expect(doc.selection.canredo).toBe('disabled');
 });

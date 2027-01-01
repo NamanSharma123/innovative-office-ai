@@ -63,6 +63,8 @@ function pieces(text: string) {
   }
   return parts;
 }
+/** Milliseconds before each look at the engine's state after a command, counted from the one before. */
+const READS = [650, 900, 2000];
 export class LiveDocument {
   readonly kind: Kind;
   readonly queue: Action[] = [];
@@ -80,18 +82,23 @@ export class LiveDocument {
   private revision = 0;
   /** The engine's state after the last command was not read yet. */
   private stale = false;
-  private refreshSelection() {
+  /**
+   * The engine reports what can be undone a moment after its answer: about 0.3 s later for text, 0.7 to 1 s later with a
+   * drawing selected, and later still on a slow computer. One read can come too early, so there are READS of them.
+   */
+  private refreshSelection(read = 0) {
     const version = this.revision;
     window.clearTimeout(this.selectionTimer);
     this.selectionTimer = window.setTimeout(async()=>{
       if (this.busy || this.revision!==version || documents.get(this.kind)!==this) return;
       try {
         // On a high-density screen the same moment also fetches the picture at twice the size.
-        const sharp = window.devicePixelRatio>1;
+        const sharp = window.devicePixelRatio>1 && read===0;
         const body={kind:this.kind,operation:sharp?'sharp':'selection',document:this.id};
         const {data}=await apiPost('/api/v1/macos/live/',valid,{body,timeoutMs:5000});
         if (data.selection && this.revision===version && documents.get(this.kind)===this) {
-          this.stale=false;
+          if (read+1<READS.length) this.refreshSelection(read+1);
+          else this.stale=false;
           this.selection=data.selection;
           if (sharp && data.png) {
             this.png=data.png;
@@ -102,7 +109,7 @@ export class LiveDocument {
       } catch {
         // The next successful foreground command also returns the engine selection.
       }
-    },650);
+    },READS[read]);
   }
   cell = '';
   setCell(value: string) {

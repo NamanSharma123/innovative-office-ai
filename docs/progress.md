@@ -6,6 +6,16 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](OFFLINE-DESKTOP-PREVIEW.md).
 
+## 2027-01-01: Undo, Redo and the memory of the Windows window (local only)
+
+- **Found, Undo and Redo:** the steps failed again in b3e24a6 (runs of Windows and Ubuntu), so the correction before this one was not the whole cause. Measured with the real engine on this Mac: after Undo or Redo of text the engine reports the new state about 0.3 s later, with a drawing selected 0.76 to 1.03 s later. The page read it once, 0.65 s after its answer, and kept the old state until the next command.
+- **Implemented:** the page reads the state three times after a command (0.65, 1.55 and 3.55 s). The redo step of the check could pass without pressing the button; it cannot any more.
+- **Found, memory:** b3e24a6 on Windows grew by 105.9 MB in the first 30 rounds and 60.4 MB in the second (limit 60). The page is not the cause as far as measured: in Chrome on this Mac, after garbage collection, 3.2, 3.4 and 3.6 MB after 10, 40 and 70 rounds, with the same number of elements and listeners. The cause on Windows is **not established**. Suspected: pywebview copies the headers of every request and reply through WebView2 objects that stay until .NET collects them.
+- **Implemented, memory:** those two unused handlers of pywebview are switched off, and our own handler leaves requests alone that never get the credential. The check prints the memory of each process, and what is left after .NET collected. The limit is unchanged.
+- **Verified:** two new page tests fail with the old code and pass with the new one; page tests 271 passed; unit and contract tests 207 passed, 4 skipped. Real Mac window with the new page: commands 62 and editing 96 reported checks, no failure. An earlier run of both, started together with the other tests, failed from opening Writer on; run again without that load they passed.
+- **Failed:** translation in the installed Windows program (run 53147793989), also with Intel's library off and with 4 GB. The suspicion of too little memory was wrong; the cause is open. All other installation steps passed.
+- **Blocked or NOT RUN:** everything above on Windows and Ubuntu, because it is not pushed. No row of the ledger is credited.
+
 ## 2027-01-01: the whole Windows installation check, and 91 more rows
 
 - **Works (hosted Windows, network closed):** run 53144722517: installation, repair, upgrade, refusal of an older version and removal; the installed window, PDF, recognition in Hindi and English, and the three editors. Windows engine tests: 110 passed, 3 skipped (53144722726).
