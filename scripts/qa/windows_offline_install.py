@@ -44,7 +44,8 @@ def plain_environment() -> dict[str, str]:
     """What a person without developer tools has: no Python, Git or Node.js can be found by name."""
     keep = ("SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "LOCALAPPDATA", "APPDATA", "USERPROFILE", "USERNAME", "TEMP", "TMP",
             "PROGRAMDATA", "PROGRAMFILES", "PROGRAMFILES(X86)", "COMSPEC", "NUMBER_OF_PROCESSORS", "OS",
-            "PROCESSOR_ARCHITECTURE", "HOMEDRIVE", "HOMEPATH", "PUBLIC", "COMPUTERNAME")
+            "PROCESSOR_ARCHITECTURE", "HOMEDRIVE", "HOMEPATH", "PUBLIC", "COMPUTERNAME",
+            "PATHEXT")  # every Windows has it; without it PowerShell does not run its own tools
     return {**{name: os.environ[name] for name in keep if name in os.environ},
             "PATH": f"{system('')};{os.environ['SYSTEMROOT']}"}
 

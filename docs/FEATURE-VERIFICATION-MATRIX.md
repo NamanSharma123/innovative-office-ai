@@ -16,7 +16,7 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **2027-01-01 Signed licences, updates and guides.** Implemented: PASS for the checks, with no production key. Working: PARTIAL, the licence panel was opened in the Mac window; no real licence or update can be imported. Verified: PASS with throwaway test keys on all three systems. Guides: written, names checked, human review NOT RUN.
 
-**2027-01-01 Windows setup program.** Implemented: PASS, except file associations (ADR 0003). Working: NOT RUN. Verified: NOT RUN on Windows; only its decisions were tested, with stand-ins.
+**2027-01-01 Windows setup program.** Implemented: PASS, except file associations (ADR 0003). Working: FAIL in its first run on Windows (53133772008): it refused a changed file, a planted file and a changed list, then the installation stopped at `icacls.exe`, which the check's environment kept PowerShell from running. Verified: NOT RUN for installation, repair, upgrade and removal.
 
 **2027-01-01 Printing from the editors on Ubuntu.** Implemented: PASS. Working: PASS in the real GTK window on a hosted runner (the system's dialog opened and was cancelled). Verified: PARTIAL, the same job printed to a file was not blank (run 53128230583); paper printing NOT RUN.
 

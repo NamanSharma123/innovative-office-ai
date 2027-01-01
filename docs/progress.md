@@ -6,6 +6,16 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](OFFLINE-DESKTOP-PREVIEW.md).
 
+## 2027-01-01: results of a6576ba on Windows and Ubuntu
+
+The owner asked for this push to `main`, and agreed to one more with the corrections below.
+
+- **Implemented:** the Windows installation check now keeps `PATHEXT` in the environment it gives the setup; the setup test uses a full path on either system; the undo and redo steps wait until their button is on.
+- **Works (real windows, hosted runners, sample data):** Windows tour 69 of 69, editing 95 of 95, settings and screens 42 of 42, performance 9 of 9 (typing to picture p95 109 ms, navigation p95 37 ms). Ubuntu tour 69 of 69, settings and screens 42 of 42, performance 9 of 9 (typing p95 161 ms, navigation p95 309 ms), editing 94 of 95.
+- **Verified:** Windows engine tests 110 passed, 3 skipped (run 53133772065), among them the table inserted right after pen drawing that failed before; Ubuntu engine tests 95 passed, 3 skipped (53133772097); recognition and translation 54 and 66 passed (53133772088); Ubuntu installation without internet passed (53133772050). The ledger gained 12 Windows and 10 Ubuntu rows: 1667 of 2263 (Mac 646, Windows 502, Ubuntu 519).
+- **Failed:** Ubuntu: undo after bold had no effect within 20 seconds. The cause is not established; a click on a button that was still off is suspected. Undo and redo are not credited there. Windows: the setup copied the files but stopped at `icacls.exe`, because the check's environment had no `PATHEXT` and PowerShell then does not run its own tools; a normal Windows has it. One setup test used a path that is not a full path on Windows.
+- **Blocked or NOT RUN:** the three corrections on Windows and Ubuntu; repair, upgrade and removal by the Windows setup; its installed window.
+
 ## 2027-01-01: what could be finished without a push (local only)
 
 - **Implemented:** five guides in `docs/guides` with a test that their names, messages and options exist in the product; tests for renewing an expired licence from local media and for the copy made before a database upgrade; 15 more steps of the shared window check (About, licence, storage, command palette, PDF Studio, OCR, Translator, Locker, Jobs, Recent, undo and redo). The engine now waits after pen drawing until it has left the line: a table inserted at once was silently ignored on Windows.

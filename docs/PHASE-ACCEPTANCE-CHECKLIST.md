@@ -11,8 +11,8 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | Phase | Development checks | Passed / applicable | Coverage | Unverified |
 |---|---|---:|---:|---:|
 | 01 | Complete Offline Architecture | 75 / 81 | 92.6% | 7.4% |
-| 02 | Desktop UI And Dashboard | 86 / 132 | 65.2% | 34.8% |
-| 03 | Dynamic Ribbon And Toolbar | 110 / 162 | 67.9% | 32.1% |
+| 02 | Desktop UI And Dashboard | 100 / 132 | 75.8% | 24.2% |
+| 03 | Dynamic Ribbon And Toolbar | 112 / 162 | 69.1% | 30.9% |
 | 04 | Writer | 243 / 249 | 97.6% | 2.4% |
 | 05 | Sheets | 232 / 237 | 97.9% | 2.1% |
 | 06 | Slides | 125 / 129 | 96.9% | 3.1% |
@@ -31,8 +31,8 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 19 | Security Verification | 56 / 81 | 69.1% | 30.9% |
 | 20 | Performance Optimization | 53 / 114 | 46.5% | 53.5% |
 | 21 | Complete Offline Installation | 61 / 103 | 59.2% | 40.8% |
-| 22 | Commercial Distribution | 57 / 111 | 51.4% | 48.6% |
-| All | All applicable target checks | 1645 / 2263 | 72.7% | 27.3% |
+| 22 | Commercial Distribution | 63 / 111 | 56.8% | 43.2% |
+| All | All applicable target checks | 1667 / 2263 | 73.7% | 26.3% |
 
 ## 01 · Complete Offline Architecture
 
@@ -94,15 +94,15 @@ Mac credits added 2026-12-30 are source-level development tests on Apple Silicon
 | 02.18 | Sheets | ✓ | ✓ | ✓ |
 | 02.19 | Slides | ✓ | ✓ | ✓ |
 | 02.20 | Templates | ✓ | ✓ | ✓ |
-| 02.21 | PDF Studio | ✓ | · | · |
-| 02.22 | Document OCR | ✓ | · | · |
-| 02.23 | Secure Locker | ✓ | · | · |
+| 02.21 | PDF Studio | ✓ | ✓ | ✓ |
+| 02.22 | Document OCR | ✓ | ✓ | ✓ |
+| 02.23 | Secure Locker | ✓ | ✓ | ✓ |
 | 02.24 | AI Assistant | ✓ | · | · |
-| 02.25 | Offline Translator | ✓ | · | · |
+| 02.25 | Offline Translator | ✓ | ✓ | ✓ |
 | 02.26 | Formula Builder | ✓ | ✓ | ✓ |
 | 02.27 | Recovery | ✓ | ✓ | ✓ |
 | 02.28 | Macro Manager | ✓ | · | · |
-| 02.29 | Jobs | ✓ | · | · |
+| 02.29 | Jobs | ✓ | ✓ | ✓ |
 | 02.30 | Settings | ✓ | ✓ | ✓ |
 | 02.31 | Diagnostics | ✓ | ✓ | ✓ |
 | 02.32 | Create new document | ✓ | ✓ | ✓ |
@@ -111,13 +111,13 @@ Mac credits added 2026-12-30 are source-level development tests on Apple Silicon
 | 02.35 | Pinned documents | ✓ | ✓ | ✓ |
 | 02.36 | Favorite actions | ✓ | · | · |
 | 02.37 | Search | ✓ | · | · |
-| 02.38 | Command palette | ✓ | · | · |
+| 02.38 | Command palette | ✓ | ✓ | ✓ |
 | 02.39 | Quick actions | ✓ | · | · |
 | 02.40 | Template gallery | ✓ | ✓ | ✓ |
 | 02.41 | Local service status | ✓ | ✓ | ✓ |
 | 02.42 | Application version | ✓ | ✓ | ✓ |
 | 02.43 | User preferences | ✓ | ✓ | ✓ |
-| 02.44 | Storage information | ✓ | · | · |
+| 02.44 | Storage information | ✓ | ✓ | ✓ |
 
 Mac credits of 2026-12-31 for phase 02 are UI rule tests, service tests and a tour of the real Mac window with pictures (`scripts/qa/macos_editor_window.py --ribbon`). No designer, accessibility specialist or user has reviewed them. 02.33 opens only files this Mac's editor saved and nobody changed since; Office files from elsewhere stay closed (ADR 0003).
 
@@ -130,8 +130,8 @@ Mac credits of 2026-12-31 for phase 02 are UI rule tests, service tests and a to
 | 03.03 | Editable document title | ✓ | · | · |
 | 03.04 | Autosave toggle | ✓ | ✓ | ✓ |
 | 03.05 | Save button | ✓ | ✓ | ✓ |
-| 03.06 | Undo | ✓ | · | · |
-| 03.07 | Redo | ✓ | · | · |
+| 03.06 | Undo | ✓ | ✓ | · |
+| 03.07 | Redo | ✓ | ✓ | · |
 | 03.08 | Quick Access Toolbar | ✓ | · | · |
 | 03.09 | Document search | ✓ | · | · |
 | 03.10 | Editing mode | ✓ | · | · |
@@ -472,6 +472,8 @@ Windows and Ubuntu credits of 2027-01-01 (GitHub run 53097800106, hosted x64 run
 Mac credits of 2026-12-31 for phase 08 use clean generated print. They say nothing about accuracy on real scans, photographs or handwriting. The searchable text layer was read back with PDFium; Acrobat and Preview were not tried.
 
 Windows credits of 2027-01-01 for phase 08 (GitHub run 53099962849, hosted x64, real Tesseract 5.4.0 and the real models): clean generated print, read inside the parser container; screen behaviour is a browser-DOM test. A page of Hindi was held to 95% similarity. In an earlier run a picture of two Hindi words was read with one wrong vowel sign.
+
+Credits of 2027-01-01 from a6576ba (runs 53133772065 Windows, 53133772097 Ubuntu): 02.21, 02.22, 02.23, 02.25, 02.29, 02.38, 02.44, 22.21, 22.24 and 22.25 from the settings and screens part of the real window check on both systems; 03.06 and 03.07 on Windows only, because undo failed on Ubuntu.
 
 Ubuntu credits of 2027-01-01 for phase 08 (GitHub run 53102864903, hosted x64, Ubuntu's Tesseract 5.3.4): the same tests, read inside the Linux parser sandbox. On two damaged pages one small "s" was read as a capital; those pages are held to 98% likeness. A packaged Ubuntu build was not tried.
 
@@ -973,11 +975,11 @@ Windows, 2027-01-01: a setup program (21.01 to 21.04, 21.06, 21.07 and the conte
 | 22.18 | Preserve documents | · | · | ✓ |
 | 22.19 | Database migration checks | ✓ | ✓ | ✓ |
 | 22.20 | Original branding | · | · | · |
-| 22.21 | Product logo | ✓ | · | · |
+| 22.21 | Product logo | ✓ | ✓ | ✓ |
 | 22.22 | Application icons | ✓ | · | ✓ |
 | 22.23 | Installer branding | · | · | · |
-| 22.24 | About screen | ✓ | · | · |
-| 22.25 | Version information | ✓ | · | · |
+| 22.24 | About screen | ✓ | ✓ | ✓ |
+| 22.25 | Version information | ✓ | ✓ | ✓ |
 | 22.26 | Privacy policy | · | · | · |
 | 22.27 | End-user license agreement | · | · | · |
 | 22.28 | Third-party notices | ✓ | · | · |
