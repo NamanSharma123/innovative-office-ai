@@ -176,10 +176,9 @@ def run(root: Path) -> int:
             from core import document_views
 
             document_views.set_image_picker(lambda: str(root / "test.png"))
-            if MORE:
-                editor_tour.sample_pdf(root / "in.pdf")
-                document_views.set_file_picker(lambda: str(root / "in.pdf"))
             document_views.set_save_picker(lambda ext, *_: str(root / ("sample" + ext)))
+            if MORE:
+                editor_tour.more_files(root)
         print("QA load requested", flush=True)
         original(window)
 

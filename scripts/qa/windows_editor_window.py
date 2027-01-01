@@ -69,8 +69,7 @@ def check(engine: Path, folder: Path, mode: str) -> int:
         document_views.set_save_picker(lambda ext, *_: str(folder / (stem + ext)))
         document_views.set_image_picker(lambda: str(folder / "test.png"))
         if mode == "more":
-            editor_tour.sample_pdf(folder / "in.pdf")
-            document_views.set_file_picker(lambda: str(folder / "in.pdf"))
+            editor_tour.more_files(folder)
 
         def js(body: str) -> str:
             try:

@@ -474,6 +474,9 @@ def more_steps() -> list[tuple[str, str, str]]:
     """What the page must not be able to do in this window, and parts of the screens that no other tour touches."""
     row = "[...document.querySelectorAll('.function-row')].map(t=>t.innerText)"
     text = "document.body.innerText"
+    convert = "q('[aria-label=\"Office to PDF\"]"
+    told = convert + " [role=status]').innerText"
+    rows = "[...document.querySelectorAll('main .long-list > li')]"
     pick = "[...document.querySelectorAll('button')].find(t=>/Choose a PDF file|Add a PDF file/.test(t.innerText))"
 
     def find(words: str) -> str:
@@ -523,7 +526,18 @@ def more_steps() -> list[tuple[str, str, str]]:
         ("writer-file", "tab('File').click()", "b('Save as DOCX')"),
         ("writer-saved", "b('Save as DOCX').click()", "title().includes('sample.docx')"),
         ("unsaved", "fill('LibreOffice keyboard input',' X')", "ready() && q('.rb-dot')"),
+        # 200 letters at once must become a few requests, not 200 pictures of the page.
+        ("burst", """performance.clearResourceTimings(); window.burst=0;
+            for(let i=0;i<200;i++) fill('LibreOffice keyboard input','b'); setTimeout(()=>{window.burst=1},4000)""",
+         """window.burst && ready() && (()=>{
+            if(!location.protocol.startsWith('http')) return 'this window does not report its requests';  // on a Mac
+            const n=performance.getEntriesByType('resource').filter(e=>e.name.includes('/live/')).length;
+            return (n>0 && n<=12 ? '' : 'error ')+n+' requests for 200 letters'})()"""),
         ("sheet-open", "location.hash='#/sheets'", "ready() && tab('Formulas')"),
+        # A worksheet is one picture of what is in view, however many cells it has.
+        ("sheet-drawn", "void 0", """(()=>{const n=q('.lok-scroll').querySelectorAll('*').length;
+            return document.querySelectorAll('.lok-tile img').length===1 && n<200 &&
+                n+' elements for a worksheet'})()"""),
         ("sheet-larger", "b('Zoom in').click()", "q('.lok-scroll').dataset.zoom==='110' && ready()"),
         ("sheet-smaller", "b('Zoom out').click()", "q('.lok-scroll').dataset.zoom==='100' && ready()"),
         ("slides-open", "location.hash='#/slides'", "ready() && b('Duplicate')"),
@@ -540,7 +554,71 @@ def more_steps() -> list[tuple[str, str, str]]:
          f"window.seen && !b('Print').disabled && {text}.includes('The print window is open.')"),
         ("pdf-to-ocr", "b('Read text with OCR').click()",
          f"q('h1').innerText==='Document OCR' && {text}.includes('in.pdf')"),
+        ("task-screen", "location.hash='#/pdf'", f"{pick}"),
+        ("task-compress", "q('input[value=compress]').click()", "q('input[value=compress]').checked && b('Compress')"),
+        ("task-open", f"{pick}.click()", f"{text}.includes('long.pdf') && !b('Compress').disabled"),
+        ("task-quality", "q('.panel input[type=checkbox]').click()", "q('.panel input[type=checkbox]').checked"),
+        # Every value the bar shows is kept: it must only grow, with steps between its first and its last one.
+        ("progress", """window.bar=[]; new MutationObserver(()=>{const t=q('progress.job-progress');
+                if(t && bar.at(-1)!==t.value) bar.push(t.value);})
+                .observe(q('main'),{subtree:true,childList:true,attributes:true,characterData:true});
+            b('Compress').click()""",
+         f"""{text}.includes('Saved.') && !q('progress.job-progress') &&
+            (bar.length>2 && bar.every((v,i)=>!i||v>bar[i-1]) ? '' : 'error ')+'the bar showed '+bar.join(', ')"""),
+        # Three documents are open, and the conversion needs room for one. It says so, and works after one is closed.
+        ("convert-full", f"{convert} button').click()", f"{told}.includes('Close another live document')"),
+        ("sheet-again", "location.hash='#/sheets'", "ready() && tab('File')"),
+        ("sheet-file", "tab('File').click()", "b('Close document')"),
+        ("sheet-closed", "b('Close document').click()", "!q('.lok-tile img')"),
+        ("convert-screen", "location.hash='#/pdf'", f"{convert} button')"),
+        ("convert", f"{convert} button').click()", f"/^Saved made-.*pdf/.test({told})"),
+        ("convert-foreign", f"{convert} button').click()", f"{told}.includes('Choose an unchanged file')"),
+        ("jobs-first", "location.hash='#/jobs'", f"{rows}.length===50 && b('Newer').disabled && !b('Older').disabled"),
+        ("jobs-drawn", "void 0", f"""(()=>{{const n={rows}.filter(t=>t.firstElementChild
+                .checkVisibility({{contentVisibilityAuto:true}})).length;
+            return n>0 && n<50 && n+' of 50 rows drawn'}})()"""),
+        ("jobs-scroll", f"""window.scrolled=''; (async()=>{{const list=[],all={rows};
+            for(let i=0;i<100;i++){{const t=performance.now(); all[i%50].scrollIntoView();
+                await new Promise(r=>document.hidden?setTimeout(r,0):requestAnimationFrame(()=>setTimeout(r,0)));
+                list.push(performance.now()-t);}}
+            list.sort((a,b)=>a-b); const p=Math.round(list[94]);
+            window.scrolled=(p<=100?'':'error ')+'p95 '+p+' ms for one row further';}})()""", "window.scrolled"),
+        ("jobs-second", f"window.was={rows}[0].textContent; b('Older').click()",
+         f"{rows}[0].textContent!==was && {rows}.length===50 && {text}.includes('Page 2')"),
+        ("jobs-last", "b('Older').click()",
+         f"{rows}.length<50 && {rows}.length>0 && {text}.includes('Page 3') && b('Older').disabled"),
+        ("jobs-newer", "b('Newer').click()", f"{rows}.length===50 && {text}.includes('Page 2')"),
     ]
+
+
+def more_files(folder: Path) -> None:
+    """The files and the long list that `more_steps` needs, and answers in place of the system's dialogs."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+    from docx import Document
+    from PIL import Image
+
+    from core import document_views
+    from jobs.models import Job
+
+    sample_pdf(folder / "in.pdf")
+    # Photographs take long enough to compress that the bar can be seen moving.
+    noise = [Image.effect_noise((1100, 1100), 60 + number).convert("RGB") for number in range(4)]
+    noise[0].save(folder / "long.pdf", save_all=True, append_images=(noise * 15)[1:], quality=95)
+    foreign = Document()
+    foreign.add_paragraph("Not saved by this application.")
+    foreign.save(str(folder / "foreign.docx"))
+    start = timezone.now() - timedelta(days=1)
+    Job.objects.bulk_create(
+        Job(id=f"{number:032x}", kind="database_backup", state="succeeded", progress=100,
+            created_at=start - timedelta(minutes=number)) for number in range(125))
+    opened, source = iter(("in.pdf", "long.pdf")), iter(("sample.docx", "foreign.docx"))
+    made = iter(range(1, 100))
+    document_views.set_file_picker(lambda: str(folder / next(opened)))
+    document_views.set_signed_picker(lambda _ext, *_: str(folder / next(source)))
+    document_views.set_save_picker(
+        lambda ext, *_: str(folder / (f"made-{next(made)}.pdf" if ext == ".pdf" else "sample" + ext)))
 
 
 def sample_pdf(path: Path) -> None:
@@ -580,7 +658,21 @@ def more_missing(folder: Path) -> list[str]:
     words = zipfile.ZipFile(folder / "sample.docx").read("word/document.xml").decode()
     found = "".join(re.findall(r"<w:t[^>]*>([^<]*)</w:t>", words))
     word = "\u0928\u092e\u0938\u094d\u0924\u0947"
-    return [] if found.count("\u0928") == found.count(word) == 1 else [f"the composed word: {found!r}"]
+    problems = [] if found.count("\u0928") == found.count(word) == 1 else [f"the composed word: {found!r}"]
+    import pypdfium2
+
+    for name, pages in (("made-1.pdf", 60), ("made-2.pdf", 1)):  # the smaller copy, and the Word document as a PDF
+        if not (folder / name).is_file():
+            problems.append(f"{name} was not written")
+            continue
+        made = pypdfium2.PdfDocument((folder / name).read_bytes())
+        try:
+            darkest = made[0].render(scale=1).to_pil().convert("L").getextrema()[0]
+            if len(made) != pages or darkest > 120:
+                problems.append(f"{name}: {len(made)} pages, darkest {darkest}")
+        finally:
+            made.close()
+    return problems
 
 
 def perf_tour() -> list[tuple[str, str, str]]:

@@ -16,7 +16,7 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 04 | Writer | 246 / 249 | 98.8% | 1.2% |
 | 05 | Sheets | 234 / 237 | 98.7% | 1.3% |
 | 06 | Slides | 127 / 129 | 98.4% | 1.6% |
-| 07 | PDF Studio | 71 / 75 | 94.7% | 5.3% |
+| 07 | PDF Studio | 73 / 75 | 97.3% | 2.7% |
 | 08 | Document OCR | 66 / 66 | 100.0% | 0.0% |
 | 09 | Offline Translator | 46 / 48 | 95.8% | 4.2% |
 | 10 | Secure Locker | 41 / 46 | 89.1% | 10.9% |
@@ -29,10 +29,10 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 17 | Macro Execution | 3 / 63 | 4.8% | 95.2% |
 | 18 | Multi-User Data Isolation | 34 / 44 | 77.3% | 22.7% |
 | 19 | Security Verification | 64 / 81 | 79.0% | 21.0% |
-| 20 | Performance Optimization | 85 / 114 | 74.6% | 25.4% |
+| 20 | Performance Optimization | 93 / 114 | 81.6% | 18.4% |
 | 21 | Complete Offline Installation | 88 / 103 | 85.4% | 14.6% |
 | 22 | Commercial Distribution | 73 / 111 | 65.8% | 34.2% |
-| All | All applicable target checks | 1835 / 2263 | 81.1% | 18.9% |
+| All | All applicable target checks | 1845 / 2263 | 81.5% | 18.5% |
 
 ## 01 · Complete Offline Architecture
 
@@ -434,7 +434,7 @@ Mac credits added 2026-12-31 in Phases 03 to 06 come from ribbon tests in a brow
 | 07.20 | Authorized password removal | ✓ | ✓ | ✓ |
 | 07.21 | Annotations | ✓ | ✓ | ✓ |
 | 07.22 | Highlighting | ✓ | ✓ | ✓ |
-| 07.23 | Printing | ✓ | · | · |
+| 07.23 | Printing | ✓ | ✓ | ✓ |
 | 07.24 | OCR integration | ✓ | ✓ | ✓ |
 | 07.25 | Batch operations | ✓ | ✓ | ✓ |
 
@@ -864,13 +864,13 @@ Windows and Ubuntu credits of 2027-01-01 in phases 01, 18 and 19 come from tests
 
 | ID | Operation | Mac | Windows | Ubuntu |
 |---|---|:---:|:---:|:---:|
-| 20.01 | Cold startup | ✓ | · | · |
+| 20.01 | Cold startup | ✓ | · | ✓ |
 | 20.02 | Warm startup | ✓ | ✓ | ✓ |
 | 20.03 | Time to interactive dashboard | ✓ | ✓ | ✓ |
-| 20.04 | Writer readiness | ✓ | · | · |
+| 20.04 | Writer readiness | ✓ | · | ✓ |
 | 20.05 | Sheets readiness | ✓ | ✓ | ✓ |
 | 20.06 | Slides readiness | ✓ | ✓ | ✓ |
-| 20.07 | Document opening | ✓ | · | · |
+| 20.07 | Document opening | ✓ | · | ✓ |
 | 20.08 | Document saving | ✓ | ✓ | ✓ |
 | 20.09 | Tab switching | ✓ | ✓ | ✓ |
 | 20.10 | Large document handling | ✓ | ✓ | ✓ |
@@ -882,12 +882,12 @@ Windows and Ubuntu credits of 2027-01-01 in phases 01, 18 and 19 come from tests
 | 20.16 | CPU usage | ✓ | ✓ | ✓ |
 | 20.17 | Disk usage | ✓ | · | · |
 | 20.18 | Battery impact | ✓ | · | · |
-| 20.19 | Lazy initialization | ✓ | · | · |
-| 20.20 | Deferred module loading | ✓ | · | · |
+| 20.19 | Lazy initialization | ✓ | · | ✓ |
+| 20.20 | Deferred module loading | ✓ | · | ✓ |
 | 20.21 | Resource scheduling | ✓ | ✓ | ✓ |
 | 20.22 | Controlled worker pools | ✓ | ✓ | ✓ |
-| 20.23 | Model unloading | ✓ | · | · |
-| 20.24 | Memory cleanup | ✓ | ✓ | · |
+| 20.23 | Model unloading | ✓ | ✓ | ✓ |
+| 20.24 | Memory cleanup | ✓ | ✓ | ✓ |
 | 20.25 | Efficient SQLite queries | ✓ | ✓ | ✓ |
 | 20.26 | Pagination | ✓ | · | · |
 | 20.27 | Virtualized lists | ✓ | · | · |
@@ -904,6 +904,8 @@ Windows and Ubuntu credits of 2027-01-01 in phases 01, 18 and 19 come from tests
 | 20.38 | No uncontrolled memory growth | ✓ | ✓ | ✓ |
 
 Mac credits of 2026-12-31 for phase 20 were measured on one Apple M1 with 8 GB (numbers in `docs/benchmarks/baseline.md`). 20.01 is a start with the application's files dropped from the file cache, not a restart of the Mac; the very first start of a new copy took about 9 seconds while macOS checked it. 20.18 is the power figure of `top` at rest, not a battery run-down. 20.27: a worksheet draws only what is in view and long lists skip rows out of view. 20.30 to 20.32 are the job queue, its cancel and its progress; jobs in a separate process are Windows only. 20.36 was timed in the real window by script, not judged by a person.
+
+Credits of 2027-01-01 from e916bea: 07.23 and 20.23 on Windows and Ubuntu (runs 53167410950, 53167411105, 53167411154), and 20.01, 20.04, 20.07, 20.19, 20.20 and 20.24 on Ubuntu (53167411105), all on hosted computers. On Windows 20.04 and 20.07 **failed** their limits (8.0 s and 6.7 s; limits 8 s and 4 s).
 
 ## 21 · Complete Offline Installation
 

@@ -99,8 +99,6 @@ def check(engine: Path, pictures: Path, mode: str) -> int:
         from PIL import Image
 
         Image.new("RGB", (120, 80), "#407be2").save(saved.with_name("test.png"))
-    if mode == "more":
-        editor_tour.sample_pdf(saved.with_name("in.pdf"))
     failed: list[str] = []
     factory = linux_window._guarded_view
 
@@ -115,7 +113,7 @@ def check(engine: Path, pictures: Path, mode: str) -> int:
                     document_views.set_save_picker(lambda ext, *_: str(saved.with_name(stem + ext)))
                     document_views.set_image_picker(lambda: str(saved.with_name("test.png")))
                     if mode == "more":
-                        document_views.set_file_picker(lambda: str(saved.with_name("in.pdf")))
+                        editor_tour.more_files(saved.parent)
                     threading.Thread(target=self.tour, daemon=True).start()
 
             def on_main(self, begin: Any) -> Any:

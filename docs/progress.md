@@ -6,6 +6,26 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](OFFLINE-DESKTOP-PREVIEW.md).
 
+## 2027-01-01: checks for long lists, progress and Office to PDF (local only), and results of e916bea
+
+- **Implemented, checks only, in the window part `more` of all three systems; the product is not changed:**
+  - 20.26: 125 finished jobs are put into the test profile; the Jobs screen must show 50, 50 and the rest, with Newer and Older switched off at the ends.
+  - 20.27: of the 50 rows only some may be drawn; a worksheet must be one picture with fewer than 200 elements.
+  - 20.28: 100 moves to another row, p95 at most 100 ms (own limit).
+  - 20.29: 200 letters at once must become at most 12 requests to the editor (own limit).
+  - 20.32: a PDF of 60 photograph pages is compressed; the bar must only grow, with at least one value between its first and last, and disappear when the job is done. The new file must have its 60 pages and not be empty.
+  - 07.13: a Word document saved by the editor becomes a PDF, which is read back; with three documents open the refusal says to close one; a Word file from elsewhere is refused.
+- **Works and verified on this Mac (real window):** all steps of `more`. 5 of 50 rows drawn, 58 elements for a worksheet, p95 18 ms, the bar showed 0, 5, 22, 35, 47, 60, 72, 85. 614 Python tests passed, 117 skipped.
+- **NOT RUN on the Mac:** the count of requests (20.29), because this window does not report them.
+- **Corrected in the checks while writing:** a step for files from elsewhere first accepted any refusal, and passed because three documents were open. It now needs the right sentence.
+- **Works on hosted Ubuntu (e916bea):** the seven window parts, a printed PDF read back, cold start 2.6 s (three times), a new Writer document 2.2 s, a saved file of 900 lines 1.1 s, no office engine before and after a document.
+- **Works on hosted Windows (e916bea):** a printed PDF read back, recognition and translation, every finished window part except `perf`.
+- **Failed on hosted Windows, `perf`, both open:** the first Writer document was not ready after 8 s (about 15 s in all), and the saved file took 6.7 s (limit 4 s). New worksheets and slides took 6.1 s each. So every opening costs about 6 s there; the cause is not known yet. The limits stay.
+- **Translation model:** 163 MB (Windows) and 199 MB (Ubuntu) in its worker, nothing kept afterwards.
+- **Ledger:** 10 rows more: 1845 of 2263 (Mac 646, Windows 596, Ubuntu 603).
+- **Still running when this was written:** both installations, the Windows parts `start` and `tests`, and the Windows service tests of the engine.
+- **Blocked or NOT RUN:** the new steps on Windows and Ubuntu, because they are not pushed. No row is credited for them.
+
 ## 2027-01-01: checks for printing a PDF and for the speed rows still open (local only)
 
 - **Implemented, checks only; the product is not changed:**

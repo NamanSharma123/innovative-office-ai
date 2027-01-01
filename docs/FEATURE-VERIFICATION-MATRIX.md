@@ -18,6 +18,10 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **2027-01-01 Windows setup program.** Implemented: PASS, except file associations (ADR 0003). Working: PARTIAL (run 53144722517, hosted computer, its network closed): installs, repairs, upgrades, refuses an older version and removes; the installed window, PDF, recognition and the three editors work; installed translation FAILS. Verified: PARTIAL; not on a clean computer, not without the WebView2 Runtime, unsigned.
 
+**2027-01-01 Printing from PDF Studio on Windows and Ubuntu.** Implemented: PASS. Working: PASS in the real window on hosted computers. Verified: PASS for one sample page, printed to a file and read back (runs 53167410950 and 53167411105); no paper printer was used.
+
+**2027-01-01 Office to PDF on Windows and Ubuntu.** Implemented: PASS. Working: NOT RUN. Verified: NOT RUN; the check exists and passed on a Mac.
+
 **2027-01-01 Printing from the editors on Ubuntu.** Implemented: PASS. Working: PASS in the real GTK window on a hosted runner (the system's dialog opened and was cancelled). Verified: PARTIAL, the same job printed to a file was not blank (run 53128230583); paper printing NOT RUN.
 
 **2026-12-31 Writer, Sheets and Slides on ARM64.** Implemented: PASS for every listed operation except legacy formats (04.83, 05.79), which stay blocked by ADR 0003. Working: PARTIAL, tabs, panels, dialogs, presenter view, audio and full screen were opened in the real Mac window (58 of 58 steps); most commands were not clicked there. Verified: PARTIAL, by files the packaged engine saved (see `docs/progress.md`). Windows, Ubuntu, clean machine, video in the window, paper printing and independent review were NOT RUN.
