@@ -151,3 +151,27 @@ Instrumentation overhead: +0.107 ms p50 per request (5000 requests per variant).
 | After: callers share one running query | 3.74 | 5.73 | 1 |
 
 The query, its checks and the 30 s cache are unchanged. A single uncached query is **still far over target**; replacing it needs proof of equivalence against installed rules on a test VM. Not changed today: LibreOffice start and new-profile cost (a profile template needs security review), application startup, memory, database queries.
+
+## 2026-12-31: packaged application on an Apple M1 (development machine)
+MacBook with Apple M1, 8 GB, macOS 27.3, on battery, other programs open. Build `Innovative-Office-AI-Performance-arm64.dmg`. Scripts: `scripts/qa/macos_performance.py`, `scripts/qa/macos_editor_window.py --perf`, `benchmarks/api_latency.py`. Raw output: `reports/perf-20261231/`.
+
+| Measurement | n | p50 | p95 | Target |
+|---|---|---|---|---|
+| Warm start, process start to the dashboard's first answer | 20 | 1.01 s | 1.02 s | 3 s |
+| Cold start, application files dropped from the file cache | 8 | 1.19 s | 1.21 s | 6 s |
+| First start of a new copy, macOS checks every file | 2 | 9.1 s | 9.5 s | none set |
+| Changing module, 8 pages five times, painted | 40 | 33 ms | 35 ms | 300 ms |
+| Letter to picture, short text, painted | 40 | 71 ms | 81 ms | 100 ms |
+| Letter to picture, 900 lines, painted | 30 | 83 ms | 100 ms | 100 ms |
+| Page up or down, 900 lines, painted | 20 | 83 ms | 84 ms | none set |
+| Open 189 pages of text | 3 | 2.5 s | 2.5 s | 4 s |
+| Open 40,000 cells | 3 | 1.1 s | 1.1 s | 4 s |
+| Open 30 slides | 3 | 1.0 s | 1.0 s | 4 s |
+| Save those documents | 9 | 89 to 154 ms | 158 ms | none set |
+| API: health, recent, jobs, resources, engine | 200 each | 0.4 to 4.3 ms | 4.7 ms at most | 100 ms |
+
+- At rest for 30 s: 0.54% of one core, `top` power figure 0.5. Memory 171 MB, 287 MB with its WebKit processes (shared pages counted twice). Application 1.1 GB on disk, a new data folder 0.1 MB.
+- Memory after 24 documents opened and closed: flat at 107 MB. Before the fix it reached 340 MB in Writer.
+- First document of a session: 4.4 s before, about 1.1 s now for an empty one. The very first document of a newly installed copy took 9 s once, while macOS checked the engine.
+- The painted rows ran on the build before the last memory fix. On the final build the screen was locked, nothing was painted, and the same steps up to layout were not slower.
+- NOT RUN: restart of the Mac, battery run-down, Intel Mac, 4 GB machine, hours of continuous use, network folders.

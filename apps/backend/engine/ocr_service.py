@@ -3,6 +3,7 @@
 import base64
 import contextlib
 import json
+import shutil
 import threading
 import time
 import uuid
@@ -11,6 +12,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from core.atomic import atomic_output
 from core.private_dirs import ensure_private_directory
 from engine import ocr
 from jobs.manager import JobManager
@@ -26,7 +28,7 @@ KEPT_RESULTS = 5
 # As engine.pdf_service.PDF_USER_FILES_ENABLED: pictures and scans are accepted only when the parser container has been
 # verified on this computer. Recognition needs one child process (Tesseract), which stays inside the same container.
 OCR_USER_FILES_ENABLED = True
-_OUTPUT_NAMES = ("page.png", "result.json")
+_OUTPUT_NAMES = ("page.png", "result.json", "searchable.pdf")
 _LANGUAGE_BYTES = 64 * 1024 * 1024
 
 _WORKER = JobKind(
@@ -48,7 +50,13 @@ def _checked_text(data: bytes) -> dict[str, Any]:
         raise JobFailed("ocr_failed") from error
     if not isinstance(text, str) or len(text) > ocr.MAX_TEXT or type(truncated) is not bool or type(pages) is not int:
         raise JobFailed("ocr_failed")
-    return {"text": text, "truncated": truncated, "pages": pages}
+    sure, doubtful = found.get("confidence"), found.get("doubtful", [])
+    if sure is not None and not (type(sure) is int and 0 <= sure <= 100):
+        raise JobFailed("ocr_failed")
+    if not (isinstance(doubtful, list) and len(doubtful) <= ocr.MAX_DOUBTFUL
+            and all(isinstance(word, str) and len(word) <= 60 for word in doubtful)):
+        raise JobFailed("ocr_failed")
+    return {"text": text, "truncated": truncated, "pages": pages, "confidence": sure, "doubtful": doubtful}
 
 
 class OcrService:
@@ -138,10 +146,19 @@ class OcrService:
                 raise JobFailed("ocr_disabled")
             staging = self._staging(context.job_id)
             try:
+                target = context.params.get("target")
                 params = {**context.params, "staging": str(staging), "language_dir": str(self.language_dir)}
                 summary = self._worker(_WORKER, context.job_id, params, context.stop, TIMEOUT_SECONDS, context.progress)
                 context.check()
                 result = _checked_text((staging / "result.json").read_bytes())
+                if target is not None:
+                    try:
+                        with atomic_output(Path(str(target))) as temporary:
+                            shutil.copyfile(staging / "searchable.pdf", temporary)
+                    except FileExistsError as error:
+                        raise JobFailed("target_exists") from error
+                    except OSError as error:
+                        raise JobFailed("save_failed") from error
             except OSError as error:
                 raise JobFailed("ocr_failed") from error
             finally:
@@ -159,8 +176,16 @@ class OcrService:
         with self._results_lock:
             return self._results.get(job_id)
 
-    def submit(self, manager: JobManager, source: Path, language: str, columns: bool, pages: str = "") -> Job:
+    def submit(
+        self, manager: JobManager, source: Path, language: str, columns: bool, pages: str = "",
+        region: dict[str, float] | None = None, target: Path | None = None,
+    ) -> Job:
+        """With `target` the pages are also saved there as a PDF whose text can be found and copied."""
         params: dict[str, Any] = {"image": str(source), "language": language, "columns": columns}
         if pages.strip():
             params["pages"] = pages.strip()
+        if region:
+            params["region"] = region
+        if target is not None:
+            params.update(searchable=True, target=str(target))
         return manager.submit(OCR_KIND, params)

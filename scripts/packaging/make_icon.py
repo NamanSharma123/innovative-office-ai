@@ -1,6 +1,6 @@
 """Makes the application icon from the company logo the interface also shows, on a white disc.
 
-Usage: python -I scripts/packaging/make_icon.py OUTPUT.ico
+Usage: python -I scripts/packaging/make_icon.py OUTPUT.ico|OUTPUT.icns
 """
 
 import sys
@@ -22,6 +22,12 @@ def disc() -> Image.Image:
 
 
 def write(target: Path) -> None:
+    if target.suffix == ".icns":
+        # macOS leaves a margin around an icon: the disc fills 824 of 1024 points.
+        canvas = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))
+        canvas.alpha_composite(disc().resize((824, 824), Image.Resampling.LANCZOS), (100, 100))
+        canvas.save(target, format="ICNS")
+        return
     images = [disc().resize((size, size), Image.Resampling.LANCZOS) for size in SIZES]
     images[-1].save(target, format="ICO", sizes=[(size, size) for size in SIZES], append_images=images[:-1])
 

@@ -2,7 +2,7 @@ import { act, cleanup, render, screen, waitFor, within } from '@testing-library/
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
-import { App } from './App';
+import { App, fetchScreens } from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ROUTES } from './lib/router';
 import { TEMPLATES } from './lib/templates';
@@ -91,16 +91,15 @@ test('home lists every required tool without offering actions that do not exist'
   await waitFor(() => expect(within(main).getAllByText('Needs the editor component, which is not installed.')).toHaveLength(3));
   expect(await within(main).findByText(/The editor component is not installed/)).toBeTruthy();
   await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Local service ready'));
-  // The only button opens the command palette: nothing offers an action that does not exist.
-  expect(within(main).queryAllByRole('button').map((button) => button.textContent)).toEqual(
-    ['What do you want to do?Ctrl K']);
+  // Nothing offers an action that does not exist: with no editor, the screen has no button at all.
+  expect(within(main).queryAllByRole('button')).toEqual([]);
   // The assistant is built, so drafting and asking are links to it and are no longer listed as planned.
   for (const name of [/Draft a letter or notice/, /Ask about a document/]) {
     expect(within(main).getByRole('link', { name })).toBeTruthy();
   }
   // Links lead to screens that exist and say themselves whether they can take files.
   expect(within(main).queryAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(
-    ['#/ai', '#/ai', '#/pdf', '#/ocr', '#/translator', '#/locker', ...TEMPLATES.map(() => '#/templates')]);
+    [...TEMPLATES.map(() => '#/templates'), '#/ai', '#/ai', '#/pdf', '#/ocr', '#/translator', '#/locker']);
 });
 
 test('every section is reachable, marks itself current, and receives focus', async () => {
@@ -195,4 +194,14 @@ test('desktop shortcut switches from pinned navigation to a drawer', async () =>
   expect(screen.getByRole('button', { name: 'Hide dashboard' })).toBeTruthy();
   await user.keyboard('{Control>}{Shift>}b{/Shift}{/Control}');
   expect(screen.getByRole('button', { name: 'Open dashboard' }).getAttribute('aria-expanded')).toBe('false');
+});
+
+test('the other screens are fetched in turn, and one that fails does not stop the rest', async () => {
+  const order: string[] = [];
+  await fetchScreens([
+    async () => { order.push('a'); },
+    async () => { order.push('b'); throw new Error('missing'); },
+    async () => { order.push('c'); },
+  ]);
+  expect(order).toEqual(['a', 'b', 'c']);
 });

@@ -55,6 +55,33 @@ def write_docx(text: str, target: Path) -> None:
         document.save(handle)
 
 
+FORMAT = re.compile(r"(title|h1|h2|h3|bullet|number)?\|(center|right|justify)?\|(b?i?)")
+_STYLE = {"title": "Title", "h1": "Heading 1", "h2": "Heading 2", "h3": "Heading 3", "bullet": "List Bullet",
+          "number": "List Number"}
+
+
+def write_formatted_docx(text: str, formats: list[str], target: Path) -> None:
+    """One paragraph for each line, each with its format from the fixed set. The lengths must match."""
+    from docx import Document
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+
+    alignments = {"center": WD_ALIGN_PARAGRAPH.CENTER, "right": WD_ALIGN_PARAGRAPH.RIGHT,
+                  "justify": WD_ALIGN_PARAGRAPH.JUSTIFY}
+    document = Document()
+    for line, wanted in zip(clean(text).split("\n"), formats, strict=True):
+        match = FORMAT.fullmatch(wanted)
+        if match is None:
+            raise ValueError("format")
+        style, alignment, marks = match.groups()
+        paragraph = document.add_paragraph(style=_STYLE.get(style or ""))
+        if alignment:
+            paragraph.alignment = alignments[alignment]
+        run = paragraph.add_run(line)
+        run.bold, run.italic = "b" in marks or None, "i" in marks or None
+    with target.open("wb") as handle:
+        document.save(handle)
+
+
 def _column(number: int) -> str:
     name = ""
     while number:

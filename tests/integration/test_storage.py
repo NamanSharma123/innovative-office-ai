@@ -99,8 +99,10 @@ def test_listing_uses_one_query(storage: Path) -> None:
     from jobs.views import JobListView, JobSerializer
 
     Job.objects.bulk_create([Job(id=f"{i:032x}", kind="k", created_at=timezone.now()) for i in range(60)])
+    view = JobListView()
+    view.kwargs = {}
     with CaptureQueriesContext(connection) as captured:
-        rows = JobSerializer(JobListView().get_queryset(), many=True).data
+        rows = JobSerializer(view.get_queryset(), many=True).data
     assert len(rows) == 50 and len(captured) == 1
 
 

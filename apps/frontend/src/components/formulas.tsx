@@ -15,6 +15,8 @@ export const DESCRIPTIONS: Record<string, string> = {
   counta: 'COUNTA · भरे हुए सेल की गिनती', min: 'MIN · सबसे छोटा मान',
   max: 'MAX · सबसे बड़ा मान', share: 'SUMIF / SUM · कुल का हिस्सा',
 };
+const RANGE = /^([A-Z]{1,3})([0-9]{1,7}):\1([0-9]{1,7})$/;
+const RANGE_ERROR = 'Write the range in one column, such as B2:B50.';
 const SEPARATORS: [string, string][] = [[',', 'Comma (English settings)'], [';', 'Semicolon (decimal-comma settings)']];
 const OPERATORS: [string, string][] = [
   ['=', 'is'], ['<>', 'is not'], ['>', 'is greater than'], ['>=', 'is at least'], ['<', 'is less than'], ['<=', 'is at most'],
@@ -62,6 +64,8 @@ export function FormulaBuilder({ onCopy, onInsert, expanded = false, initial = '
   const [column, setColumn] = useState('B');
   const [first, setFirst] = useState(2);
   const [last, setLast] = useState(50);
+  // What is being typed in the range box; null shows the range made from the column and row boxes.
+  const [range, setRange] = useState<string | null>(null);
   const [separator, setSeparator] = useState(',');
   const [rules, setRules] = useState<Rule[]>([]);
   const [sample, setSample] = useState('');
@@ -69,7 +73,17 @@ export function FormulaBuilder({ onCopy, onInsert, expanded = false, initial = '
   const [message, setMessage] = useState('');
 
   const library = useSyncExternalStore(subscribe,read);
-  const issue = ![column,...rules.map(r=>r.column)].every(validColumn) ? ERRORS.bad_column
+  const typeRange = (text: string) => {
+    const value = text.toUpperCase();
+    setRange(value);
+    const parts = RANGE.exec(value);
+    if (!parts) return;
+    setColumn(parts[1] ?? '');
+    setFirst(Number(parts[2]));
+    setLast(Number(parts[3]));
+  };
+  const issue = range !== null && !RANGE.test(range) ? RANGE_ERROR
+    : ![column,...rules.map(r=>r.column)].every(validColumn) ? ERRORS.bad_column
     : !Number.isInteger(first) || !Number.isInteger(last) || first < 1 || last < first || last > 1048576
       ? 'Choose whole rows from 1 to 1,048,576 in ascending order.'
     : fn==='share' && !rules.length ? ERRORS.share_needs_condition
@@ -80,6 +94,7 @@ export function FormulaBuilder({ onCopy, onInsert, expanded = false, initial = '
     setColumn(item.column);
     setFirst(item.first);
     setLast(item.last);
+    setRange(null);
     setSeparator(item.separator);
     setRules([]);
   }
@@ -120,19 +135,25 @@ export function FormulaBuilder({ onCopy, onInsert, expanded = false, initial = '
       </p>
       <p className="mt-2 font-semibold">{DESCRIPTIONS[fn]}</p>
       <div className="formula-row">
+        <label>Cell range
+          <input className="field" value={range ?? `${column}${first}:${column}${last}`} maxLength={19} spellCheck={false}
+            onChange={(event) => typeRange(event.target.value)} />
+        </label>
+      </div>
+      <div className="formula-row">
         <label>Calculate
           <select className="field" value={fn} onChange={(event) => setFn(event.target.value)}>
             {FUNCTIONS.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
           </select>
         </label>
         <label>of column
-          <input className="field" value={column} maxLength={3} onChange={(event) => setColumn(event.target.value.toUpperCase())} />
+          <input className="field" value={column} maxLength={3} onChange={(event) => { setRange(null); setColumn(event.target.value.toUpperCase()); }} />
         </label>
         <label>from row
-          <input className="field" type="number" min={1} value={first} onChange={(event) => setFirst(Number(event.target.value))} />
+          <input className="field" type="number" min={1} value={first} onChange={(event) => { setRange(null); setFirst(Number(event.target.value)); }} />
         </label>
         <label>to row
-          <input className="field" type="number" min={1} value={last} onChange={(event) => setLast(Number(event.target.value))} />
+          <input className="field" type="number" min={1} value={last} onChange={(event) => { setRange(null); setLast(Number(event.target.value)); }} />
         </label>
       </div>
       <div className="formula-row">
@@ -142,6 +163,15 @@ export function FormulaBuilder({ onCopy, onInsert, expanded = false, initial = '
           </select>
         </label>
       </div>
+      <dl className="status-note formula-help" aria-label="What each part means">
+        <dt className="font-semibold">Cell range, column and rows</dt>
+        <dd>The cells to {fn === 'share' ? 'total and compare' : 'calculate'}, from the first row to the last in one column.</dd>
+        <dt className="font-semibold">Argument separator</dt>
+        <dd>The mark your spreadsheet puts between the parts of a formula.</dd>
+        <dt className="font-semibold">Condition</dt>
+        <dd>{fn === 'share' ? 'Needed here: it picks the rows whose share of the total you want.'
+          : 'Optional: only rows that match are used. At most three.'}</dd>
+      </dl>
       {rules.map((rule, index) => (
         <div className="formula-row" key={index}>
           <label>Only where column

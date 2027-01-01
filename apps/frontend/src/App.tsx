@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState, type ComponentType } from 'react';
 
 import logo from './assets/logo.png';
 import { ConnectionAlert, StatusBadge } from './components/ConnectionStatus';
@@ -14,21 +14,64 @@ import { useConnection, type Connection } from './lib/useConnection';
 import Home from './pages/Home';
 
 // The first screen is in the main bundle; the others load when first opened.
-const OfficeApp = lazy(() => import('./pages/Office'));
-const PAGES = {
-  formula: lazy(() => import('./pages/Formula')),
-  recent: lazy(() => import('./pages/Recent')),
-  templates: lazy(() => import('./pages/Templates')),
-  pdf: lazy(() => import('./pages/PdfStudio')),
-  ocr: lazy(() => import('./pages/OcrStudio')),
-  locker: lazy(() => import('./pages/SecureLocker')),
-  ai: lazy(() => import('./pages/Ai')),
-  translator: lazy(() => import('./pages/Translator')),
-  recovery: lazy(() => import('./pages/Recovery')),
-  macros: lazy(() => import('./pages/Macros')),
-  jobs: lazy(() => import('./pages/Jobs')),
+const load = {
+  office: () => import('./pages/Office'),
+  formula: () => import('./pages/Formula'),
+  recent: () => import('./pages/Recent'),
+  templates: () => import('./pages/Templates'),
+  pdf: () => import('./pages/PdfStudio'),
+  ocr: () => import('./pages/OcrStudio'),
+  locker: () => import('./pages/SecureLocker'),
+  ai: () => import('./pages/Ai'),
+  translator: () => import('./pages/Translator'),
+  recovery: () => import('./pages/Recovery'),
+  macros: () => import('./pages/Macros'),
+  jobs: () => import('./pages/Jobs'),
+  settings: () => import('./pages/Settings'),
 };
-const Settings = lazy(() => import('./pages/Settings'));
+/** React shows "Loading screen" for at least 300 ms. A screen that has already arrived is shown at once instead. */
+function screen<P extends object>(fetch: () => Promise<{ default: ComponentType<P> }>) {
+  let arrived: ComponentType<P> | undefined;
+  const Waiting = lazy(async () => {
+    const module = await fetch();
+    arrived = module.default;
+    return module;
+  });
+  function Screen(props: P) {
+    // Chosen once for each opening: changing it later would drop what the user has entered.
+    const [Shown] = useState<ComponentType<P>>(() => arrived ?? (Waiting as unknown as ComponentType<P>));
+    return <Shown {...props} />;
+  }
+  Screen.fetch = async () => { arrived = (await fetch()).default; };
+  return Screen;
+}
+
+const OfficeApp = screen(load.office);
+const PAGES = {
+  formula: screen(load.formula),
+  recent: screen(load.recent),
+  templates: screen(load.templates),
+  pdf: screen(load.pdf),
+  ocr: screen(load.ocr),
+  locker: screen(load.locker),
+  ai: screen(load.ai),
+  translator: screen(load.translator),
+  recovery: screen(load.recovery),
+  macros: screen(load.macros),
+  jobs: screen(load.jobs),
+};
+const Settings = screen(load.settings);
+
+/** Fetches the other screens one after another once the first has settled, so that opening one does not wait. */
+export async function fetchScreens(screens: (() => Promise<unknown>)[] = [OfficeApp, ...Object.values(PAGES), Settings].map((item) => item.fetch)) {
+  for (const screen of screens) {
+    try {
+      await screen();
+    } catch {
+      // Opening that screen asks again and reports the failure.
+    }
+  }
+}
 
 function CurrentPage({ route, connection }: { route: RouteId; connection: Connection }) {
   const connected = connection.state === 'connected';
@@ -66,6 +109,10 @@ function useActiveJobs(connected: boolean): number {
 }
 
 export function App() {
+  useEffect(() => {
+    const timer = setTimeout(() => void fetchScreens(), 1500);
+    return () => clearTimeout(timer);
+  }, []);
   const route = useRoute();
   const { connection, retry } = useConnection();
   const connected = connection.state === 'connected';
@@ -214,6 +261,7 @@ export function App() {
             <span>Search commands and recent files</span>
             <kbd className="ml-auto">{window.location.protocol === 'ioaiapp:' ? '⌘ K' : 'Ctrl K'}</kbd>
           </button>
+          {nativeMac && editor && <div id="office-share" />}
           <div className="topbar-end">
             {jobs > 0 && <a className="jobs-chip" href="#/jobs">{jobs === 1 ? '1 task running' : `${jobs} tasks running`}</a>}
           </div>

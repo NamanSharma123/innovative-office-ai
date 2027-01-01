@@ -60,6 +60,16 @@ export interface Preferences {
   low_disk_gb: number;
   /** 0 = autosave is off. */
   autosave_minutes?: number;
+  /** macOS editor: how long a change may wait for its recovery copy. 0 = off. */
+  live_autosave_seconds?: number;
+  /** macOS editor: when recovery copies are deleted. 0 = only by hand. */
+  recovery_days?: number;
+  /** The editor's ribbon and the favourites, as the user arranged them. */
+  ribbon_compact?: boolean;
+  quick_access?: string[];
+  ribbon_hidden?: string[];
+  favorite_actions?: string[];
+  favorite_templates?: string[];
 }
 
 export interface StorageCategory {
@@ -153,6 +163,8 @@ export interface VaultState {
   idle_minutes: number;
   seconds_left: number;
   retry_after: number;
+  /** Opening with the Mac's Keychain. "unavailable" on other systems. */
+  keychain?: 'unavailable' | 'off' | 'on';
 }
 
 export interface VaultItem { id: string; name: string; size: number; added: number }
@@ -198,16 +210,24 @@ export const isOcrState: Guard<OcrState> = (value): value is OcrState =>
   isObject(value) && typeof value.enabled === 'boolean' && typeof value.test_only === 'boolean' &&
   Array.isArray(value.languages) && value.languages.every((item) => typeof item === 'string');
 
-export interface TranslateState { directions: string[]; max_characters: number }
+export interface TranslateState { directions: string[]; max_characters: number; documents?: boolean; pdf?: boolean }
 
 export const isTranslateState: Guard<TranslateState> = (value): value is TranslateState =>
   isObject(value) && typeof value.max_characters === 'number' && Array.isArray(value.directions) &&
   value.directions.every((item) => typeof item === 'string');
 
-export const isTranslation: Guard<{ text: string; numbers_differ: boolean }> = (
+export interface Translation { text: string; numbers_differ: boolean; source?: string }
+
+export const isTranslation: Guard<Translation> = (value): value is Translation =>
+  isObject(value) && typeof value.text === 'string' && typeof value.numbers_differ === 'boolean' &&
+  (value.source === undefined || typeof value.source === 'string');
+
+export const isTranslateDocument: Guard<{ selected: boolean; job_id: string | null; name: string | null }> = (
   value,
-): value is { text: string; numbers_differ: boolean } =>
-  isObject(value) && typeof value.text === 'string' && typeof value.numbers_differ === 'boolean';
+): value is { selected: boolean; job_id: string | null; name: string | null } =>
+  isObject(value) && typeof value.selected === 'boolean' &&
+  (value.job_id === null || (typeof value.job_id === 'string' && /^[0-9a-f]{32}$/.test(value.job_id))) &&
+  (value.name === null || typeof value.name === 'string');
 
 export interface ModelStatus {
   id: string;
@@ -297,14 +317,35 @@ export const isConversation: Guard<{ id: string; turns: ConversationTurn[] }> = 
 export const isCleanup: Guard<{ removed: number }> = (value): value is { removed: number } =>
   isObject(value) && typeof value.removed === 'number';
 
-export const isOcrRun: Guard<{ job_id: string }> = (value): value is { job_id: string } =>
-  isObject(value) && typeof value.job_id === 'string';
+/** No job if the person cancelled the save window. */
+export const isOcrRun: Guard<{ job_id: string | null }> = (value): value is { job_id: string | null } =>
+  isObject(value) && (typeof value.job_id === 'string' || value.job_id === null);
 
-export const isOcrText: Guard<{ text: string; truncated: boolean; pages: number }> = (
-  value,
-): value is { text: string; truncated: boolean; pages: number } =>
+/** A part of a page, as fractions of its width and height. */
+export interface PageRegion {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+export interface OcrText {
+  text: string;
+  truncated: boolean;
+  pages: number;
+  /** How sure the reader was, 0 to 100, and the words it was least sure of. */
+  confidence?: number | null;
+  doubtful?: string[];
+}
+
+export const isOcrText: Guard<OcrText> = (value): value is OcrText =>
   isObject(value) && typeof value.text === 'string' && typeof value.truncated === 'boolean' &&
-  typeof value.pages === 'number';
+  typeof value.pages === 'number' &&
+  (value.confidence === undefined || value.confidence === null || typeof value.confidence === 'number') &&
+  (value.doubtful === undefined || (Array.isArray(value.doubtful) && value.doubtful.every((word) => typeof word === 'string')));
+
+export const isPrinting: Guard<{ printing: boolean }> = (value): value is { printing: boolean } =>
+  isObject(value) && typeof value.printing === 'boolean';
 
 export const isOcrSave: Guard<{ saved: boolean; name: string | null }> = (
   value,
@@ -356,12 +397,35 @@ export interface RecentDocument {
   id: number;
   name: string;
   opened_at: string;
+  /** Absent when the file was not checked, for example on another drive. */
+  size?: number;
+  modified_at?: string;
+  missing?: boolean;
+  favorite?: boolean;
+  /** The name of the folder the file is in, never its path. */
+  folder?: string;
+  created_at?: string;
+  last_opened_at?: string;
 }
+
+export const isRevealed: Guard<{ shown: boolean }> = (value): value is { shown: boolean } =>
+  isObject(value) && typeof value.shown === 'boolean';
+
+export const isLocated: Guard<{ located: boolean }> = (value): value is { located: boolean } =>
+  isObject(value) && typeof value.located === 'boolean';
 
 export const isRecentList: Guard<RecentDocument[]> = (value): value is RecentDocument[] =>
   Array.isArray(value) && value.every((item) =>
     isObject(item) && typeof item.id === 'number' && typeof item.name === 'string' && typeof item.opened_at === 'string' &&
-    (item.pinned === undefined || typeof item.pinned === 'boolean'));
+    (item.pinned === undefined || typeof item.pinned === 'boolean') &&
+    (item.size === undefined || typeof item.size === 'number') &&
+    (item.modified_at === undefined || typeof item.modified_at === 'string') &&
+    (item.missing === undefined || typeof item.missing === 'boolean') &&
+    (item.favorite === undefined || typeof item.favorite === 'boolean') &&
+    [item.folder, item.created_at, item.last_opened_at].every((text) => text === undefined || typeof text === 'string'));
+
+export const isFavorite: Guard<{ recent_id: number; favorite: boolean }> = (value): value is { recent_id: number; favorite: boolean } =>
+  isObject(value) && typeof value.recent_id === 'number' && typeof value.favorite === 'boolean';
 
 export const isPinned: Guard<{ recent_id: number; pinned: boolean }> = (value): value is {recent_id:number;pinned:boolean} =>
   isObject(value) && typeof value.recent_id === 'number' && typeof value.pinned === 'boolean';
@@ -581,14 +645,25 @@ export interface RequestOptions {
   body?: {
     /** PDF viewer: a picture size, words to find, or the job whose saved file is to be shown. */
     side?: number; query?: string; job_id?: string;
-    type?: string; document_id?: string; recent_id?: number; pinned?: boolean; replace_modified_original?: boolean; confirm?: boolean;
+    type?: string; document_id?: string; favorite?: boolean; enabled?: boolean; recent_id?: number; pinned?: boolean; replace_modified_original?: boolean; confirm?: boolean;
     /** The document edited in this window: where the editing area is, a named command, an overlay, a close choice. */
-    region?: { x: number; y: number; width: number; height: number; viewport_width: number };
+    region?: { x: number; y: number; width: number; height: number; viewport_width: number } | PageRegion;
     x?: number; y?: number; width?: number; height?: number; viewport_width?: number;
     open?: boolean; arguments?: Record<string, number | string>; discard?: boolean;
     /** Text for a new document. */
     title?: string; body?: string;
     theme?: string; retention_hours?: number; low_disk_gb?: number; autosave_minutes?: number;
+    live_autosave_seconds?: number; recovery_days?: number;
+    /** How the ribbon is arranged, and the favourites: names from fixed lists. */
+    ribbon_compact?: boolean; quick_access?: string[]; ribbon_hidden?: string[]; favorite_actions?: string[]; favorite_templates?: string[];
+    /** A built-in template's name, or the opaque number of one of the user's own. */
+    template?: string;
+    /** An earlier version of a recovery copy. */
+    version?: number;
+    /** Text recognition of a marked part of the page, or into a searchable PDF. */
+    searchable?: boolean;
+    /** PDF tools: the first page number to print. */
+    start?: number;
     /** PDF tools: opaque file IDs and small choices. */
     kind?: string; document?: string; documents?: string[]; page?: number; pages?: string;
     operation?: string; angle?: number; every?: number; quality?: number;

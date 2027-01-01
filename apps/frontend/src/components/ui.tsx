@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 
 import type { Tool } from '../lib/catalog';
 import { usePageReady } from '../lib/router';
@@ -24,19 +24,21 @@ export function Page({ title, intro, icon, tone, children }: {
 }) {
   const heading = useHeading(title);
   return (
-    <div className="page">
-      <div className="page-head">
-        {icon && (
-          <span className="page-mark" style={tone ? { color: tone } : undefined}>
-            <Icon name={icon} className="size-6" />
-          </span>
-        )}
-        <div className="min-w-0">
-          <h1 ref={heading} tabIndex={-1} className="page-title">{title}</h1>
-          {intro && <p className="max-w-prose text-muted">{intro}</p>}
+    <div style={tone ? ({ '--tone': tone } as CSSProperties) : undefined}>
+      <header className="page-band">
+        <div className="page-head">
+          {icon && (
+            <span className="page-mark">
+              <Icon name={icon} className="size-6" />
+            </span>
+          )}
+          <div className="min-w-0">
+            <h1 ref={heading} tabIndex={-1} className="page-title">{title}</h1>
+            {intro && <p className="max-w-prose text-muted">{intro}</p>}
+          </div>
         </div>
-      </div>
-      <div className="mt-5 space-y-6">{children}</div>
+      </header>
+      <div className="page page-body space-y-5">{children}</div>
     </div>
   );
 }

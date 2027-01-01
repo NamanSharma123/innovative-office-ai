@@ -2,13 +2,19 @@
 records when a window of the editor first becomes visible."""
 
 import ctypes
+import sys
 import threading
 import time
 import tkinter
 from collections.abc import Callable
 from ctypes import wintypes
 
+import pytest
+
 from engine.embed.windows import EDITOR_WINDOW_CLASS, Win32Native
+
+if sys.platform != "win32":
+    pytest.skip("NOT RUN: drives real windows of the Windows editor", allow_module_level=True)
 
 user32 = ctypes.WinDLL("user32")
 user32.IsWindowVisible.argtypes = [wintypes.HWND]

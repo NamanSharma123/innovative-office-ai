@@ -60,21 +60,40 @@ class OcrLookResultSerializer(serializers.Serializer[Any]):
     png = serializers.CharField()
 
 
+class OcrRegionSerializer(serializers.Serializer[Any]):
+    """A part of the page, as fractions of its width and height."""
+
+    left = serializers.FloatField(min_value=0, max_value=1)
+    top = serializers.FloatField(min_value=0, max_value=1)
+    width = serializers.FloatField(min_value=0.01, max_value=1)
+    height = serializers.FloatField(min_value=0.01, max_value=1)
+
+    def validate(self, attrs: dict[str, float]) -> dict[str, float]:
+        # NaN fails these comparisons, so it is refused as well.
+        if not (attrs["left"] + attrs["width"] <= 1.0001 and attrs["top"] + attrs["height"] <= 1.0001):
+            raise serializers.ValidationError("invalid_region")
+        return attrs
+
+
 class OcrRunSerializer(serializers.Serializer[Any]):
     document = serializers.CharField(max_length=64)
     language = serializers.ChoiceField(choices=list(CHOICES))
     columns = serializers.BooleanField(default=False)
     pages = serializers.RegexField(r"^[0-9, -]{0,500}$", required=False, allow_blank=True)
+    region = OcrRegionSerializer(required=False)
+    searchable = serializers.BooleanField(default=False)
 
 
 class OcrRunResultSerializer(serializers.Serializer[Any]):
-    job_id = serializers.CharField()
+    job_id = serializers.CharField(allow_null=True)
 
 
 class OcrTextSerializer(serializers.Serializer[Any]):
     text = serializers.CharField(allow_blank=True)
     truncated = serializers.BooleanField()
     pages = serializers.IntegerField()
+    confidence = serializers.IntegerField(allow_null=True)
+    doubtful = serializers.ListField(child=serializers.CharField())
 
 
 class OcrSaveSerializer(serializers.Serializer[Any]):
@@ -180,15 +199,34 @@ class OcrRunView(GenericAPIView[Any]):
         if not isinstance(path, Path):
             return path
         # Whole PDF documents are part of the advanced recognition tools.
-        refused = editions.refusal(request, "ocr_advanced") if path.suffix.lower() == ".pdf" else None
+        advanced = path.suffix.lower() == ".pdf" or data["searchable"]
+        refused = editions.refusal(request, "ocr_advanced") if advanced else None
         if refused is not None:
             return refused
         manager = job_views.current_manager()
         if manager is None:
             return error_response(request._request, 503)
+        target: Path | None = None
+        if data["searchable"]:
+            saver = document_views.save_picker()
+            if saver is None:
+                return error_response(request._request, 503)
+            if not document_views.dialog_lock.acquire(blocking=False):
+                return error_response(request._request, 429)
+            try:
+                chosen = saver(".pdf")
+                if chosen is None:
+                    return Response({"job_id": None})
+                target = validate_output_path(chosen, ".pdf", (".pdf",))
+            except AccessError as error:
+                log_event(logger, "document_refused", logging.WARNING, error_code=error.code)
+                return reason_response(request._request, 409 if error.code == "target_exists" else 400, error.code)
+            finally:
+                document_views.dialog_lock.release()
         try:
             job = service.submit(
-                manager, path, data["language"], data.get("columns", False), data.get("pages", "")
+                manager, path, data["language"], data.get("columns", False), data.get("pages", ""),
+                dict(data["region"]) if "region" in data else None, target,
             )
         except QueueFull:
             return error_response(request._request, 429)
@@ -207,7 +245,7 @@ class OcrTextView(GenericAPIView[Any]):
         result = service.result(job_id)
         if result is None:
             return reason_response(request._request, 404, "result_gone")
-        return Response({key: result[key] for key in ("text", "truncated", "pages")})
+        return Response({key: result[key] for key in ("text", "truncated", "pages", "confidence", "doubtful")})
 
 
 class OcrSaveView(GenericAPIView[Any]):

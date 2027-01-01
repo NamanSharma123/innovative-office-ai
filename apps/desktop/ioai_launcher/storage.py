@@ -64,7 +64,7 @@ class Storage:
 
     def open(self) -> JobManager:
         """Raises InstanceRunning, PrivateDirectoryError, StorageError or OSError. Call close() in all cases."""
-        self.data_directory.mkdir(parents=True, exist_ok=True)
+        self.data_directory.mkdir(mode=0o700, parents=True, exist_ok=True)
         # One instance per data folder: recovery must never act on another instance's running jobs.
         handle = (self.data_directory / "instance.lock").open("a+b")
         if not try_lock(handle):

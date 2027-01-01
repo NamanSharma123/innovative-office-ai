@@ -273,6 +273,9 @@ def test_the_time_to_a_ready_editor_is_logged_without_names_or_paths(
     with caplog.at_level("INFO", logger="ioai.embed"):
         identifier = editors.start("writer", REGION)
         wait_ready(editors, identifier)
+        deadline = time.monotonic() + 5  # the line is written just after the state changes
+        while "editor_ready" not in caplog.messages and time.monotonic() < deadline:
+            time.sleep(0.01)
     events = [record for record in caplog.records if record.getMessage() == "editor_ready"]
     assert len(events) == 1
     from core.logging_config import SafeJsonFormatter

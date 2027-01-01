@@ -27,7 +27,7 @@
 .mac-paper-scroll { min-width: 38rem; padding: 0 1rem 2rem; }
 .mac-paper, .mac-ruler { margin: auto; width: min(100%, 49.6rem); background: white; color: #202431; }
 .mac-ruler {
-  display: flex; justify-content: space-between; font-size: 10px; color: #565c70;
+  display: flex; justify-content: space-between; font-size: 0.625rem; color: #565c70;
   position: sticky; top: 0; z-index: 1; padding: 0 10% .3rem;
   background: repeating-linear-gradient(to right, #abb3c6 0 1px, transparent 1px 8px) bottom/100% 4px no-repeat white;
   border: 1px solid #c2c9d8;
@@ -47,9 +47,9 @@
 .mac-fx input { flex: 1; min-width: 3rem; border: 1px solid var(--line); padding: 3px 7px; color: var(--ink); font-size: .875rem; }
 .mac-builder { overflow: auto; max-height: 55%; flex: none; }
 .mac-cells { flex: 1; overflow: auto; scroll-padding: 2rem 3rem; }
-.mac-cells table { border-spacing: 0; border-collapse: separate; width: 100%; font-size: 13px; }
+.mac-cells table { border-spacing: 0; border-collapse: separate; width: 100%; font-size: 0.8125rem; }
 .mac-cells td, .mac-cells th { border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 0; }
-.mac-cells th { position: sticky; left: 0; min-width: 3rem; height: 25px; background: var(--ground); z-index: 1; font-size: 12px; font-weight: 500; }
+.mac-cells th { position: sticky; left: 0; min-width: 3rem; height: 25px; background: var(--ground); z-index: 1; font-size: 0.75rem; font-weight: 500; }
 .mac-cells thead th { top: 0; left: auto; z-index: 2; }
 .mac-cells thead th:first-child { left: 0; z-index: 3; }
 .mac-cells th[data-active=true] { background: var(--sheets); color: white; }
@@ -61,9 +61,9 @@
 .mac-deck nav button { width: 100%; display: flex; gap: .4rem; align-items: center; padding: .35rem 0; }
 .mac-deck nav span {
   flex: 1; min-width: 0; aspect-ratio: 16/9; overflow: hidden; padding: 5px; text-align: left;
-  background: white; color: #192139; border: 1px solid #b7bfcd; font-size: 6px; white-space: pre-wrap; overflow-wrap: anywhere;
+  background: white; color: #192139; border: 1px solid #b7bfcd; font-size: 0.375rem; white-space: pre-wrap; overflow-wrap: anywhere;
 }
-.mac-deck nav b { display: block; font-size: 8px; text-align: center; margin-bottom: 4px; }
+.mac-deck nav b { display: block; font-size: 0.5rem; text-align: center; margin-bottom: 4px; }
 .mac-deck nav [aria-pressed=true] span { outline: 2px solid var(--accent); }
 .mac-stage { container-type: size; display: grid; place-items: center; overflow: auto; }
 .mac-slide {

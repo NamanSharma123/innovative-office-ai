@@ -13,6 +13,11 @@ from jobs import process_runner
 # No test process may touch the user's Documents, Downloads, Desktop or other personal folders.
 personal_guard.install()
 
+# The product entry point sets this before it creates any storage; tests that drive LocalServer directly need the
+# same, or SQLite creates a database readable by others and the next start correctly refuses it.
+if os.name == "posix":
+    os.umask(0o077)
+
 # Workers start with a minimal environment, so coverage's own variable would not reach them. Only the test run
 # forwards it, and only that one variable; the product's worker environment is unchanged (TEST-JOB checks it).
 _COVERAGE = "COVERAGE_PROCESS_CONFIG"

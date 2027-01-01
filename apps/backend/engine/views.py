@@ -1,6 +1,9 @@
 """Engine and document API. The client never sends or receives a path."""
 
 import logging
+import shutil
+import subprocess
+import sys
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -12,7 +15,8 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from core import document_views, editions
-from core.document_access import AccessError, validate_output_path
+from core.atomic import atomic_output
+from core.document_access import AccessError, validate_document_path, validate_output_path
 from core.errors import error_response, reason_response, rejection_response
 from core.logging_config import log_event
 from engine import macro_source, recovery
@@ -23,10 +27,13 @@ from engine.service import CREATE_KIND, DocumentRejectedError, EngineService, Se
 from engine.workcopy import SessionError
 from jobs import views as job_views
 from jobs.manager import QueueFull
-from jobs.recent import forget, pin, recent_files
+from jobs.models import RecentFile
+from jobs.recent import file_facts, forget, history, pin, recent_files, record_export, relocate, set_favorite
 from jobs.registry import JobFailed
 
 logger = logging.getLogger("ioai.documents")
+
+MAX_DUPLICATE_BYTES = 500 * 1024 * 1024
 
 _service: EngineService | None = None
 
@@ -100,6 +107,9 @@ class RecentSerializer(serializers.Serializer[Any]):
     name = serializers.CharField()
     opened_at = serializers.DateTimeField()
     pinned = serializers.BooleanField(required=False)
+    size = serializers.IntegerField(required=False)
+    modified_at = serializers.DateTimeField(required=False)
+    missing = serializers.BooleanField(required=False)
 
 
 class EngineView(GenericAPIView[Any]):
@@ -278,7 +288,7 @@ class DocumentOpenView(GenericAPIView[Any]):
 
 
 class RecentDocumentsView(GenericAPIView[Any]):
-    """Recently opened documents on this computer: names and times only."""
+    """Recent documents on this computer: names, folder names, sizes and times, never a path."""
 
     serializer_class = RecentSerializer
 
@@ -287,7 +297,8 @@ class RecentDocumentsView(GenericAPIView[Any]):
             return error_response(request._request, 503)
         return Response(
             [{"id": item.pk, "name": item.name, "opened_at": item.opened_at.isoformat(),
-              **({"pinned": True} if item.pinned else {})} for item in recent_files()]
+              **({"pinned": True} if item.pinned else {}), **history(item), **file_facts(item)}
+             for item in recent_files()]
         )
 
 
@@ -308,6 +319,144 @@ class RecentPinView(GenericAPIView[Any]):
         if not pin(**payload.validated_data):
             return error_response(request._request, 409)
         return Response(payload.validated_data)
+
+
+class FavoriteSerializer(serializers.Serializer[Any]):
+    recent_id = serializers.IntegerField(min_value=1, max_value=2**63-1)
+    favorite = serializers.BooleanField()
+
+
+class RecentFavoriteView(GenericAPIView[Any]):
+    serializer_class = FavoriteSerializer
+
+    def post(self, request: Request) -> Any:
+        data = _validated(FavoriteSerializer, request)
+        if data is None:
+            return error_response(request._request, 400)
+        if _service is None:
+            return error_response(request._request, 503)
+        if not set_favorite(data["recent_id"], data["favorite"]):
+            return error_response(request._request, 409)
+        return Response(data)
+
+
+class RecentChoiceSerializer(serializers.Serializer[Any]):
+    recent_id = serializers.IntegerField(min_value=1, max_value=2**63-1)
+
+
+class RevealResultSerializer(serializers.Serializer[Any]):
+    shown = serializers.BooleanField()
+
+
+class LocateResultSerializer(serializers.Serializer[Any]):
+    located = serializers.BooleanField()
+
+
+class RecentRevealView(GenericAPIView[Any]):
+    """Shows a listed document in Finder. The document is not opened. Only on macOS."""
+
+    serializer_class = RevealResultSerializer
+
+    def post(self, request: Request) -> Any:
+        data = _validated(RecentChoiceSerializer, request)
+        if data is None:
+            return error_response(request._request, 400)
+        if _service is None or sys.platform != "darwin":
+            return error_response(request._request, 503)
+        entry = RecentFile.objects.filter(pk=data["recent_id"]).first()
+        if entry is None:
+            return error_response(request._request, 404)
+        try:
+            path = validate_document_path(str(entry.path))
+            # -R selects the file and never opens it. The validated path is absolute, so it cannot be an option.
+            subprocess.run(["/usr/bin/open", "-R", str(path)], check=True, timeout=10,  # noqa: S603
+                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except AccessError as error:
+            log_event(logger, "document_refused", logging.WARNING, error_code=error.code)
+            return error_response(request._request, 404 if error.code == "not_found" else 400)
+        except (OSError, subprocess.SubprocessError):
+            return error_response(request._request, 503)
+        return Response({"shown": True})
+
+
+class RecentLocateView(GenericAPIView[Any]):
+    """The user picks where a listed document is now. Only the list changes; the file is not read or opened."""
+
+    serializer_class = LocateResultSerializer
+
+    def post(self, request: Request) -> Any:
+        data = _validated(RecentChoiceSerializer, request)
+        if data is None:
+            return error_response(request._request, 400)
+        picker = document_views.file_picker()
+        if _service is None or picker is None:
+            return error_response(request._request, 503)
+        entry = RecentFile.objects.filter(pk=data["recent_id"]).first()
+        if entry is None:
+            return error_response(request._request, 404)
+        if not document_views.dialog_lock.acquire(blocking=False):
+            return error_response(request._request, 429)
+        try:
+            chosen = picker()
+        finally:
+            document_views.dialog_lock.release()
+        if chosen is None:
+            return Response({"located": False})
+        try:
+            # The same type as before: a list entry never turns into another kind of document.
+            path = validate_document_path(chosen, (Path(str(entry.path)).suffix.lower(),))
+        except AccessError as error:
+            log_event(logger, "document_refused", logging.WARNING, error_code=error.code)
+            return error_response(request._request, 400)
+        if not relocate(data["recent_id"], path):
+            return error_response(request._request, 404)
+        return Response({"located": True})
+
+
+class DuplicateResultSerializer(serializers.Serializer[Any]):
+    saved = serializers.BooleanField()
+    name = serializers.CharField(allow_null=True)
+
+
+class RecentDuplicateView(GenericAPIView[Any]):
+    """Copies a listed document to a new file the user names. The bytes are copied, not opened or read as a document."""
+
+    serializer_class = DuplicateResultSerializer
+
+    def post(self, request: Request) -> Any:
+        data = _validated(RecentChoiceSerializer, request)
+        if data is None:
+            return error_response(request._request, 400)
+        saver = document_views.save_picker()
+        if _service is None or saver is None:
+            return error_response(request._request, 503)
+        entry = RecentFile.objects.filter(pk=data["recent_id"]).first()
+        if entry is None:
+            return error_response(request._request, 404)
+        if not document_views.dialog_lock.acquire(blocking=False):
+            return error_response(request._request, 429)
+        try:
+            source = validate_document_path(str(entry.path))
+            if source.stat().st_size > MAX_DUPLICATE_BYTES:
+                return reason_response(request._request, 413, "file_too_large")
+            chosen = saver(source.suffix.lower())
+            if chosen is None:
+                return Response({"saved": False, "name": None})
+            target = validate_output_path(chosen, source.suffix.lower())
+            with atomic_output(target) as temporary:
+                shutil.copyfile(source, temporary)
+        except AccessError as error:
+            log_event(logger, "document_refused", logging.WARNING, error_code=error.code)
+            status = {"target_exists": 409, "not_found": 404}.get(error.code, 400)
+            return reason_response(request._request, status, error.code)
+        except FileExistsError:
+            return reason_response(request._request, 409, "target_exists")
+        except OSError:
+            return reason_response(request._request, 500, "save_failed")
+        finally:
+            document_views.dialog_lock.release()
+        record_export(target)
+        return Response({"saved": True, "name": target.name})
 
 
 class ForgetSerializer(serializers.Serializer[Any]):

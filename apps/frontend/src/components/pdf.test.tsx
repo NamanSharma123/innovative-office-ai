@@ -2,6 +2,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 
+import { OcrTool } from './ocr';
 import { PdfTools, resultText } from './pdf';
 
 const JOB = 'a'.repeat(32);
@@ -19,6 +20,7 @@ function serve(enabled: boolean, pages = 3) {
     }
     if (path === '/api/v1/pdf/run/') return reply({ selected: true, job_id: JOB });
     if (path === '/api/v1/pdf/result/') return reply({ selected: true, document: { id: 'result1', name: 'joined.pdf' } });
+    if (path === '/api/v1/pdf/print/') return reply({ printing: true });
     if (path === '/api/v1/pdf/look/') {
       const body = init?.body ? JSON.parse(init.body as string) : {};
       if (body.query) return reply({ pages: 3, total: 3, matches: [{ page: 2, count: 2 }, { page: 3, count: 1 }] });
@@ -137,4 +139,90 @@ test('End and Home navigate the focused PDF preview', async()=>{
   (await screen.findByRole('region',{name:'PDF preview'})).focus();
   await user.keyboard('{End}');
   expect(await screen.findByAltText('Page 100 of file1.pdf')).toBeTruthy();
+});
+
+const runs = (sent: { path: string; body: unknown }[]) =>
+  sent.filter((item) => item.path === '/api/v1/pdf/run/').map((item) => item.body);
+
+test('a password is typed twice, sent once and not kept on the screen', async () => {
+  const sent = serve(true);
+  const user = userEvent.setup();
+  render(<PdfTools />);
+  await user.click(await screen.findByRole('radio', { name: 'Add a password' }));
+  await user.click(screen.getByRole('button', { name: 'Choose a PDF file' }));
+  const button = screen.getByRole('button', { name: 'Protect' }) as HTMLButtonElement;
+  const first = screen.getByLabelText('Password') as HTMLInputElement;
+  expect(first.type).toBe('password');
+  await user.type(first, 'long enough');
+  await user.type(screen.getByLabelText('Password again'), 'long enouhg');
+  expect(button.disabled).toBe(true);
+  expect(screen.getByText('The two passwords are not the same.')).toBeTruthy();
+  await user.clear(screen.getByLabelText('Password again'));
+  await user.type(screen.getByLabelText('Password again'), 'long enough');
+  await user.click(button);
+  await waitFor(() => expect(runs(sent)).toEqual([{ operation: 'protect', documents: ['id1'], password: 'long enough' }]));
+  await waitFor(() => expect(first.value).toBe(''));
+});
+
+test('watermark takes several files; a note goes on the page being shown', async () => {
+  const sent = serve(true);
+  const user = userEvent.setup();
+  render(<PdfTools />);
+  await user.click(await screen.findByRole('radio', { name: 'Watermark' }));
+  await user.click(screen.getByRole('button', { name: 'Choose a PDF file' }));
+  await user.click(await screen.findByRole('button', { name: 'Add a PDF file' }));
+  expect(await screen.findByText(/2 files: the results are saved together/)).toBeTruthy();
+  await user.type(screen.getByLabelText('Words to write'), 'गोपनीय');
+  await user.click(screen.getByRole('button', { name: 'Add watermark' }));
+  await waitFor(() => expect(runs(sent)).toHaveLength(1));
+  expect(runs(sent)[0]).toEqual({ operation: 'watermark', documents: ['id1', 'id2'], text: 'गोपनीय' });
+
+  await user.click(screen.getByRole('radio', { name: 'Add a note' }));
+  await user.click(await screen.findByRole('button', { name: 'Next page' }));
+  await user.type(screen.getByRole('textbox', { name: /Note/ }), 'Check');
+  await user.click(screen.getByRole('button', { name: 'Add note' }));
+  await waitFor(() => expect(runs(sent)).toHaveLength(2));
+  expect(runs(sent)[1]).toEqual({ operation: 'note', documents: ['id1'], text: 'Check', page: 2 });
+});
+
+test('delete, highlight and numbering send only what they need', async () => {
+  const sent = serve(true);
+  const user = userEvent.setup();
+  render(<PdfTools />);
+  await user.click(await screen.findByRole('radio', { name: 'Delete pages' }));
+  await user.click(screen.getByRole('button', { name: 'Choose a PDF file' }));
+  expect((screen.getByRole('button', { name: 'Save without them' }) as HTMLButtonElement).disabled).toBe(true);
+  await user.type(screen.getByRole('textbox', { name: 'Pages' }), '2');
+  await user.click(screen.getByRole('button', { name: 'Save without them' }));
+  await user.click(screen.getByRole('radio', { name: 'Highlight words' }));
+  await user.type(screen.getByLabelText('Words to highlight'), 'budget');
+  await user.click(screen.getByRole('button', { name: 'Highlight' }));
+  await user.click(screen.getByRole('radio', { name: 'Page numbers' }));
+  await user.click(screen.getByRole('button', { name: 'Add numbers' }));
+  await user.click(screen.getByRole('radio', { name: 'Pages to pictures' }));
+  await user.click(screen.getByRole('button', { name: 'Make pictures' }));
+  await waitFor(() => expect(runs(sent)).toEqual([
+    { operation: 'delete', documents: ['id1'], pages: '2' },
+    { operation: 'highlight', documents: ['id1'], text: 'budget' },
+    { operation: 'number', documents: ['id1'], start: 1 },
+    { operation: 'to_images', documents: ['id1'] },
+  ]));
+});
+
+test('print sends only the opaque ID, and a scan is handed to OCR without choosing it again', async () => {
+  const sent = serve(true);
+  const user = userEvent.setup();
+  render(<PdfTools />);
+  await user.click(await screen.findByRole('radio', { name: 'Extract text' }));
+  await user.click(screen.getByRole('button', { name: 'Choose a PDF file' }));
+  await user.click(await screen.findByRole('button', { name: 'Print' }));
+  expect(sent.find((item) => item.path === '/api/v1/pdf/print/')?.body).toEqual({ document: 'id1' });
+  await user.click(screen.getByRole('button', { name: 'Read text with OCR' }));
+  expect(window.location.hash).toBe('#/ocr');
+  cleanup();
+  vi.stubGlobal('fetch', vi.fn(async (path: string) => new Response(JSON.stringify(
+    path === '/api/v1/ocr/' ? { enabled: true, test_only: false, languages: ['eng'] } : { pages: 1, page: 1, png: 'iVBORw0KGgo=' },
+  ), { status: 200 })));
+  render(<OcrTool />);
+  expect(await screen.findByText('file1.pdf')).toBeTruthy();
 });

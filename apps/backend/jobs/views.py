@@ -14,6 +14,7 @@ from jobs.manager import JOB_ID, IdempotencyConflict, JobManager, QueueFull
 from jobs.models import Job, JobState
 
 LIST_LIMIT = 50
+MAX_PAGE = 99
 _MEASURES = ("pages", "files", "input_bytes", "output_bytes")
 _IDEMPOTENCY_KEY = re.compile(r"[A-Za-z0-9_-]{8,64}")
 _FIELDS = (
@@ -68,16 +69,19 @@ def _serialize(job: Job) -> dict[str, Any]:
 
 
 class JobListView(ListAPIView[Any]):
-    """The newest jobs, at most 50."""
+    """The newest jobs, 50 to a page. A page after the last one is empty."""
 
     serializer_class = JobSerializer
 
     def get_queryset(self) -> Any:
-        return Job.objects.only(*_LOADED).order_by("-created_at")[:LIST_LIMIT]
+        start = (self.kwargs.get("page", 1) - 1) * LIST_LIMIT
+        return Job.objects.only(*_LOADED).order_by("-created_at", "-pk")[start:start + LIST_LIMIT]
 
     def get(self, request: Request, *args: Any, **kwargs: Any) -> Any:
         if _manager is None:
             return error_response(request._request, 503)
+        if not 1 <= kwargs.get("page", 1) <= MAX_PAGE:
+            return error_response(request._request, 404)
         return super().get(request, *args, **kwargs)
 
 

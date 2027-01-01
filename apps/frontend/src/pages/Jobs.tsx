@@ -33,7 +33,9 @@ const ERROR_LABELS: Record<string, string> = {
 
 export const isActive = (job: Job) => job.state === 'queued' || job.state === 'running';
 
-function useJobs() {
+const PAGE_SIZE = 50;
+
+function useJobs(page: number) {
   const [jobs, setJobs] = useState<Job[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
@@ -47,7 +49,7 @@ function useJobs() {
       // A hidden window does not request the list.
       if (!document.hidden) {
         try {
-          const { data } = await apiGet('/api/v1/jobs/', isJobList, { signal: controller.signal });
+          const { data } = await apiGet(page > 1 ? `/api/v1/jobs/pages/${page}/` : '/api/v1/jobs/', isJobList, { signal: controller.signal });
           if (controller.signal.aborted) return;
           failures = 0;
           setJobs(data);
@@ -67,7 +69,7 @@ function useJobs() {
       controller.abort();
       clearTimeout(timer);
     };
-  }, [version]);
+  }, [version, page]);
 
   const refresh = useCallback(() => setVersion((value) => value + 1), []);
   return { jobs, problem, refresh };
@@ -103,7 +105,8 @@ function JobRow({ job, onCancel, onRunAgain }: { job: Job; onCancel: () => void;
 }
 
 export default function Jobs() {
-  const { jobs, problem, refresh } = useJobs();
+  const [page, setPage] = useState(1);
+  const { jobs, problem, refresh } = useJobs(page);
   const [actionProblem, setActionProblem] = useState<string | null>(null);
 
   const act = async (request: () => Promise<unknown>) => {
@@ -121,11 +124,11 @@ export default function Jobs() {
       {problem && <div role="alert" className="alert"><p>Jobs could not be read. {problem}</p></div>}
       {actionProblem && <div role="alert" className="alert"><p>That did not work. {actionProblem}</p></div>}
       {jobs === null && !problem && <p role="status">Reading jobs</p>}
-      {jobs?.length === 0 && (
+      {jobs?.length === 0 && page === 1 && (
         <EmptyState title="No jobs yet">You can start a backup of the application data from Settings.</EmptyState>
       )}
       {jobs && jobs.length > 0 && (
-        <ul className="space-y-3">
+        <ul className="space-y-3 long-list">
           {jobs.map((job) => (
             <JobRow
               key={job.id}
@@ -135,6 +138,13 @@ export default function Jobs() {
             />
           ))}
         </ul>
+      )}
+      {jobs && (page > 1 || jobs.length === PAGE_SIZE) && (
+        <nav className="flex items-center gap-3" aria-label="Pages of jobs">
+          <button type="button" className="button" disabled={page === 1} onClick={() => setPage(page - 1)}>Newer</button>
+          <span role="status">Page {page}</span>
+          <button type="button" className="button" disabled={jobs.length < PAGE_SIZE} onClick={() => setPage(page + 1)}>Older</button>
+        </nav>
       )}
     </Page>
   );

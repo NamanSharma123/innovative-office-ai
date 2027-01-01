@@ -69,6 +69,76 @@ with patch.object(mac_checkpoints, "key", return_value=sys.stdin.buffer.read(32)
         reopened.write("writer", self.uid, b"next")
         self.assertEqual(reopened.read("writer", self.uid), b"next")
 
+    def test_power_cut_at_any_step_leaves_a_whole_copy(self):
+        """The process stops dead at each step of a write. This is a simulation: no real power cut was made."""
+        self.store.write("writer", self.uid, b"committed")
+        steps = {
+            "core.atomic.os.fsync": b"committed",             # written, not yet on the disk
+            "core.atomic.fcntl_step": b"committed",           # in the drive's own memory
+            "core.atomic._settle_folder": b"interrupted",     # renamed, the folder not yet on the disk
+        }
+        for step, expected in steps.items():
+            with self.subTest(step=step):
+                self.store.path("writer", self.uid).unlink()
+                self.store.write("writer", self.uid, b"committed")
+                child = """
+import fcntl, os, sys
+from pathlib import Path
+from unittest.mock import patch
+from engine import mac_checkpoints
+step = sys.argv[3]
+stop = lambda *ignored: os._exit(42)
+target = patch.object(fcntl, "fcntl", stop) if step.endswith("fcntl_step") else patch(step, stop)
+with patch.object(mac_checkpoints, "key", return_value=sys.stdin.buffer.read(32)):
+    store = mac_checkpoints.Store(Path(sys.argv[1]))
+    with patch.object(store, "_keep_version"), target:
+        store.write("writer", sys.argv[2], b"interrupted")
+"""
+                result = subprocess.run(  # noqa: S603 - synthetic checkpoint process, no shell
+                    [sys.executable, "-c", child, str(self.root), self.uid, step], input=copies.key(False), timeout=30,
+                )
+                self.assertEqual(result.returncode, 42)
+                self.assertEqual(copies.Store(self.root).read("writer", self.uid), expected)
+
+    def test_earlier_versions_are_kept_sparingly_and_opened(self):
+        path = self.store.path("writer", self.uid)
+        start = 1_700_000_000
+
+        def save(text, minutes):
+            self.store.write("writer", self.uid, text)
+            os.utime(path, (start + minutes * 60,) * 2)
+
+        for number, minutes in enumerate((0, 1, 2, 10, 20, 30, 40, 50, 60)):
+            save(f"state {number}".encode(), minutes)
+        kept = self.store.versions("writer", self.uid)
+        self.assertEqual([(moment // 1000 - start) // 60 for moment in kept], [50, 40, 30, 20, 10])
+        self.assertEqual(self.store.read_version("writer", self.uid, kept[0]), b"state 7")
+        self.assertEqual(self.store.read("writer", self.uid), b"state 8")
+        listed = self.store.list_copies()["copies"]
+        self.assertEqual([item["versions"] for item in listed], [kept])
+        # An unchanged document makes no new version, and one version cannot stand in for another.
+        save(b"state 8", 90)
+        self.assertEqual(self.store.versions("writer", self.uid), kept)
+        first, second = (path.with_suffix(f".{moment}.version") for moment in kept[:2])
+        second.write_bytes(first.read_bytes())
+        with self.assertRaises(ValueError):
+            self.store.read_version("writer", self.uid, kept[1])
+        with self.assertRaises(ValueError):
+            self.store.read_version("writer", self.uid, 10**14)
+        self.store.remove("writer", self.uid)
+        self.assertEqual(list(self.store.folder.iterdir()), [])
+
+    def test_retention_spares_open_and_recent_copies(self):
+        import time
+
+        ages = {"a" * 32: 40, "b" * 32: 40, "c" * 32: 5}
+        for uid, days in ages.items():
+            self.store.write("sheets", uid, b"one")
+            os.utime(self.store.path("sheets", uid), (time.time() - days * 86400 - 600,) * 2)
+        self.assertEqual(self.store.expire(0, set()), 0)
+        self.assertEqual(self.store.expire(30, {"b" * 32}), 1)
+        self.assertEqual({item["document"] for item in self.store.list_copies()["copies"]}, {"b" * 32, "c" * 32})
+
     def test_moved(self):
         self.store.write("slides", self.uid, b"one")
         self.store.path("slides", self.uid).rename(self.store.path("writer", self.uid))

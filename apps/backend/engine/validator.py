@@ -26,6 +26,7 @@ import re
 import secrets
 import shutil
 import struct
+import sys
 import zipfile
 from dataclasses import dataclass, field
 from html import unescape as html_unescape
@@ -192,7 +193,7 @@ _R_NAMESPACES = (
 )
 _URL_ATTRIBUTES = frozenset({"href", "src", "action", "url", "image-data", "data"})
 _LOCAL_SLIDE_ACTION = re.compile(
-    r"ppaction://(?:hlinksldjump|hlinkshowjump\?jump=(?:firstslide|lastslide|nextslide|previousslide|endshow))",
+    r"ppaction://(?:hlinksldjump|hlinkshowjump\?jump=(?:firstslide|lastslide|nextslide|previousslide|endshow)|media)",
     re.IGNORECASE,
 )
 _HYPERLINK_ELEMENTS = frozenset({"hyperlink", "hlinkClick", "hlinkHover", "hlinkMouseOver"})
@@ -229,6 +230,10 @@ _VBA_TYPES = frozenset({
 _OOXML_NAME_DENY = re.compile(
     r"(^|/)(embeddings|activex|ole)/|oleobject\d*\.bin$|vbaproject|vbadata\.xml$|macrosheets/"
 )
+_RECORDINGS = {
+    "mp3": ("audio/mpeg", "audio/mp3"), "m4a": ("audio/mp4", "audio/x-m4a"), "wav": ("audio/wav", "audio/x-wav"),
+    "mp4": ("video/mp4",), "m4v": ("video/mp4", "video/x-m4v"), "mov": ("video/quicktime",),
+}
 _NON_XML_ALLOWED_SUFFIXES = ("printersettings", "obfuscatedfont", "fontdata")
 _ODF_FORBIDDEN_ELEMENTS = {
     "scripts": "macro", "script": "macro", "event-listener": "macro", "event-listeners": "macro",
@@ -542,6 +547,12 @@ def _read_relationships(archive: zipfile.ZipFile, names: set[str], limits: Limit
     return result
 
 
+def _is_recording(name: str, kind: str) -> bool:
+    """Sound or video inside a presentation. It is stored, not run; the type and the ending must agree."""
+    match = re.fullmatch(r"ppt/media/[a-z0-9_ -]+\.(mp3|m4a|wav|mp4|m4v|mov)", name)
+    return match is not None and kind in _RECORDINGS[match[1]]
+
+
 def _scan_ooxml_xml(name: str, data: bytes, relationships: dict[str, _Relationship], limits: Limits,
                     findings: list[Finding]) -> None:
     fields: list[list[str]] = []
@@ -655,7 +666,8 @@ def _check_ooxml(archive: zipfile.ZipFile, names: set[str], extension: str, limi
                 findings.append(Finding("part_too_large", name))
             elif _xml_guard(data, name, findings):
                 _scan_ooxml_xml(name, data, relationships.get(lowered, {}), limits, findings)
-        elif not (kind.startswith(("image/", "font/")) or kind.endswith(_NON_XML_ALLOWED_SUFFIXES)):
+        elif not (kind.startswith(("image/", "font/")) or kind.endswith(_NON_XML_ALLOWED_SUFFIXES)
+                  or _is_recording(lowered, kind)):
             findings.append(Finding("unsupported_part", name, "content type"))
 
 
@@ -870,6 +882,8 @@ def validate_isolated(path: Path, workdir: Path, limits: Limits = DEFAULT_LIMITS
         "path": str(path), "allow_macros": allow_macros,
         "limits": {key: getattr(limits, key) for key in limits.__dataclass_fields__},
     }
+    if sys.platform == "darwin":
+        return _validate_sandboxed(path, workdir, request, seconds)
     try:
         reply = run_worker(
             python_command("engine.validator_worker"),
@@ -881,6 +895,39 @@ def validate_isolated(path: Path, workdir: Path, limits: Limits = DEFAULT_LIMITS
         return Result(findings=[Finding("too_slow")])
     except (JobFailed, ValueError, TypeError, KeyError):
         return Result(findings=[Finding("malformed", detail="checker failed")])
+    result.findings[:] = _unique(result.findings)
+    return result
+
+
+def _validate_sandboxed(path: Path, workdir: Path, request: dict[str, Any], seconds: float) -> Result:
+    """The same check on a Mac: the worker runs in the parser sandbox and can read only a copy of the file."""
+    import threading
+    import time
+
+    from core.private_dirs import ensure_private_directory
+    from jobs import macos_worker, parser_boundary
+    from jobs.process_runner import python_command, remove_workdir
+    from jobs.registry import JobFailed, JobStopped
+
+    folder = workdir / f"check-{secrets.token_hex(8)}"
+    try:
+        ensure_private_directory(folder)
+        if not parser_boundary.sandbox_verified(folder):
+            return Result(findings=[Finding("malformed", detail="checker failed")])
+        copy = folder.resolve() / ("input" + path.suffix)
+        shutil.copyfile(path, copy)
+        reply = macos_worker.run(
+            python_command("engine.validator_worker"), parser_boundary._environment(folder), folder.resolve(),
+            {**request, "path": str(copy)}, VALIDATION_MEMORY_BYTES, threading.Event(),
+            time.monotonic() + seconds, lambda _: None,
+        )
+        result = Result.from_json(reply)
+    except JobStopped:
+        return Result(findings=[Finding("too_slow")])
+    except (JobFailed, OSError, ValueError, TypeError, KeyError):
+        return Result(findings=[Finding("malformed", detail="checker failed")])
+    finally:
+        remove_workdir(folder)
     result.findings[:] = _unique(result.findings)
     return result
 

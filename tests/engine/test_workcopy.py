@@ -6,6 +6,7 @@ ODF documents (skipped, NOT RUN, without LibreOffice).
 
 import hashlib
 import os
+import sys
 import time
 import zipfile
 from pathlib import Path
@@ -244,6 +245,7 @@ def test_bytes_that_change_between_the_check_and_the_write_are_refused(
     assert original.read_bytes() == before and list(original.parent.glob(".ioai-*")) == []
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="NOT RUN: only Windows keeps others from replacing an open file")
 def test_an_original_held_open_by_another_program_is_reported_and_left_alone(
     copies: WorkCopies, tmp_path: Path
 ) -> None:

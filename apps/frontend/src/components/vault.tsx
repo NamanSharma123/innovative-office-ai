@@ -6,6 +6,7 @@ import {
   ApiError, apiGet, apiPost, isVaultDone, isVaultItems, isVaultState, type VaultItem, type VaultState,
 } from '../lib/api';
 import { formatSize } from '../lib/format';
+import { PasswordStrength } from './passwordStrength';
 
 export const VAULT_ERRORS: Record<string, string> = {
   password_too_short: 'Use at least 10 characters.',
@@ -22,6 +23,11 @@ export const VAULT_ERRORS: Record<string, string> = {
   unsupported_type: 'This type of file cannot be used here.',
   target_exists: 'A file with that name already exists. Nothing was replaced.',
   network_or_device_path: 'Choose a file on this computer, not on a network.',
+  too_many_files: 'Choose at most 100 files at a time.',
+  not_found: 'The file is no longer there.',
+  keychain_off: 'Opening with the Keychain is off. Use your password.',
+  keychain_refused: 'The Keychain key does not fit this locker. Use your password.',
+  keychain_unavailable: 'The Keychain could not be used. Use your password.',
   save_failed: 'The file could not be saved.',
 };
 
@@ -88,6 +94,15 @@ export function Vault() {
     setPassword('');
     await refresh();
   });
+  const keychain = (enabled: boolean) => act(async () => {
+    const { data } = await apiPost('/api/v1/vault/keychain/', isVaultState, { body: { enabled } });
+    setState(data);
+    setMessage(enabled ? 'This Mac can now open the locker without the password.' : 'The password is needed again.');
+  });
+  const unlockWithKeychain = () => act(async () => {
+    await apiPost('/api/v1/vault/keychain/unlock/', isVaultState, { body: {} });
+    await refresh();
+  });
   const lock = () => act(async () => {
     await apiPost('/api/v1/vault/lock/', isVaultState, { body: {} });
     await refresh();
@@ -96,7 +111,12 @@ export function Vault() {
   const add = () => act(async () => {
     const { data } = await apiPost('/api/v1/vault/import/', isVaultDone, { body: {}, timeoutMs: DIALOG_MS });
     await refresh();
-    if (data.imported) setMessage(`Added ${String(data.name)}. The original file is unchanged.`);
+    const names = Array.isArray(data.added) ? data.added.map(String) : data.imported ? [String(data.name)] : [];
+    const refused = Array.isArray(data.refused) ? data.refused as { name: string; reason: string }[] : [];
+    const added = names.length > 1 ? `Added ${names.length} files. The originals are unchanged.`
+      : names.length ? `Added ${names[0]}. The original file is unchanged.` : '';
+    const left = refused.map((item) => `${item.name} was not added: ${VAULT_ERRORS[item.reason] ?? 'It could not be read.'}`);
+    setMessage([added, ...left].filter(Boolean).join(' '));
   });
   const exportItem = (item: VaultItem) => act(async () => {
     const { data } = await apiPost('/api/v1/vault/export/', isVaultDone, { body: { id: item.id }, timeoutMs: DIALOG_MS });
@@ -134,12 +154,14 @@ export function Vault() {
           Files you add are encrypted on this computer under one password. A forgotten password cannot be recovered.
         </p>
         {passwordField}
+        <PasswordStrength password={password} minimum={MIN_PASSWORD} />
         <label className="block">
           <span className="font-semibold">Password again</span>
           <input className="field mt-1" type="password" value={again} maxLength={200} autoComplete="off"
             onChange={(event) => setAgain(event.target.value)} />
           <span className="status-note">At least {MIN_PASSWORD} characters.</span>
         </label>
+        {again && again !== password && <p role="alert">The passwords do not match.</p>}
         <button type="button" className="button" onClick={() => void create()}
           disabled={busy || password.length < MIN_PASSWORD || password !== again}>Create locker</button>
         <p role="status" className="status-note">{busy ? 'Working' : message}</p>
@@ -154,6 +176,8 @@ export function Vault() {
         {passwordField}
         <button type="button" className="button" onClick={() => void unlock()}
           disabled={busy || password === '' || state.retry_after > 0}>Unlock</button>
+        {state.keychain === 'on' && <button type="button" className="button-quiet ml-2" disabled={busy}
+          onClick={() => void unlockWithKeychain()}>Open with this Mac&apos;s Keychain</button>}
         {state.retry_after > 0 && <p className="status-note">Wait {state.retry_after} seconds before the next try.</p>}
         <p role="status" className="status-note">{busy ? 'Working' : message}</p>
       </div>
@@ -164,7 +188,7 @@ export function Vault() {
     <div className="panel max-w-3xl space-y-3 p-4">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="font-semibold">Your locker is open</h2>
-        <button type="button" className="button" disabled={busy} onClick={() => void add()}>Add a file</button>
+        <button type="button" className="button" disabled={busy} onClick={() => void add()}>Add files</button>
         <button type="button" className="button-quiet" disabled={busy} onClick={() => void lock()}>Lock now</button>
         <label className="flex items-center gap-2">
           <span>Lock after</span>
@@ -175,7 +199,7 @@ export function Vault() {
         </label>
       </div>
       {items.length === 0 ? (
-        <p className="status-note">Nothing is stored yet. Add a file to keep an encrypted copy here.</p>
+        <p className="status-note">Nothing is stored yet. Add files to keep encrypted copies here.</p>
       ) : (
         <ul className="space-y-1.5" aria-label="Files in the locker">
           {items.map((item) => (
@@ -199,6 +223,18 @@ export function Vault() {
             </li>
           ))}
         </ul>
+      )}
+      {(state.keychain === 'on' || state.keychain === 'off') && (
+        <div>
+          <label className="flex items-center gap-2 font-semibold">
+            <input type="checkbox" checked={state.keychain === 'on'} disabled={busy}
+              onChange={(event) => void keychain(event.target.checked)} />
+            Open the locker with this Mac&apos;s Keychain
+          </label>
+          <p className="status-note">
+            With this on, anyone using your signed-in Mac account can open the locker without its password. Your password keeps working.
+          </p>
+        </div>
       )}
       <p className="status-note">
         Locks itself after {state.idle_minutes} minutes of no use. File names are hidden on disk. Adding a file leaves

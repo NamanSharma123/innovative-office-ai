@@ -39,6 +39,11 @@ CHOICES = ("eng", "hin", "hin+eng")
 TESSERACT_LANGUAGES = {"eng": "eng", "hin": "hin", "hin+eng": "eng+hin"}
 MAX_VARIANT_PIXELS = 12_000_000
 MAX_PDF_PAGES = 50
+SEARCHABLE_DPI = 200
+PICTURE_DPI = 200       # what a photographed page is taken to be, for the size of its PDF page
+SURE = 60               # Tesseract's own certainty, 0-100; words below it are listed for the user to check
+MAX_DOUBTFUL = 30
+TURN_BELOW = 70         # a page read with less certainty than this may be lying on its side
 PDF_DPI = 300
 # Language data the application keeps in its own folder is used only if it is exactly this published file
 # (tesseract-ocr/tessdata_fast 4.1.0, Apache-2.0).
@@ -138,6 +143,52 @@ def confidence_score(tsv: str) -> float:
     return sum((word[3] - 50) * len(word[4]) for words in _words(tsv).values() for word in words)
 
 
+def certainty(tsv: str) -> tuple[float, int, list[str]]:
+    """(sum of certainty by letter, letters, words read with little certainty)."""
+    words = [word for line in _words(tsv).values() for word in line]
+    total = sum(max(0.0, min(100.0, word[3])) * len(word[4]) for word in words)
+    return total, sum(len(word[4]) for word in words), [word[4][:60] for word in words if word[3] < SURE]
+
+
+def average(tsv: str) -> float:
+    total, letters, _ = certainty(tsv)
+    return total / letters if letters else 0.0
+
+
+def crop(picture: Any, region: dict[str, Any] | None) -> Any:
+    """The part of the page the user marked, given as fractions of its width and height."""
+    if not region:
+        return picture
+    left, top = float(region["left"]), float(region["top"])
+    right, bottom = left + float(region["width"]), top + float(region["height"])
+    if not (0 <= left < right <= 1.0001 and 0 <= top < bottom <= 1.0001):
+        raise JobFailed("invalid_region")
+    box = (int(left * picture.width), int(top * picture.height), round(right * picture.width),
+           round(bottom * picture.height))
+    if box[2] - box[0] < 10 or box[3] - box[1] < 10:
+        raise JobFailed("invalid_region")
+    return picture.crop(box)
+
+
+def skew(page: Any) -> float:
+    """Degrees to turn a page so its lines of text lie level: the angle at which rows of dark and light differ most."""
+    from PIL import Image, ImageOps
+
+    small = page.copy()
+    small.thumbnail((700, 700))
+    small = ImageOps.invert(ImageOps.autocontrast(small))
+    rows = small.height
+
+    def sharpness(angle: float) -> float:
+        turned = small.rotate(angle, resample=Image.Resampling.BILINEAR, fillcolor=0)
+        profile = turned.resize((1, rows), Image.Resampling.BOX).convert("F").tobytes()
+        values = struct.unpack(f"{rows}f", profile)
+        return float(sum((after - before) ** 2 for before, after in zip(values, values[1:], strict=False)))
+
+    best = max((step / 2 for step in range(-20, 21)), key=sharpness)
+    return max((best + step / 10 for step in range(-4, 5)), key=sharpness)
+
+
 def tab_columns(tsv: str) -> str:
     """Word boxes as rows of tab-separated cells.
 
@@ -176,7 +227,7 @@ def tab_columns(tsv: str) -> str:
     return "\n".join(output)
 
 
-def variants(picture: Path, workdir: Path) -> list[Path]:
+def variants(picture: Path, workdir: Path, region: dict[str, Any] | None = None) -> list[Path]:
     """The page as it is, with uneven light removed, and with speckle removed.
 
     Each helps some damaged pages and harms others, so all are read and the most confident reading is kept (measured on
@@ -186,7 +237,7 @@ def variants(picture: Path, workdir: Path) -> list[Path]:
 
     try:
         with Image.open(picture, formats=("PNG", "JPEG")) as opened:
-            page = ImageOps.exif_transpose(opened).convert("L")
+            page = crop(ImageOps.exif_transpose(opened).convert("L"), region)
         original = workdir / "page-original.png"
         page.save(original)
         if page.width * page.height > MAX_VARIANT_PIXELS:
@@ -196,7 +247,7 @@ def variants(picture: Path, workdir: Path) -> list[Path]:
         ImageOps.invert(ImageChops.subtract(paper, page)).save(flat)
         median = workdir / "page-median.png"
         page.filter(ImageFilter.MedianFilter(3)).save(median)
-    except MemoryError:
+    except (JobFailed, MemoryError):
         raise
     except Exception as error:
         raise JobFailed("ocr_failed") from error
@@ -210,14 +261,14 @@ def _checked_picture(data: bytes) -> str:
     return suffix
 
 
-def _pages(data: bytes, workdir: Path, wanted: str = "") -> Iterator[tuple[int, int, Path]]:
-    """(position, how many, picture file) for each page read: the picture itself, or each PDF page rendered by
-    PDFium. `wanted` ('2, 4-6') limits a PDF to those pages, in the order written."""
+def _pages(data: bytes, workdir: Path, wanted: str = "") -> Iterator[tuple[int, int, Path, float]]:
+    """(position, how many, picture file, pixels for each PDF point) for each page read: the picture itself, or each
+    PDF page rendered by PDFium. `wanted` ('2, 4-6') limits a PDF to those pages, in the order written."""
     if not data.startswith(b"%PDF-"):
         suffix = _checked_picture(data)
         copy = workdir / f"input{suffix}"
         copy.write_bytes(data)
-        yield 1, 1, copy
+        yield 1, 1, copy, 1.0
         return
     import pypdfium2
 
@@ -239,9 +290,160 @@ def _pages(data: bytes, workdir: Path, wanted: str = "") -> Iterator[tuple[int, 
             scale = min(PDF_DPI / 72, (MAX_PIXELS / 4 / (width * height)) ** 0.5, MAX_SIDE / max(width, height))
             target = workdir / "page.png"
             page.render(scale=scale, grayscale=True).to_pil().save(target, "PNG")
-            yield position, len(indexes), target
+            yield position, len(indexes), target, scale
     finally:
         document.close()
+
+
+def _read_page(
+    candidate: Path, program: Path, models: Path, choice: str, columns: bool, workdir: Path,
+) -> tuple[str, str]:
+    """(text, word boxes) of one picture."""
+    if sys.platform == "darwin":
+        from engine.macos_ocr import read
+
+        plain_text, boxes = read(program, models, TESSERACT_LANGUAGES[choice], candidate, columns)
+        return (tab_columns(boxes) if columns else plain_text), boxes
+    command = [
+        str(program / "tesseract.exe"), str(candidate), str(workdir / "out"), "--tessdata-dir", str(models),
+        "-l", TESSERACT_LANGUAGES[choice], "-c", "tessedit_create_txt=1", "-c", "tessedit_create_tsv=1",
+    ]
+    # Page mode 6 reads straight across, which keeps the cells of a row together.
+    command += ["--psm", "6"] if columns else []
+    try:
+        done = subprocess.run(  # noqa: S603 - protected program, fixed arguments, our own file names
+            command, capture_output=True, timeout=TIMEOUT_SECONDS, check=False, stdin=subprocess.DEVNULL,
+            cwd=workdir, env={**os.environ, "OMP_THREAD_LIMIT": "1"},
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except subprocess.TimeoutExpired as error:
+        raise JobFailed("timeout") from error
+    plain, table = workdir / "out.txt", workdir / "out.tsv"
+    if done.returncode != 0 or not plain.is_file() or not table.is_file():
+        raise JobFailed("ocr_failed")
+    boxes = table.read_text(encoding="utf-8", errors="replace")
+    text = tab_columns(boxes) if columns else plain.read_text(encoding="utf-8", errors="replace")
+    plain.unlink()
+    table.unlink()
+    return text, boxes
+
+
+def _upright(candidates: list[Path], read_page: Callable[[Path], tuple[str, str]], workdir: Path) -> tuple[str, str]:
+    """Reads the first candidate. If it reads badly, the page is tried on its other sides, then levelled, and every
+    candidate is rewritten to match the way that read best."""
+    from PIL import Image
+
+    def turn(angle: float) -> None:
+        for path in candidates:
+            with Image.open(path, formats=("PNG",)) as opened:
+                turned = opened.rotate(angle, resample=Image.Resampling.BICUBIC, expand=True, fillcolor=255)
+            turned.save(path)
+
+    first = candidates[0]
+    best, quarter = read_page(first), 0
+    if average(best[1]) < TURN_BELOW:
+        trial = workdir / "page-turned.png"
+        for angle in (90, 180, 270):
+            with Image.open(first, formats=("PNG",)) as opened:
+                opened.rotate(angle, expand=True).save(trial)
+            reading = read_page(trial)
+            if confidence_score(reading[1]) > confidence_score(best[1]):
+                best, quarter = reading, angle
+        if quarter:
+            turn(quarter)
+    with Image.open(first, formats=("PNG",)) as opened:
+        lean = skew(opened.convert("L"))
+    if abs(lean) >= 0.4:
+        trial = workdir / "page-level.png"
+        with Image.open(first, formats=("PNG",)) as opened:
+            level = opened.rotate(lean, resample=Image.Resampling.BICUBIC, expand=True, fillcolor=255)
+        level.save(trial)
+        reading = read_page(trial)
+        if confidence_score(reading[1]) > confidence_score(best[1]):
+            best = reading
+            turn(lean)
+    return best
+
+
+def searchable_page(picture: Path, tsv: str, dpi: float) -> Any:
+    """A PDF page showing the scan, with the words that were read lying invisibly over it.
+
+    The invisible letters use a font without shapes, made here, whose only content is which character each code means;
+    so Hindi can be found and copied without shipping or embedding a font.
+    """
+    from PIL import Image
+    from pypdf import PdfReader, PdfWriter
+    from pypdf.generic import ArrayObject, DecodedStreamObject, DictionaryObject, FloatObject, NameObject, NumberObject
+
+    with Image.open(picture, formats=("PNG",)) as opened:
+        shown = opened.convert("L")
+    factor = 72 / dpi
+    base = io.BytesIO()
+    if dpi > SEARCHABLE_DPI:
+        smaller = SEARCHABLE_DPI / dpi
+        pixels = (max(1, round(shown.width * smaller)), max(1, round(shown.height * smaller)))
+        shown.resize(pixels, Image.Resampling.LANCZOS).save(base, "PDF", resolution=SEARCHABLE_DPI, quality=80)
+    else:
+        shown.save(base, "PDF", resolution=dpi, quality=80)
+    height = shown.height * factor
+    writer = PdfWriter(clone_from=PdfReader(base))
+    page = writer.pages[0]
+
+    codes: dict[str, tuple[int, int]] = {}
+    content = ["q BT 3 Tr"]
+    for row in tsv.splitlines()[1:]:
+        cells = row.split("\t")
+        if len(cells) != 12 or cells[0] != "5" or not cells[11].strip():
+            continue
+        left, top, wide, tall = (int(cell) * factor for cell in cells[6:10])
+        word = "".join(letter for letter in cells[11].strip() if letter.isprintable() or letter in "\u200c\u200d") + " "
+        size = max(1.0, tall)
+        # Every letter of the font is half its size wide, so the word is stretched to the width it has in the scan.
+        stretch = 100 * max(wide, 0.5) / (max(1, len(word) - 1) * 0.5 * size)
+        content.append(f"{stretch:.2f} Tz 1 0 0 1 {left:.2f} {height - top - tall:.2f} Tm")
+        for letter in word:
+            font, code = codes.setdefault(letter, (len(codes) // 256, len(codes) % 256))
+            content.append(f"/T{font} {size:.2f} Tf <{code:02X}> Tj")
+    content.append("ET Q")
+    if codes:
+        fonts = DictionaryObject()
+        for index in range((len(codes) - 1) // 256 + 1):
+            mine = {code: letter for letter, (font, code) in codes.items() if font == index}
+            lines = [f"<{code:02X}> <{letter.encode('utf-16-be').hex().upper()}>" for code, letter in mine.items()]
+            groups = [lines[at : at + 100] for at in range(0, len(lines), 100)]
+            table = "".join(f"{len(group)} beginbfchar\n" + "\n".join(group) + "\nendbfchar\n" for group in groups)
+            meaning = DecodedStreamObject()
+            meaning.set_data((
+                "/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /Read def /CMapType 2 def\n"
+                "1 begincodespacerange <00> <FF> endcodespacerange\n" + table
+                + "endcmap CMapName currentdict /CMap defineresource pop end end"
+            ).encode())
+            empty = DecodedStreamObject()
+            empty.set_data(b"500 0 0 0 500 1000 d1")
+            last = max(mine)
+            fonts[NameObject(f"/T{index}")] = writer._add_object(DictionaryObject({
+                NameObject("/Type"): NameObject("/Font"), NameObject("/Subtype"): NameObject("/Type3"),
+                NameObject("/FontBBox"): ArrayObject([NumberObject(part) for part in (0, 0, 500, 1000)]),
+                NameObject("/FontMatrix"): ArrayObject([FloatObject(part) for part in ("0.001", 0, 0, "0.001", 0, 0)]),
+                NameObject("/CharProcs"): DictionaryObject({NameObject("/g"): writer._add_object(empty)}),
+                NameObject("/Encoding"): DictionaryObject({
+                    NameObject("/Type"): NameObject("/Encoding"),
+                    NameObject("/Differences"): ArrayObject([NumberObject(0), *[NameObject("/g")] * (last + 1)]),
+                }),
+                NameObject("/FirstChar"): NumberObject(0), NameObject("/LastChar"): NumberObject(last),
+                NameObject("/Widths"): ArrayObject([NumberObject(500)] * (last + 1)),
+                NameObject("/ToUnicode"): writer._add_object(meaning),
+            }))
+        resources: Any = page["/Resources"]
+        resources[NameObject("/Font")] = fonts
+        layer = DecodedStreamObject()
+        layer.set_data(b"\n" + "\n".join(content).encode("ascii"))
+        existing = page["/Contents"].get_object()
+        parts = list(existing) if isinstance(existing, ArrayObject) else [page.raw_get("/Contents")]
+        page[NameObject("/Contents")] = ArrayObject([*parts, writer._add_object(layer.flate_encode())])
+    made = io.BytesIO()
+    writer.write(made)
+    return PdfReader(made).pages[0]
 
 
 def recognize(params: dict[str, Any], workdir: Path, report: Callable[[int], None]) -> dict[str, Any]:
@@ -270,53 +472,52 @@ def recognize(params: dict[str, Any], workdir: Path, report: Callable[[int], Non
     if len(data) > (MAX_PDF_BYTES if data.startswith(b"%PDF-") else MAX_IMAGE_BYTES):
         raise JobFailed("image_too_large")
     columns = bool(params.get("columns"))
+    region = params.get("region") or None
+    searchable = bool(params.get("searchable"))
+    is_pdf = data.startswith(b"%PDF-")
+    certain, letters = 0.0, 0
+    doubtful: list[str] = []
+    sheets: list[Any] = []
+
+    def look(candidate: Path) -> tuple[str, str]:
+        return _read_page(candidate, program, models, choice, columns, workdir)
+
     texts: list[str] = []
     length = count = 0
     report(5)
-    for number, count, picture in _pages(data, workdir, str(params.get("pages") or "")):
-        best: tuple[float, str] | None = None
-        for candidate in variants(picture, workdir):
-            if sys.platform == "darwin":
-                from engine.macos_ocr import read
-
-                plain_text, boxes = read(program, models, TESSERACT_LANGUAGES[choice], candidate, columns)
-                text = tab_columns(boxes) if columns else plain_text
-            else:
-                command = [
-                    str(program / "tesseract.exe"), str(candidate), str(workdir / "out"), "--tessdata-dir", str(models),
-                    "-l", TESSERACT_LANGUAGES[choice], "-c", "tessedit_create_txt=1", "-c", "tessedit_create_tsv=1",
-                ]
-                # Page mode 6 reads straight across, which keeps the cells of a row together.
-                command += ["--psm", "6"] if columns else []
-                try:
-                    done = subprocess.run(  # noqa: S603 - protected program, fixed arguments, our own file names
-                        command, capture_output=True, timeout=TIMEOUT_SECONDS, check=False, stdin=subprocess.DEVNULL,
-                        cwd=workdir, env={**os.environ, "OMP_THREAD_LIMIT": "1"},
-                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-                    )
-                except subprocess.TimeoutExpired as error:
-                    raise JobFailed("timeout") from error
-                plain, table = workdir / "out.txt", workdir / "out.tsv"
-                if done.returncode != 0 or not plain.is_file() or not table.is_file():
-                    raise JobFailed("ocr_failed")
-                boxes = table.read_text(encoding="utf-8", errors="replace")
-                text = tab_columns(boxes) if columns else plain.read_text(encoding="utf-8", errors="replace")
-                plain.unlink()
-                table.unlink()
-            score = confidence_score(boxes)
+    for number, count, picture, scale in _pages(data, workdir, str(params.get("pages") or "")):
+        candidates = variants(picture, workdir, region)
+        text, boxes = _upright(candidates, look, workdir)
+        best = (confidence_score(boxes), text, boxes)
+        for candidate in candidates[1:]:
+            text, boxes = look(candidate)
             # The page as it is comes first and keeps the lead on a tie.
-            if best is None or score > best[0]:
-                best = (score, text.replace("\x0c", "").strip())
-        text = best[1] if best else ""
+            if confidence_score(boxes) > best[0]:
+                best = (confidence_score(boxes), text, boxes)
+        if searchable:
+            sheets.append(searchable_page(candidates[0], best[2], scale * 72 if is_pdf else PICTURE_DPI))
+        page_certain, page_letters, page_doubtful = certainty(best[2])
+        certain, letters = certain + page_certain, letters + page_letters
+        doubtful += page_doubtful[: MAX_DOUBTFUL - len(doubtful)]
+        text = best[1].replace("\x0c", "").strip()
         texts.append(text)
         length += len(text)
         report(5 + 90 * number // count)
-        if length >= MAX_TEXT:
+        if length >= MAX_TEXT and not searchable:
             break
     joined = "\n\n".join(texts).strip()
     result: dict[str, Any] = {"text": joined[:MAX_TEXT], "truncated": len(joined) > MAX_TEXT, "language": choice,
-                              "pages": count}
+                              "pages": count, "confidence": round(certain / letters) if letters else None,
+                              "doubtful": doubtful}
     if params.get("staging"):
+        if searchable:
+            from pypdf import PdfWriter
+
+            writer = PdfWriter()
+            for sheet in sheets:
+                writer.add_page(sheet)
+            with (Path(str(params["staging"])) / "searchable.pdf").open("wb") as output:
+                writer.write(output)
         (Path(str(params["staging"])) / "result.json").write_text(json.dumps(result), encoding="utf-8")
         return {"pages": count}
     return result

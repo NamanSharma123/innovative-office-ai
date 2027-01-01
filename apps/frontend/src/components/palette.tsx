@@ -2,9 +2,15 @@
  * Command palette (Ctrl+K): goes to a screen, changes the theme or finds a recent file by name. It searches only what
  * the application already knows on this computer. It is not an assistant and does not pretend to be one.
  */
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 
 import { apiGet, isRecentList, type RecentDocument } from '../lib/api';
+import { DOCUMENT_TYPES } from '../lib/catalog';
+import { mac } from '../lib/macDrafts';
+import { tellLive, useLive } from '../lib/macLive';
+import { OFFICE_TEMPLATES } from '../lib/officeTemplates';
+import { useReopen } from './documents';
+import { useStartTemplate } from './templateGallery';
 import { useEditorOverlay } from '../lib/editorOverlay';
 import { savePreferences } from '../lib/preferences';
 import { ROUTES, type RouteId } from '../lib/router';
@@ -41,12 +47,14 @@ const ROUTE_ICONS: Record<RouteId, IconName> = {
 };
 export const routeIcon = (route: RouteId) => ROUTE_ICONS[route];
 
-export function buildCommands(recent: readonly RecentDocument[]): Command[] {
+/** `extra` holds what only this window can do: on the Mac, new documents, templates and opening a recent file. */
+export function buildCommands(recent: readonly RecentDocument[], extra: readonly Command[] = [], open?: (item: RecentDocument) => void): Command[] {
   const theme = (value: Theme) => () => {
     setTheme(value);
     void savePreferences({ theme: value });
   };
   return [
+    ...extra,
     ...ROUTES.map((route) => ({
       id: `go-${route.id}`, name: `Go to ${route.label}`, hint: 'Screen', icon: ROUTE_ICONS[route.id], run: go(route.id),
     })),
@@ -54,7 +62,7 @@ export function buildCommands(recent: readonly RecentDocument[]): Command[] {
     { id: 'theme-light', name: 'Use the light theme', hint: 'Appearance', icon: 'settings' as const, run: theme('light') },
     { id: 'theme-dark', name: 'Use the dark theme', hint: 'Appearance', icon: 'settings' as const, run: theme('dark') },
     ...recent.map((item) => ({
-      id: `recent-${item.id}`, name: item.name, hint: 'Recent file', icon: 'file' as const, run: go('recent'),
+      id: `recent-${item.id}`, name: item.name, hint: 'Recent file', icon: 'file' as const, run: open && /\.(docx|xlsx|pptx)$/i.test(item.name) && !item.missing ? () => open(item) : go('recent'),
     })),
   ];
 }
@@ -86,7 +94,27 @@ export function Palette({ connected, onClose }: { connected: boolean; onClose: (
     return () => controller.abort();
   }, [connected]);
 
-  const found = useMemo(() => buildCommands(recent).filter((c) => matches(c, query)), [recent, query]);
+  const { documents } = useLive('writer');
+  const start = useStartTemplate();
+  const reopen = useReopen();
+  const kindOf = (name: string) => ({ docx: 'writer', xlsx: 'sheets', pptx: 'slides' } as const)[name.slice(-4).toLowerCase() as 'docx'];
+  const extra: Command[] = mac ? [
+    ...DOCUMENT_TYPES.map((type) => ({
+      id: `new-${type.id}`, name: documents.some((doc) => doc.kind === type.id) ? `Return to the open ${type.name} document` : `New ${type.name} document`,
+      hint: 'Create', icon: type.id, run: go(type.id),
+    })),
+    ...OFFICE_TEMPLATES.map((item) => ({
+      id: `template-${item.id}`, name: `${item.name} template`, hint: 'Template', icon: 'templates' as const, run: () => {
+        const refused = start(item.kind, item.id, item.name);
+        if (refused) { tellLive(item.kind, refused); go(item.kind)(); }
+      },
+    })),
+  ] : [];
+  const open = mac ? (item: RecentDocument) => {
+    const refused = reopen(item);
+    if (refused) { tellLive(kindOf(item.name), refused); go(kindOf(item.name))(); }
+  } : undefined;
+  const found = buildCommands(recent, query ? extra : extra.slice(0, 3), open).filter((c) => matches(c, query));
   const selected = Math.min(index, Math.max(found.length - 1, 0));
   const choose = (command: Command | undefined) => {
     if (!command) return;

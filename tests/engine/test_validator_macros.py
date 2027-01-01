@@ -10,6 +10,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from link_fixtures import _odf
 from test_engine_real import ENGINE, fixture
 from test_validator import codes, modified
 
@@ -26,10 +27,41 @@ VBA_REL = "http://schemas.microsoft.com/office/2006/relationships/vbaProject"
 SIGNATURE_REL = "http://schemas.microsoft.com/office/2006/relationships/vbaProjectSignature"
 
 
+def basic_stand_in(folder: Path) -> Path:
+    """An ODS file with one harmless Basic module, laid out as LibreOffice lays it out."""
+    table = '<office:spreadsheet><table:table table:name="A"/></office:spreadsheet>'
+    plain = _odf(folder / "plain.ods", "application/vnd.oasis.opendocument.spreadsheet", table)
+    parts = {
+        "Basic/script-lc.xml": ('<library:libraries xmlns:library="http://openoffice.org/2000/library">'
+                                '<library:library library:name="Standard" library:link="false"/></library:libraries>'),
+        "Basic/Standard/script-lb.xml": ('<library:library xmlns:library="http://openoffice.org/2000/library"'
+                                         ' library:name="Standard"><library:element library:name="Module1"/>'
+                                         "</library:library>"),
+        "Basic/Standard/Module1.xml": ('<script:module xmlns:script="http://openoffice.org/2000/script" '
+                                       'script:name="Module1" script:language="StarBasic">Sub Main\nEnd Sub'
+                                       "</script:module>"),
+    }
+    with zipfile.ZipFile(plain) as source, zipfile.ZipFile(folder / "macro.ods", "w", zipfile.ZIP_DEFLATED) as target:
+        for info in source.infolist():
+            data = source.read(info.filename)
+            if info.filename == "META-INF/manifest.xml":
+                entries = "".join(f'<manifest:file-entry manifest:full-path="{name}" manifest:media-type="text/xml"/>'
+                                  for name in parts)
+                data = data.replace(b"</manifest:manifest>", entries.encode() + b"</manifest:manifest>")
+            target.writestr(info, data)
+        for name, text in parts.items():
+            target.writestr(name, text)
+    return folder
+
+
 @pytest.fixture(scope="module")
 def macro_files(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
     """Documents written by the real LibreOffice, each carrying one synthetic, harmless Basic module."""
     work = ensure_private_directory(tmp_path_factory.mktemp("macro") / "w")
+    if ENGINE.state != "available":
+        # Without LibreOffice for Windows: the same parts, written by hand, for the tests of other files.
+        yield basic_stand_in(work)
+        return
     assert SETTINGS
     result = fixture(work, "make_macro_formats", PERMISSIVE, folder=str(work))
     assert set(result.values()) == {"stored"}, result

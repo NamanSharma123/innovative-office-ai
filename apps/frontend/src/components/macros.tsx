@@ -69,11 +69,13 @@ export function MacroSecurityCenter({ connected }: { connected: boolean }) {
       </div>
       <fieldset className="panel p-4">
         <legend className="px-1 font-semibold">When a document contains macros</legend>
-        <div className="mt-2 space-y-3">
+        <p className="status-note">Only an available choice can be used. A locked one needs protections that are not in place yet.</p>
+        <div className="mt-3 space-y-2">
           {policy.modes.map((mode) => {
             const note = `macro-mode-${mode.id}`;
             return (
-              <div key={mode.id}>
+              <div key={mode.id} className="mode-row"
+                data-state={policy.mode === mode.id ? 'active' : mode.available ? 'open' : 'locked'}>
                 <label className="flex items-start gap-2">
                   <input type="radio" name="macro-mode" className="mt-1" checked={policy.mode === mode.id}
                     disabled={!mode.available} aria-describedby={note} readOnly onChange={() => undefined} />
@@ -85,6 +87,9 @@ export function MacroSecurityCenter({ connected }: { connected: boolean }) {
                     </span>
                   </span>
                 </label>
+                {(policy.mode === mode.id || !mode.available) && (
+                  <span className="mode-badge">{policy.mode === mode.id ? 'In use' : 'Locked'}</span>
+                )}
               </div>
             );
           })}

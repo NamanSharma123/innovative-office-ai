@@ -33,6 +33,9 @@ export async function savePreferences(change: Partial<Preferences>): Promise<boo
   }
 }
 
+/** The settings now, for code outside a component. */
+export const currentPreferences = () => current;
+
 export const forgetPreferences = () => publish(null);
 
 function subscribe(listener: () => void): () => void {

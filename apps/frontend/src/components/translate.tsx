@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 
 import {
-  ApiError, apiGet, apiPost, isJob, isOcrRun, isOcrSave, isTranslateState, isTranslation, type Job, type TranslateState,
+  ApiError, apiGet, apiPost, isJob, isOcrRun, isOcrSave, isTranslateState, isTranslation, isTranslateDocument, type Job, type TranslateState,
 } from '../lib/api';
 import { Notice } from './ui';
 
@@ -17,6 +17,12 @@ export const TRANSLATE_ERRORS: Record<string, string> = {
   translation_failed: FAILED,
   content_unavailable: 'The text was no longer waiting. Please try again.',
   result_gone: 'The translation is no longer held. Translate again.',
+  input_too_large: 'The document has more than 20,000 characters. Split it and translate each part.',
+  no_text: 'The document has no text to translate.',
+  unreadable_document: 'The document could not be read. It may be damaged.',
+  unsupported_type: 'Choose a text or Word (.docx) file.',
+  pdf_unavailable: 'PDF needs the bundled office engine, which is not here.',
+  target_exists: 'A file with that name already exists. Nothing was replaced.',
   out_of_memory: 'There was not enough free memory. Close other programs and try again.',
 };
 const FINISHED = ['succeeded', 'failed', 'cancelled'];
@@ -30,7 +36,18 @@ function figures(value: string) {
   return (plain.match(/\d+(?:\.\d+)?/g) ?? []).sort().join('|');
 }
 
-function Workbench({ directions, limit }: { directions: string[]; limit: number }) {
+/** Tells English from Hindi by script. Mixed or very short text gives no answer rather than a guess. */
+export function writtenIn(value: string): 'en' | 'hi' | null {
+  const hindi = (value.match(/\p{Script=Devanagari}/gu) ?? []).length;
+  const english = (value.match(/[A-Za-z]/g) ?? []).length;
+  if (hindi + english < 4) return null;
+  if (hindi >= (hindi + english) * 0.7) return 'hi';
+  return english >= (hindi + english) * 0.9 ? 'en' : null;
+}
+
+function Workbench({ directions, limit, documents, pdf }: {
+  directions: string[]; limit: number; documents: boolean; pdf: boolean;
+}) {
   const [direction, setDirection] = useState(directions[0] ?? 'en-hi');
   const [text, setText] = useState('');
   const [original, setOriginal] = useState<{ text: string; warning: boolean } | null>(null);
@@ -39,9 +56,13 @@ function Workbench({ directions, limit }: { directions: string[]; limit: number 
   const [jobId, setJobId] = useState<string | null>(null);
   const [job, setJob] = useState<Job | null>(null);
   const [message, setMessage] = useState('');
+  const [picked, setPicked] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const running = submitting || (jobId !== null && (job === null || !FINISHED.includes(job.state)));
   const chosen = DIRECTIONS[direction] ?? ENGLISH_TO_HINDI;
+  const language = writtenIn(text);
+  const better = language !== null && language !== chosen.source
+    ? directions.find((id) => DIRECTIONS[id]?.source === language) : undefined;
 
   useEffect(() => {
     if (jobId === null) return;
@@ -55,6 +76,7 @@ function Workbench({ directions, limit }: { directions: string[]; limit: number 
           setOriginal({text: made.data.text, warning: made.data.numbers_differ});
           setResult(made.data.text);
           setNumbersDiffer(made.data.numbers_differ);
+          if (made.data.source !== undefined) setText(made.data.source);
           setMessage('Translated. Read it through before you use it.');
         } else if (data.state === 'failed') {
           setMessage(TRANSLATE_ERRORS[data.error_code] ?? FAILED);
@@ -99,10 +121,10 @@ function Workbench({ directions, limit }: { directions: string[]; limit: number 
     setText(carried);
   };
 
-  const save = async (format: 'txt' | 'docx') => {
+  const save = async (format: 'txt' | 'docx' | 'pdf') => {
     try {
       const { data } = await apiPost('/api/v1/translate/save/', isOcrSave, {
-        body: { format, text: result ?? '' }, timeoutMs: 30 * 60 * 1000,
+        body: { format, text: result ?? '', ...(picked && jobId ? { job_id: jobId } : {}) }, timeoutMs: 30 * 60 * 1000,
       });
       if (data.saved) setMessage(`Saved ${data.name}.`);
     } catch (error) {
@@ -116,6 +138,7 @@ function Workbench({ directions, limit }: { directions: string[]; limit: number 
     setNumbersDiffer(false);
     setJob(null);
     setJobId(null);
+    setPicked('');
     setMessage('');
   };
 
@@ -125,6 +148,25 @@ function Workbench({ directions, limit }: { directions: string[]; limit: number 
     try {
       const { data } = await apiPost('/api/v1/translate/run/', isOcrRun, { body: { direction, text } });
       setJobId(data.job_id);
+    } catch (error) {
+      setMessage(problemText(error));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const runDocument = async () => {
+    clear();
+    setSubmitting(true);
+    try {
+      const { data } = await apiPost('/api/v1/translate/document/', isTranslateDocument, {
+        body: { direction }, timeoutMs: 30 * 60 * 1000,
+      });
+      if (data.selected && data.job_id) {
+        setText('');
+        setPicked(data.name ?? 'document');
+        setJobId(data.job_id);
+      }
     } catch (error) {
       setMessage(problemText(error));
     } finally {
@@ -151,11 +193,28 @@ function Workbench({ directions, limit }: { directions: string[]; limit: number 
             <textarea className="field mt-1 min-h-72 w-full" lang={chosen.source} readOnly={running} value={text} maxLength={limit}
               onChange={(event) => { setText(event.target.value); clear(); }} />
           </label>
-          <p className="status-note">{text.length} of {limit} characters</p>
+          <p className="status-note">{picked ? `From ${picked}, ${text.length} characters` : `${text.length} of ${limit} characters`}</p>
+          {documents && !picked && <p className="status-note">
+            Documents: text or Word (.docx), up to 20,000 characters. Headings, lists, alignment and fully bold or italic
+            paragraphs are kept. Pictures, tables and page layout are not.
+          </p>}
+          {better && !running && (
+            <p className="status-note">
+              This text looks like {DIRECTIONS[better]?.from}.{' '}
+              <button type="button" className="button-quiet" onClick={() => { setDirection(better); clear(); }}>
+                Change to {DIRECTIONS[better]?.name}
+              </button>
+            </p>
+          )}
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="button" disabled={running || !text.trim()} onClick={() => void run()}>
+            <button type="button" className="button" disabled={running || !text.trim() || text.length > limit} onClick={() => void run()}>
               Translate
             </button>
+            {documents && (
+              <button type="button" className="button-quiet" disabled={running} onClick={() => void runDocument()}>
+                Translate a document
+              </button>
+            )}
             <button type="button" className="button-quiet" disabled={running || directions.length < 2} onClick={swap}>
               Swap languages
             </button>
@@ -174,7 +233,7 @@ function Workbench({ directions, limit }: { directions: string[]; limit: number 
           <label className="block">
             <span className="font-semibold">{chosen.to} translation</span>
             <textarea className="field mt-1 min-h-72 w-full" lang={chosen.target} value={result ?? ''}
-              readOnly={result === null} maxLength={limit * 4} onChange={(event) => {
+              readOnly={result === null} maxLength={Math.max(limit, 20_000) * 4} onChange={(event) => {
                 setResult(event.target.value);
                 setNumbersDiffer(figures(text) !== figures(event.target.value));
                 setMessage('Edited translation. Save to keep your changes.');
@@ -190,6 +249,7 @@ function Workbench({ directions, limit }: { directions: string[]; limit: number 
           {numbersDiffer && (
             <div role="alert"><Notice>The numbers do not match the original. Check every figure and date.</Notice></div>
           )}
+          <div className="flex flex-wrap gap-2">
           <button type="button" className="button-quiet" disabled={!result}
             onClick={() => void navigator.clipboard.writeText(result ?? '').then(
               () => setMessage('Copied.'), () => setMessage('The text could not be copied.'))}>
@@ -201,6 +261,10 @@ function Workbench({ directions, limit }: { directions: string[]; limit: number 
           <button type="button" className="button-quiet" disabled={!result?.trim()} onClick={() => void save('docx')}>
             Save as Word
           </button>
+          {pdf && <button type="button" className="button-quiet" disabled={!result?.trim()} onClick={() => void save('pdf')}>
+            Save as PDF
+          </button>}
+          </div>
           {running && <progress className="job-progress" max={100} value={job?.progress ?? 0} aria-label="Progress" />}
           <p role="status" className="status-note">{running ? 'Translating' : message}</p>
         </div>
@@ -238,5 +302,6 @@ export function TranslatorTool() {
       </div>
     );
   }
-  return <Workbench directions={state.directions} limit={state.max_characters} />;
+  return <Workbench directions={state.directions} limit={state.max_characters}
+    documents={state.documents === true} pdf={state.pdf === true} />;
 }

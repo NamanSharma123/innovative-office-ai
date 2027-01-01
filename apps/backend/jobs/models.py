@@ -42,6 +42,10 @@ class RecentFile(models.Model):
     name = models.CharField(max_length=255)
     opened_at = models.DateTimeField()
     pinned = models.BooleanField(default=False, db_default=False)
+    favorite = models.BooleanField(default=False, db_default=False)
+    # When this application made the file, and when it last opened it. Empty if it never did.
+    created_at = models.DateTimeField(null=True)
+    last_opened_at = models.DateTimeField(null=True)
 
     class Meta:
         indexes = [models.Index(fields=["opened_at"], name="recent_opened")]

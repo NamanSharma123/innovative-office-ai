@@ -19,12 +19,15 @@ logger = logging.getLogger("ioai.documents")
 # Returns the chosen path, or None if the user cancelled.
 FilePicker = Callable[[], str | None]
 
-# Takes the required suffix; returns the chosen destination, or None if the user cancelled.
-SavePicker = Callable[[str], str | None]
+# Takes the required suffix, and optionally a proposed name; returns the chosen destination, or None if cancelled.
+SavePicker = Callable[..., str | None]
 
 _picker: FilePicker | None = None
 _image_picker: FilePicker | None = None
 _any_picker: FilePicker | None = None
+_media_picker: FilePicker | None = None
+_many_picker: Callable[[], list[str]] | None = None
+_translation_picker: FilePicker | None = None
 _text_picker: FilePicker | None = None
 _save_picker: SavePicker | None = None
 _signed_picker: SavePicker | None = None
@@ -45,6 +48,16 @@ def set_image_picker(picker: FilePicker | None) -> None:
     _image_picker = picker
 
 
+def media_picker() -> FilePicker | None:
+    return _media_picker
+
+
+def set_media_picker(picker: FilePicker | None) -> None:
+    """Sound and video files, for slides."""
+    global _media_picker
+    _media_picker = picker
+
+
 def any_picker() -> FilePicker | None:
     """For the Locker: every type the application may lock, and locked files."""
     return _any_picker
@@ -53,6 +66,26 @@ def any_picker() -> FilePicker | None:
 def set_any_picker(picker: FilePicker | None) -> None:
     global _any_picker
     _any_picker = picker
+
+
+def many_picker() -> Callable[[], list[str]] | None:
+    """For the Locker vault: several files at once. An empty list if the user cancelled."""
+    return _many_picker
+
+
+def set_many_picker(picker: Callable[[], list[str]] | None) -> None:
+    global _many_picker
+    _many_picker = picker
+
+
+def translation_picker() -> FilePicker | None:
+    """For the translator: the document types it can read."""
+    return _translation_picker
+
+
+def set_translation_picker(picker: FilePicker | None) -> None:
+    global _translation_picker
+    _translation_picker = picker
 
 
 def text_picker() -> FilePicker | None:

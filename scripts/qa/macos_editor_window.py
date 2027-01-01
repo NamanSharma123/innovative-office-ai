@@ -74,7 +74,10 @@ STEPS = [
 SETTINGS = "--settings" in sys.argv
 ASSISTANT = "--assistant" in sys.argv
 OFFLINE = "--offline" in sys.argv
-LIVE = "--live" in sys.argv and not OFFLINE
+PERF = "--perf" in sys.argv
+NO_FULLSCREEN = "--no-fullscreen" in sys.argv  # macOS refuses it while the screen is locked
+RIBBON = "--ribbon" in sys.argv or PERF
+LIVE = ("--live" in sys.argv or RIBBON) and not OFFLINE
 if LIVE:
     JS += """
     const navigate=key=>document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true}));
@@ -84,7 +87,7 @@ if LIVE:
         return drawer && drawer.getBoundingClientRect().left===0 &&
             document.elementFromPoint(50,100)?.closest('.dashboard-drawer')===drawer;
     };
-    const ready=()=>!!q('.lok-tile img') && !b('Save as').disabled;
+    const ready=()=>!!q('.lok-tile img') && !q('[data-op=save]')?.disabled;
     const key=key=>q('.lok-input').dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true}));
     const choose=(name,v)=>{
         const sel=q('[aria-label="'+name+'"]');
@@ -145,6 +148,121 @@ if LIVE:
         ("builder", "location.hash='#/formula'", "b('Build formula') && b('Remove favorite')"),
         ("reuse", "b('Reuse =SUM(B2:B50)').click()", "b('Build formula')"),
         ("clear-ranges", "b('Clear session formulas').click()", "!b('Remove favorite')"),
+    ]
+
+
+def perf_tour() -> list[tuple[str, str, str]]:
+    """Times that a person would notice, taken in the page: from the action to the frame after the change."""
+    rules = """
+    window.finish=(name,list,limit)=>{list.sort((a,b)=>a-b);
+        const at=p=>Math.round(list[Math.min(list.length,Math.ceil(p*list.length))-1]);
+        const how=document.hidden?' (screen locked: until layout, not painted)':'';
+        window.measured=`${name} n=${list.length} p50=${at(.5)} p95=${at(.95)} max=${at(1)} ms${how}`;
+        window.good=at(.95)<=limit;};
+    // With the screen locked nothing is painted. Then the time ends when the page is laid out, and the result says so.
+    window.frame=()=>new Promise(r=>{ if(!document.hidden) return requestAnimationFrame(()=>setTimeout(r,0));
+        document.body.getBoundingClientRect(); const c=new MessageChannel();
+        c.port1.onmessage=()=>r(); c.port2.postMessage(0);});
+    window.until=async test=>{const end=performance.now()+8000; while(!test()&&performance.now()<end) await frame();};
+    window.tile=()=>q('.lok-tile img')?.src||'';
+    window.again=async(times,limit,name,act)=>{window.measured='';const list=[];
+        for(let i=0;i<times;i++){const was=tile(),t=performance.now();
+        act(i); await until(()=>tile()!==was); await frame(); list.push(performance.now()-t);
+            await until(ready);} finish(name,list,limit);};
+    window.keys=(value,kind='input')=>{const t=q('.lok-input'); t.focus(); t.value=value;
+        t.dispatchEvent(new InputEvent(kind,{bubbles:true}));};
+    """
+    pages = "['templates','recent','formula','pdf','jobs','locker','settings','home']"
+    return [
+        ("home", "location.hash='#/home'", "q('h1')"),
+        ("settled", "setTimeout(()=>{window.settled=1},4000)", "window.settled"),
+        ("rules", rules, "window.finish"),
+        ("navigation", f"""(async()=>{{const list=[]; for(let i=0;i<5;i++) for(const page of {pages}){{
+            const was=q('h1')?.innerText,t=performance.now(); location.hash='#/'+page;
+            await until(()=>q('h1')&&q('h1').innerText!==was); await frame();
+            const took=performance.now()-t; list.push(took);
+            if(took>150) window.slow=(window.slow||'')+' '+page+':'+Math.round(took);}}
+            finish('navigation',list,300);}})()""", "window.measured && window.measured+(window.slow||'')"),
+        ("writer", "window.measured=''; location.hash='#/writer'", "ready() && tab('Home')"),
+        ("typing", "again(40,250,'typing to picture',i=>keys('abcdefghij'[i%10]))", "window.measured"),
+        ("long", "window.measured=''; const d=new DataTransfer(); d.setData('text/plain',Array.from({length:900},"
+         "(_,i)=>'Line '+i+' of a long synthetic document.').join('\\n')); q('.lok-input').dispatchEvent("
+         "new ClipboardEvent('paste',{clipboardData:d,bubbles:true}))", "ready() && !q('[aria-busy=true]')"),
+        ("scrolling", "window.measured=''; setTimeout(()=>again(20,400,'next or previous page in 900 lines',i=>"
+         "[...document.querySelectorAll('.mac-info button')][i%2].click()),1500)", "window.measured"),
+        ("typing-long", "window.measured=''; again(30,250,'typing in 900 lines',i=>keys('klmnopq'[i%7]))",
+         "window.measured"),
+    ]
+
+
+def ribbon_tour() -> list[tuple[str, str, str]]:
+    """Every ribbon tab of the three editors, the template gallery and the dark theme, each with a picture."""
+    steps = [
+        ("home-page", "location.hash='#/home'", "q('h1') && document.querySelectorAll('main button').length>3"),
+        ("templates-page", "location.hash='#/templates'",
+         "document.querySelectorAll('button[aria-label^=\"Use \"]').length>=33 && "
+         "[...document.querySelectorAll('main img')].slice(0,6).every(i=>i.complete&&i.naturalWidth>0)"),
+    ]
+    tabs = {
+        "writer": ("Home", "Insert", "Draw", "Design", "Layout", "References", "Mailings", "Review", "View", "Help"),
+        "sheets": ("Home", "Insert", "Draw", "Layout", "Formulas", "Data", "Review", "View", "Help"),
+        "slides": ("Home", "Insert", "Draw", "Design", "Transitions", "Animations", "Slide Show", "View", "Help"),
+    }
+    op = "q('#rb-panel [data-op=\"%s\"]').click()"
+    shut = "q('dialog[open]')?.close(); "
+
+    def dialog(tab: str, name: str) -> tuple[str, str, str]:
+        action = f"{shut}tab('{tab}').click(); setTimeout(()=>{{{op % name}}},300)"
+        return "dialog-" + name, action, "q('dialog[open]')?.getBoundingClientRect().height>100"
+
+    panels = {
+        "writer": [
+            ("panel-spelling", f"tab('Review').click(); setTimeout(()=>{{{op % 'spelling'}}},300)",
+             "q('.ed-panel[aria-label^=Spell]')"),
+            ("panel-navigation", "tab('View').click(); setTimeout(()=>b('Navigation').click(),300)",
+             "q('.ed-panel[aria-label^=Navig]')"),
+            dialog("Insert", "link"), dialog("Insert", "equation"), dialog("File", "preview"),
+            ("panels-closed", shut + "b('Navigation')?.click()", "!q('dialog[open]')"),
+        ],
+        "sheets": [
+            ("split-view", "tab('View').click(); setTimeout(()=>b('Split view').click(),300)", "q('.ed-split img')"),
+            dialog("Data", "advanced"), dialog("Data", "validation"), dialog("Data", "rule"),
+            dialog("Insert", "chart"), dialog("Insert", "pivot"),
+            ("panels-closed", shut + "0", "!q('dialog[open]')"),
+        ],
+        "slides": [
+            dialog("Design", "master"), ("panels-closed", shut + "0", "!q('dialog[open]')"),
+            ("presenter", f"tab('Slide Show').click(); setTimeout(()=>{{{op % 'presenter'}}},300)",
+             "q('.ed-presenter [role=timer]')"),
+            ("presenter-closed", "q('dialog[open]').dispatchEvent(new Event('cancel'))", "!q('.ed-presenter')"),
+            # One second of silence through the same kind of address that a sound of a slide gets.
+            ("sound", "window.heard=0; const w=new Uint8Array(8044), v=new DataView(w.buffer);"
+             "[...'RIFF'].forEach((c,i)=>w[i]=c.charCodeAt(0)); v.setUint32(4,8036,true);"
+             "[...'WAVEfmt '].forEach((c,i)=>w[8+i]=c.charCodeAt(0)); v.setUint32(16,16,true); v.setUint16(20,1,true);"
+             "v.setUint16(22,1,true); v.setUint32(24,8000,true); v.setUint32(28,8000,true); v.setUint16(32,1,true);"
+             "v.setUint16(34,8,true); [...'data'].forEach((c,i)=>w[36+i]=c.charCodeAt(0)); v.setUint32(40,8000,true);"
+             "w.fill(128,44); const a=new Audio(URL.createObjectURL(new Blob([w],{type:'audio/wav'})));"
+             "a.oncanplaythrough=()=>window.heard=a.duration; a.load()", "window.heard===1"),
+            ("fullscreen", f"window.tall=innerHeight; {op % 'fullscreen'}", "innerHeight>window.tall+50"),
+            ("fullscreen-left", f"setTimeout(()=>{{{op % 'fullscreen'}}},1500)", "innerHeight<=window.tall+2"),
+        ],
+    }
+    for page, names in tabs.items():
+        steps.append((page + "-open", f"location.hash='#/{page}'", "ready() && tab('Home')"))
+        for name in names:
+            steps.append((f"{page}-{name.lower().replace(' ', '-')}", f"tab('{name}').click()",
+                          f"tab('{name}').getAttribute('aria-selected')==='true' && ready() && "
+                          "q('#rb-panel').querySelectorAll('button,a').length>0 && "
+                          "q('#rb-panel').scrollHeight<=q('#rb-panel').clientHeight+1"))
+        steps += [(f"{page}-{name}", action, check + " && ready()") for name, action, check in panels[page]]
+    return steps + [
+        ("settings-dark", "location.hash='#/settings'", "document.querySelectorAll('input[name=theme]').length===3"),
+        ("dark", "document.querySelectorAll('input[name=theme]')[2].click()",
+         "document.documentElement.dataset.theme==='dark'"),
+        ("dark-writer", "location.hash='#/writer'",
+         "ready() && tab('Home') && q('#office-quick .rb-quick') && q('#office-share .rb-side')"),
+        ("dark-templates", "location.hash='#/templates'",
+         "document.querySelectorAll('button[aria-label^=\"Use \"]').length>=33"),
     ]
 
 
@@ -280,6 +398,9 @@ def run(root: Path) -> int:
             ("fold", "b('Collapse ribbon').click()", "q('#rb-panel').hidden"),
             ("expand", "b('Expand ribbon').click()", "!q('#rb-panel').hidden"),
         ]
+        if RIBBON:
+            STEPS[:] = perf_tour() if PERF else [
+                step for step in ribbon_tour() if not (NO_FULLSCREEN and "fullscreen" in step[0])]
     else:
         for i in reversed(range(len(STEPS))):
             if STEPS[i][2] == "b('Draft editor')":
@@ -287,6 +408,8 @@ def run(root: Path) -> int:
                 STEPS[i] = (name, action, "tab('File')")
                 STEPS.insert(i+1, (name+"-file", "tab('File').click()", "b('Draft editor')"))
     report = Path("reports/desktop/screens") if LIVE else Path("reports/platform/editor")
+    if RIBBON:
+        report = Path("reports/desktop/ribbon")
     if OFFLINE:
         report = Path("reports/offline/screens")
     report.mkdir(parents=True, exist_ok=True)
@@ -357,7 +480,8 @@ def run(root: Path) -> int:
                     view.takeSnapshotWithConfiguration_completionHandler_(None, snapshot)
 
                 def poll() -> None:
-                    view.evaluateJavaScript_completionHandler_(JS + "return !!(" + check + ")})()", checked)
+                    view.evaluateJavaScript_completionHandler_(
+                        JS + "const r=(" + check + "); return typeof r==='string'?r:!!r})()", checked)
 
                 def checked(value: Any, error: Any) -> None:
                     if error or time.monotonic() > deadline:
@@ -366,9 +490,10 @@ def run(root: Path) -> int:
                     elif not value:
                         AppHelper.callLater(0.2, poll)
                     else:
-                        print("PASS", name, round(time.monotonic() - started, 3), flush=True)
+                        print("PASS", name, round(time.monotonic() - started, 3),
+                              value if isinstance(value, str) else "", flush=True)
                         passed.append(name)
-                        if name in (
+                        if RIBBON or name in (
                             "budget-edit", "training-edit",
                             "home", "white", "midnight", "system", "diagnostics", "completed", "macro-policy",
                             "range", "answer", "recall", "pinned", "gallery", "builder", "pptx",
@@ -428,7 +553,7 @@ def run(root: Path) -> int:
                 print("FAIL saved formatting", flush=True)
                 return 1
             print("PASS saved formatting", flush=True)
-    if LIVE and not result and len(passed) == len(STEPS):
+    if LIVE and not RIBBON and not result and len(passed) == len(STEPS):
         import zipfile
 
         with zipfile.ZipFile(root / "sample.xlsx") as workbook:
@@ -466,7 +591,7 @@ def run(root: Path) -> int:
         if app_settings.load(root).theme != "system":
             raise AssertionError("Theme was not retained")
         print("PASS local settings and SQLite backup integrity", flush=True)
-    if LIVE and not result and len(passed) == len(STEPS):
+    if LIVE and not RIBBON and not result and len(passed) == len(STEPS):
         with zipfile.ZipFile(root / "sample.pptx") as slides:
             if "ppt/slides/slide2.xml" not in slides.namelist():
                 return 1

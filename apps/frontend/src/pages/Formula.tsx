@@ -28,7 +28,7 @@ export default function Formula() {
         <label>Category<select className="field mb-2" value={category} onChange={e=>setCategory(e.target.value)}>
           {Object.keys(categories).map(name=><option key={name}>{name}</option>)}
         </select></label>
-        {matches.map(([id,title])=><button key={id} className="button-quiet block w-full text-left"
+        {matches.map(([id,title])=><button key={id} className="function-row" aria-pressed={choice===id}
           onClick={()=>{setChoice(id);setMessage('');}}>{title}</button>)}
         {!matches.length && <p>No matching functions.</p>}
       </section>

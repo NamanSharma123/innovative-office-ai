@@ -6,9 +6,15 @@ expected process; if it does not, nothing is sent (a stray keystroke must never 
 """
 
 import ctypes
+import sys
 import time
 from ctypes import wintypes
 from typing import Any
+
+import pytest
+
+if sys.platform != "win32":
+    pytest.skip("NOT RUN: drives real windows of the Windows editor", allow_module_level=True)
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { DOCUMENT_TYPES } from '../lib/catalog';
 import { mac, close, create, discard, edit, forget, livePreview, markOpened, recover, run, select, showPage, toggle, travel, useDrafts, type Kind, type Tab } from '../lib/macDrafts';
 import { openLive, useLive, liveCopies, type LiveCopy } from '../lib/macLive';
+import { savePreferences, usePreferences } from '../lib/preferences';
 import { LiveOffice } from './LiveOffice';
 import { MacGrid } from './MacGrid';
 import { Page, Section } from './ui';
@@ -84,15 +85,17 @@ export function MacOffice({ kind }: { kind: Kind }) {
   const { current } = useDrafts();
   const tab = current(kind);
   const {doc} = useLive(kind);
-  const [draft, setDraft] = useState(!mac || !!tab.text);
+  const [draft, setDraft] = useState(!mac || (!!tab.text && !doc));
   if (!draft) return <LiveOffice tab={tab} draft={()=>setDraft(true)} />;
-  return <DraftOffice kind={kind} launch={resume=>{
-    openLive(tab, resume);
+  return <DraftOffice kind={kind} launch={(resume,ending)=>{
+    openLive(tab, resume, undefined, undefined, undefined, ending);
     setDraft(false);
   }} active={!!doc} />;
 }
 
-function DraftOffice({kind,launch,active}:{kind:Kind; launch:(resume:boolean)=>void; active:boolean}) {
+const OTHERS: Record<Kind,string[]> = {writer:['.odt','.rtf','.txt'],sheets:['.ods','.csv'],slides:['.odp']};
+
+function DraftOffice({kind,launch,active}:{kind:Kind; launch:(resume:boolean,ending?:string)=>void; active:boolean}) {
   const { tabs, current, busy, full } = useDrafts();
   const tab = current(kind);
   const { text, format, png } = tab;
@@ -138,6 +141,11 @@ function DraftOffice({kind,launch,active}:{kind:Kind; launch:(resume:boolean)=>v
           <button className="button" title="Live documents have separate edits. Save them before quitting."
             onClick={()=>launch(false)}>{active?'Return to live document':'Edit a copy in LibreOffice'}</button>
           {!active && <button className="button-quiet" onClick={()=>launch(true)}>Reopen live export</button>}
+          {!active && <select className="rb-mode" aria-label="Open another format" title="Files this Mac's editor saved in another format" value=""
+            onChange={e=>launch(true,e.target.value)}>
+            <option value="" disabled>Other formats</option>
+            {OTHERS[kind].map(ending=><option key={ending} value={ending}>Open {ending.slice(1).toUpperCase()}</option>)}
+          </select>}
           <button className="button" disabled={empty} onClick={() => void run(tab, 'save')}>Save as {type?.formats}</button>
           <button className="button-quiet" disabled={empty} onClick={() => void run(tab, 'pdf')}>Save as PDF</button>
           <button className="button-quiet" disabled={full} title="Choose an unchanged export from this session" onClick={() => void run(tab, 'resume')}>Reopen export</button>
@@ -227,14 +235,33 @@ function LiveRecovery() {
     } catch { setNotice('Could not access recovery copies.'); }
   }
   useEffect(()=>{ const timer = window.setTimeout(()=>void refresh(),0); return ()=>window.clearTimeout(timer); },[]);
-  return <Section title="Live Office autosaves">
-    <p>Up to 20 encrypted copies on this Mac. Close the active document of the same type before restoring.</p>
-    <button className="link" onClick={()=>void refresh()}>Refresh autosaves</button>
+  const open = (item:LiveCopy, version?:number) => openLive(current(item.kind),false,item.document,undefined,version);
+  const taken = (kind:string) => documents.some(doc=>doc.kind===kind);
+  // The list is newest first, so the first of each type is its newest.
+  const newest = items.filter((item,index)=>!taken(item.kind) && items.findIndex(other=>other.kind===item.kind)===index);
+  return <Section title="Live Office autosaves"><div className="space-y-3">
+    <p>Up to 20 encrypted copies on this Mac, each with up to 5 earlier versions. Close the open document of the same type before restoring.</p>
+    <div className="flex flex-wrap items-center gap-3">
+      <button className="link" onClick={()=>void refresh()}>Refresh autosaves</button>
+      {newest.length>1 && <button className="button" onClick={()=>{
+        newest.forEach(item=>open(item));
+        location.hash='#/'+(newest[0]?.kind ?? '');
+      }}>Restore the newest of each type ({newest.length})</button>}
+    </div>
+    <RecoverySettings onSaved={()=>void refresh()} />
     <p role="status">{notice}</p>
     {items.map(item=><div key={item.document} className="panel flex flex-wrap items-center gap-2 p-3">
-      <span className="mr-auto">{item.kind} · {new Date(item.modified).toLocaleString()}</span>
-      <button className="button" disabled={documents.some(doc=>doc.kind===item.kind)} onClick={()=>{
-        openLive(current(item.kind),false,item.document);
+      <span className="mr-auto">{LABELS[item.kind]}, {new Date(item.modified).toLocaleString()}</span>
+      {!!item.versions?.length && <select className="field w-auto" value="" disabled={taken(item.kind)}
+        aria-label={`Earlier versions of ${item.kind}, ${new Date(item.modified).toLocaleString()}`} onChange={event=>{
+          open(item,Number(event.target.value));
+          location.hash='#/'+item.kind;
+        }}>
+        <option value="" disabled>Earlier versions ({item.versions.length})</option>
+        {item.versions.map(moment=><option key={moment} value={moment}>{new Date(moment).toLocaleString()}</option>)}
+      </select>}
+      <button className="button" disabled={taken(item.kind)} onClick={()=>{
+        open(item);
         location.hash='#/'+item.kind;
       }}>Restore live copy</button>
       {confirm===item.document ? <>
@@ -242,7 +269,48 @@ function LiveRecovery() {
         <button className="link" onClick={()=>setConfirm('')}>Cancel</button>
       </> : <button className="link" onClick={()=>setConfirm(item.document)}>Delete autosave</button>}
     </div>)}
-  </Section>;
+  </div></Section>;
+}
+
+const LABELS = {writer:'Writer document',sheets:'Sheets workbook',slides:'Slides presentation'};
+const INTERVALS: [number,string][] = [[15,'Soon after each change'],[30,'Every 30 seconds'],[60,'Every minute'],
+  [120,'Every 2 minutes'],[300,'Every 5 minutes'],[600,'Every 10 minutes'],[0,'Never']];
+const KEEP: [number,string][] = [[0,'Until I delete them'],[7,'7 days'],[30,'30 days'],[90,'90 days'],[365,'1 year']];
+
+function RecoverySettings({onSaved}:{onSaved:()=>void}) {
+  const preferences = usePreferences();
+  const [message,setMessage] = useState('');
+  const [days,setDays] = useState<number|null>(null);
+  if (!preferences) return null;
+  const save = (change:Parameters<typeof savePreferences>[0]) => void savePreferences(change).then(saved=>{
+    setMessage(saved ? 'Saved.' : 'Not saved. Try again.');
+    setDays(null);
+    if (saved) onSaved();
+  });
+  const seconds = preferences.live_autosave_seconds ?? 15;
+  return <div className="flex flex-wrap items-end gap-4">
+    <label className="block"><span className="font-semibold">Autosave</span>
+      <select className="field mt-1" value={seconds} onChange={event=>save({live_autosave_seconds:Number(event.target.value)})}>
+        {INTERVALS.map(([value,name])=><option key={value} value={value}>{name}</option>)}
+      </select>
+      {seconds===0 && <span className="status-note">New documents open with AutoSave off.</span>}
+    </label>
+    <label className="block"><span className="font-semibold">Keep recovery copies</span>
+      <select className="field mt-1" value={days ?? preferences.recovery_days ?? 0} onChange={event=>{
+        const value = Number(event.target.value);
+        // A shorter time deletes copies at once, so it is asked about; keeping them for longer is not.
+        if (value===0) save({recovery_days:0}); else setDays(value);
+      }}>
+        {KEEP.map(([value,name])=><option key={value} value={value}>{name}</option>)}
+      </select>
+    </label>
+    {days!==null && <span role="group" aria-label="Confirm the change" className="flex flex-wrap items-center gap-2">
+      <span>Copies older than {days} days will be deleted, including work you never saved.</span>
+      <button className="button" onClick={()=>save({recovery_days:days})}>Delete older copies</button>
+      <button className="link" onClick={()=>setDays(null)}>Keep them</button>
+    </span>}
+    <span role="status" className="status-note">{message}</span>
+  </div>;
 }
 
 export function MacRecovery() {
@@ -250,7 +318,7 @@ export function MacRecovery() {
   const pending = useLive('writer').documents.filter(doc=>doc.dirty || doc.cell || doc.busy);
   const [confirm, setConfirm] = useState('');
   useEffect(() => { void recover('list'); }, []);
-  return <Page title="Recovery" icon="recovery" intro="Choose Keep recovery copy in an editor and wait for confirmation before quitting.">
+  return <Page title="Recovery" icon="recovery" intro="Bring back work that was not saved, or go back to an earlier version.">
     <LiveRecovery />
     <Section title="Unsaved tabs">
       {tabs.filter(t => t.dirty).map(t => <button key={t.id} className="button-quiet" onClick={() => select(t)}>Resume {t.name}</button>)}

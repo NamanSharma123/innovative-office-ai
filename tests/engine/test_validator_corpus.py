@@ -6,10 +6,12 @@ is in it: that is a stated limit. A refusal of a legitimate document is a FALSE 
 KNOWN_FALSE_REFUSALS with their reason, and any new one fails the test. Fuzzing is seeded and bounded.
 """
 
+import io
 import json
 import os
 import random
 import re
+import sys
 import time
 import zipfile
 from pathlib import Path
@@ -21,6 +23,7 @@ import pytest
 from openpyxl.chart import BarChart, Reference
 from openpyxl.drawing.image import Image as SheetImage
 from openpyxl.worksheet.datavalidation import DataValidation
+from PIL import Image
 from pptx import Presentation
 from pptx.chart.data import CategoryChartData
 from pptx.enum.chart import XL_CHART_TYPE
@@ -134,10 +137,53 @@ def library_corpus(folder: Path) -> dict[str, Path]:
     return made
 
 
+def mac_corpus(folder: Path) -> dict[str, Path]:
+    """Documents typed and saved by the engine inside a packaged Mac application."""
+    from engine import mac_documents, mac_live
+    from engine.mac_bundle import bundle_paths
+
+    ensure_private_directory(folder)
+    usual, made = mac_documents.paths, {}
+    mac_documents.paths = lambda: bundle_paths(Path(os.environ["IOAI_TEST_BUNDLE"]).resolve(strict=True))
+    picture = io.BytesIO()
+    Image.new("RGB", (4, 4), "red").save(picture, "PNG")
+    steps = {"writer": ("table", "footnote"), "sheets": ("chart",), "slides": ("rectangle",)}
+    try:
+        for kind, text in (("writer", HINDI), ("sheets", f"{HINDI}\t2\nb\t3"), ("slides", f"{HINDI}\nbody")):
+            session = mac_live.Session(kind, text, 0, "plain")
+            try:
+                session.send("view")
+                if kind == "sheets":
+                    session.send("goto", "A1:B2")
+                for op in steps[kind]:
+                    session.send(op, "", [2, 2, 0, 0] if op == "table" else [0, 0, 0, 0])
+                if kind != "writer":
+                    session.send("image", image=picture.getvalue())
+                path = folder / ("engine" + mac_documents.EXT[kind])
+                path.write_bytes(mac_live._export(session))
+                made[f"{path.suffix[1:]} made by the engine of the Mac application, Hindi"] = path
+            finally:
+                session.close()
+        for kind, name in (("writer", "invoice"), ("sheets", "monthly-budget"), ("slides", "business-presentation")):
+            session = mac_live.Session(kind, "", 0, "plain", None, name)
+            try:
+                session.send("view")
+                path = folder / (name + mac_documents.EXT[kind])
+                path.write_bytes(mac_live._export(session))
+                made[f"{path.suffix[1:]} template {name} saved by the engine of the Mac application"] = path
+            finally:
+                session.close()
+    finally:
+        mac_documents.paths = usual
+    return made
+
+
 @pytest.fixture(scope="module")
 def corpus(tmp_path_factory: pytest.TempPathFactory, macro_files: Path) -> dict[str, Path]:  # noqa: F811
     root = tmp_path_factory.mktemp("corpus")
     made = library_corpus(root / "lib")
+    if sys.platform == "darwin" and os.environ.get("IOAI_TEST_BUNDLE"):
+        made.update(mac_corpus(root / "mac"))
     if ENGINE.state == "available":
         work = ensure_private_directory(root / "lo")
         picture = work / "pixel.png"

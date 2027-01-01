@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import json
+import re
+import sys
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from ioai_launcher.macos import (
     APP_BOUND_SCHEME,
@@ -40,6 +44,36 @@ class NativeWindowTests(unittest.TestCase):
         _prepare_content_view(view)
         window.setFrame_display_.assert_not_called()
         window.makeFirstResponder_.assert_called_once_with(view)
+
+
+class NativeBridgeTests(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == "darwin", "the Mac window")
+    def test_a_page_cannot_call_python_through_the_script_bridge(self) -> None:
+        from webview.platforms import cocoa
+
+        from ioai_launcher import macos
+
+        message = SimpleNamespace(body=lambda: json.dumps({"funcName": "read", "params": "[]", "id": "1"}))
+
+        def send() -> int:
+            window = SimpleNamespace(js_api=None)
+            bridge = cocoa.BrowserView.JSBridge.alloc().initWithObject_(window)
+            with patch.object(cocoa, "js_bridge_call") as called:
+                bridge.userContentController_didReceiveScriptMessage_(None, message)
+            return called.call_count
+
+        self.assertEqual(send(), 1)  # control: the library's own bridge passes the call on
+        restore = macos._install_cocoa_guards(None)
+        try:
+            self.assertEqual(send(), 0)
+        finally:
+            restore()
+
+    def test_the_window_offers_no_python_object_to_the_page(self) -> None:
+        source = (Path(__file__).parents[2] / "apps/desktop/ioai_launcher")
+        for path in source.rglob("*.py"):
+            text = path.read_text(encoding="utf-8")
+            self.assertIsNone(re.search(r"js_api\s*=\s*(?!None)|\.expose\(", text), path.name)
 
 
 class NativeSchemePolicyTests(unittest.TestCase):

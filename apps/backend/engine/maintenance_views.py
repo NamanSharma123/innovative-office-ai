@@ -32,6 +32,21 @@ class SettingsSerializer(serializers.Serializer[Any]):
     autosave_minutes = serializers.IntegerField(
         min_value=app_settings.AUTOSAVE_MINUTES[0], max_value=app_settings.AUTOSAVE_MINUTES[1], required=False
     )
+    live_autosave_seconds = serializers.ChoiceField(choices=app_settings.LIVE_AUTOSAVE_SECONDS, required=False)
+    recovery_days = serializers.IntegerField(
+        min_value=app_settings.RECOVERY_DAYS[0], max_value=app_settings.RECOVERY_DAYS[1], required=False
+    )
+    ribbon_compact = serializers.BooleanField(required=False)
+    quick_access = serializers.ListField(child=serializers.CharField(max_length=40), required=False)
+    ribbon_hidden = serializers.ListField(child=serializers.CharField(max_length=40), required=False)
+    favorite_actions = serializers.ListField(child=serializers.CharField(max_length=40), required=False)
+    favorite_templates = serializers.ListField(child=serializers.CharField(max_length=40), required=False)
+
+    def validate(self, data: dict[str, Any]) -> dict[str, Any]:
+        for name, limit in app_settings.LISTS.items():
+            if name in data and app_settings.names(data[name], limit) is None:
+                raise serializers.ValidationError(name)
+        return data
 
 
 class CategorySerializer(serializers.Serializer[Any]):

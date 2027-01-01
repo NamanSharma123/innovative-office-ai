@@ -1,20 +1,26 @@
 import { useSyncExternalStore } from 'react';
 import { apiPost, type RequestOptions } from './api';
 import type { Kind, Tab } from './macDrafts';
+import { currentPreferences } from './preferences';
 
 type Headers = {rows: [string,number][]; columns: [string,number][]};
-export type LiveCopy = {kind:Kind;document:string;modified:number};
-type Reply = {selection?:Record<string,string>;sheets?:string[];temporary?:boolean;copies?:LiveCopy[];blocked?:number;result: string; headers?: Headers; document?: string; png?: string; geometry?: number[]; name?: string};
+export type LiveCopy = {kind:Kind;document:string;modified:number;versions?:number[]};
+export type SlideEffect = {transition:number;animations:number;seconds?:number;notes?:string;section?:string;recordings?:string[]};
+export type Heading = {text:string;level:number;skip:number};
+export type Misspelt = {word:string;count:number;guesses:string[]};
+export type Source = {author:string;year:string;title:string;publisher:string};
+export type Reply = {headings?:(Heading|string)[];words?:Misspelt[];choices?:string[];place?:number[];pages?:number;page?:number;count?:number;type?:string;data?:string;sections?:string[];effects?:SlideEffect[];recent?:number|null;rebuilt?:boolean;letters?:number;template?:string;selection?:Record<string,string>;sheets?:string[];temporary?:boolean;copies?:LiveCopy[];blocked?:number;result: string; headers?: Headers; document?: string; png?: string; geometry?: number[]; name?: string};
 const valid = (data: unknown): data is Reply => {
   if (!data || typeof data !== 'object') return false;
   const r = data as Reply;
-  return (!r.selection || Object.values(r.selection).every(v=>typeof v==='string' && v.length<=8192)) &&
+  return (!r.effects || (Array.isArray(r.effects) && r.effects.every(v=>Number.isInteger(v.transition) && Number.isInteger(v.animations)))) &&
+    (!r.selection || Object.values(r.selection).every(v=>typeof v==='string' && v.length<=8192)) &&
     (!r.sheets || (Array.isArray(r.sheets) && r.sheets.length<=30 && r.sheets.every(v=>typeof v==='string'))) &&
     typeof r.result === 'string' && (!r.document || /^[a-f0-9]{32}$/.test(r.document)) &&
     (!r.png || typeof r.png === 'string') && (!r.geometry || (Array.isArray(r.geometry) &&
       r.geometry.length === 15 && r.geometry.every(Number.isFinite)));
 };
-type Action = { operation: string; text: string; coords: number[] };
+type Action = { operation: string; text: string; coords: number[]; done?: (reply?: Reply) => void };
 const listeners = new Set<() => void>();
 let revision = 0;
 const subscribe = (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; };
@@ -25,8 +31,37 @@ const reports: Record<string, string> = {
   cancelled: 'Cancelled', unknown: 'Choose an unchanged file saved by this Mac’s live editor.',
   unavailable: 'The bundled engine could not be found.', failed: 'Engine operation failed. Check the document before retrying.',
   closed: 'This session has ended.',
+  protected: 'This worksheet is protected. Choose Review, then Unprotect sheet, to change it.',
+  not_allowed: 'This cell takes only the values chosen under Data validation.',
+  no_headings: 'There are no headings yet. Give a line the style Heading 1 or Heading 2 first.',
+  no_file: 'This document has no file yet. Save it first.',
+  changed_outside: 'The file was changed, moved or deleted outside this editor. Use Save as to keep your version.',
+  name_taken: 'A file with this name is already in the folder. Choose another name.',
+  no_fields: 'The letter has none of the listed fields. Insert a field first.',
 };
-const readOnly = new Set(['start','resume','restore','checkpoint','print','copy','sheet','find','click','part','view','all','save','pdf','close']);
+/** What a document opened for viewing still allows. A drag is not here: it could move a picture. */
+const viewing = new Set(['start','resume','restore','checkpoint','print','copy','sheet','find','click','part','view','all','marks','save','pdf','close','effects','savetemplate',
+  'savecopy','export','preview','outline','jump','goto','peek','recording','fullscreen']);
+const reshaped = new Set(['newslide','delete','up','down','duplicate','undo','redo','transition','animate','notes','timing','sections','media','text']);
+/** Every slide looks different after these. */
+const redrawn = new Set(['newslide','delete','up','down','duplicate','slidesize','undo','redo','background','dress','slidenumbers','master']);
+const readOnly = new Set(['savesame','savecopy','renamefile','export','preview','outline','jump','spelling','headings','choices','object','peek',
+  'painter','goto','recording','fullscreen','effects','savetemplate','merge','start','resume','restore','checkpoint','print','copy','sheet','find','click','part','view','all','marks','save','pdf','close']);
+const SOON = 15;
+/** The saved setting; the safest one until the settings have been read. */
+const autosaveSeconds = () => currentPreferences()?.live_autosave_seconds ?? SOON;
+const PIECE = 8000;
+/** The engine takes a long text in parts. A character made of two units is never cut. */
+function pieces(text: string) {
+  const parts: string[] = [];
+  for (let from=0; from<text.length;) {
+    let to = Math.min(text.length,from+PIECE);
+    if (to<text.length && /[\uD800-\uDBFF]/.test(text[to-1] ?? '')) to--;
+    parts.push(text.slice(from,to));
+    from = to;
+  }
+  return parts;
+}
 export class LiveDocument {
   readonly kind: Kind;
   readonly queue: Action[] = [];
@@ -48,10 +83,16 @@ export class LiveDocument {
     this.selectionTimer = window.setTimeout(async()=>{
       if (this.busy || this.revision!==version || documents.get(this.kind)!==this) return;
       try {
-        const body={kind:this.kind,operation:'selection',document:this.id};
+        // On a high-density screen the same moment also fetches the picture at twice the size.
+        const sharp = window.devicePixelRatio>1;
+        const body={kind:this.kind,operation:sharp?'sharp':'selection',document:this.id};
         const {data}=await apiPost('/api/v1/macos/live/',valid,{body,timeoutMs:5000});
         if (data.selection && this.revision===version && documents.get(this.kind)===this) {
           this.selection=data.selection;
+          if (sharp && data.png) {
+            this.png=data.png;
+            if (this.kind==='slides') this.thumbnails.set(this.geometry[4] ?? 0,data.png);
+          }
           notify();
         }
       } catch {
@@ -68,7 +109,26 @@ export class LiveDocument {
   busy = false;
   dirty = false;
   recovery = '';
-  autosave = true;
+  autosave = autosaveSeconds() > 0;
+  /** What the next Save as proposes, once the user has typed a name. */
+  private proposed = '';
+  rename(value: string) {
+    const name = value.replace(/[/\\:\p{Cc}]/gu,' ').replace(/^[\s.]+/,'').trim().slice(0,100);
+    if (!name || name===this.name) return;
+    // Once there is a file, the file itself gets the new name.
+    if (this.hasFile) { this.send('renamefile',name); return; }
+    this.proposed = name.replace(/\.(docx|xlsx|pptx)$/i,'');
+    this.name = name;
+    notify();
+  }
+  /** The list for letters. Kept only while the document is open. */
+  people = '';
+  mode: 'edit'|'view' = 'edit';
+  setMode(mode: 'edit'|'view') { this.mode = mode; notify(); }
+  /** The last file saved from here, as its number in the recent list. */
+  savedAs: number|null = null;
+  /** For each slide; undefined until the engine has been asked, and again after the slides change. */
+  effects?: SlideEffect[];
   toggleAutosave() {
     this.autosave = !this.autosave;
     window.clearTimeout(this.timer);
@@ -77,6 +137,20 @@ export class LiveDocument {
     if (this.autosave && this.dirty) this.schedule();
     notify();
   }
+  private drop() { for (const item of this.queue.splice(0)) item.done?.(); }
+  /** Sends one operation and resolves to its reply, or to nothing if it was refused or never ran. */
+  ask(operation: string, text = '', ...coords: number[]) {
+    return new Promise<Reply|undefined>(resolve=>{ this.send(operation,text,...coords);
+      const last=this.queue.at(-1) ?? this.running;
+      if (last?.operation===operation && last.text===text && !last.done) last.done=resolve; else resolve(undefined); });
+  }
+  private running?: Action;
+  /** True once the document has a file that Save can write to again. */
+  hasFile = false;
+  save() { this.send(this.hasFile ? 'savesame' : 'save'); }
+  /** Works cited in this document. Kept while it is open; the citations themselves are text in the document. */
+  sources: Source[] = [];
+  setSources(list: Source[]) { this.sources = list; notify(); }
   private timer?: number;
   private pendingSince = 0;
   private schedule() {
@@ -84,18 +158,36 @@ export class LiveDocument {
     if (!this.pendingSince) this.pendingSince = Date.now();
     window.clearTimeout(this.timer);
     this.recovery = 'Autosave pending';
-    this.timer = window.setTimeout(()=>this.send('checkpoint'), Math.max(0,Math.min(4000,this.pendingSince+15000-Date.now())));
+    // The shortest setting also saves as soon as typing pauses. Longer ones wait for their full time.
+    const seconds = autosaveSeconds() || SOON;
+    const left = this.pendingSince+seconds*1000-Date.now();
+    this.timer = window.setTimeout(()=>this.send('checkpoint'), Math.max(0,seconds<=SOON ? Math.min(4000,left) : left));
   }
   private startData?: RequestOptions['body'];
-  constructor(tab: Tab, resume: boolean, restore?:string) {
+  constructor(tab: Tab, resume: boolean, restore?:string, recent?:number, version?:number, template?:string, ending='') {
     this.kind = tab.kind;
-    this.emptySlide = !tab.text && !resume && !restore;
-    this.startData = restore ? {document:restore,format:'plain',page:0,text:''} : { format: tab.format, page: resume ? 0 : tab.page, text: resume ? '' : tab.text };
+    this.emptySlide = !tab.text && !resume && !restore && !template;
+    this.startData = template ? {template,format:'plain',page:0,text:''} : restore ? {document:restore,format:'plain',page:0,text:'',...(version ? { version } : {})} : { format: tab.format, page: resume ? 0 : tab.page, text: resume ? ending : tab.text, ...(recent ? { recent } : {}) };
     this.status = 'Opening LibreOffice…';
     this.send(restore ? 'restore' : resume ? 'resume' : 'start');
   }
   send(operation: string, text = '', ...coords: number[]) {
     if (!this.id && !['start','resume','restore'].includes(operation)) return;
+    if (this.mode==='view' && !viewing.has(operation) && !(operation==='key' && /^(Arrow|Home|End|Escape)/.test(text))) {
+      this.status = 'Open for viewing only. Choose Editing to make changes.';
+      notify();
+      return;
+    }
+    if ((operation==='save' || operation==='pdf') && !text) text = this.proposed;
+    if (operation==='text' && text.length>PIECE) {
+      if (this.kind==='sheets') {
+        this.status = 'That is too much for one paste. Paste up to 8,000 characters at a time.';
+        notify();
+        return;
+      }
+      for (const piece of pieces(text)) this.send('text',piece);
+      return;
+    }
     this.revision++;
     window.clearTimeout(this.selectionTimer);
     if (operation === 'checkpoint' || operation === 'close') {
@@ -103,7 +195,7 @@ export class LiveDocument {
       this.pendingSince = 0;
       if (operation === 'checkpoint' && this.queue.at(-1)?.operation==='checkpoint') return;
     }
-    const applyCell = this.cell && !['text','close','view','checkpoint'].includes(operation);
+    const applyCell = this.cell && !['text','formula','peek','choices','close','view','checkpoint'].includes(operation);
     if (this.queue.length >= (applyCell ? 99 : 100)) {
       this.status = 'Input queue full. Wait before typing again.';
       notify();
@@ -112,7 +204,7 @@ export class LiveDocument {
     if (applyCell) {
       const value = this.cell;
       this.cell = '';
-      this.send('text',value);
+      this.send(value.trimStart().startsWith('=') ? 'formula' : 'text',value.trimStart().startsWith('=') ? value.trim() : value);
     }
 
     const last = this.queue.at(-1);
@@ -126,11 +218,15 @@ export class LiveDocument {
     while (this.queue.length) {
       const next = this.queue.shift();
       if (!next) break;
+      this.running = next;
+      let reply: Reply|undefined;
       const {operation,text,coords: [x,y,width,height]} = next;
+      const cell = this.kind==='sheets' && (operation==='text' || operation==='formula');
       try {
         const body = {kind:this.kind, operation, document:this.id || undefined, text, x,y,width,height, ...this.startData};
         this.startData = undefined;
         const {data} = await apiPost('/api/v1/macos/live/',valid,{body,timeoutMs:900000});
+        if (data.result==='ok') reply = data;
         if (operation === 'checkpoint') {
           if (data.result === 'recovery_full') {
             this.recovery = 'Recovery full · Save As now, then remove an old copy in Recovery';
@@ -142,16 +238,22 @@ export class LiveDocument {
         }
         if (data.result === 'closed' && operation === 'close') {
           documents.delete(this.kind);
-          this.queue.length = 0;
+          this.drop();
           break;
         }
         if (data.result !== 'ok') {
-          if (operation === 'text' && this.kind === 'sheets' && !this.cell) this.cell = text;
-          this.status = reports[data.result] ?? 'Could not complete the operation.';
-          this.queue.length = 0;
+          if (cell && !this.cell) this.cell = text;
+          this.status = operation==='formula' && data.result==='refused'
+            ? 'This formula was not accepted. Check the function name, the brackets and the cells.'
+            : reports[data.result] ?? 'Could not complete the operation.';
+          if (data.result==='no_file' || data.result==='changed_outside') this.hasFile = false;
+          this.drop();
           break;
         }
+        if (operation==='peek') continue;
         if (data.document) this.id = data.document;
+        if (data.effects) this.effects = data.effects;
+        else if (reshaped.has(operation)) this.effects = undefined;
         if (data.geometry && data.png) {
           this.geometry = data.geometry;
           this.selection = data.selection ?? {};
@@ -160,7 +262,7 @@ export class LiveDocument {
           if (data.headers) this.headers = data.headers;
           this.png = data.png;
           if (this.kind === 'slides') {
-            if (['newslide','delete','up','down','duplicate'].includes(operation)) this.thumbnails.clear();
+            if (redrawn.has(operation)) this.thumbnails.clear();
             this.thumbnails.set(this.geometry[4] ?? 0, this.png);
           }
         }
@@ -172,17 +274,27 @@ export class LiveDocument {
           this.dirty = true;
           this.schedule();
         }
-        if (data.name && operation === 'save') { this.name = data.name; this.dirty = false; }
-        this.status = data.name ? 'Saved ' + data.name + (data.temporary?' · Reopen limited to this session':'') : '';
+        if (data.name && ['save','savesame','renamefile'].includes(operation)) { this.hasFile = true; this.name = data.name; this.proposed = ''; this.savedAs = data.recent ?? null; if (operation!=='renamefile') this.dirty = false; }
+        if (data.name && operation === 'resume') { this.name = data.name; this.hasFile = /\.(docx|xlsx|pptx)$/i.test(data.name); }
+        this.status = data.name && operation === 'renamefile' ? 'Renamed to ' + data.name
+          : data.name && operation !== 'resume' ? 'Saved ' + data.name + (data.temporary?' · Reopen limited to this session':'')
+          : data.template ? 'Saved in My templates' : data.rebuilt ? 'Done. Undo starts again from here.' : '';
+        if (data.count!==undefined && operation==='dedupe') this.status = data.count ? `${data.count} duplicate ${data.count===1?'row':'rows'} removed` : 'There were no duplicate rows';
+        if (data.count!==undefined && operation==='filllike') this.status = data.count ? `${data.count} ${data.count===1?'cell':'cells'} filled in` : 'No pattern was found. Type one or two more examples.';
+        if (data.letters) this.status = `Saved ${data.letters} letters in ${data.name}`;
       } catch {
         if (operation === 'checkpoint') {
           this.recovery = 'Autosave failed · Save a copy';
           notify();
           continue;
         }
-        if (operation === 'text' && this.kind === 'sheets' && !this.cell) this.cell = text;
-        this.queue.length = 0;
+        if (cell && !this.cell) this.cell = text;
+        this.drop();
         this.status = 'The editor did not respond. Check the document before continuing.';
+      } finally {
+        const done = next.done; next.done = undefined;
+        if (done) queueMicrotask(()=>done(reply));
+        this.running = undefined;
       }
       notify();
     }
@@ -191,10 +303,24 @@ export class LiveDocument {
   }
 }
 const documents = new Map<Kind,LiveDocument>();
-export function openLive(tab: Tab, resume = false, restore?:string) {
+export function openLive(tab: Tab, resume = false, restore?:string, recent?:number, version?:number, ending?:string) {
   if (documents.has(tab.kind)) return;
-  documents.set(tab.kind, new LiveDocument(tab, resume, restore));
+  documents.set(tab.kind, new LiveDocument(tab, resume, restore, recent, version, undefined, ending));
   notify();
+}
+/** Opens a template in its editor. False if that editor already holds a document. */
+export function openTemplate(tab: Tab, template: string, name: string): boolean {
+  if (documents.has(tab.kind)) return false;
+  const doc = new LiveDocument(tab, false, undefined, undefined, undefined, template);
+  doc.name = name;
+  documents.set(tab.kind, doc);
+  notify();
+  return true;
+}
+/** A message in the editor's status line, for a command that was given on another screen. */
+export function tellLive(kind: Kind, message: string) {
+  const doc = documents.get(kind);
+  if (doc) { doc.status = message; notify(); }
 }
 export function leaveLive(doc: LiveDocument) {
   if (doc.busy) return;
@@ -211,6 +337,17 @@ export async function liveCopies(remove?: LiveCopy) {
   const {data} = await apiPost('/api/v1/macos/live/',valid,{body});
   if (remove && data.result==='removed') return;
   if (!Array.isArray(data.copies) || !data.copies.every(item=>['writer','sheets','slides'].includes(item.kind)
-    && /^[a-f0-9]{32}$/.test(item.document) && Number.isFinite(item.modified))) throw new Error('Unavailable');
+    && /^[a-f0-9]{32}$/.test(item.document) && Number.isFinite(item.modified)
+    && (item.versions ?? []).every(Number.isFinite))) throw new Error('Unavailable');
   return data;
+}
+
+/** A file saved by this Mac's editor, as a PDF. Both files are chosen in system dialogs. Resolves to what happened. */
+export async function convertToPdf(kind: Kind): Promise<string> {
+  try {
+    const {data} = await apiPost('/api/v1/macos/live/',valid,{body:{kind,operation:'convert'},timeoutMs:900000});
+    if (data.result==='ok') return `Saved ${data.name}.`;
+    if (data.result==='refused') return 'It could not be converted. Choose a new file name and try again.';
+    return reports[data.result] ?? 'It could not be converted.';
+  } catch { return 'The converter did not respond. Nothing was saved.'; }
 }

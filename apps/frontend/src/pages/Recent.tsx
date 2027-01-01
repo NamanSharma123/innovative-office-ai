@@ -1,13 +1,17 @@
 import { useState } from 'react';
 
 import {
-  FeedbackMessage, OPENING_OFF, PROTECTION_NEEDED, RecentList, useDocumentActions, useEngine, useOpeningEnabled,
-  useRecentDocuments,
+  FeedbackMessage, OPENING_OFF, fileType as suffix, PROTECTION_NEEDED, RecentList, useDocumentActions, useEngine, useOpeningEnabled,
+  useRecentDocuments, useReopen,
 } from '../components/documents';
 import { Notice, Page, Section } from '../components/ui';
 import { MacRecent } from '../components/MacOffice';
 import { mac } from '../lib/macDrafts';
-import { ApiError, apiPost, isForgotten, isPinned } from '../lib/api';
+import {
+  ApiError, apiPost, isFavorite, isForgotten, isLocated, isOcrSave, isPinned, isRevealed, type RecentDocument,
+} from '../lib/api';
+
+const DIALOG_MS = 30 * 60_000;
 
 function ClearList({ onClear }: { onClear: () => void }) {
   const [asking, setAsking] = useState(false);
@@ -33,6 +37,31 @@ export default function Recent({ connected }: { connected: boolean }) {
   const [extension, setExtension] = useState('');
   const [sort, setSort] = useState('new');
   const [query, setQuery] = useState('');
+  const [show, setShow] = useState('');
+  const [done, setDone] = useState('');
+  const open = useReopen();
+  const favorite = async (id: number, value: boolean) => {
+    setProblem('');
+    try {
+      await apiPost('/api/v1/documents/recent/favorite/', isFavorite, { body: { recent_id: id, favorite: value } });
+    } catch {
+      setProblem('Check that the entry still exists and that you have at most 20 favourites.');
+    }
+    recent.refresh();
+  };
+  const duplicate = async (id: number) => {
+    setProblem('');
+    setDone('');
+    try {
+      const { data } = await apiPost('/api/v1/documents/recent/duplicate/', isOcrSave, { body: { recent_id: id }, timeoutMs: DIALOG_MS });
+      if (data.saved) setDone(`Saved a copy as ${data.name}.`);
+    } catch (error) {
+      setProblem(error instanceof ApiError && error.status === 409
+        ? 'A file with that name already exists. Nothing was replaced.' : 'The copy could not be saved.');
+    }
+    recent.refresh();
+  };
+  const reopen = (item: RecentDocument) => setProblem(open(item));
   const pin = async (id:number, pinned:boolean) => {
     setProblem('');
     try {
@@ -51,10 +80,28 @@ export default function Recent({ connected }: { connected: boolean }) {
     }
     recent.refresh();
   };
+  const locate = async (id: number) => {
+    setProblem('');
+    try {
+      await apiPost('/api/v1/documents/recent/locate/', isLocated, { body: { recent_id: id }, timeoutMs: DIALOG_MS });
+    } catch {
+      setProblem('Choose a file of the same type from a folder on this computer.');
+    }
+    recent.refresh();
+  };
+  const reveal = async (id: number) => {
+    setProblem('');
+    try {
+      await apiPost('/api/v1/documents/recent/reveal/', isRevealed, { body: { recent_id: id } });
+    } catch {
+      setProblem('Finder could not show the file. It may have been moved.');
+      recent.refresh();
+    }
+  };
   const wanted = query.trim().toLocaleLowerCase();
-  const suffix = (name: string) => name.match(/\.([a-z0-9]{1,10})$/i)?.[1]?.toUpperCase() ?? 'Other';
   const formats = [...new Set(recent.documents?.map(item => suffix(item.name)))].sort();
   const shown = recent.documents?.filter(item => (!extension || suffix(item.name) === extension)
+    && (!show || (show === 'favorite' ? item.favorite : show === 'created' ? item.created_at : item.last_opened_at))
     && item.name.toLocaleLowerCase().includes(wanted)).sort((a,b) => Number(!!b.pinned)-Number(!!a.pinned) || (sort === 'name'
       ? a.name.localeCompare(b.name, undefined, { numeric: true })
       : (Date.parse(a.opened_at) - Date.parse(b.opened_at)) * (sort === 'old' ? 1 : -1))) ?? null;
@@ -71,6 +118,10 @@ export default function Recent({ connected }: { connected: boolean }) {
             <option value="">All file types</option>
             {formats.map(ext => <option key={ext}>{ext}</option>)}
           </select>
+          <select className="field max-w-44" aria-label="Show" value={show} onChange={e=>setShow(e.target.value)}>
+            <option value="">All recent files</option><option value="created">Created here</option>
+            <option value="opened">Opened here</option><option value="favorite">Favourites</option>
+          </select>
           <select className="field max-w-40" aria-label="Sort recent files" value={sort} onChange={e=>setSort(e.target.value)}>
             <option value="new">Newest first</option><option value="old">Oldest first</option><option value="name">Name A–Z</option>
           </select>
@@ -78,13 +129,19 @@ export default function Recent({ connected }: { connected: boolean }) {
             aria-label="Search recent files" onChange={(event) => setQuery(event.target.value)} />
           </div>
         )}
-        {problem && <p role="alert">The list was not changed. {problem}</p>}
-        {any && shown?.length === 0 ? <p className="text-muted">No recent file has that name.</p> : (
+        {problem && <p role="alert">{problem}</p>}
+        {done && <p role="status" className="status-note">{done}</p>}
+        {any && shown?.length === 0 ? <p className="text-muted">No recent file matches.</p> : (
           <RecentList documents={shown} failed={recent.failed} actions={actions}
-            onPin={(id, pinned) => void pin(id,pinned)} onForget={(id) => void forget({ recent_id: id })} />
+            onPin={(id, pinned) => void pin(id,pinned)} onForget={(id) => void forget({ recent_id: id })}
+            onLocate={(id) => void locate(id)} onReveal={mac ? (id) => void reveal(id) : undefined}
+            onFavorite={(id, value) => void favorite(id, value)} onDuplicate={(id) => void duplicate(id)} onOpen={mac ? reopen : undefined} />
         )}
         {any && <ClearList onClear={() => void forget({ confirm: true })} />}
       </Section>
+      {mac && any && <p className="status-note">
+        Open works for files saved by the editor on this Mac and not changed since. Other files stay closed for safety.
+      </p>}
       {mac && <Section title="Draft copies from this session"><MacRecent /></Section>}
       <p className="status-note">
         Unsaved work and documents still open in the editor are on the <a className="underline" href="#/recovery">Recovery</a> screen.

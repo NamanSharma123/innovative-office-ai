@@ -8,6 +8,7 @@ import hashlib
 import http.client
 import io
 import json
+import sys
 import threading
 import time
 import zipfile
@@ -42,7 +43,8 @@ class UnverifiedBoundary:
 _PLAIN: list[bool] = []
 
 
-@pytest.fixture(params=["container", "plain-worker"])
+@pytest.fixture(params=["container", pytest.param("plain-worker", marks=pytest.mark.skipif(
+    sys.platform != "win32", reason="NOT RUN: only Windows has the plain limited worker"))])
 def where(request: pytest.FixtureRequest) -> Iterator[None]:
     """The operation tests run twice: inside the parser container, as the product does, and in the plain limited
     worker, where line coverage of the parser code can be recorded (nothing can be recorded from inside)."""

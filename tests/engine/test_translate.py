@@ -2,13 +2,15 @@
 
 import os
 import shutil
+import sys
 import threading
 from pathlib import Path
 
 import pytest
 from test_pdf import Client, client
 
-from engine import translate, translate_views
+from core import document_views
+from engine import mac_documents, translate, translate_views
 from jobs.models import Job
 from jobs.registry import JobFailed
 
@@ -73,7 +75,9 @@ def test_without_the_add_on_nothing_is_offered_or_run(client: Client) -> None:
     """TEST-TRN-05"""
     assert translate_views._service is not None
     translate_views._service.models = client.folder / "missing-packs"
-    assert client.call("GET", "/api/v1/translate/") == (200, {"directions": [], "max_characters": translate.MAX_TEXT})
+    assert client.call("GET", "/api/v1/translate/") == (200, {
+        "directions": [], "max_characters": translate.MAX_TEXT, "documents": sys.platform == "darwin",
+        "pdf": mac_documents.available()})
     status, reply = client.call("POST", "/api/v1/translate/run/", {"direction": "en-hi", "text": "Hello."})
     assert (status, reply["reason"]) == (409, "translation_unavailable")
     for body in (
@@ -156,3 +160,90 @@ def test_a_translation_is_saved_as_text_or_word_and_never_replaces_a_file(client
     assert client.call("POST", "/api/v1/translate/save/", {"format": "txt", "text": text})[1] == {
         "saved": False, "name": None,
     }
+
+
+def test_document_paragraphs_keep_their_place_and_fixed_formats(tmp_path: Path) -> None:
+    """TEST-TRN-10: what is read from a DOCX, and what the saved DOCX looks like. No translation here."""
+    from docx import Document
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+
+    from engine.extract import paragraphs
+    from engine.text_documents import write_formatted_docx
+
+    original = Document()
+    original.add_heading("Leave rules", 1)
+    middle = original.add_paragraph()
+    middle.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    middle.add_run("All bold").bold = True
+    original.add_paragraph("")
+    original.add_paragraph("First point", style="List Bullet")
+    mixed = original.add_paragraph("Partly ")
+    mixed.add_run("bold").bold = True
+    path = tmp_path / "in.docx"
+    original.save(str(path))
+    found = paragraphs(path, 1000)
+    assert found == [("Leave rules", "h1||"), ("All bold", "|center|b"), ("", "||"), ("First point", "bullet||"),
+                     ("Partly bold", "||")]
+    write_formatted_docx("एक\nदो\n\nतीन\nचार", [style for _, style in found], tmp_path / "out.docx")
+    made = Document(str(tmp_path / "out.docx")).paragraphs
+    assert [item.style.name for item in made] == ["Heading 1", "Normal", "Normal", "List Bullet", "Normal"]
+    assert made[1].alignment == WD_ALIGN_PARAGRAPH.CENTER and made[1].runs[0].bold is True
+    assert [item.text for item in made] == ["एक", "दो", "", "तीन", "चार"]
+    for bad in (["h1||"], ["h9||"] * 5):
+        with pytest.raises(ValueError):
+            write_formatted_docx("एक\nदो\n\nतीन\nचार", bad, tmp_path / "bad.docx")
+
+
+def test_unsuitable_documents_are_refused_whole(tmp_path: Path) -> None:
+    """TEST-TRN-11: too long, empty, damaged, wrong type, and XML that declares entities."""
+    import zipfile
+
+    from engine.extract import paragraphs
+
+    entity = (b'<!DOCTYPE x [<!ENTITY a "aaaa">]>'
+              b'<w:document xmlns:w="w"><w:p><w:r><w:t>&a;</w:t></w:r></w:p></w:document>')
+    with zipfile.ZipFile(tmp_path / "entity.docx", "w") as archive:
+        archive.writestr("word/document.xml", entity)
+    (tmp_path / "long.txt").write_text("word " * 100, encoding="utf-8")
+    (tmp_path / "empty.txt").write_text(" \n ", encoding="utf-8")
+    (tmp_path / "junk.docx").write_bytes(b"junk")
+    (tmp_path / "a.pdf").write_bytes(b"%PDF-")
+    for name, code in (("entity.docx", "unreadable_document"), ("long.txt", "input_too_large"),
+                       ("empty.txt", "no_text"), ("junk.docx", "unreadable_document"), ("a.pdf", "unsupported_type")):
+        with pytest.raises(JobFailed) as refused:
+            paragraphs(tmp_path / name, 100)
+        assert refused.value.code == code, name
+
+
+def test_document_and_save_requests_are_checked(client: Client, monkeypatch: pytest.MonkeyPatch) -> None:
+    """TEST-TRN-12: a picked file of another type or a body naming a path is refused; formats never cross the API."""
+    from docx import Document
+
+    service, url = translate_views._service, "/api/v1/translate/document/"
+    assert service is not None
+    monkeypatch.setattr(type(service), "directions", lambda _self: ["en-hi"])
+    monkeypatch.setattr(type(service), "documents", property(lambda _self: True))
+    wrong = client.folder / "a.pdf"
+    wrong.write_bytes(b"%PDF-")
+    choice: list[str | None] = [None]
+    document_views.set_translation_picker(lambda: choice[0])
+    try:
+        assert client.call("POST", url, {"direction": "en-hi"})[1]["selected"] is False
+        choice[0] = str(wrong)
+        assert client.call("POST", url, {"direction": "en-hi"})[0] == 400
+        for body in ({}, {"direction": "xx"}, {"direction": "en-hi", "path": str(wrong)}):
+            assert client.call("POST", url, body)[0] == 400
+        assert client.call("POST", url, {"direction": "hi-en"})[0] == 409
+    finally:
+        document_views.set_translation_picker(None)
+    job = "a" * 32
+    service._results[job] = {"text": "एक\nदो", "numbers_differ": False, "source": "One\nTwo",
+                             "formats": ["h1||", "||i"]}
+    status, result = client.call("GET", f"/api/v1/translate/result/{job}/")
+    assert status == 200 and result == {"text": "एक\nदो", "numbers_differ": False, "source": "One\nTwo"}
+    for name, text, styles in (("same.docx", "एक बदला\nदो", ["Heading 1", "Normal"]),
+                               ("joined.docx", "एक दो", ["Normal"])):
+        document_views.set_save_picker(lambda _suffix, name=name: str(client.folder / name))
+        body = {"format": "docx", "text": text, "job_id": job}
+        assert client.call("POST", "/api/v1/translate/save/", body) == (200, {"saved": True, "name": name})
+        assert [item.style.name for item in Document(str(client.folder / name)).paragraphs] == styles

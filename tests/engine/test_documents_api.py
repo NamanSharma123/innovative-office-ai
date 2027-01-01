@@ -94,7 +94,7 @@ def test_create_saves_a_real_file_opens_it_and_lists_it(app: App, kind: str, suf
     check_package(target, kind)
     assert app.launched == [target.resolve()]
     status, listed = app.call("GET", "/api/v1/documents/recent/")
-    assert status == 200 and [set(item) for item in listed] == [{"id", "name", "opened_at"}]
+    assert status == 200 and [set(item) for item in listed] == [{"id", "name", "opened_at", "size", "modified_at"}]
     assert listed[0]["name"] == target.name
     everything = json.dumps([job, listed, body], ensure_ascii=False)
     assert app.work.name not in everything

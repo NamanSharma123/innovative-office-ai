@@ -1,6 +1,9 @@
 """Layout of the suite's private macOS office engine; no system LibreOffice fallback."""
 
+import hashlib
+import os
 import subprocess
+import threading
 from pathlib import Path
 
 SIGNER = ('-R=anchor apple generic and identifier "org.libreoffice.script" '
@@ -21,3 +24,40 @@ def verify_engine(office: Path) -> None:
         ["/usr/bin/codesign", "--verify", "--deep", "--strict", SIGNER, str(office)],
         check=True, timeout=30, capture_output=True,
     )
+
+
+_checked: dict[str, bytes] = {}
+_checking = threading.Lock()
+
+
+def _fingerprint(office: Path) -> bytes:
+    """Every entry of the engine with its size, inode and times. The system sets ctime on each change of a file, its
+    contents, name or rights, and offers no way to set it back."""
+    digest = hashlib.sha256()
+    pending = [os.fspath(office)]
+    while pending:
+        with os.scandir(pending.pop()) as entries:
+            for entry in sorted(entries, key=lambda item: item.name):
+                info = entry.stat(follow_symlinks=False)
+                digest.update(f"{entry.path}\0{info.st_ino} {info.st_size} {info.st_mode} {info.st_mtime_ns} "
+                              f"{info.st_ctime_ns}\n".encode(errors="surrogateescape"))
+                if entry.is_dir(follow_symlinks=False):
+                    pending.append(entry.path)
+    return digest.digest()
+
+
+def ensure_engine(office: Path) -> None:
+    """The full signature check, repeated in this process only if anything in the engine has changed since."""
+    with _checking:
+        name = os.fspath(office)
+        if office.is_symlink() or not office.is_dir():
+            _checked.pop(name, None)
+            raise ValueError("Missing or linked private LibreOffice engine")
+        before = _fingerprint(office)
+        if _checked.get(name) == before:
+            return
+        _checked.pop(name, None)
+        verify_engine(office)
+        if _fingerprint(office) != before:
+            raise ValueError("The engine changed while it was checked")
+        _checked[name] = before

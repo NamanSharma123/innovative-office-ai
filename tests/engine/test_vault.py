@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import sys
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -189,7 +190,8 @@ def test_the_whole_flow_over_http_and_nothing_secret_is_logged(api: Client, capl
     source = sample(api.folder, "वेतन.xlsx")
     document_views.set_any_picker(lambda: str(source))
     status, reply = call("POST", "/api/v1/vault/import/", {})
-    assert status == 201 and reply == {"imported": True, "name": "वेतन.xlsx"}
+    assert status == 201 and reply == {
+        "imported": True, "name": "वेतन.xlsx", "added": ["वेतन.xlsx"], "refused": []}
     status, listed = call("GET", "/api/v1/vault/items/")
     item = listed["items"][0]
     assert status == 200 and item["name"] == "वेतन.xlsx" and item["size"] == source.stat().st_size
@@ -220,3 +222,133 @@ def test_the_whole_flow_over_http_and_nothing_secret_is_logged(api: Client, capl
 
     logged = " ".join(record.getMessage() for record in caplog.records)
     assert PASSWORD not in logged and "wrong password 1" not in logged and "वेतन" not in logged
+
+
+def test_several_files_are_added_and_a_bad_one_does_not_stop_the_rest(api: Client) -> None:
+    """TEST-VLT-08"""
+    call = api.call
+    assert call("POST", "/api/v1/vault/create/", {"password": PASSWORD})[0] == 201
+    good = [sample(api.folder, name) for name in ("one.docx", "two.xlsx", "three.txt")]
+    chosen = [str(good[0]), str(sample(api.folder, "tool.exe")), str(api.folder / "gone.docx"), *map(str, good[1:])]
+    picked = [chosen]
+    document_views.set_many_picker(lambda: picked[0])
+    try:
+        status, reply = call("POST", "/api/v1/vault/import/", {})
+        assert status == 201 and reply["added"] == ["one.docx", "two.xlsx", "three.txt"]
+        assert [item["name"] for item in reply["refused"]] == ["tool.exe", "gone.docx"]
+        assert str(api.folder) not in json.dumps(reply)
+        listed = call("GET", "/api/v1/vault/items/")[1]["items"]
+        assert [item["name"] for item in listed] == ["one.docx", "three.txt", "two.xlsx"]
+        for item in listed:
+            assert call("POST", "/api/v1/vault/verify/", {"id": item["id"]})[0] == 200
+        assert all(path.read_bytes() == SECRET * 3000 for path in good)
+        picked[0] = []
+        assert call("POST", "/api/v1/vault/import/", {})[1]["imported"] is False
+        picked[0] = [str(good[0])] * 101
+        assert call("POST", "/api/v1/vault/import/", {})[1]["reason"] == "too_many_files"
+        assert len(call("GET", "/api/v1/vault/items/")[1]["items"]) == 3
+    finally:
+        document_views.set_many_picker(None)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="NOT RUN: POSIX modes")
+def test_temporary_files_are_private_and_removed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """TEST-VLT-09: only the user can read a temporary file; encrypting never writes readable content to one; and
+    nothing is left after success or failure."""
+    from contextlib import contextmanager
+
+    from core import atomic, locker, vault
+
+    seen: list[tuple[Path, int, bytes]] = []
+
+    @contextmanager
+    def watched(target: Path, *, overwrite: bool = False) -> Iterator[Path]:
+        with atomic.atomic_output(target, overwrite=overwrite) as temporary:
+            mode = temporary.stat().st_mode & 0o777
+            yield temporary
+            seen.append((target, mode, temporary.read_bytes()))
+
+    monkeypatch.setattr(vault, "atomic_output", watched)
+    monkeypatch.setattr(locker, "atomic_output", watched)
+    old = os.umask(0o022)                                          # the usual setting, not the product's stricter one
+    try:
+        store = new_vault(tmp_path)
+        source = sample(tmp_path)
+        item = store.add(source, source.name)
+        locker.lock(source, tmp_path / "copy.ioailock", PASSWORD)
+        assert seen and all(mode == 0o600 and b"Synthetic" not in raw for _, mode, raw in seen)
+        assert (tmp_path / "vault").stat().st_mode & 0o777 == 0o700
+        assert (tmp_path / "vault" / ITEMS).stat().st_mode & 0o777 == 0o700
+        store.export(item, tmp_path / "out.xlsx")
+        assert seen[-1][1] == 0o600 and (tmp_path / "out.xlsx").stat().st_mode & 0o777 == 0o600
+        stored = tmp_path / "vault" / ITEMS / f"{item}.ioaiitem"
+        stored.write_bytes(stored.read_bytes()[:-1] + b"x")
+        with pytest.raises(LockerError):
+            store.export(item, tmp_path / "bad.xlsx")
+        with pytest.raises(LockerError):
+            locker.unlock(tmp_path / "copy.ioailock", tmp_path / "bad.xlsx", "not the password")
+        assert not (tmp_path / "bad.xlsx").exists() and not list(tmp_path.rglob("*.partial"))
+    finally:
+        os.umask(old)
+
+
+def test_a_device_key_opens_the_vault_only_after_the_user_turned_it_on(tmp_path: Path) -> None:
+    """TEST-VLT-10"""
+    key, clock = os.urandom(32), Clock()
+    vault = new_vault(tmp_path, clock)
+    vault.add(sample(tmp_path), "a.docx")
+    with pytest.raises(LockerError) as off:
+        vault.unlock_with(key)
+    assert off.value.code == "keychain_off"
+    vault.lock()
+    with pytest.raises(LockerError) as locked:
+        vault.remember(key)
+    assert locked.value.code == "vault_locked"
+    vault.unlock(PASSWORD)
+    vault.remember(key)
+    assert key not in (tmp_path / "vault" / "device.ioaivault").read_bytes()
+    clock.now += 3600                                              # locking by itself still works
+    assert not vault.unlocked()
+    again = Vault(tmp_path / "vault", clock)
+    for wrong in (os.urandom(32), bytes(32)):
+        with pytest.raises(LockerError) as refused:
+            again.unlock_with(wrong)
+        assert refused.value.code == "keychain_refused" and not again.unlocked()
+    again.unlock_with(key)
+    assert [row["name"] for row in again.listing()] == ["a.docx"]
+    device = tmp_path / "vault" / "device.ioaivault"
+    device.write_bytes(device.read_bytes()[:-1] + b"x")
+    again.lock()
+    with pytest.raises(LockerError):
+        again.unlock_with(key)
+    again.stop_remembering()
+    assert not again.remembered() and not device.exists()
+    again.unlock(PASSWORD)
+
+
+@pytest.mark.skipif(sys.platform != "darwin" or os.getenv("IOAI_TEST_KEYCHAIN") != "1",
+                    reason="NOT RUN: writes a disposable item to the real Keychain; set IOAI_TEST_KEYCHAIN=1")
+def test_the_real_keychain_over_http(api: Client, monkeypatch: pytest.MonkeyPatch) -> None:
+    """TEST-VLT-11"""
+    from engine.mac_checkpoints import forget_keychain_key, keychain_key
+
+    service = "com.innovativeofficeai.test." + os.urandom(16).hex()
+    monkeypatch.setattr(vault_views, "KEYCHAIN_SERVICE", service)
+    call, base = api.call, "/api/v1/vault/"
+    try:
+        assert call("POST", base + "create/", {"password": PASSWORD})[1]["keychain"] == "off"
+        assert call("POST", base + "keychain/unlock/", {})[0] == 409
+        assert call("POST", base + "keychain/", {"enabled": True})[1]["keychain"] == "on"
+        call("POST", base + "lock/", {})
+        assert call("GET", base + "items/")[0] == 409
+        vault_views.set_vault(None)                                # as after a restart
+        assert call("POST", base + "keychain/unlock/", {})[1]["unlocked"] is True
+        call("POST", base + "lock/", {})
+        assert call("POST", base + "keychain/", {"enabled": True})[0] == 409     # needs the open vault
+        assert call("POST", base + "keychain/", {"enabled": False})[1]["keychain"] == "off"
+        assert call("POST", base + "keychain/unlock/", {})[0] == 409
+        with pytest.raises(ValueError, match="key unavailable"):
+            keychain_key(service, False)                           # the item is gone from the Keychain
+        assert call("POST", base + "unlock/", {"password": PASSWORD})[0] == 200
+    finally:
+        forget_keychain_key(service)

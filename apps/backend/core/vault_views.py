@@ -2,6 +2,7 @@
 password is used once, never stored or logged; the unlocked state lives only in this process and locks by itself."""
 
 import logging
+import sys
 import threading
 from pathlib import Path
 from typing import Any
@@ -21,6 +22,8 @@ from core.logging_config import log_event
 from core.vault import IDLE_CHOICES, Vault
 
 logger = logging.getLogger("ioai.vault")
+
+MAX_BATCH = 100
 
 _lock = threading.Lock()
 _vault: Vault | None = None
@@ -47,6 +50,8 @@ class VaultStatusSerializer(serializers.Serializer[Any]):
     idle_minutes = serializers.IntegerField()
     seconds_left = serializers.IntegerField()
     retry_after = serializers.IntegerField()
+    # "unavailable" where the computer has no supported key store.
+    keychain = serializers.ChoiceField(choices=["unavailable", "off", "on"])
 
 
 class VaultPasswordSerializer(serializers.Serializer[Any]):
@@ -55,6 +60,10 @@ class VaultPasswordSerializer(serializers.Serializer[Any]):
 
 class VaultItemSerializer(serializers.Serializer[Any]):
     id = serializers.RegexField(r"^[0-9a-f]{32}$")
+
+
+class VaultKeychainSerializer(serializers.Serializer[Any]):
+    enabled = serializers.BooleanField()
 
 
 class VaultRemoveSerializer(VaultItemSerializer):
@@ -80,6 +89,7 @@ def _data(serializer: type[serializers.Serializer[Any]], request: Request) -> di
 
 _STATUS = {
     "vault_locked": 409, "wrong_password": 401, "too_many_attempts": 429, "vault_exists": 409, "no_vault": 404,
+    "keychain_off": 409, "keychain_refused": 401, "keychain_unavailable": 503,
     "unknown_item": 404, "item_missing": 404, "vault_full": 409, "file_too_large": 413,
 }
 
@@ -94,7 +104,22 @@ def _status(vault: Vault) -> dict[str, Any]:
         "exists": vault.exists(), "unlocked": unlocked, "count": vault.count() if unlocked else 0,
         "idle_minutes": vault.idle_seconds // 60, "seconds_left": vault.seconds_left(),
         "retry_after": vault.retry_after(),
+        "keychain": "unavailable" if sys.platform != "darwin" else "on" if vault.remembered() else "off",
     }
+
+
+KEYCHAIN_SERVICE = "com.innovativeofficeai.locker.v1"
+
+
+def _device_key(create: bool) -> bytes:
+    if sys.platform != "darwin":
+        raise LockerError("keychain_unavailable")
+    from engine.mac_checkpoints import keychain_key
+
+    try:
+        return keychain_key(KEYCHAIN_SERVICE, create)
+    except (ImportError, ValueError) as error:
+        raise LockerError("keychain_unavailable") from error
 
 
 class VaultStatusView(GenericAPIView[Any]):
@@ -142,6 +167,56 @@ class VaultUnlockView(GenericAPIView[Any]):
         return Response(_status(vault))
 
 
+class VaultKeychainView(GenericAPIView[Any]):
+    """Turns opening with this Mac's Keychain on or off. On needs the open vault. Off removes the wrapped key and the
+    Keychain entry."""
+
+    serializer_class = VaultStatusSerializer
+
+    def post(self, request: Request) -> Any:
+        data = _data(VaultKeychainSerializer, request)
+        if data is None:
+            return error_response(request._request, 400)
+        vault = current_vault()
+        try:
+            if data["enabled"]:
+                if not vault.unlocked():
+                    raise LockerError("vault_locked")
+                vault.remember(_device_key(True))
+            else:
+                vault.stop_remembering()
+                if sys.platform == "darwin":
+                    from engine.mac_checkpoints import forget_keychain_key
+
+                    forget_keychain_key(KEYCHAIN_SERVICE)
+        except LockerError as error:
+            return _refuse(request, error)
+        except OSError:
+            return reason_response(request._request, 500, "save_failed")
+        log_event(logger, "vault_keychain_on" if data["enabled"] else "vault_keychain_off")
+        return Response(_status(vault))
+
+
+class VaultKeychainUnlockView(GenericAPIView[Any]):
+    serializer_class = VaultStatusSerializer
+
+    def post(self, request: Request) -> Any:
+        if _data(VaultEmptySerializer, request) is None:
+            return error_response(request._request, 400)
+        vault = current_vault()
+        try:
+            if not vault.remembered():
+                raise LockerError("keychain_off")
+            vault.unlock_with(_device_key(False))
+        except LockerError as error:
+            log_event(logger, "vault_unlock_refused", logging.WARNING, error_code=error.code)
+            return _refuse(request, error)
+        except OSError:
+            return reason_response(request._request, 500, "vault_damaged")
+        log_event(logger, "vault_unlocked")
+        return Response(_status(vault))
+
+
 class VaultLockView(GenericAPIView[Any]):
     serializer_class = VaultStatusSerializer
 
@@ -164,10 +239,23 @@ class VaultItemsView(GenericAPIView[Any]):
             return _refuse(request, error)
 
 
-class VaultImportView(GenericAPIView[Any]):
-    """Asks which file, then encrypts it into the vault. The original is only read."""
+class VaultRefusedFileSerializer(serializers.Serializer[Any]):
+    name = serializers.CharField()
+    reason = serializers.CharField()
 
-    serializer_class = VaultEmptySerializer
+
+class VaultImportResultSerializer(serializers.Serializer[Any]):
+    imported = serializers.BooleanField()
+    name = serializers.CharField(allow_null=True)
+    added = serializers.ListField(child=serializers.CharField())
+    refused = VaultRefusedFileSerializer(many=True)
+
+
+class VaultImportView(GenericAPIView[Any]):
+    """Asks which files, then encrypts each into the vault. The originals are only read. One file that cannot be added
+    does not stop the others; each is reported."""
+
+    serializer_class = VaultImportResultSerializer
 
     def post(self, request: Request) -> Any:
         if _data(VaultEmptySerializer, request) is None:
@@ -178,28 +266,41 @@ class VaultImportView(GenericAPIView[Any]):
         vault = current_vault()
         if not vault.unlocked():
             return reason_response(request._request, 409, "vault_locked")
-        picker = document_views.any_picker()
-        if picker is None:
+        many, single = document_views.many_picker(), document_views.any_picker()
+        if many is None and single is None:
             return error_response(request._request, 503)
         if not document_views.dialog_lock.acquire(blocking=False):
             return error_response(request._request, 429)
+        added: list[str] = []
+        problems: list[dict[str, str]] = []
+        first: Any = None
         try:
-            chosen = picker()
-            if chosen is None:
-                return Response({"imported": False, "name": None})
-            grant = GRANTS.grant(chosen, LOCKABLE)
-            source = GRANTS.resolve(grant.document_id)
-            vault.add(source, grant.name)
-        except AccessError as error:
-            return reason_response(request._request, 400, error.code)
-        except LockerError as error:
-            return _refuse(request, error)
-        except OSError:
-            return reason_response(request._request, 500, "save_failed")
+            one = single() if many is None and single is not None else None
+            chosen = many() if many is not None else [one] if one is not None else []
+            if len(chosen) > MAX_BATCH:
+                return reason_response(request._request, 422, "too_many_files")
+            for raw in chosen:
+                try:
+                    grant = GRANTS.grant(raw, LOCKABLE)
+                    vault.add(GRANTS.resolve(grant.document_id), grant.name)
+                    added.append(grant.name)
+                    continue
+                except AccessError as error:
+                    code, response = error.code, reason_response(request._request, 400, error.code)
+                except LockerError as error:
+                    code, response = error.code, _refuse(request, error)
+                except OSError:
+                    code, response = "save_failed", reason_response(request._request, 500, "save_failed")
+                first = first or response
+                problems.append({"name": Path(raw).name[:200], "reason": code})
         finally:
             document_views.dialog_lock.release()
-        log_event(logger, "vault_item_added")
-        return Response({"imported": True, "name": grant.name}, status=201)
+        if added:
+            log_event(logger, "vault_item_added", count=len(added))
+        elif first is not None and len(problems) == 1:
+            return first
+        body = {"imported": bool(added), "name": added[0] if added else None, "added": added, "refused": problems}
+        return Response(body, status=201 if added else 200)
 
 
 class VaultExportView(GenericAPIView[Any]):

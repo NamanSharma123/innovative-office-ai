@@ -40,12 +40,14 @@ def data(rules: list[dict[str, str]], profiles: list[dict[str, str]] | None = No
     return {"rules": rules, "profiles": PROFILES if profiles is None else profiles, "other_firewalls": 0}
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="NOT RUN: Windows paths and firewall rules")
 def test_every_program_blocked_is_protected() -> None:
     """TEST-NET-01"""
     result = evaluate(data([rule(p) for p in PROGRAMS]), PROGRAMS)
     assert result == NetworkProtection("protected") and result.protected
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="NOT RUN: Windows paths and firewall rules")
 def test_case_and_slash_differences_in_paths_do_not_hide_a_rule() -> None:
     """TEST-NET-02"""
     rules = [rule(PROGRAMS[0].lower().replace("\\", "/")), rule(PROGRAMS[1].upper())]
@@ -102,6 +104,7 @@ def test_policy_that_ignores_local_rules_is_ineffective() -> None:
     assert result.state == "ineffective" and any("ignores local" in problem for problem in result.problems)
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="NOT RUN: Windows paths and firewall rules")
 def test_paths_are_compared_after_resolution(tmp_path: Path) -> None:
     """TEST-NET-16 (review M5): a different spelling of the same file counts, a different file does not."""
     real = tmp_path / "program"
@@ -115,6 +118,7 @@ def test_paths_are_compared_after_resolution(tmp_path: Path) -> None:
     assert not evaluate(data([rule(str(other / "soffice.exe"))]), [str(real / "soffice.exe")]).protected
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="NOT RUN: Windows paths and firewall rules")
 def test_a_single_object_from_powershell_json_is_understood() -> None:
     """TEST-NET-06: ConvertTo-Json writes one-element arrays as plain objects."""
     one = {"rules": rule(PROGRAMS[0]), "profiles": PROFILES, "other_firewalls": 0}

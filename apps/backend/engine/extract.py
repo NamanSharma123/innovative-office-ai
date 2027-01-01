@@ -189,6 +189,74 @@ def read_text(path: Path) -> dict[str, Any]:
     return {"text": "\n".join(out.parts), "truncated": out.truncated}
 
 
+# The only paragraph formats taken over from a document: "<style>|<alignment>|<b><i>".
+STYLES = {"title": "title", "heading1": "h1", "heading2": "h2", "heading3": "h3", "listbullet": "bullet",
+          "listnumber": "number"}
+ALIGNMENTS = {"center": "center", "right": "right", "end": "right", "both": "justify"}
+
+
+def _on(properties: ElementTree.Element | None, name: str) -> bool:
+    found = next((item for item in properties if _local(item) == name), None) if properties is not None else None
+    if found is None:
+        return False
+    return next((value for key, value in found.items() if key.endswith("}val")), "1") not in ("0", "false", "off")
+
+
+def _child(element: ElementTree.Element | None, name: str) -> ElementTree.Element | None:
+    return next((item for item in element if _local(item) == name), None) if element is not None else None
+
+
+def _value(element: ElementTree.Element | None) -> str:
+    return next((value for key, value in element.items() if key.endswith("}val")), "") if element is not None else ""
+
+
+def _formatted(element: ElementTree.Element) -> tuple[str, str]:
+    text, bold, italic = [], True, True
+    for run in (item for item in element.iter() if _local(item) == "r"):
+        part = "".join((item.text or "") if _local(item) == "t" else " " for item in run
+                       if _local(item) in ("t", "tab", "br", "cr"))
+        if part.strip():
+            properties = _child(run, "rPr")
+            bold, italic = bold and _on(properties, "b"), italic and _on(properties, "i")
+        text.append(part)
+    line = " ".join("".join(text).split())
+    properties = _child(element, "pPr")
+    style = STYLES.get(_value(_child(properties, "pStyle")).lower(), "")
+    alignment = ALIGNMENTS.get(_value(_child(properties, "jc")), "")
+    marks = ("b" if line and bold else "") + ("i" if line and italic else "")
+    return line, f"{style}|{alignment}|{marks}"
+
+
+def paragraphs(path: Path, limit: int) -> list[tuple[str, str]]:
+    """Every paragraph of a TXT or DOCX in order, empty ones included, with its format. Refuses more than `limit`
+    characters. Table cells come out as paragraphs; pictures, headers and notes are left out."""
+    if path.stat().st_size > MAX_INPUT_BYTES:
+        raise JobFailed("input_too_large")
+    try:
+        if path.suffix.lower() == ".txt":
+            data = path.read_bytes()
+            if len(data) > limit * 4 + 4:
+                raise JobFailed("input_too_large")
+            encoding = "utf-16" if data.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8-sig"
+            found = [(line.strip(), "||") for line in data.decode(encoding, errors="replace").splitlines()]
+        elif path.suffix.lower() == ".docx":
+            archive = _Archive(path)
+            with archive.source:
+                root = archive.xml("word/document.xml")
+            found = [_formatted(item) for item in root.iter() if _local(item) == "p"]
+        else:
+            raise JobFailed("unsupported_type")
+    except (JobFailed, MemoryError):
+        raise
+    except Exception as error:
+        raise JobFailed("unreadable_document") from error
+    if sum(len(line) + 1 for line, _ in found) > limit:
+        raise JobFailed("input_too_large")
+    if not any(line for line, _ in found):
+        raise JobFailed("no_text")
+    return found
+
+
 def run(params: dict[str, Any], workdir: Path, report: Callable[[int], None]) -> dict[str, Any]:
     """Worker entry point: writes result.json into the staging folder."""
     found = read_text(Path(params["inputs"][0]))

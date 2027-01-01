@@ -4,6 +4,7 @@ import json
 import queue
 import subprocess
 import sys
+import sysconfig
 import threading
 import time
 from collections.abc import Callable
@@ -24,7 +25,7 @@ _PROFILE = """
 (allow file-read-metadata (path-ancestors (param "RUNTIME")) (path-ancestors (param "JOB")))
 (allow file-read* file-map-executable
     (subpath "/System/Library") (subpath "/usr/lib")
-    (subpath (param "RUNTIME")) (subpath (param "CODE")))
+    (subpath (param "RUNTIME")) (subpath (param "CODE")) (subpath (param "LIBRARY")))
 (allow file-read* (literal "/dev/urandom") (literal "/dev/null"))
 (allow file-write-data (literal "/dev/null"))
 (allow file-read* file-write* (subpath (param "JOB")))
@@ -37,13 +38,18 @@ def command(args: list[str], workdir: Path) -> list[str]:
 
     executable = Path(args[0]).resolve(strict=True)
     if getattr(sys, "frozen", False):
-        runtime = code = executable.parents[1]
-    else:
+        runtime = code = library = executable.parents[1]
+    else:  # a developer's checkout: the interpreter, this code and its installed packages
         runtime, code = Path(sys.base_prefix).resolve(), BACKEND_ROOT
+        library = Path(sysconfig.get_paths()["purelib"]).resolve()
+        # python.org's launcher starts this program a second time, which the sandbox refuses.
+        real = runtime / "Resources/Python.app/Contents/MacOS/Python"
+        executable = real if real.is_file() else executable
     job = workdir.resolve(strict=True)
-    if any(job.is_relative_to(root) or root.is_relative_to(job) for root in (runtime, code)):
+    if any(job.is_relative_to(root) or root.is_relative_to(job) for root in (runtime, code, library)):
         raise JobFailed("worker_unavailable")
     return [SANDBOX, "-D", f"PROGRAM={executable}", "-D", f"RUNTIME={runtime}", "-D", f"CODE={code}",
+            "-D", f"LIBRARY={library}",
             "-D", f"JOB={job}", "-p", _PROFILE, str(executable), *args[1:]]
 
 

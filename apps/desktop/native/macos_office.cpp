@@ -59,8 +59,11 @@ int main(int argc, char **argv) {
         doc->pClass->initializeForRendering(doc, "{}");
         return doc;
     };
-    const bool resume = std::string(argv[6]) == "resume-live";
-    auto doc = load(resume ? std::string("saved.") + formats[kind] : inputs[kind]);
+    const std::string mode(argv[6]);
+    const char* open_formats[] = {"odt", "ods", "odp"};
+    const bool resume = mode == "resume-live" || mode == "resume-open" || (mode == "resume-rtf" && kind == 0);
+    const std::string kept = mode == "resume-open" ? open_formats[kind] : mode == "resume-rtf" ? "rtf" : formats[kind];
+    auto doc = load(resume ? "saved." + kept : std::string(inputs[kind]));
     if (resume || std::string(argv[6]) == "live") {
         if (kind == 2 && page < doc->pClass->getParts(doc)) doc->pClass->setPart(doc, page);
         int result = interactive(doc,base,kind,formats[kind]);

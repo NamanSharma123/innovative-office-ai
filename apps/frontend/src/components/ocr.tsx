@@ -1,9 +1,9 @@
 /** Text from pictures and scanned PDFs. Files are chosen in operating system dialogs; the page never sees paths. */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
 
 import {
   ApiError, apiGet, apiPost, isJob, isOcrRun, isOcrSave, isOcrState, isOcrText, isPdfLook, isPdfPick, type Job,
-  type OcrState, type PdfLook,
+  type OcrState, type PageRegion, type PdfLook,
 } from '../lib/api';
 import { Icon } from './icons';
 
@@ -22,6 +22,7 @@ export const OCR_ERRORS: Record<string, string> = {
   encrypted: 'This file is password protected. It was not changed.',
   too_many_pages: 'The file has more pages than can be read at once.',
   invalid_pages: 'The page list does not match this file. Write it like 1-3, 5.',
+  invalid_region: 'The marked part is too small. Mark a larger part.',
   target_exists: 'A file with that name already exists. Nothing was replaced.',
   file_changed: 'The file changed after you chose it. Choose it again.',
   save_failed: 'The file could not be saved.',
@@ -30,7 +31,6 @@ export const OCR_ERRORS: Record<string, string> = {
 const LANGUAGE_NAMES: Record<string, string> = { eng: 'English', hin: 'Hindi', 'hin+eng': 'Hindi and English' };
 const DIALOG_MS = 30 * 60 * 1000;
 const isPdfName = (name: string) => name.toLowerCase().endsWith('.pdf');
-const FINISHED = ['succeeded', 'failed', 'cancelled'];
 
 function problemText(error: unknown): string {
   if (error instanceof ApiError) return OCR_ERRORS[error.reason ?? ''] ?? error.message;
@@ -42,7 +42,80 @@ interface Chosen {
   name: string;
 }
 
-function Preview({ document }: { document: Chosen }) {
+// A PDF handed over from PDF Studio, taken once by the page that opens next.
+let handed: Chosen | null = null;
+export function handToOcr(document: Chosen) { handed = document; }
+
+const MAX_FILES = 20;
+const percent = (part: number) => Math.round(part * 100);
+
+/** The picture of the page, on which a part can be marked by dragging. The number fields do the same by keyboard. */
+function Marker({ picture, alt, region, onRegion }: {
+  picture: string; alt: string; region: PageRegion | null; onRegion: (region: PageRegion | null) => void;
+}) {
+  const [from, setFrom] = useState<{ x: number; y: number } | null>(null);
+  const at = (event: PointerEvent<HTMLDivElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    const inside = (value: number) => Math.min(1, Math.max(0, value));
+    return { x: inside((event.clientX - box.left) / box.width), y: inside((event.clientY - box.top) / box.height) };
+  };
+  const drag = (event: PointerEvent<HTMLDivElement>) => {
+    if (!from) return;
+    const to = at(event);
+    const next = { left: Math.min(from.x, to.x), top: Math.min(from.y, to.y), width: Math.abs(to.x - from.x),
+      height: Math.abs(to.y - from.y) };
+    // A click without a drag clears the mark.
+    onRegion(next.width >= 0.01 && next.height >= 0.01 ? next : null);
+  };
+  return (
+    <div className="canvas">
+      <div className="relative inline-block touch-none select-none" onPointerDown={(event) => setFrom(at(event))}
+        onPointerMove={drag} onPointerUp={(event) => { drag(event); setFrom(null); }} onPointerLeave={() => setFrom(null)}>
+        <img src={`data:image/png;base64,${picture}`} alt={alt} draggable={false} />
+        {region && <div aria-hidden="true" className="absolute border-2 border-accent bg-accent/15" style={{
+          left: `${region.left * 100}%`, top: `${region.top * 100}%`,
+          width: `${region.width * 100}%`, height: `${region.height * 100}%`,
+        }} />}
+      </div>
+    </div>
+  );
+}
+
+const WHOLE: PageRegion = { left: 0, top: 0, width: 1, height: 1 };
+
+function RegionFields({ region, disabled, onRegion }: {
+  region: PageRegion | null; disabled: boolean; onRegion: (region: PageRegion | null) => void;
+}) {
+  const fields = [['left', 'From left'], ['top', 'From top'], ['width', 'Width'], ['height', 'Height']] as const;
+  const change = (name: keyof PageRegion, value: number) => {
+    const next = { ...(region ?? WHOLE), [name]: Math.min(100, Math.max(0, value || 0)) / 100 };
+    next.left = Math.min(next.left, 0.99);
+    next.top = Math.min(next.top, 0.99);
+    next.width = Math.min(Math.max(next.width, 0.01), 1 - next.left);
+    next.height = Math.min(Math.max(next.height, 0.01), 1 - next.top);
+    onRegion(next);
+  };
+  return (
+    <fieldset className="space-y-1" disabled={disabled}>
+      <legend className="font-semibold">Part of the page to read</legend>
+      <p className="status-note">Drag over the picture, or write percentages. Leave it unmarked to read the whole page.</p>
+      <div className="flex flex-wrap items-end gap-2">
+        {fields.map(([name, label]) => (
+          <label key={name} className="status-note block">
+            <span className="block">{label} %</span>
+            <input className="field w-20" type="number" min={0} max={100} value={percent((region ?? WHOLE)[name])}
+              onChange={(event) => change(name, Number(event.target.value))} />
+          </label>
+        ))}
+        {region && <button type="button" className="button-quiet" onClick={() => onRegion(null)}>Read the whole page</button>}
+      </div>
+    </fieldset>
+  );
+}
+
+function Preview({ document, region, onRegion }: {
+  document: Chosen; region: PageRegion | null; onRegion: (region: PageRegion | null) => void;
+}) {
   const [attempt, retry] = useState(0);
   const [page, setPage] = useState(1);
   const [look, setLook] = useState<PdfLook | null>(null);
@@ -66,9 +139,7 @@ function Preview({ document }: { document: Chosen }) {
   if (!look?.png || (look.page ?? 1) !== page) return <p className="status-note">Preparing the preview</p>;
   return (
     <div className="space-y-2">
-      <div className="canvas">
-        <img src={`data:image/png;base64,${look.png}`} alt={`Preview of ${document.name}, page ${look.page ?? 1}`} />
-      </div>
+      <Marker picture={look.png} alt={`Preview of ${document.name}, page ${look.page ?? 1}`} region={region} onRegion={onRegion} />
       {look.pages > 1 && (
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" className="button-quiet" disabled={page <= 1} onClick={() => setPage(page - 1)}>
@@ -112,56 +183,81 @@ function TablePreview({ text }: { text: string }) {
   );
 }
 
+interface Outcome {
+  text: string;
+  pages: number;
+  truncated: boolean;
+  confidence: number | null;
+  doubtful: string[];
+}
+
+const pause = (milliseconds: number) => new Promise((resolve) => { setTimeout(resolve, milliseconds); });
+
+/** What is said after reading: how much, how surely, and what could not be read. */
+export function summary(done: Outcome[], failed: string[], searchable: boolean): string {
+  const text = done.map((item) => item.text).join('');
+  const pages = done.reduce((sum, item) => sum + item.pages, 0);
+  const parts = [];
+  if (done.length && !text) parts.push('No text was found.');
+  else if (done.length) {
+    const letters = done.reduce((sum, item) => sum + (item.confidence === null ? 0 : item.text.length), 0);
+    const sure = letters ? Math.round(done.reduce((sum, item) => sum + (item.confidence ?? 0) * item.text.length, 0) / letters) : null;
+    const files = done.length > 1 ? ` from ${done.length} files` : '';
+    parts.push(`Read ${pages === 1 ? '1 page' : `${pages} pages`}${files}.`);
+    if (sure !== null) parts.push(`Certainty: ${sure}%.`);
+    parts.push('Check the text before using it.');
+    if (done.some((item) => item.truncated)) parts.push('It was too long and has been cut short.');
+  }
+  if (searchable && done.length) parts.push('The searchable PDF was saved.');
+  return [...parts, ...failed].join(' ');
+}
+
 function Reader({ languages }: { languages: string[] }) {
   const [language, setLanguage] = useState(languages[languages.length - 1] ?? 'eng');
   const [columns, setColumns] = useState(false);
   const [original, setOriginal] = useState('');
   const [pages, setPages] = useState('');
-  const [file, setFile] = useState<Chosen | null>(null);
+  const [files, setFiles] = useState<Chosen[]>(() => (handed ? [handed] : []));
+  const [region, setRegion] = useState<PageRegion | null>(null);
+  const [doubtful, setDoubtful] = useState<string[]>([]);
   const [jobId, setJobId] = useState<string | null>(null);
   const [job, setJob] = useState<Job | null>(null);
+  const [at, setAt] = useState(0);
   const [text, setText] = useState<string | null>(null);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
-  const running = jobId !== null && (job === null || !FINISHED.includes(job.state));
+  const [running, setRunning] = useState(false);
+  const gone = useRef<AbortController | null>(null);
+  const stopped = useRef(false);
+  const file = files.length === 1 ? files[0] : undefined;
 
   useEffect(() => {
-    if (jobId === null) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    handed = null;
     const controller = new AbortController();
-    const poll = async () => {
+    gone.current = controller;
+    return () => controller.abort();
+  }, []);
+
+  /** Waits for one job. A failed request is tried again; a failed job is an answer. */
+  const finish = async (id: string, signal: AbortSignal): Promise<Outcome | string> => {
+    for (;;) {
       try {
-        const { data } = await apiGet(`/api/v1/jobs/${jobId}/`, isJob, { signal: controller.signal });
-        if (data.state === 'succeeded') {
-          const result = await apiGet(`/api/v1/ocr/result/${jobId}/`, isOcrText, { signal: controller.signal });
-          setText(result.data.text);
-          setOriginal(result.data.text);
-          setMessage(!result.data.text ? 'No text was found.'
-            : `Read ${result.data.pages === 1 ? '1 page' : `${result.data.pages} pages`}. Check the text before using it.${
-              result.data.truncated ? ' It was too long and has been cut short.' : ''}`);
-        } else if (data.state === 'failed') {
-          setMessage(OCR_ERRORS[data.error_code] ?? 'The text could not be read.');
-        } else if (data.state === 'cancelled') {
-          setMessage('Cancelled.');
-        }
+        const { data } = await apiGet(`/api/v1/jobs/${id}/`, isJob, { signal });
         setJob(data);
-        if (FINISHED.includes(data.state)) return;
-      } catch (error) {
-        if (controller.signal.aborted) return;
-        setMessage(problemText(error));
-        if (error instanceof ApiError && error.reason === 'result_gone') {
-          setJobId(null);
-          return;
+        if (data.state === 'succeeded') {
+          const { data: result } = await apiGet(`/api/v1/ocr/result/${id}/`, isOcrText, { signal });
+          return { ...result, confidence: result.confidence ?? null, doubtful: result.doubtful ?? [] };
         }
+        if (data.state === 'failed') return OCR_ERRORS[data.error_code] ?? 'The text could not be read.';
+        if (data.state === 'cancelled') { stopped.current = true; return 'Cancelled.'; }
+      } catch (error) {
+        if (signal.aborted) return 'Cancelled.';
+        if (error instanceof ApiError && error.reason === 'result_gone') return problemText(error);
+        setMessage(problemText(error));
       }
-      timer = setTimeout(() => void poll(), 500);
-    };
-    void poll();
-    return () => {
-      controller.abort();
-      clearTimeout(timer);
-    };
-  }, [jobId]);
+      await pause(500);
+    }
+  };
 
   const act = async (task: () => Promise<void>) => {
     setBusy(true);
@@ -175,25 +271,58 @@ function Reader({ languages }: { languages: string[] }) {
     }
   };
 
-  const choose = (kind: 'image' | 'pdf') => act(async () => {
+  const choose = (kind: 'image' | 'pdf', more = false) => act(async () => {
     const { data } = await apiPost('/api/v1/ocr/pick/', isPdfPick, { body: { kind }, timeoutMs: DIALOG_MS });
-    if (!data.document) return;
-    setFile(data.document);
+    const document = data.document;
+    if (!document) return;
+    setFiles((current) => (more ? [...current, document].slice(0, MAX_FILES) : [document]));
     setPages('');
+    setRegion(null);
     setText(null);
     setJob(null);
-    setJobId(null);
   });
 
-  const read = () => act(async () => {
-    if (!file) return;
+  const read = (searchable = false) => act(async () => {
+    const signal = gone.current?.signal;
+    if (!signal || !files.length) return;
     setText(null);
-    setJob(null);
-    setJobId(null);
-    const { data } = await apiPost('/api/v1/ocr/run/', isOcrRun, {
-      body: { document: file.id, language, columns, ...(pages.trim() && isPdfName(file.name) ? { pages: pages.trim() } : {}) },
-    });
-    setJobId(data.job_id);
+    setDoubtful([]);
+    stopped.current = false;
+    const done: Outcome[] = [];
+    const names: string[] = [];
+    const failed: string[] = [];
+    setRunning(true);
+    try {
+      for (const [index, item] of files.entries()) {
+        setAt(index);
+        setJob(null);
+        const { data } = await apiPost('/api/v1/ocr/run/', isOcrRun, {
+          body: { document: item.id, language, columns,
+            ...(pages.trim() && file && isPdfName(file.name) ? { pages: pages.trim() } : {}),
+            ...(region && file ? { region } : {}), ...(searchable ? { searchable } : {}) },
+          ...(searchable ? { timeoutMs: DIALOG_MS } : {}),
+        });
+        if (data.job_id === null) return;
+        setJobId(data.job_id);
+        const outcome = await finish(data.job_id, signal);
+        if (signal.aborted) return;
+        if (typeof outcome === 'string') failed.push(files.length > 1 ? `${item.name}: ${outcome}` : outcome);
+        else { done.push(outcome); names.push(item.name); }
+        if (stopped.current) break;
+      }
+    } finally {
+      setJobId(null);
+      setRunning(false);
+    }
+    if (done.length) {
+      const joined = files.length > 1
+        ? done.map((item, index) => `--- ${names[index] ?? ''} ---\n${item.text}`).join('\n\n').slice(0, 200_000)
+        : done[0]?.text ?? '';
+      setText(joined);
+      setOriginal(joined);
+      setDoubtful([...new Set(done.flatMap((item) => item.doubtful))].slice(0, 30));
+    }
+    setMessage(summary(done, failed, searchable));
   });
 
   const save = (format: 'docx' | 'xlsx' | 'txt') => act(async () => {
@@ -229,12 +358,37 @@ function Reader({ languages }: { languages: string[] }) {
           <button type="button" className="button-quiet" disabled={busy || running} onClick={() => void choose('pdf')}>
             Choose a scanned PDF
           </button>
+          {files.length > 0 && files.length < MAX_FILES && (
+            <>
+              <button type="button" className="button-quiet" disabled={busy || running} onClick={() => void choose('image', true)}>
+                Add another picture
+              </button>
+              <button type="button" className="button-quiet" disabled={busy || running} onClick={() => void choose('pdf', true)}>
+                Add another PDF
+              </button>
+            </>
+          )}
         </div>
-        {file && (
+        {files.length > 1 && (
+          <ul className="space-y-1.5" aria-label="Files to read">
+            {files.map((item, index) => (
+              <li key={item.id} className="file-row">
+                <Icon name="file" className="size-4 shrink-0 text-muted" />
+                <span className="min-w-0 grow break-all">{item.name}</span>
+                <button type="button" className="button-quiet" disabled={busy || running} aria-label={`Remove ${item.name}`}
+                  onClick={() => setFiles((current) => current.filter((_, place) => place !== index))}>Remove</button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {files.length > 0 && (
           <>
-            <p className="font-semibold break-all">{file.name}</p>
-            <Preview key={file.id} document={file} />
-            {isPdfName(file.name) && (
+            {file && <>
+              <p className="font-semibold break-all">{file.name}</p>
+              <Preview key={file.id} document={file} region={region} onRegion={(next) => { if (!running) setRegion(next); }} />
+              <RegionFields region={region} disabled={busy || running} onRegion={setRegion} />
+            </>}
+            {file && isPdfName(file.name) && (
               <label className="block">
                 <span className="font-semibold">Pages to read</span>
                 <input className="field mt-1" value={pages} disabled={running || busy} maxLength={500} placeholder="All pages. Or write 1-3, 5"
@@ -245,9 +399,18 @@ function Reader({ languages }: { languages: string[] }) {
               <button type="button" className="button" disabled={busy || running} onClick={() => void read()}>
                 Read text
               </button>
-              {running && (
+              {file && (
+                <button type="button" className="button-quiet" disabled={busy || running} onClick={() => void read(true)}
+                  title="Keeps the pages as they look and adds text that can be searched and copied">
+                  Save as searchable PDF
+                </button>
+              )}
+              {running && jobId && (
                 <button type="button" className="button-quiet"
-                  onClick={() => void act(async () => { await apiPost(`/api/v1/jobs/${jobId}/cancel/`, isJob); })}>
+                  onClick={() => {
+                    stopped.current = true;
+                    apiPost(`/api/v1/jobs/${jobId}/cancel/`, isJob).catch((error: unknown) => setMessage(problemText(error)));
+                  }}>
                   Cancel
                 </button>
               )}
@@ -270,6 +433,9 @@ function Reader({ languages }: { languages: string[] }) {
                 onChange={(event) => { setText(event.target.value); setMessage('Edited text. Save to keep your changes.'); }} />
               {columns && <span className="status-note">A tab starts a new column.</span>}
             </label>
+            {doubtful.length > 0 && (
+              <p className="status-note"><strong>Check these words first:</strong> {doubtful.join(', ')}</p>
+            )}
             {text !== original && (
               <button type="button" className="button-quiet" disabled={busy} onClick={() => {
                 setText(original);
@@ -295,7 +461,7 @@ function Reader({ languages }: { languages: string[] }) {
         )}
         {running && <progress className="job-progress" max={100} value={job?.progress ?? 0} aria-label="Progress" />}
         <p role="status" className="status-note">
-          {running ? `Reading${job ? `: ${job.progress}%` : ''}` : message}
+          {running ? `Reading${files.length > 1 ? ` file ${at + 1} of ${files.length}` : ''}${job ? `: ${job.progress}%` : ''}` : message}
         </p>
       </div>
     </div>

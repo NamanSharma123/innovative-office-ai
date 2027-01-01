@@ -3,6 +3,7 @@ import { useState } from 'react';
 
 import { ApiError, apiPost, isOcrSave, isPdfPick } from '../lib/api';
 import { Vault } from './vault';
+import { PasswordStrength } from './passwordStrength';
 
 export const LOCKER_ERRORS: Record<string, string> = {
   password_too_short: 'Use at least 10 characters.',
@@ -21,9 +22,9 @@ const DIALOG_MS = 30 * 60 * 1000;
 
 export function Locker() {
   return (
-    <div className="space-y-6">
+    <div className="locker-layout">
       <Vault />
-      <section aria-label="Lock one file" className="space-y-2">
+      <section aria-label="Lock one file" className="panel space-y-3 p-4">
         <h2 className="font-semibold">Lock or unlock a single file</h2>
         <SingleFile />
       </section>
@@ -106,6 +107,7 @@ export function SingleFile() {
         <input className="field mt-1" type="password" disabled={busy} value={password} maxLength={200} autoComplete="off"
           onChange={(event) => setPassword(event.target.value)} />
       </label>
+      {locking && <PasswordStrength password={password} minimum={MIN_PASSWORD} />}
       {locking && (
         <label className="block">
           <span className="font-semibold">Password again</span>

@@ -11,9 +11,12 @@ import concurrent.futures
 import http.client
 import logging
 import os
+import shutil
+import subprocess
 import sys
 import tempfile
 import threading
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -23,6 +26,30 @@ from core.logging_config import log_event
 from core.runtime import Session
 
 logger = logging.getLogger("ioai.macos")
+_ready_noted = threading.Event()
+
+
+def _prepare_engine() -> None:
+    """Checks the engine before the first document is opened. Starts nothing; opening repeats what is needed."""
+    from engine import mac_documents
+
+    try:
+        mac_documents.ensure_engine(mac_documents.paths()[1])
+    except (OSError, ValueError, subprocess.SubprocessError):
+        log_event(logger, "engine_not_prepared", logging.WARNING)
+
+
+def _note_ready() -> None:
+    """Once per launch: the time from the start of the process to the first answer the dashboard received."""
+    if not _ready_noted.is_set():
+        _ready_noted.set()
+        import psutil
+
+        timer = threading.Timer(3, _prepare_engine)  # after the first screen, so that it does not slow it down
+        timer.daemon = True
+        timer.start()
+        log_event(logger, "dashboard_ready", duration_ms=round((time.time() - psutil.Process().create_time()) * 1000))
+
 
 TITLE = "Innovative Office AI"
 SCHEME = "ioaiapp"
@@ -315,6 +342,8 @@ def _make_scheme_handler(transport: MacWebKitTransport) -> Any:
             active.task.didReceiveData_(payload)
             active.task.didFinish()
             log_event(logger, "scheme_task_finished", status=active.status, route=active.route)
+            if active.route == "api" and active.status == 200:
+                _note_ready()
 
         @python_method
         def _fail(self, key: int, active: _ActiveRequest, error: Any) -> None:
@@ -500,13 +529,39 @@ def _queue_print(payload: bytes) -> bool:
     return True
 
 
+def _may_close() -> bool:
+    """Asks before unsaved documents are closed with the window. Runs on the main thread, for both Close and Quit."""
+    from engine import mac_live
+
+    count = mac_live.unsaved()
+    return count == 0 or _close_anyway(count)
+
+
+def _close_anyway(count: int) -> bool:
+    import AppKit
+
+    alert = AppKit.NSAlert.alloc().init()
+    alert.setAlertStyle_(AppKit.NSAlertStyleWarning)
+    alert.setMessageText_(
+        "A document has unsaved changes." if count == 1 else f"{count} documents have unsaved changes."
+    )
+    alert.setInformativeText_(
+        "Go back and use Save As to keep them. Changes that were autosaved can be restored from Recovery."
+    )
+    # The first button answers the Return key, so it is the one that loses nothing.
+    alert.addButtonWithTitle_("Go back")
+    alert.addButtonWithTitle_("Quit without saving")
+    return bool(alert.runModal() == AppKit.NSAlertSecondButtonReturn)
+
+
 def _register_file_pickers(window: Any, webview: Any) -> None:
     from core import document_views
     from core.document_access import ALLOWED_SUFFIXES
     from core.locker import SUFFIX as LOCKED_SUFFIX
     from core.locker_views import LOCKABLE
-    from engine import mac_live
+    from engine import mac_live, pdf_views
     from engine.pdf import IMAGE_SUFFIXES
+    from engine.translate import DOCUMENT_SUFFIXES
 
     documents = Path.home() / "Documents"
     directory = documents if documents.is_dir() else Path.home()
@@ -518,27 +573,43 @@ def _register_file_pickers(window: Any, webview: Any) -> None:
         )
         return str(chosen[0]) if chosen else None
 
-    def save(suffix: str) -> str | None:
+    def pick_many(suffixes: tuple[str, ...]) -> list[str]:
+        patterns = ";".join(f"*{suffix}" for suffix in suffixes)
+        chosen = window.create_file_dialog(
+            webview.FileDialog.OPEN, directory=str(directory), allow_multiple=True,
+            file_types=(f"Files ({patterns})",),
+        )
+        return [str(item) for item in chosen or ()]
+
+    def save(suffix: str, name: str = "Untitled") -> str | None:
         chosen = window.create_file_dialog(
             webview.FileDialog.SAVE,
             directory=str(directory),
-            save_filename="Untitled" + suffix,
+            save_filename=name + suffix,
             file_types=(f"Document (*{suffix})",),
         )
         if not chosen:
             return None
         return str(chosen) if isinstance(chosen, str) else str(chosen[0])
 
-    mac_live.print_pdf = _queue_print
+    mac_live.print_pdf = pdf_views.print_pdf = _queue_print
     document_views.set_file_picker(lambda: pick(ALLOWED_SUFFIXES))
     document_views.set_save_picker(save)
     document_views.set_image_picker(lambda: pick(IMAGE_SUFFIXES))
+    document_views.set_media_picker(lambda: pick(mac_live.MEDIA_SUFFIXES))
+    mac_live.toggle_fullscreen = window.toggle_fullscreen
     document_views.set_any_picker(lambda: pick((*LOCKABLE, LOCKED_SUFFIX)))
+    document_views.set_many_picker(lambda: pick_many(LOCKABLE))
     document_views.set_text_picker(lambda: pick((".txt",)))
+    document_views.set_translation_picker(lambda: pick(DOCUMENT_SUFFIXES))
     document_views.set_signed_picker(lambda suffix: pick((suffix,)))
 
 
 _MIN_CONTENT = (520, 560)
+# An ordinary titled window: the system draws and handles its close, minimise and zoom buttons.
+WINDOW_OPTIONS: dict[str, Any] = {
+    "width": 1280, "height": 820, "min_size": _MIN_CONTENT, "text_select": True, "confirm_close": False,
+}
 
 
 def _prepare_content_view(view: Any) -> None:
@@ -594,6 +665,7 @@ def run_desktop(data_directory: Path, ui_directory: Path) -> tuple[int, str | No
     from engine.embed.registry import set_shell_window
     from engine.embed.views import reset_manager
     from ioai_launcher.app_dirs import cache_directory, log_directory, temporary_directory
+    from ioai_launcher.run_temp import open_run_folder, remove_leftovers
     from ioai_launcher.server import LocalServer, StartupError
 
     previous_umask = os.umask(0o077)
@@ -601,7 +673,9 @@ def run_desktop(data_directory: Path, ui_directory: Path) -> tuple[int, str | No
     previous_tmpdir = os.environ.get("TMPDIR")
     try:
         ensure_private_directory(cache_directory())
-        temp = ensure_private_directory(temporary_directory())
+        parent = ensure_private_directory(temporary_directory())
+        remove_leftovers(parent)
+        temp = run_folder = open_run_folder(parent)
         tempfile.tempdir = str(temp)
         os.environ["TMPDIR"] = str(temp)
     except OSError:
@@ -648,11 +722,7 @@ def run_desktop(data_directory: Path, ui_directory: Path) -> tuple[int, str | No
         webview.settings["REMOTE_DEBUGGING_PORT"] = None
         window: Any = webview.create_window(
             TITLE,
-            width=1280,
-            height=820,
-            min_size=_MIN_CONTENT,
-            text_select=True,
-            confirm_close=False,
+            **WINDOW_OPTIONS,
         )
         _register_file_pickers(window, webview)
         set_shell_window(None)
@@ -661,6 +731,8 @@ def run_desktop(data_directory: Path, ui_directory: Path) -> tuple[int, str | No
             _queue_native_application_load(window)
 
         window.events.shown += window_shown
+        # pywebview keeps the window open when a handler returns False.
+        window.events.closing += _may_close
         webview.start(gui="cocoa", debug=False, private_mode=True, http_server=False)
     except StartupError as error:
         code, failure = 3, error.code
@@ -676,21 +748,24 @@ def run_desktop(data_directory: Path, ui_directory: Path) -> tuple[int, str | No
         os.umask(previous_umask)
         reset_manager()
         set_shell_window(None)
-        from engine import mac_live
+        from engine import mac_live, pdf_views
 
-        mac_live.print_pdf = None
+        mac_live.print_pdf = pdf_views.print_pdf = None
         document_views.set_file_picker(None)
         document_views.set_save_picker(None)
         document_views.set_signed_picker(None)
         document_views.set_image_picker(None)
         document_views.set_any_picker(None)
+        document_views.set_many_picker(None)
         document_views.set_text_picker(None)
+        document_views.set_translation_picker(None)
         GRANTS.clear()
         if handler is not None:
             handler.shutdown()
         if restore is not None:
             restore()
         clean = server.stop()
+        shutil.rmtree(run_folder, ignore_errors=True)
     if code == 0 and not clean:
         return 4, "shutdown_incomplete"
     return code, failure

@@ -1,5 +1,6 @@
 """Portable checks of the private bundle layout, never a claim of native execution."""
 
+import os
 import subprocess
 import sys
 import tempfile
@@ -8,7 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from engine import mac_documents
-from engine.mac_bundle import SIGNER, bundle_paths, verify_engine
+from engine.mac_bundle import SIGNER, bundle_paths, ensure_engine, verify_engine
 
 
 class MacBundleLayoutTests(unittest.TestCase):
@@ -57,6 +58,31 @@ class MacBundleLayoutTests(unittest.TestCase):
                 run.side_effect = subprocess.CalledProcessError(1, "codesign")
                 with self.assertRaises(subprocess.CalledProcessError):
                     verify_engine(office)
+
+    def test_an_unchanged_engine_is_checked_once_and_a_changed_one_again(self):
+        with tempfile.TemporaryDirectory() as directory:
+            office = Path(directory).resolve() / "LibreOffice.app"
+            (office / "Contents").mkdir(parents=True)
+            part = office / "Contents/library.dylib"
+            part.write_bytes(b"aaaa")
+            with patch("engine.mac_bundle.subprocess.run") as run:
+                for _ in range(3):
+                    ensure_engine(office)
+                self.assertEqual(run.call_count, 1)
+                times = part.stat()
+                part.write_bytes(b"bbbb")  # the same size, and the old times put back
+                os.utime(part, ns=(times.st_atime_ns, times.st_mtime_ns))
+                ensure_engine(office)
+                self.assertEqual(run.call_count, 2)
+                (office / "Contents/extra.dylib").write_bytes(b"x")
+                run.side_effect = subprocess.CalledProcessError(1, "codesign")
+                for _ in range(2):  # a refusal is not remembered as a pass
+                    with self.assertRaises(subprocess.CalledProcessError):
+                        ensure_engine(office)
+                self.assertEqual(run.call_count, 4)
+                run.side_effect = lambda *_, **__: part.write_bytes(b"cccc")
+                with self.assertRaises(ValueError):
+                    ensure_engine(office)
 
     def test_frozen_build_does_not_fall_back_to_sibling_engine(self):
         with tempfile.TemporaryDirectory() as directory:

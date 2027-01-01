@@ -68,3 +68,19 @@ test('a list failure or a malformed list is an error, not an empty list', async 
   expect((await screen.findByRole('alert')).textContent).toContain('Jobs could not be read');
   expect(screen.queryByText('No jobs yet')).toBeNull();
 });
+
+test('a full page offers older jobs, and the last page does not', async () => {
+  const many = (count: number, letter: string): Job[] => Array.from({ length: count }, (_, index) => ({
+    ...BASE, state: 'succeeded', id: letter.repeat(29) + String(index).padStart(3, '0'),
+  }));
+  fetchMock.mockImplementation(async (input) => reply(String(input).endsWith('/jobs/pages/2/') ? many(3, 'b') : many(50, 'a')));
+  const user = userEvent.setup();
+  render(<Jobs />);
+  expect(await screen.findAllByRole('listitem')).toHaveLength(50);
+  expect(screen.getByRole('button', { name: 'Newer' }).hasAttribute('disabled')).toBe(true);
+  await user.click(screen.getByRole('button', { name: 'Older' }));
+  await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(3));
+  expect(screen.getByRole('button', { name: 'Older' }).hasAttribute('disabled')).toBe(true);
+  await user.click(screen.getByRole('button', { name: 'Newer' }));
+  await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(50));
+});

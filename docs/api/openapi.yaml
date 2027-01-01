@@ -234,7 +234,8 @@ paths:
   /api/v1/documents/recent/:
     get:
       operationId: documents_recent_retrieve
-      description: 'Recently opened documents on this computer: names and times only.'
+      description: 'Recent documents on this computer: names, folder names, sizes
+        and times, never a path.'
       tags:
       - documents
       security:
@@ -245,6 +246,48 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Recent'
+          description: ''
+  /api/v1/documents/recent/duplicate/:
+    post:
+      operationId: documents_recent_duplicate_create
+      description: Copies a listed document to a new file the user names. The bytes
+        are copied, not opened or read as a document.
+      tags:
+      - documents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DuplicateResult'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DuplicateResult'
+          description: ''
+  /api/v1/documents/recent/favorite/:
+    post:
+      operationId: documents_recent_favorite_create
+      tags:
+      - documents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Favorite'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Favorite'
           description: ''
   /api/v1/documents/recent/forget/:
     post:
@@ -267,6 +310,28 @@ paths:
               schema:
                 $ref: '#/components/schemas/Forget'
           description: ''
+  /api/v1/documents/recent/locate/:
+    post:
+      operationId: documents_recent_locate_create
+      description: The user picks where a listed document is now. Only the list changes;
+        the file is not read or opened.
+      tags:
+      - documents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LocateResult'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocateResult'
+          description: ''
   /api/v1/documents/recent/pin/:
     post:
       operationId: documents_recent_pin_create
@@ -286,6 +351,28 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Pin'
+          description: ''
+  /api/v1/documents/recent/reveal/:
+    post:
+      operationId: documents_recent_reveal_create
+      description: Shows a listed document in Finder. The document is not opened.
+        Only on macOS.
+      tags:
+      - documents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RevealResult'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RevealResult'
           description: ''
   /api/v1/documents/recovery/:
     get:
@@ -813,7 +900,7 @@ paths:
   /api/v1/jobs/:
     get:
       operationId: jobs_list
-      description: The newest jobs, at most 50.
+      description: The newest jobs, 50 to a page. A page after the last one is empty.
       tags:
       - jobs
       security:
@@ -875,6 +962,29 @@ paths:
               schema:
                 $ref: '#/components/schemas/Job'
           description: ''
+  /api/v1/jobs/pages/{page}/:
+    get:
+      operationId: jobs_pages_list
+      description: The newest jobs, 50 to a page. A page after the last one is empty.
+      parameters:
+      - in: path
+        name: page
+        schema:
+          type: integer
+        required: true
+      tags:
+      - jobs
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Job'
+          description: ''
   /api/v1/locker/pick/:
     post:
       operationId: locker_pick_create
@@ -916,6 +1026,26 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/LockerResult'
+          description: ''
+  /api/v1/macos/templates/:
+    post:
+      operationId: macos_templates_create
+      tags:
+      - macos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TemplateInput'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TemplateInput'
           description: ''
   /api/v1/macros/policy/:
     get:
@@ -1188,6 +1318,28 @@ paths:
               schema:
                 $ref: '#/components/schemas/PickResult'
           description: ''
+  /api/v1/pdf/print/:
+    post:
+      operationId: pdf_print_create
+      description: Opens the system's print window for a chosen PDF. Only pictures
+        of its pages leave the protected reader.
+      tags:
+      - pdf
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PdfPrintResult'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PdfPrintResult'
+          description: ''
   /api/v1/pdf/result/:
     post:
       operationId: pdf_result_create
@@ -1412,6 +1564,28 @@ paths:
               schema:
                 $ref: '#/components/schemas/TranslateState'
           description: ''
+  /api/v1/translate/document/:
+    post:
+      operationId: translate_document_create
+      description: Asks which TXT or DOCX, then translates its text as a job. The
+        file is only read, inside the worker boundary.
+      tags:
+      - translate
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TranslateDocumentResult'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TranslateDocumentResult'
+          description: ''
   /api/v1/translate/result/{job_id}/:
     get:
       operationId: translate_result_retrieve
@@ -1525,15 +1699,26 @@ paths:
   /api/v1/vault/import/:
     post:
       operationId: vault_import_create
-      description: Asks which file, then encrypts it into the vault. The original
-        is only read.
+      description: |-
+        Asks which files, then encrypts each into the vault. The originals are only read. One file that cannot be added
+        does not stop the others; each is reported.
       tags:
       - vault
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VaultImportResult'
+        required: true
       security:
       - launchToken: []
       responses:
         '200':
-          description: No response body
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VaultImportResult'
+          description: ''
   /api/v1/vault/items/:
     get:
       operationId: vault_items_retrieve
@@ -1544,6 +1729,49 @@ paths:
       responses:
         '200':
           description: No response body
+  /api/v1/vault/keychain/:
+    post:
+      operationId: vault_keychain_create
+      description: |-
+        Turns opening with this Mac's Keychain on or off. On needs the open vault. Off removes the wrapped key and the
+        Keychain entry.
+      tags:
+      - vault
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VaultStatus'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VaultStatus'
+          description: ''
+  /api/v1/vault/keychain/unlock/:
+    post:
+      operationId: vault_keychain_unlock_create
+      tags:
+      - vault
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VaultStatus'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VaultStatus'
+          description: ''
   /api/v1/vault/lock/:
     post:
       operationId: vault_lock_create
@@ -1877,6 +2105,17 @@ components:
       required:
       - job_id
       - selected
+    DuplicateResult:
+      type: object
+      properties:
+        saved:
+          type: boolean
+        name:
+          type: string
+          nullable: true
+      required:
+      - name
+      - saved
     Engine:
       type: object
       properties:
@@ -1930,6 +2169,19 @@ components:
       required:
       - name
       - saved
+    Favorite:
+      type: object
+      properties:
+        recent_id:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 1
+          format: int64
+        favorite:
+          type: boolean
+      required:
+      - favorite
+      - recent_id
     Forget:
       type: object
       properties:
@@ -1942,10 +2194,12 @@ components:
       enum:
       - txt
       - docx
+      - pdf
       type: string
       description: |-
         * `txt` - txt
         * `docx` - docx
+        * `pdf` - pdf
     FormulaResult:
       type: object
       properties:
@@ -2064,6 +2318,26 @@ components:
         * `succeeded` - succeeded
         * `failed` - failed
         * `cancelled` - cancelled
+    KeychainEnum:
+      enum:
+      - unavailable
+      - 'off'
+      - 'on'
+      type: string
+      description: |-
+        * `unavailable` - unavailable
+        * `off` - off
+        * `on` - on
+    KindEnum:
+      enum:
+      - writer
+      - sheets
+      - slides
+      type: string
+      description: |-
+        * `writer` - writer
+        * `sheets` - sheets
+        * `slides` - slides
     Latency:
       type: object
       properties:
@@ -2113,6 +2387,31 @@ components:
       - expires
       - features
       - state
+    LiveAutosaveSecondsEnum:
+      enum:
+      - 0
+      - 15
+      - 30
+      - 60
+      - 120
+      - 300
+      - 600
+      type: integer
+      description: |-
+        * `0` - 0
+        * `15` - 15
+        * `30` - 30
+        * `60` - 60
+        * `120` - 120
+        * `300` - 300
+        * `600` - 600
+    LocateResult:
+      type: object
+      properties:
+        located:
+          type: boolean
+      required:
+      - located
     LockerResult:
       type: object
       properties:
@@ -2426,6 +2725,7 @@ components:
       properties:
         job_id:
           type: string
+          nullable: true
       required:
       - job_id
     OcrSaveResult:
@@ -2463,7 +2763,16 @@ components:
           type: boolean
         pages:
           type: integer
+        confidence:
+          type: integer
+          nullable: true
+        doubtful:
+          type: array
+          items:
+            type: string
       required:
+      - confidence
+      - doubtful
       - pages
       - text
       - truncated
@@ -2527,6 +2836,20 @@ components:
       required:
       - document_id
       - opened
+    OperationEnum:
+      enum:
+      - list
+      - rename
+      - remove
+      - export
+      - import
+      type: string
+      description: |-
+        * `list` - list
+        * `rename` - rename
+        * `remove` - remove
+        * `export` - export
+        * `import` - import
     OriginalEnum:
       enum:
       - unchanged
@@ -2569,6 +2892,13 @@ components:
           type: integer
       required:
       - pages
+    PdfPrintResult:
+      type: object
+      properties:
+        printing:
+          type: boolean
+      required:
+      - printing
     PdfRunResult:
       type: object
       properties:
@@ -2665,6 +2995,13 @@ components:
           format: date-time
         pinned:
           type: boolean
+        size:
+          type: integer
+        modified_at:
+          type: string
+          format: date-time
+        missing:
+          type: boolean
       required:
       - id
       - name
@@ -2749,6 +3086,13 @@ components:
         * `save_as` - save_as
         * `export_pdf` - export_pdf
         * `close` - close
+    RevealResult:
+      type: object
+      properties:
+        shown:
+          type: boolean
+      required:
+      - shown
     Scheduled:
       type: object
       properties:
@@ -2845,6 +3189,34 @@ components:
           type: integer
           maximum: 60
           minimum: 0
+        live_autosave_seconds:
+          $ref: '#/components/schemas/LiveAutosaveSecondsEnum'
+        recovery_days:
+          type: integer
+          maximum: 365
+          minimum: 0
+        ribbon_compact:
+          type: boolean
+        quick_access:
+          type: array
+          items:
+            type: string
+            maxLength: 40
+        ribbon_hidden:
+          type: array
+          items:
+            type: string
+            maxLength: 40
+        favorite_actions:
+          type: array
+          items:
+            type: string
+            maxLength: 40
+        favorite_templates:
+          type: array
+          items:
+            type: string
+            maxLength: 40
       required:
       - low_disk_gb
       - retention_hours
@@ -2853,7 +3225,7 @@ components:
       type: object
       properties:
         type:
-          $ref: '#/components/schemas/TypeEnum'
+          $ref: '#/components/schemas/KindEnum'
         region:
           $ref: '#/components/schemas/Region'
       required:
@@ -3002,6 +3374,23 @@ components:
         * `ready` - ready
         * `failed` - failed
         * `none` - none
+    TemplateInput:
+      type: object
+      properties:
+        operation:
+          $ref: '#/components/schemas/OperationEnum'
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/KindEnum'
+          default: writer
+        template:
+          type: string
+          pattern: ^[0-9a-f]{32}$
+        name:
+          type: string
+          maxLength: 60
+      required:
+      - operation
     ThemeEnum:
       enum:
       - system
@@ -3012,6 +3401,21 @@ components:
         * `system` - system
         * `light` - light
         * `dark` - dark
+    TranslateDocumentResult:
+      type: object
+      properties:
+        selected:
+          type: boolean
+        job_id:
+          type: string
+          nullable: true
+        name:
+          type: string
+          nullable: true
+      required:
+      - job_id
+      - name
+      - selected
     TranslateRunResult:
       type: object
       properties:
@@ -3026,7 +3430,10 @@ components:
           $ref: '#/components/schemas/FormatEnum'
         text:
           type: string
-          maxLength: 20000
+          maxLength: 80000
+        job_id:
+          type: string
+          pattern: ^[0-9a-f]{32}$
       required:
       - format
       - text
@@ -3039,9 +3446,15 @@ components:
             type: string
         max_characters:
           type: integer
+        documents:
+          type: boolean
+        pdf:
+          type: boolean
       required:
       - directions
+      - documents
       - max_characters
+      - pdf
     TranslateText:
       type: object
       properties:
@@ -3049,6 +3462,8 @@ components:
           type: string
         numbers_differ:
           type: boolean
+        source:
+          type: string
       required:
       - numbers_differ
       - text
@@ -3074,16 +3489,37 @@ components:
       - stopped
       - task
       - user
-    TypeEnum:
-      enum:
-      - writer
-      - sheets
-      - slides
-      type: string
-      description: |-
-        * `writer` - writer
-        * `sheets` - sheets
-        * `slides` - slides
+    VaultImportResult:
+      type: object
+      properties:
+        imported:
+          type: boolean
+        name:
+          type: string
+          nullable: true
+        added:
+          type: array
+          items:
+            type: string
+        refused:
+          type: array
+          items:
+            $ref: '#/components/schemas/VaultRefusedFile'
+      required:
+      - added
+      - imported
+      - name
+      - refused
+    VaultRefusedFile:
+      type: object
+      properties:
+        name:
+          type: string
+        reason:
+          type: string
+      required:
+      - name
+      - reason
     VaultStatus:
       type: object
       properties:
@@ -3099,10 +3535,13 @@ components:
           type: integer
         retry_after:
           type: integer
+        keychain:
+          $ref: '#/components/schemas/KeychainEnum'
       required:
       - count
       - exists
       - idle_minutes
+      - keychain
       - retry_after
       - seconds_left
       - unlocked

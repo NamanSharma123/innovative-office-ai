@@ -7,6 +7,7 @@ from collections.abc import Iterator
 
 import pytest
 from django.core.wsgi import get_wsgi_application
+from waitress import wasyncore
 from waitress.server import create_server
 
 from core import runtime
@@ -22,7 +23,8 @@ def live() -> Iterator[runtime.Session]:
     try:
         yield session
     finally:
-        server.close()
+        # As the application does: the loop closes its own sockets. From here it could close one it is waiting on.
+        server.trigger.pull_trigger(lambda: wasyncore.close_all(server._map))
         thread.join(timeout=10)
         runtime.configure(None)
 

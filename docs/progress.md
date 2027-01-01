@@ -869,3 +869,135 @@ Integrated the consolidated patch on feature/platform-hardening at base 802f283.
 Built and copied the self-contained app to a new per-user Applications folder. The app launched, the installed smoke checks passed and the new DMG verified and mounted read-only. Engine and enclosing app signatures verified. The smoke tool correctly exits nonzero on five platform capability gaps. Two layout tests and the initial smoke command failed due to the macOS temp path alias. Resolved the physical system temp parent in QA without changing application access policy. The final 27 Python checks, 139 frontend checks, TypeScript build, ESLint and targeted Ruff checks passed. The two translation probes verify output scripts only.
 
 The first WKWebView pass changed routes during the preview wait. On the next run the test expected a number while the focused cell displayed its formula. Split the checks for formula insertion and the computed result after blur. All 28 WKWebView steps then passed with the installed assets and helper in the source shell. See [commands, scope and remaining release blockers](macos-final-native.md#self-contained-development-build-on-apple-silicon). Local logs and screenshots are under reports/platform. Commercial and independent acceptance are still open.
+
+## 2026-12-30 Phase 01, Apple Silicon development evidence
+
+- **Implemented:** test harness sets the product's private umask; new real-process tests for restart under a permissive umask and start-up after a kill; DNS prefetch header assertion; six more Phase 01 test files in the hosted Windows, Ubuntu and Mac workflow. No product code changed.
+- **What works:** the entry point's `--check` starts twice and after a killed process, from a clone outside iCloud. The desktop window was NOT RUN.
+- **Verified:** Mac development tests only. Ledger 01 rose from 24/81 to 39/81 (Mac 27/27). Phase 01 remains open.
+- **Tests:** `pytest tests/unit tests/security tests/integration tests/contract` 429 passed, 107 skipped (`reports/platform/phase01-mac-20261230.txt`); `unittest tests.native.test_macos_shell tests.native.test_offline_storage` 10 passed; ruff clean on the changed Python files.
+- **Failed or blocked:** `--check` from the project folder hung and was stopped: iCloud had offloaded about 19,000 project files, including `.venv`. Windows and Ubuntu checks await a push. Clean-machine, disconnected and independent security acceptance NOT RUN.
+
+## 2026-12-30 Phase 11, Formula Builder on Apple Silicon
+
+- **Implemented:** a typed cell range box that fills column and rows, a message for a malformed range, and descriptions of each part of the formula.
+- **What works:** shown by browser-DOM tests. The desktop window and packaged app were NOT RUN with this change.
+- **Verified:** development tests only. Ledger 11 rose from 15/45 to 19/45 (Mac 15/15). Phase 11 remains open.
+- **Tests:** `npm test` 165 passed, `npm run typecheck` and `npm run lint` clean, `tests/engine/test_formulas.py` (see report), in a clone outside iCloud.
+- **Failed or blocked:** Windows and Ubuntu credit awaits hosted checks. Native, offline clean-machine and security acceptance NOT RUN. Existing DMG files do not contain this change.
+
+## 2026-12-30 Interface redesign (owner request)
+
+- **Implemented:** cobalt palette replacing the navy and purple one, light side menu, blue title bar, Home rebuilt as a start page without the banner, a common header band and section cards on inner pages, one-row template strip, tidier Formula Builder. Unused banner art removed.
+- **What works:** pages rendered in headless Chrome against the real local service from source. A copy of the development app with only its UI replaced was re-signed ad hoc and launched; visual acceptance in that window is the owner's and is pending. Editor screens were NOT visually checked. Dark theme NOT visually checked.
+- **Verified:** development checks only; no ledger credit added or re-checked. Earlier native screenshots no longer show the current interface.
+- **Tests:** `npm test` 165 passed (contrast tests updated for the new palette; Home tests updated for the new layout), typecheck, lint and build clean.
+- **Failed or blocked:** not committed. Full DMG not rebuilt. Windows, Ubuntu, native acceptance and accessibility review NOT RUN.
+
+## 2026-12-30 Inner page pass
+
+- **Implemented:** removed card-inside-card sections, solid centred empty states, two-column Secure Locker, macro modes shown as rows marked In use or Locked with one explaining line. Macro execution gate unchanged: only "Disable all macros" is selectable.
+- **What works / verified:** source-run pages viewed in headless Chrome; Mac draft editors, live editors, dark theme and native window NOT visually checked. `npm test` 165 passed, typecheck, lint and build clean. No ledger credit added.
+- **Failed or blocked:** not committed.
+
+## 2026-12-30 Phases 09, 10, 13, 14 and 19 on Apple Silicon, and a full development app
+
+- **Implemented:** Recent Documents shows size, date and missing files, can show a file in Finder and locate a moved one (paths stay in the service). Secure Locker shows password strength and a mismatch message. Translator recognises English or Hindi text and offers the matching direction. AI Assistant left alone at the owner's request.
+- **What works:** a self-contained development app was built from this tree with editor, OCR and translation. Its `--check --isolation` reported ready, PDF and OCR isolation true and clean shutdown. The changed screens were tested in a browser DOM, NOT inspected in the native window.
+- **Verified:** development evidence only. Ledger total 264/2265. No phase is closed.
+- **Tests:** `npm test` 187 passed, typecheck, lint and build clean. `pytest tests/security tests/engine/test_vault.py` 305 passed, 81 skipped. Unit 57, integration 60, contract 18 passed. Native tests on the built app: live editor 15, drafts 4, parsers 6, checkpoints 7 passed and 2 skipped (Keychain opt-in).
+- **Failed:** `tests/engine` on Mac still has failures: autosave 21, PDF 13, network guard 5, export 3, validator 3, workcopy 2 (plus errors). The same failures occur on unchanged HEAD 3ef3c47. Six engine test files need Windows and could not be collected. Two real-model translation HTTP tests fail on Mac with `translation_unavailable`; they fail the same way on HEAD.
+- **Blocked:** macro execution and opening untrusted Office files stay disabled until isolation is verified (ADDENDUM-001, ADR 0003). Windows, Ubuntu, clean machine, disconnected operation and independent security review NOT RUN. Nothing committed.
+
+## 2026-12-31 Office-style ribbon for Writer, Sheets and Slides on Apple Silicon
+
+- **Implemented:** flat ribbon with drop-down menus, colour palettes, table grid, symbols and a status bar with counts and zoom. Writer gained Design, Layout, References, Review and Table Tools; Sheets gained Formulas, cell and worksheet tools, fills and borders; Slides gained Design and Shape Format. About 50 fixed commands were added to the native helper and to the service's allow-list. The view sends only positions and checked text, never a colour, command or macro.
+- **What works:** each new group was driven in headless Chrome against the real service and bundled engine. The native window was NOT inspected.
+- **Verified:** development evidence only. Ledger total 307/2265. No phase is closed.
+- **Tests:** `npm test` 191 passed, typecheck, lint and build clean. On the final build: `tests.native.test_mac_live` 22 passed, including refusal of invalid arguments and the recovery check of documents made with the new tools. On the build before the header and footer fix: other native suites 32 run, 2 skipped (Keychain opt-in); `pytest tests/contract tests/unit tests/security` 373 passed, 82 skipped.
+- **Found and fixed:** page numbers meant for the header or footer were placed in the body, because the engine's jump commands do nothing here. Landscape pages and 4:3 slides were drawn with the wrong shape.
+- **Failed or blocked:** page margins and Slides comments had no effect in the engine and are not offered. The saved autosave interval is not used by the Mac live editor, which saves a recovery copy within about 15 seconds. Macro execution and untrusted Office files stay disabled. Windows, Ubuntu, clean machine and independent security review NOT RUN. Nothing committed.
+
+## 2026-12-31 Phases 09, 10 and 14 on Apple Silicon
+
+- **Implemented:** Translator: a picked TXT or DOCX up to 20,000 characters, paragraph formats kept in Word and PDF, PDF export. Secure Locker: several files added at once with a result for each, opt-in opening with the Mac's Keychain, private vault folders. Recent: created and opened times, folder name, favourites, duplicate, open again from the list. New endpoints: `translate/document/`, `vault/keychain/`, `vault/keychain/unlock/`, `documents/recent/favorite/`, `documents/recent/duplicate/`. Migration `0003_recentfile_history`.
+- **What works:** with the packaged worker, real models and bundled engine: several paragraphs both ways, a DOCX and a TXT, a one-page Hindi PDF, a 19,574-character DOCX in 9.7 s, and reopening a saved file and its exact copy. A file changed elsewhere stayed closed. The real Keychain (disposable item, removed) and the real Finder were used. Changed pages were viewed in headless Chrome with sample data; the native window was NOT inspected.
+- **Verified:** development evidence only. Mac ledger: 09 16/16, 10 14/14, 14 19/19. Total 321/2263. 10.14 and 10.16 became n/a on Mac because they name Windows and Linux key stores, so the total fell by two. No phase is closed.
+- **Tests:** `npm test` 195 passed, typecheck and lint clean. `pytest` contract, unit, security, storage, vault and translate: 407 passed, 90 skipped. Keychain and Finder opt-in tests 2 passed. On the build before a last spacing change in the Translator: `test_mac_live` 23, `test_macos_parsers` 8, `test_mac_checkpoints` 7 passed and 2 skipped, other native suites 22 passed. On the final build: parsers 8 and the reopen test passed.
+- **Failed or blocked:** opening works only for files this Mac's editor saved, unchanged (ADR 0003). Translation does not keep tables, pictures or page layout. The two source-run translation HTTP tests that need models were NOT RUN here; they failed earlier on Mac on unchanged code. Earlier Mac engine test failures (autosave, PDF and others) were not worked on. Windows, Ubuntu, clean machine and independent security review NOT RUN. Nothing committed.
+
+## 2026-12-31 Phases 07, 08 and 13 (PDF, OCR, Autosave) on Apple Silicon
+
+- **Implemented, PDF:** delete pages, pages to pictures, watermark (Hindi too), page numbers, notes, highlights, AES-256 password, authorised password removal, several files into one ZIP, printing through a picture-only copy, hand-over to OCR, and Office to PDF for files this Mac's editor saved.
+- **Implemented, OCR:** sideways pages turned, leaning pages levelled, a marked part of the page, certainty and doubtful words, several files, searchable PDF.
+- **Implemented, Autosave:** chosen interval, AutoSave per document, up to five earlier versions, optional deletion by age (off by default), restoring one document of each type together, a question before Close or Quit with unsaved work, removal of temporary folders left by a crashed run, and writes that ask the drive to empty its memory.
+- **What works:** shown by tests with generated files, the packaged workers and the real engine. PDF Studio, OCR and Recovery were viewed in headless Chrome with a stubbed service, PDF Studio also in the dark theme. The native window was NOT inspected.
+- **Verified:** development evidence only. Mac rows 25/25, 22/22 and 16/16. Ledger total 361/2263, Mac 327/756. No phase is closed.
+- **Tests:** `npm test` 210 passed; typecheck, lint and build clean. Backend `pytest` over contract, unit, security, storage, maintenance, vault, translate, PDF and OCR files: 450 passed, 98 skipped. Native suites on a packaged build all passed: live editor, parsers, checkpoints with a disposable Keychain item, closing, shell. Layout and type-only fixes followed; see the next entry for the final build.
+- **Found and fixed:** the hidden text layer of a searchable PDF could not be read back at first; page numbers in PDF thumbnails were cut off.
+- **Not shown:** a real power cut (simulated by stopping the process at each step of a write), printing on paper, accuracy on real scans, Acrobat or Preview compatibility, a sheet cell typed but not applied when quitting.
+- **Failed or blocked:** earlier Mac failures in `tests/engine` (Windows-oriented autosave, PDF, netguard, export, validator, workcopy) were not worked on. Office files from elsewhere and macros stay closed. Windows, Ubuntu, clean machine, disconnected operation and independent security review NOT RUN. Nothing committed.
+- **Final build:** `Innovative-Office-AI-PDF-OCR-Autosave-arm64.dmg`, sha256 40180285a656e52291728d00179ad03af40861f9aaca29cdde64d4a0aa8beb30. On it: worker boundary, PDF tools, searchable PDF, OCR region, crash recovery and closing tests passed; the rest of the native suites ran on the build before it.
+
+## 2026-12-31 Phases 02, 03 and 12 (Desktop UI, Ribbon, Templates) on Apple Silicon
+
+- **Implemented, UI:** Home with templates, pinned and recent files and favourite actions; command palette that creates, finds templates and opens recent files; new top bar in the editors.
+- **Implemented, ribbon:** document name edited in place, Quick Access and ribbon customisation, compact ribbon, overflow buttons, Editing, Suggesting and Viewing modes, Share (files on this computer only), pen drawing, letters for a list of people, margins, sheet page setup, transitions, animations, font previews, find in Slides, sharp pictures on Retina.
+- **Implemented, templates:** 33 built-in templates (14 Writer, 13 Sheets, 6 Slides) with drawn first pages, categories, favourites, own templates with rename, export, import and delete. The service accepts names from a fixed list; own templates are stored encrypted.
+- **What works:** `scripts/qa/macos_editor_window.py --ribbon` opened every ribbon tab of the three editors, Home, Templates and the dark theme in the real Cocoa window: 37 of 37 checks, with pictures that were looked at. This tour opens tabs; the commands themselves were checked by the engine tests in saved files.
+- **Tests:** `npm test` 243 passed; typecheck and lint clean. Backend `pytest` over unit, contract, integration and security: 450 passed, 108 skipped. On a packaged build: ribbon and templates 16 passed, live editor 26, parsers 12, checkpoints 10 (2 Keychain tests skipped), closing 3.
+- **Found and fixed:** the top bar broke into three lines when returning to an open document from another page; a table command right after leaving a shape was ignored by the engine. `test_mac_window.py` failed twice when run with other suites: it clicked Close during the zoom movement and could print before noting the result. The test now waits; 12 of 12 repeats passed.
+- **Limits:** animations play in PowerPoint or LibreOffice, not in the show inside the application. Files open only when this Mac's editor saved them. The words of agreements, tax sheets and government letters are samples that no professional approved.
+- **Not shown:** review by a designer, accessibility specialist or user. The older `--live` steps of the window harness were NOT RUN against the new ribbon and may need updating.
+- **Failed or blocked:** earlier Mac failures in `tests/engine` were not worked on. Office files from elsewhere and macros stay closed. Windows, Ubuntu, clean machine, disconnected operation and independent security review NOT RUN. No phase is closed. Nothing committed.
+- **Final build:** `Innovative-Office-AI-Office-Ribbon-Templates-arm64.dmg`, sha256 5898b8086b0e753a29d0cec29ea4314e118496d47304acf841e92d7975fe457c. On it: the window tour, four ribbon and template tests, window buttons, shell and closing tests passed; the other native suites ran on the build before the top bar fix.
+
+## 2026-12-31 Phases 04, 05 and 06 (Writer, Sheets, Slides) on Apple Silicon
+
+- **Implemented, all three:** Save to the same file, save a copy, rename the file, print preview, full screen, export to and reopening of ODT, RTF, TXT, ODS, CSV and ODP files that this Mac wrote.
+- **Implemented, Writer:** character spacing, multilevel lists, borders, shading, text boxes, links, equations, section breaks, page colour and border, table of contents, navigation panel, citations, spelling with the macOS dictionary, format painter, rulers.
+- **Implemented, Sheets:** name box, row and column size, moving worksheets, second view, conditional formatting, validation and lists, advanced filter, duplicates, text to columns, fill by example, pivot tables, named ranges, protection, six chart kinds with title, legend, values and colours.
+- **Implemented, Slides:** themes, colours, fonts, backgrounds, master, numbers, sections, connectors, icons, place, size and turn of objects, charts, sound and video, notes, timings, presenter view.
+- **What works:** `scripts/qa/macos_editor_window.py --ribbon` passed 58 of 58 steps in the real Cocoa window: every tab except File, the new panels and dialogs, presenter view, one second of audio and full screen. Pictures of them were looked at. The commands themselves were checked by engine tests in saved files.
+- **Tests on the final build:** tools 24 passed, everyday commands 13, ribbon 16, live editor 26, checkpoints and workspace 14 with 2 skipped, parsers, formulas and layout 20, closing, shell and window 12. UI 263 passed, typecheck and lint clean. Contract and unit 170 passed, 2 skipped; integration and security 358 passed, 106 skipped.
+- **Found and fixed:** Merge cells in Sheets never reached the engine, because Writer's letters use the same name; changing a transition erased the time of the slide; Select all kept to a line that had just been drawn, so Group did nothing; a step used inside a command could be requested by the view; moving a worksheet could take it out of the workbook.
+- **Limits:** the second view of a worksheet is a picture that is moved with buttons. Sheet protection has no password and stops mistakes only. Video was not played in the window. The spelling languages are those macOS offers. After a command that rewrites the file, undo starts again.
+- **Failed or blocked:** 04.83 and 05.79 (legacy formats) stay open: ADR 0003 keeps outside files closed until isolation is verified. Earlier Mac failures in `tests/engine` were not worked on. Windows, Ubuntu, clean machine, disconnected operation, paper printing and independent security review NOT RUN. No phase is closed. Nothing committed.
+- **Build:** `Innovative-Office-AI-Writer-Sheets-Slides-arm64.dmg`, sha256 37f83b8c299d61e5587b9de34694222c13ba0a5bb32415ec7e80f17250816f04.
+
+## 2026-12-31 Phase 20 (Performance) and the earlier Mac test failures
+
+- **Implemented:** the engine check happens ahead of time and is repeated only after a change; other screens load after the first one and open without React's 300 ms wait; wheel and trackpad scrolling in the three editors; long pastes in Writer and Slides are sent in parts; job history in pages; long lists skip rows out of view; finished document builders are freed at once; start time is written to the local log.
+- **What works:** measured on the packaged application, see `docs/benchmarks/baseline.md`. Warm start p95 1.02 s, cold 1.21 s, module change 35 ms, typing 81 to 100 ms, 189 pages open in 2.5 s, 0.54% of a core at rest.
+- **Found and fixed:** pasting several rows into an open worksheet lost them silently and reported success; the view did not follow the caret when typing past the page or after looking elsewhere; Writer kept up to 300 MB of finished documents; the first visit to each screen took 300 ms.
+- **Earlier failures in `tests/engine` on Mac (about 46):** none left. The shared validator now runs in the Mac sandbox from source too. Tests of Windows-only parts are skipped with their reason and are not counted as passed. Test faults were corrected: a time race in the log, a seal made for Windows, a server socket closed from the wrong thread. The validator corpus uses documents from the packaged Mac engine, so it needs `IOAI_TEST_BUNDLE`.
+- **Tests:** backend 1186 passed, 280 skipped, 0 failed on the final source. UI 268 passed, typecheck and lint clean. Final build: engine tests 117 passed, 2 skipped; window, closing and shell 12 passed; window tour 56 of 56 without the two full screen steps, which macOS refuses while the screen is locked. They passed on the build before this work.
+- **Limits:** the first start of a new copy takes about 9 s while macOS checks it. Upward scrolling in a worksheet can stop inside a row. Sheets takes 8,000 characters in one paste.
+- **Failed or blocked:** Windows, Ubuntu, clean machine, restart of the Mac, battery run-down, Intel, 4 GB and independent security review NOT RUN. 04.83 and 05.79 stay blocked by ADR 0003. No phase is closed. Nothing committed.
+- **Build:** `Innovative-Office-AI-Performance-arm64.dmg`, sha256 3b7cc61890e9df057c477782a72d260a088bd217e5a7703abc2463b95beb056f.
+
+## 2026-12-31 Phases 18, 19 and 21 on Mac (accounts, security, installer)
+
+- **Implemented:** application identity (icon, version 0.1.0, category, copyright, oldest macOS version worked out from the files inside); a component list and license texts inside the application; the build refuses libraries from outside; the editor helper is now built for macOS 11 (it had been built for 27.3); the data folder is created closed to other accounts.
+- **What works:** the packaged application starts and checks its engine, recognition and translation with developer tools and the internet denied. Copying from the DMG, upgrading and removing the application keep the user's data.
+- **Tests:** `test_mac_package.py` 10 passed; `test_mac_accounts.py` 6 passed; script bridge 2 new tests passed; backend 1192 passed, 280 skipped; UI 268 passed; engine tests 117 passed, 2 skipped; window, closing, shell, parser, network and storage tests 30 passed; window tour 58 of 58 with full screen; `macos_dmg_cycle.sh` passed.
+- **During the tests** the disk filled up once and 57 engine tests could not start. They were run again after space was freed and are in the numbers above.
+- **Ledger, Mac:** phase 18 15/15, phase 19 24/28, phase 21 33/36.
+- **Failed or blocked:** 21.15 to 21.17 and 19.25 need the owner's Apple Developer ID. 19.17 needs a separate test machine; macros stay off. 19.24 needs a legal review. 19.01 needs owner approval and independent review. The full `secret_scan.py` is NOT RUN (it needs git, which hangs on this iCloud folder); its rules were run on the files changed here and the result was looked at. A second real macOS account, a clean Mac, Windows and Ubuntu NOT RUN. The application needs macOS 27.2 or later because of its recognition libraries. No phase is closed. Nothing committed.
+- **Build:** `Innovative-Office-AI-Security-Installer-arm64.dmg`, sha256 0fc04e95a47a50072d777d9e2d6a8bd65d55a5051ee863152bcaf933267c3e3b.
+
+## 2026-12-31 Phase 19: what was left on Mac
+
+- **Implemented:** every one of the 49 parts in the Mac component list now has its license (33 had none); the PyInstaller bootloader is listed; numpy's Mac license texts replace the Windows ones; the build stops when a Python package declares no clear license. Papers for the two people who must decide: `docs/legal/MAC-LICENSE-REVIEW.md` and `security/threat-model/MAC-APPROVAL-SHEET.md`.
+- **Verified:** the license test, now stricter, passed on a copy of the packaged application with the new list and texts put in.
+- **Not in the DMG yet:** `Innovative-Office-AI-Security-Installer-arm64.dmg` has the older list, so the stricter test fails on it. The next build will carry the new one. No new build was made because the disk is nearly full.
+- **Failed or blocked:** phase 19 stays 24/28 on Mac. 19.01 needs the owner's approval and an independent reviewer, 19.17 a separate test machine, 19.24 a license reviewer, 19.25 an Apple Developer ID (`security find-identity`: 0 valid identities). Nothing committed.
+
+## 2027-01-01 Phase 16 on Mac: first evidence for opening files from elsewhere
+
+- **Implemented:** `tests/native/test_mac_external_content.py`, gate G3 of ADR 0003. No product code changed.
+- **What works:** nothing new for the user. Files from elsewhere stay closed.
+- **Verified:** linked video in PPTX and ODP goes out to the network without the sandbox and is stopped by it. The validator refused all 20 fixtures. The other 18 fixtures have no working control.
+- **Tests:** new test 3 passed (42 subtests). Validator and opening tests 160 passed, 24 skipped (they need an installed LibreOffice). Run in a copy outside the Desktop folder, because the test guard refuses personal folders.
+- **Failed or blocked:** no phase 16 check is credited: 0/35 on Mac. G2 and G4 to G8 are open. By the owner's decision phase 15 (AI Assistant) is not being worked on. Nothing committed: the GitHub repository is public and the owner has not yet decided on that.
+- **Note:** macOS moves project files to iCloud, which makes git and tests hang. The project should leave the Desktop folder.

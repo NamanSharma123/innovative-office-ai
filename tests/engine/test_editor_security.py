@@ -10,6 +10,7 @@ import os
 import re
 import secrets
 import subprocess
+import sys
 import time
 import zipfile
 from collections.abc import Iterator
@@ -22,7 +23,8 @@ from docx.shared import Inches
 from editor_probe import Endpoint, processes_under, stop_all, wait_for_window, window_titles
 from test_engine_real import PERMISSIVE, fixture
 
-from core.private_dirs import _current_user_sid, ensure_private_directory
+from core import private_dirs
+from core.private_dirs import ensure_private_directory
 from engine import editor
 from engine.detect import detect
 from engine.editor import editor_command, editor_environment, launch_editor
@@ -225,6 +227,9 @@ def _reap() -> None:
     editor._editors.clear()
 
 
+if sys.platform != "win32":
+    pytest.skip("NOT RUN: drives real windows of the Windows editor", allow_module_level=True)
+
 kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
 kernel32.CreateFileW.restype = wintypes.HANDLE
 kernel32.CreateFileW.argtypes = [
@@ -311,7 +316,7 @@ def test_pipes_give_other_accounts_no_write_access(tmp_path: Path, which: str) -
         assert found
         for pipe in found:
             sddl = pipe_security(pipe)
-            user = str(_current_user_sid())
+            user = str(private_dirs._current_user_sid())
             assert sddl.startswith(f"O:{user}D:"), sddl
             others = [
                 entry.split(";") for entry in re.findall(r"\(([^()]*)\)", sddl)

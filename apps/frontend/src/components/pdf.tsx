@@ -1,13 +1,17 @@
 /** PDF tools. Files are chosen in operating system dialogs; the page holds names and opaque IDs only. */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 import {
-  ApiError, apiGet, apiPost, isJob, isPdfLook, isPdfPick, isPdfRun, isPdfState, type Job, type PdfLook,
+  ApiError, apiGet, apiPost, isJob, isPdfLook, isPdfPick, isPdfRun, isPdfState, isPrinting, type Job, type PdfLook,
 } from '../lib/api';
 import { formatSize } from '../lib/format';
+import { mac } from '../lib/macDrafts';
+import { convertToPdf } from '../lib/macLive';
 import { Icon, type IconName } from './icons';
+import { handToOcr } from './ocr';
 
-type Operation = 'merge' | 'pages' | 'rotate' | 'split' | 'images' | 'text' | 'from_images' | 'compress';
+type Operation = 'merge' | 'pages' | 'delete' | 'rotate' | 'split' | 'images' | 'text' | 'from_images' | 'to_images'
+  | 'compress' | 'watermark' | 'number' | 'note' | 'highlight' | 'protect' | 'unprotect';
 
 interface Task {
   id: Operation;
@@ -21,6 +25,8 @@ const OPERATIONS: readonly [Task, ...Task[]] = [
   { id: 'merge', icon: 'merge', name: 'Merge PDF files', help: 'Joins two or more files in the order listed.', action: 'Merge' },
   { id: 'pages', icon: 'pages', name: 'Extract or reorder pages', help: 'Makes a new file with the pages you list, in that order.',
     action: 'Save pages' },
+  { id: 'delete', icon: 'close', name: 'Delete pages', help: 'Makes a new file without the pages you list.',
+    action: 'Save without them' },
   { id: 'rotate', icon: 'rotate', name: 'Rotate pages', help: 'Turns the listed pages, or every page if the list is empty.',
     action: 'Rotate' },
   { id: 'split', icon: 'split', name: 'Split', help: 'Cuts the file into parts, saved together in one ZIP file.', action: 'Split' },
@@ -30,13 +36,45 @@ const OPERATIONS: readonly [Task, ...Task[]] = [
     action: 'Extract text' },
   { id: 'from_images', icon: 'pdf', name: 'Pictures to PDF', help: 'One page for each PNG or JPEG, in the order listed.',
     action: 'Make PDF' },
+  { id: 'to_images', icon: 'image', name: 'Pages to pictures', help: 'Saves each page as a PNG picture, in one ZIP file.',
+    action: 'Make pictures' },
   { id: 'compress', icon: 'compress', name: 'Compress', help: 'Saves a smaller copy if one can be made. The result is measured.',
     action: 'Compress' },
+  { id: 'watermark', icon: 'draw', name: 'Watermark', help: 'Writes pale words across every page.', action: 'Add watermark' },
+  { id: 'number', icon: 'pages', name: 'Page numbers', help: 'Prints a number at the bottom of every page.',
+    action: 'Add numbers' },
+  { id: 'note', icon: 'chat', name: 'Add a note', help: 'Puts a note in the corner of one page. Other PDF readers show it too.',
+    action: 'Add note' },
+  { id: 'highlight', icon: 'draw', name: 'Highlight words', help: 'Marks every place the words are found.',
+    action: 'Highlight' },
+  { id: 'protect', icon: 'lock', name: 'Add a password', help: 'Makes a copy that opens only with the password (AES-256).',
+    action: 'Protect' },
+  { id: 'unprotect', icon: 'lock', name: 'Remove a password',
+    help: 'Makes a copy without a password. You need the file\'s password; it is not guessed or bypassed.', action: 'Remove password' },
 ];
+
+// The same change can be made to several files; their results come in one ZIP file.
+const BATCH: Operation[] = ['rotate', 'compress', 'text', 'watermark', 'number', 'protect', 'unprotect'];
+const takesMany = (operation: Operation) => ['merge', 'from_images', ...BATCH].includes(operation);
+const WORDS: Partial<Record<Operation, { label: string; max: number }>> = {
+  watermark: { label: 'Words to write', max: 100 },
+  highlight: { label: 'Words to highlight', max: 100 },
+  note: { label: 'Note', max: 2000 },
+};
+const MIN_PASSWORD = 8;
 
 export const PDF_ERRORS: Record<string, string> = {
   pdf_disabled: 'PDF tools cannot take your files in this build.',
-  encrypted: 'This file is password protected. It was not changed.',
+  encrypted: 'This file is password protected. Use Remove a password first. It was not changed.',
+  wrong_password: 'That is not the password of this file. Nothing was saved.',
+  owner_password_needed: 'This password opens the file, but its owner did not allow changes. The owner password is needed.',
+  not_protected: 'This file has no password.',
+  invalid_password: 'Use a password of at least 8 characters.',
+  words_not_found: 'The words were not found. Scanned pages hold a picture, not text.',
+  text_unsupported: 'These words cannot be drawn as a watermark. Try fewer words.',
+  invalid_text: 'Type some words first.',
+  nothing_left: 'That would delete every page. Nothing was saved.',
+  content_unavailable: 'The task was interrupted. Start it again.',
   not_a_pdf: 'This file is not a PDF.',
   damaged_pdf: 'This file is damaged and could not be read.',
   invalid_pages: 'The page list does not match this file. Write it like 1-3, 5.',
@@ -72,7 +110,35 @@ interface Chosen {
 const DIALOG_MS = 30 * 60 * 1000;
 const FINISHED = ['succeeded', 'failed', 'cancelled'];
 // Tasks that save a PDF: the saved file can be read here without choosing it again.
-const PDF_RESULTS: Operation[] = ['merge', 'pages', 'rotate', 'from_images', 'compress'];
+const PDF_RESULTS: Operation[] = ['merge', 'pages', 'delete', 'rotate', 'from_images', 'compress', 'watermark',
+  'number', 'note', 'highlight', 'unprotect'];
+
+/** Office files can be converted when this Mac's own editor saved them; files from elsewhere are not opened. */
+function OfficeToPdf() {
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const convert = async (kind: 'writer' | 'sheets' | 'slides') => {
+    setBusy(true);
+    setMessage('Converting. The first one takes a few seconds.');
+    setMessage(await convertToPdf(kind));
+    setBusy(false);
+  };
+  return (
+    <section className="panel mt-3 space-y-2 p-4" aria-label="Office to PDF">
+      <p className="section-title">Office to PDF</p>
+      <p className="status-note">For files saved by this application's Writer, Sheets or Slides on this Mac and not changed since.</p>
+      <div className="flex flex-wrap gap-2">
+        {([['writer', 'Word document'], ['sheets', 'Excel workbook'], ['slides', 'PowerPoint presentation']] as const)
+          .map(([kind, name]) => (
+            <button key={kind} type="button" className="button-quiet" disabled={busy} onClick={() => void convert(kind)}>
+              <Icon name={kind} className="size-4" />{name}
+            </button>
+          ))}
+      </div>
+      <p role="status" className="status-note">{message}</p>
+    </section>
+  );
+}
 
 export function resultText(job: Job, operation?: Operation): string {
   if (job.state === 'cancelled') return 'Cancelled. Nothing was saved.';
@@ -120,10 +186,10 @@ function Thumbnails({ document, pages, current, onPick }: {
     <ol className="flex max-h-[34rem] w-28 shrink-0 flex-col gap-2 overflow-y-auto" aria-label="Pages">
       {Array.from({ length: last - first + 1 }, (_, index) => index + first).map((page) => (
         <li key={page}>
-          <button type="button" className="button-quiet w-full p-1" aria-current={page === current ? 'page' : undefined}
+          <button type="button" className="button-quiet w-full flex-col gap-1 p-1" aria-current={page === current ? 'page' : undefined}
             aria-label={`Go to page ${page}`} data-selected={page === current} onClick={() => onPick(page)}>
             {pictures[page]
-              ? <img src={`data:image/png;base64,${pictures[page]}`} alt="" className="mx-auto max-h-32" />
+              ? <img src={`data:image/png;base64,${pictures[page]}`} alt="" className="mx-auto max-h-32 max-w-full" />
               : <span className="status-note">…</span>}
             <span className="status-note block">{page}</span>
           </button>
@@ -133,7 +199,9 @@ function Thumbnails({ document, pages, current, onPick }: {
   );
 }
 
-function Preview({ document }: { document: Chosen }) {
+function Preview({ document, onPage, actions }: {
+  document: Chosen; onPage?: (page: number) => void; actions?: ReactNode;
+}) {
   const [attempt, retry] = useState(0);
   const [page, setPage] = useState(1);
   const [zoom, setZoom] = useState(1);
@@ -144,6 +212,8 @@ function Preview({ document }: { document: Chosen }) {
   const [found, setFound] = useState<PdfLook | null>(null);
   const [searchProblem, setSearchProblem] = useState('');
   const [searching, setSearching] = useState(false);
+
+  useEffect(() => { onPage?.(page); }, [onPage, page]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -201,6 +271,7 @@ function Preview({ document }: { document: Chosen }) {
         <span className="status-note">{`Zoom ${Math.round(((ZOOMS[zoom] ?? 900) / 900) * 100)}%`}</span>
         <button type="button" className="button-quiet" disabled={zoom >= ZOOMS.length - 1}
           onClick={() => setZoom(zoom + 1)}>Zoom in</button>
+        {actions}
         <form className="flex items-center gap-2" onSubmit={(event) => { event.preventDefault(); void search(); }}>
           <input type="search" className="field" value={query} readOnly={searching} maxLength={100} aria-label="Find words in this file"
             placeholder="Find words" onChange={(event) => {setQuery(event.target.value); setFound(null); setSearchProblem('');}} />
@@ -276,11 +347,20 @@ function Workbench() {
   const [dragged, setDragged] = useState<number | null>(null);
   const [over, setOver] = useState<number | null>(null);
   const [result, setResult] = useState<Chosen | null>(null);
+  const [words, setWords] = useState('');
+  const [password, setPassword] = useState('');
+  const [again, setAgain] = useState('');
+  const [start, setStart] = useState(1);
+  const [shown, setShown] = useState(1);   // the page in the preview: a note goes there
 
   const chosen = OPERATIONS.find((item) => item.id === operation) ?? OPERATIONS[0];
-  const many = operation === 'merge' || operation === 'from_images';
+  const many = takesMany(operation);
+  const wording = WORDS[operation];
+  const secret = operation === 'protect' || operation === 'unprotect';
+  const secretReady = !secret || (operation === 'protect' ? password.length >= MIN_PASSWORD && password === again : password !== '');
   const kind = operation === 'from_images' ? 'image' : 'pdf';
-  const enough = files.length >= (operation === 'merge' ? 2 : 1) && (operation !== 'pages' || pages.trim() !== '');
+  const enough = files.length >= (operation === 'merge' ? 2 : 1) && (!['pages', 'delete'].includes(operation) || pages.trim() !== '')
+    && (!wording || words.trim() !== '') && secretReady;
   const running = jobId !== null && (job === null || !FINISHED.includes(job.state));
 
   useEffect(() => {
@@ -335,14 +415,32 @@ function Workbench() {
     const body = {
       operation,
       documents: files.map((file) => file.id),
-      ...((operation === 'pages' || (operation === 'rotate' && pages.trim())) ? { pages: pages.trim() } : {}),
+      ...((operation === 'pages' || operation === 'delete' || (operation === 'rotate' && pages.trim())) ? { pages: pages.trim() } : {}),
       ...(operation === 'rotate' ? { angle } : {}),
       ...(operation === 'split' ? { every } : {}),
       ...(operation === 'compress' && smaller ? { quality: 60 } : {}),
+      ...(wording ? { text: words.trim() } : {}),
+      ...(secret ? { password } : {}),
+      ...(operation === 'number' ? { start } : {}),
+      ...(operation === 'note' ? { page: shown } : {}),
     };
     const { data } = await apiPost('/api/v1/pdf/run/', isPdfRun, { body, timeoutMs: DIALOG_MS });
     setJobId(data.job_id);
+    if (data.job_id) {
+      setPassword('');
+      setAgain('');
+    }
   });
+
+  const print = (document: Chosen) => act(async () => {
+    await apiPost('/api/v1/pdf/print/', isPrinting, { body: { document: document.id }, timeoutMs: 200_000 });
+    setMessage('The print window is open.');
+  });
+
+  const recognise = (document: Chosen) => {
+    handToOcr(document);
+    window.location.hash = '#/ocr';
+  };
 
   const cancel = () => act(async () => {
     await apiPost(`/api/v1/jobs/${jobId}/cancel/`, isJob);
@@ -357,9 +455,12 @@ function Workbench() {
   const change = (next: Operation) => {
     // Pictures and PDF files cannot be mixed, and single-file tasks keep only the first file.
     const sameKind = (next === 'from_images') === (operation === 'from_images');
-    setFiles((current) => (!sameKind ? [] : next === 'merge' || next === 'from_images' ? current
+    setFiles((current) => (!sameKind ? [] : takesMany(next) ? current
       : current.slice(0, 1)));
     setOperation(next);
+    setWords('');
+    setPassword('');
+    setAgain('');
     setMessage(null);
     setJob(null);
     setJobId(null);
@@ -414,15 +515,24 @@ function Workbench() {
         )}
         <button type="button" className="button-quiet" disabled={busy} onClick={() => void add()}>
           <Icon name="plus" className="size-4" />
-          {kind === 'image' ? 'Add a picture' : many ? 'Add a PDF file' : 'Choose a PDF file'}
+          {kind === 'image' ? 'Add a picture' : operation === 'merge' || (many && files.length > 0) ? 'Add a PDF file' : 'Choose a PDF file'}
         </button>
-        {!many && files[0] && <Preview key={files[0].id} document={files[0]} />}
+        {kind === 'pdf' && files.length === 1 && files[0] && operation !== 'unprotect' && (
+          <Preview key={files[0].id} document={files[0]} onPage={setShown} actions={<>
+            <button type="button" className="button-quiet" disabled={busy} onClick={() => { if (files[0]) void print(files[0]); }}>
+              Print
+            </button>
+            <button type="button" className="button-quiet" disabled={busy} onClick={() => { if (files[0]) recognise(files[0]); }}>
+              Read text with OCR
+            </button>
+          </>} />
+        )}
       </div>
 
       <div className="panel space-y-3 p-4">
         <p className="section-title">{chosen.name}</p>
         <p className="status-note">{chosen.help}</p>
-        {(operation === 'pages' || operation === 'rotate') && (
+        {(operation === 'pages' || operation === 'delete' || operation === 'rotate') && (
           <label className="block">
             <span className="font-semibold">Pages</span>
             <input className="field mt-1" value={pages} placeholder="1-3, 5" maxLength={500}
@@ -438,6 +548,48 @@ function Workbench() {
               <option value={270}>270 degrees</option>
             </select>
           </label>
+        )}
+        {wording && (
+          <label className="block">
+            <span className="font-semibold">{wording.label}</span>
+            {operation === 'note'
+              ? <textarea className="field mt-1 w-full" value={words} maxLength={wording.max} rows={4}
+                  onChange={(event) => setWords(event.target.value)} />
+              : <input className="field mt-1" value={words} maxLength={wording.max}
+                  onChange={(event) => setWords(event.target.value)} />}
+            {operation === 'note' && <span className="status-note">Goes on page {shown}, the page shown in the preview.</span>}
+          </label>
+        )}
+        {secret && (
+          <label className="block">
+            <span className="font-semibold">Password</span>
+            <input className="field mt-1" type="password" autoComplete="off" value={password} maxLength={127}
+              onChange={(event) => setPassword(event.target.value)} />
+          </label>
+        )}
+        {operation === 'protect' && (
+          <>
+            <label className="block">
+              <span className="font-semibold">Password again</span>
+              <input className="field mt-1" type="password" autoComplete="off" value={again} maxLength={127}
+                onChange={(event) => setAgain(event.target.value)} />
+            </label>
+            <p className="status-note">
+              {password && password.length < MIN_PASSWORD ? 'Use at least 8 characters.'
+                : again && password !== again ? 'The two passwords are not the same.'
+                  : 'If this password is lost, the copy cannot be opened. It is not stored here.'}
+            </p>
+          </>
+        )}
+        {operation === 'number' && (
+          <label className="block">
+            <span className="font-semibold">First number</span>
+            <input className="field mt-1" type="number" min={1} max={99999} value={start}
+              onChange={(event) => setStart(Math.max(1, Math.min(99_999, Number(event.target.value) || 1)))} />
+          </label>
+        )}
+        {BATCH.includes(operation) && files.length > 1 && (
+          <p className="status-note">{files.length} files: the results are saved together in one ZIP file, in this order.</p>
         )}
         {operation === 'split' && (
           <label className="block">
@@ -513,6 +665,7 @@ export function PdfTools() {
         </p>
       )}
       <Workbench />
+      {mac && <OfficeToPdf />}
     </>
   );
 }

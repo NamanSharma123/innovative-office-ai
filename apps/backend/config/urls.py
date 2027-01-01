@@ -14,6 +14,8 @@ from core.vault_views import (
     VaultExportView,
     VaultImportView,
     VaultItemsView,
+    VaultKeychainUnlockView,
+    VaultKeychainView,
     VaultLockView,
     VaultRemoveView,
     VaultSettingsView,
@@ -59,9 +61,15 @@ from engine.ocr_views import (
     OcrStateView,
     OcrTextView,
 )
-from engine.pdf_views import PdfLookView, PdfOpenResultView, PdfPickView, PdfRunView, PdfStateView
+from engine.pdf_views import PdfLookView, PdfOpenResultView, PdfPickView, PdfPrintView, PdfRunView, PdfStateView
 from engine.protection_views import ProtectionCheckView, ProtectionSetupView, ProtectionView
-from engine.translate_views import TranslateRunView, TranslateSaveView, TranslateStateView, TranslateTextView
+from engine.translate_views import (
+    TranslateDocumentView,
+    TranslateRunView,
+    TranslateSaveView,
+    TranslateStateView,
+    TranslateTextView,
+)
 from engine.views import (
     DocumentCreateView,
     DocumentOpenView,
@@ -69,8 +77,12 @@ from engine.views import (
     GenerateDocumentView,
     MacroPolicyView,
     RecentDocumentsView,
+    RecentDuplicateView,
+    RecentFavoriteView,
     RecentForgetView,
+    RecentLocateView,
     RecentPinView,
+    RecentRevealView,
     RecoveryActionView,
     RecoveryListView,
     SessionActionView,
@@ -110,6 +122,10 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("api/v1/documents/open/", DocumentOpenView.as_view(), name="documents-open"),
     path("api/v1/documents/recent/", RecentDocumentsView.as_view(), name="documents-recent"),
     path("api/v1/documents/recent/pin/", RecentPinView.as_view(), name="documents-recent-pin"),
+    path("api/v1/documents/recent/favorite/", RecentFavoriteView.as_view(), name="documents-recent-favorite"),
+    path("api/v1/documents/recent/duplicate/", RecentDuplicateView.as_view(), name="documents-recent-duplicate"),
+    path("api/v1/documents/recent/reveal/", RecentRevealView.as_view(), name="documents-recent-reveal"),
+    path("api/v1/documents/recent/locate/", RecentLocateView.as_view(), name="documents-recent-locate"),
     path("api/v1/documents/recent/forget/", RecentForgetView.as_view(), name="documents-recent-forget"),
     path("api/v1/documents/sessions/", SessionListView.as_view(), name="documents-sessions"),
     path("api/v1/documents/recovery/", RecoveryListView.as_view(), name="documents-recovery"),
@@ -138,6 +154,7 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("api/v1/pdf/look/", PdfLookView.as_view(), name="pdf-look"),
     path("api/v1/pdf/run/", PdfRunView.as_view(), name="pdf-run"),
     path("api/v1/pdf/result/", PdfOpenResultView.as_view(), name="pdf-result"),
+    path("api/v1/pdf/print/", PdfPrintView.as_view(), name="pdf-print"),
     path("api/v1/ocr/", OcrStateView.as_view(), name="ocr"),
     path("api/v1/ocr/pick/", OcrPickView.as_view(), name="ocr-pick"),
     path("api/v1/ocr/look/", OcrLookView.as_view(), name="ocr-look"),
@@ -162,6 +179,7 @@ urlpatterns: list[URLPattern | URLResolver] = [
     ),
     path("api/v1/translate/", TranslateStateView.as_view(), name="translate"),
     path("api/v1/translate/run/", TranslateRunView.as_view(), name="translate-run"),
+    path("api/v1/translate/document/", TranslateDocumentView.as_view(), name="translate-document"),
     path("api/v1/translate/result/<slug:job_id>/", TranslateTextView.as_view(), name="translate-result"),
     path("api/v1/translate/save/", TranslateSaveView.as_view(), name="translate-save"),
     path("api/v1/locker/pick/", LockerPickView.as_view(), name="locker-pick"),
@@ -169,6 +187,8 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("api/v1/vault/", VaultStatusView.as_view(), name="vault"),
     path("api/v1/vault/create/", VaultCreateView.as_view(), name="vault-create"),
     path("api/v1/vault/unlock/", VaultUnlockView.as_view(), name="vault-unlock"),
+    path("api/v1/vault/keychain/", VaultKeychainView.as_view(), name="vault-keychain"),
+    path("api/v1/vault/keychain/unlock/", VaultKeychainUnlockView.as_view(), name="vault-keychain-unlock"),
     path("api/v1/vault/lock/", VaultLockView.as_view(), name="vault-lock"),
     path("api/v1/vault/items/", VaultItemsView.as_view(), name="vault-items"),
     path("api/v1/vault/import/", VaultImportView.as_view(), name="vault-import"),
@@ -190,6 +210,7 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("api/v1/system/storage/clean/", StorageCleanView.as_view(), name="system-storage-clean"),
     path("api/v1/system/backup/", DatabaseBackupView.as_view(), name="system-backup"),
     path("api/v1/jobs/", JobListView.as_view(), name="jobs"),
+    path("api/v1/jobs/pages/<int:page>/", JobListView.as_view()),
     path("api/v1/jobs/<str:job_id>/", JobDetailView.as_view(), name="job-detail"),
     path("api/v1/jobs/<str:job_id>/cancel/", JobCancelView.as_view(), name="job-cancel"),
     path("api/v1/system/resources/", SystemResourcesView.as_view(), name="system-resources"),
@@ -197,9 +218,11 @@ urlpatterns: list[URLPattern | URLResolver] = [
 
 if sys.platform == "darwin":
     from engine.mac_live import LiveOffice
+    from engine.mac_templates import TemplatesView
     from engine.mac_workspace import Workspace
 
     urlpatterns.append(path("api/v1/macos/live/", LiveOffice.as_view(), name="mac-live"))
+    urlpatterns.append(path("api/v1/macos/templates/", TemplatesView.as_view(), name="mac-templates"))
     urlpatterns.append(path("api/v1/macos/workspace/", Workspace.as_view(), name="mac-workspace"))
 
 # Absent from the product profile; see config.settings.engineering.

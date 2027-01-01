@@ -1,5 +1,5 @@
 /**
- * The Aurora Elite colours are read from the real stylesheet and checked for contrast (WCAG 2.1 AA: 4.5:1 for text).
+ * The interface colours are read from the real stylesheet and checked for contrast (WCAG 2.1 AA: 4.5:1 for text).
  * A colour that fails here cannot ship by accident.
  */
 import { readFileSync } from 'node:fs';
@@ -55,7 +55,7 @@ test.each([['Crystal White', light, ['ground', 'surface', 'raised', 'accent-soft
   },
 );
 
-test('the midnight navigation keeps readable text in both themes', () => {
+test('the side menu keeps readable text in both themes', () => {
   for (const tokens of [light, dark]) {
     expect(ratio(colour(tokens, '--night-ink'), colour(tokens, '--night'))).toBeGreaterThanOrEqual(4.5);
     expect(ratio(colour(tokens, '--night-muted'), colour(tokens, '--night'))).toBeGreaterThanOrEqual(4.5);
@@ -68,14 +68,8 @@ test('System on a dark system uses exactly the Aurora Midnight values', () => {
   }
 });
 
-test('the signature palette of the owner-approved design sheet is present', () => {
-  expect(light['--accent']).toBe('#635bff');
-  expect(light['--ground']).toBe('#f0f2fa');
-  expect(light['--ink']).toBe('#202942');
-  expect(light['--night']).toBe('#0b1026');
-  expect(dark['--ground']).toBe('#0e1428');
-  expect(dark['--surface']).toBe('#192139');
-  expect(dark['--accent']).toBe('#9275ff');
-  expect(dark['--focus']).toBe('#a5b4fc');
-  expect(css).toContain('linear-gradient(135deg, #29235c 0%, #635bdf 60%, #438de0 100%)');
+test('the title bar keeps white text readable and both themes keep the cobalt accent', () => {
+  for (const tokens of [light, dark]) expect(ratio('#ffffff', colour(tokens, '--brand'))).toBeGreaterThanOrEqual(4.5);
+  expect(light['--accent']).toBe('#1459b3');
+  expect(dark['--accent']).toBe('#6ea8ff');
 });

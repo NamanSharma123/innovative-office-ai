@@ -1,0 +1,1259 @@
+{
+ "bomFormat": "CycloneDX",
+ "specVersion": "1.6",
+ "version": 1,
+ "metadata": {
+  "component": {
+   "type": "application",
+   "name": "innovative-office-ai-macos",
+   "version": "0.1.0"
+  }
+ },
+ "components": [
+  {
+   "type": "library",
+   "name": "asgiref",
+   "version": "3.13.0",
+   "purl": "pkg:pypi/asgiref@3.13.0",
+   "licenses": [
+    {
+     "expression": "BSD-3-Clause"
+    }
+   ],
+   "properties": []
+  },
+  {
+   "type": "library",
+   "name": "bottle",
+   "version": "0.13.4",
+   "purl": "pkg:pypi/bottle@0.13.4",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ],
+   "properties": []
+  },
+  {
+   "type": "library",
+   "name": "cffi",
+   "version": "2.1.1",
+   "purl": "pkg:pypi/cffi@2.1.1",
+   "licenses": [
+    {
+     "expression": "MIT-0"
+    }
+   ],
+   "properties": [
+    {
+     "name": "ioai:native-file",
+     "value": "_cffi_backend.cpython-314-darwin.so"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "cryptography",
+   "version": "51.0.1",
+   "purl": "pkg:pypi/cryptography@51.0.1",
+   "licenses": [
+    {
+     "expression": "Apache-2.0 OR BSD-3-Clause"
+    }
+   ],
+   "properties": [
+    {
+     "name": "ioai:native-file",
+     "value": "_rust.abi3.so"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "ctranslate2",
+   "version": "4.9.2",
+   "purl": "pkg:pypi/ctranslate2@4.9.2",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ],
+   "properties": [
+    {
+     "name": "ioai:native-file",
+     "value": "_ext.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "libctranslate2.4.9.2.dylib"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "django",
+   "version": "5.2.19",
+   "purl": "pkg:pypi/django@5.2.19",
+   "licenses": [
+    {
+     "expression": "BSD-3-Clause"
+    }
+   ],
+   "properties": []
+  },
+  {
+   "type": "library",
+   "name": "djangorestframework",
+   "version": "3.18.3",
+   "purl": "pkg:pypi/djangorestframework@3.18.3",
+   "licenses": [
+    {
+     "expression": "BSD-3-Clause"
+    }
+   ],
+   "properties": []
+  },
+  {
+   "type": "library",
+   "name": "lxml",
+   "version": "6.1.3",
+   "purl": "pkg:pypi/lxml@6.1.3",
+   "licenses": [
+    {
+     "expression": "BSD-3-Clause"
+    }
+   ],
+   "properties": [
+    {
+     "name": "ioai:native-file",
+     "value": "_difflib.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_elementpath.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "builder.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "diff.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "etree.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "objectify.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "sax.cpython-314-darwin.so"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "numpy",
+   "version": "2.5.5",
+   "purl": "pkg:pypi/numpy@2.5.5",
+   "licenses": [
+    {
+     "expression": "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0"
+    }
+   ],
+   "properties": [
+    {
+     "name": "ioai:native-file",
+     "value": "_bounded_integers.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_common.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_generator.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_mt19937.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_multiarray_tests.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_multiarray_umath.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_pcg64.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_philox.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_pocketfft_umath.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_sfc64.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_umath_linalg.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "bit_generator.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "mtrand.cpython-314-darwin.so"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "packaging",
+   "version": "26.4",
+   "purl": "pkg:pypi/packaging@26.4",
+   "licenses": [
+    {
+     "expression": "Apache-2.0 OR BSD-2-Clause"
+    }
+   ],
+   "properties": []
+  },
+  {
+   "type": "library",
+   "name": "pillow",
+   "version": "13.0.0",
+   "purl": "pkg:pypi/pillow@13.0.0",
+   "licenses": [
+    {
+     "expression": "MIT-CMU"
+    }
+   ],
+   "properties": [
+    {
+     "name": "ioai:native-file",
+     "value": "_avif.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_imaging.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_imagingcms.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_imagingft.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_imagingtk.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_webp.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "libXau.6.dylib"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "libavif.16.4.2.dylib"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "libbrotlicommon.1.2.0.dylib"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "libbrotlidec.1.2.0.dylib"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "libfreetype.6.dylib"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "libharfbuzz.0.dylib"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "libjpeg.62.4.0.dylib"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "liblcms2.2.dylib"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "liblzma.5.dylib"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "libopenjp2.2.5.4.dylib"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "libpng16.16.dylib"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "libsharpyuv.0.dylib"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "libtiff.6.dylib"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "libwebp.7.dylib"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "libwebpdemux.2.dylib"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "libwebpmux.3.dylib"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "libxcb.1.1.0.dylib"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "libz.1.3.1.zlib-ng.dylib"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "prometheus-client",
+   "version": "0.26.0",
+   "purl": "pkg:pypi/prometheus-client@0.26.0",
+   "licenses": [
+    {
+     "expression": "Apache-2.0 AND BSD-2-Clause"
+    }
+   ],
+   "properties": []
+  },
+  {
+   "type": "library",
+   "name": "proxy-tools",
+   "version": "0.1.0",
+   "purl": "pkg:pypi/proxy-tools@0.1.0",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ],
+   "properties": []
+  },
+  {
+   "type": "library",
+   "name": "psutil",
+   "version": "7.2.2",
+   "purl": "pkg:pypi/psutil@7.2.2",
+   "licenses": [
+    {
+     "expression": "BSD-3-Clause"
+    }
+   ],
+   "properties": [
+    {
+     "name": "ioai:native-file",
+     "value": "_psutil_osx.abi3.so"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "pycparser",
+   "version": "3.12",
+   "purl": "pkg:pypi/pycparser@3.12",
+   "licenses": [
+    {
+     "expression": "BSD-3-Clause"
+    }
+   ],
+   "properties": []
+  },
+  {
+   "type": "library",
+   "name": "pyobjc-core",
+   "version": "13.1",
+   "purl": "pkg:pypi/pyobjc-core@13.1",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ],
+   "properties": [
+    {
+     "name": "ioai:native-file",
+     "value": "_machsignals.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_objc.cpython-314-darwin.so"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "pyobjc-framework-cocoa",
+   "version": "13.1",
+   "purl": "pkg:pypi/pyobjc-framework-cocoa@13.1",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ],
+   "properties": [
+    {
+     "name": "ioai:native-file",
+     "value": "_AppKit.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_CoreFoundation.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_Foundation.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_inlines.cpython-314-darwin.so"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "pyobjc-framework-quartz",
+   "version": "13.1",
+   "purl": "pkg:pypi/pyobjc-framework-quartz@13.1",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ],
+   "properties": [
+    {
+     "name": "ioai:native-file",
+     "value": "_CoreGraphics.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_CoreVideo.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_ImageKit.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_PDFKit.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_QuartzCore.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_QuickLookUI.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_callbacks.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_inlines.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_sortandmap.cpython-314-darwin.so"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "pyobjc-framework-security",
+   "version": "13.1",
+   "purl": "pkg:pypi/pyobjc-framework-security@13.1",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ],
+   "properties": [
+    {
+     "name": "ioai:native-file",
+     "value": "_Security.cpython-314-darwin.so"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "pyobjc-framework-uniformtypeidentifiers",
+   "version": "13.1",
+   "purl": "pkg:pypi/pyobjc-framework-uniformtypeidentifiers@13.1",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ],
+   "properties": []
+  },
+  {
+   "type": "library",
+   "name": "pyobjc-framework-webkit",
+   "version": "13.1",
+   "purl": "pkg:pypi/pyobjc-framework-webkit@13.1",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ],
+   "properties": [
+    {
+     "name": "ioai:native-file",
+     "value": "_WebKit.cpython-314-darwin.so"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "pypdf",
+   "version": "7.2.0",
+   "purl": "pkg:pypi/pypdf@7.2.0",
+   "licenses": [
+    {
+     "expression": "BSD-3-Clause"
+    }
+   ],
+   "properties": []
+  },
+  {
+   "type": "library",
+   "name": "pypdfium2",
+   "version": "5.15.2",
+   "purl": "pkg:pypi/pypdfium2@5.15.2",
+   "licenses": [
+    {
+     "expression": "BSD-3-Clause AND Apache-2.0"
+    }
+   ],
+   "properties": [
+    {
+     "name": "ioai:native-file",
+     "value": "libpdfium.dylib"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "python-docx",
+   "version": "1.2.0",
+   "purl": "pkg:pypi/python-docx@1.2.0",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ],
+   "properties": []
+  },
+  {
+   "type": "library",
+   "name": "pywebview",
+   "version": "6.2.1",
+   "purl": "pkg:pypi/pywebview@6.2.1",
+   "licenses": [
+    {
+     "expression": "BSD-3-Clause"
+    }
+   ],
+   "properties": []
+  },
+  {
+   "type": "library",
+   "name": "pyyaml",
+   "version": "6.0.4",
+   "purl": "pkg:pypi/pyyaml@6.0.4",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ],
+   "properties": [
+    {
+     "name": "ioai:native-file",
+     "value": "_yaml.cpython-314-darwin.so"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "sentencepiece",
+   "version": "0.2.3",
+   "purl": "pkg:pypi/sentencepiece@0.2.3",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ],
+   "properties": [
+    {
+     "name": "ioai:native-file",
+     "value": "_sentencepiece.cpython-314-darwin.so"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "sqlparse",
+   "version": "0.6.1",
+   "purl": "pkg:pypi/sqlparse@0.6.1",
+   "licenses": [
+    {
+     "expression": "BSD-3-Clause"
+    }
+   ],
+   "properties": []
+  },
+  {
+   "type": "library",
+   "name": "typing-extensions",
+   "version": "4.16.0",
+   "purl": "pkg:pypi/typing-extensions@4.16.0",
+   "licenses": [
+    {
+     "expression": "PSF-2.0"
+    }
+   ],
+   "properties": []
+  },
+  {
+   "type": "library",
+   "name": "waitress",
+   "version": "3.0.2",
+   "purl": "pkg:pypi/waitress@3.0.2",
+   "licenses": [
+    {
+     "expression": "ZPL-2.1"
+    }
+   ],
+   "properties": []
+  },
+  {
+   "type": "library",
+   "name": "giflib",
+   "version": "6.1.3",
+   "purl": "pkg:brew/giflib@6.1.3",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ],
+   "properties": [
+    {
+     "name": "ioai:native-file",
+     "value": "libgif.dylib"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "jpeg-turbo",
+   "version": "3.2.0",
+   "purl": "pkg:brew/jpeg-turbo@3.2.0",
+   "licenses": [
+    {
+     "expression": "IJG AND BSD-3-Clause AND Zlib"
+    }
+   ],
+   "properties": [
+    {
+     "name": "ioai:native-file",
+     "value": "libjpeg.8.dylib"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "leptonica",
+   "version": "1.87.0",
+   "purl": "pkg:brew/leptonica@1.87.0",
+   "licenses": [
+    {
+     "expression": "BSD-2-Clause"
+    }
+   ],
+   "properties": [
+    {
+     "name": "ioai:native-file",
+     "value": "libleptonica.6.dylib"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "libarchive",
+   "version": "3.8.9",
+   "purl": "pkg:brew/libarchive@3.8.9",
+   "licenses": [
+    {
+     "expression": "BSD-2-Clause"
+    }
+   ],
+   "properties": [
+    {
+     "name": "ioai:native-file",
+     "value": "libarchive.13.dylib"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "libb2",
+   "version": "0.98.1",
+   "purl": "pkg:brew/libb2@0.98.1",
+   "licenses": [
+    {
+     "expression": "CC0-1.0"
+    }
+   ],
+   "properties": [
+    {
+     "name": "ioai:native-file",
+     "value": "libb2.1.dylib"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "lz4",
+   "version": "1.11.1",
+   "purl": "pkg:brew/lz4@1.11.1",
+   "licenses": [
+    {
+     "expression": "BSD-2-Clause"
+    }
+   ],
+   "properties": [
+    {
+     "name": "ioai:native-file",
+     "value": "liblz4.1.dylib"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "openssl@3",
+   "version": "3.6.5",
+   "purl": "pkg:brew/openssl%403@3.6.5",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ],
+   "properties": [
+    {
+     "name": "ioai:native-file",
+     "value": "libcrypto.3.dylib"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "libssl.3.dylib"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "tesseract",
+   "version": "5.5.3",
+   "purl": "pkg:brew/tesseract@5.5.3",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ],
+   "properties": [
+    {
+     "name": "ioai:native-file",
+     "value": "libtesseract.5.dylib"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "zstd",
+   "version": "1.5.7_1",
+   "purl": "pkg:brew/zstd@1.5.7_1",
+   "licenses": [
+    {
+     "expression": "BSD-3-Clause OR GPL-2.0-only"
+    }
+   ],
+   "properties": [
+    {
+     "name": "ioai:native-file",
+     "value": "libzstd.1.dylib"
+    }
+   ]
+  },
+  {
+   "type": "platform",
+   "name": "cpython",
+   "version": "3.14.2",
+   "licenses": [
+    {
+     "expression": "PSF-2.0"
+    }
+   ],
+   "properties": [
+    {
+     "name": "ioai:native-file",
+     "value": "Python"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_asyncio.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_bisect.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_blake2.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_bz2.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_codecs_cn.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_codecs_hk.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_codecs_iso2022.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_codecs_jp.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_codecs_kr.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_codecs_tw.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_csv.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_ctypes.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_decimal.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_elementtree.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_hashlib.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_heapq.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_hmac.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_interpqueues.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_interpreters.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_json.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_lzma.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_md5.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_multibytecodec.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_multiprocessing.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_pickle.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_posixshmem.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_posixsubprocess.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_queue.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_random.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_scproxy.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_sha1.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_sha2.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_sha3.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_socket.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_sqlite3.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_ssl.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_statistics.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_struct.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_uuid.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_zoneinfo.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "_zstd.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "array.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "binascii.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "fcntl.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "grp.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "math.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "mmap.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "pyexpat.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "readline.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "resource.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "select.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "termios.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "unicodedata.cpython-314-darwin.so"
+    },
+    {
+     "name": "ioai:native-file",
+     "value": "zlib.cpython-314-darwin.so"
+    }
+   ]
+  },
+  {
+   "type": "application",
+   "name": "pyinstaller-bootloader",
+   "version": "6.22.3",
+   "licenses": [
+    {
+     "license": {
+      "name": "GPL-2.0-or-later with the PyInstaller bootloader exception"
+     }
+    }
+   ],
+   "description": "Starts the application; the exception allows applications under any terms"
+  },
+  {
+   "type": "application",
+   "name": "libreoffice",
+   "version": "26.8.3.1",
+   "licenses": [
+    {
+     "expression": "MPL-2.0"
+    }
+   ],
+   "description": "Original vendor-signed engine; its own license list is inside it"
+  },
+  {
+   "type": "library",
+   "name": "react-dom",
+   "version": "19.3.1",
+   "purl": "pkg:npm/react-dom@19.3.1",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "react",
+   "version": "19.3.1",
+   "purl": "pkg:npm/react@19.3.1",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "scheduler",
+   "version": "0.28.0",
+   "purl": "pkg:npm/scheduler@0.28.0",
+   "licenses": [
+    {
+     "expression": "MIT"
+    }
+   ]
+  },
+  {
+   "type": "machine-learning-model",
+   "name": "opus-mt-en-hi",
+   "version": "eng-hin opus+bt-2021-04-10",
+   "scope": "optional",
+   "licenses": [
+    {
+     "license": {
+      "id": "CC-BY-4.0"
+     }
+    }
+   ],
+   "components": [
+    {
+     "type": "file",
+     "name": "config.json",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "95dabd564e6abdb470e95f9106766647d8dc59e1bc2a1517d292c0cee5ca5812"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "model.bin",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "626a7a6373910c37d389b79154859c64711eff7a9d918041f10064101f71b304"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "shared_vocabulary.json",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "6a534c29b44f83ace556f3ec0f48109f98b19949994ed96b549d8c341f6b15fc"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "source.spm",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "fd4e951487aed00bae6a6c2ee4ef5d8d1db05fd098b19b608046c9334b58d24d"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "target.spm",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "f5529d3a72f8c1d5f7e357f1b6fd30e3cf58f6e1ba0401db135a118ac92f4a76"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "machine-learning-model",
+   "name": "opus-mt-hi-en",
+   "version": "hi-en opus-2019-12-18",
+   "scope": "optional",
+   "licenses": [
+    {
+     "license": {
+      "id": "CC-BY-4.0"
+     }
+    }
+   ],
+   "components": [
+    {
+     "type": "file",
+     "name": "config.json",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "95dabd564e6abdb470e95f9106766647d8dc59e1bc2a1517d292c0cee5ca5812"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "model.bin",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "b25d238347addc64430a7dcff4a5c64ccd6a6ee35756eaf7255a6694dc4fcc01"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "shared_vocabulary.json",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "4ff1d518ca23416b26d41d364d8a2335e17024b0fded9562a73d4b843038f4fa"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "source.spm",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "dd20c408ec4568361d32b41080e3f6fa5b82895135bd25c2747b2c145e42d07b"
+      }
+     ]
+    },
+    {
+     "type": "file",
+     "name": "target.spm",
+     "hashes": [
+      {
+       "alg": "SHA-256",
+       "content": "5e29ae4dc88885934c6c9de3aa93755484485d8b4eb545ee5f46821621c11671"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "machine-learning-model",
+   "name": "tessdata-eng",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  },
+  {
+   "type": "machine-learning-model",
+   "name": "tessdata-hin",
+   "licenses": [
+    {
+     "expression": "Apache-2.0"
+    }
+   ]
+  }
+ ]
+}

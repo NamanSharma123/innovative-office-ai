@@ -77,7 +77,7 @@ test('unlock, add, save a copy, check, lock, and remove only after a second conf
   expect(await screen.findByText('salary.xlsx')).toBeTruthy();
   expect(sent.find((item) => item.path === '/api/v1/vault/unlock/')?.body).toEqual({ password: 'right password!' });
 
-  await user.click(screen.getByRole('button', { name: 'Add a file' }));
+  await user.click(screen.getByRole('button', { name: 'Add files' }));
   await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Added new.docx'));
   await user.click(screen.getByRole('button', { name: 'Save a copy of salary.xlsx' }));
   await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Saved back.xlsx'));
@@ -92,4 +92,63 @@ test('unlock, add, save a copy, check, lock, and remove only after a second conf
 
   await user.click(screen.getByRole('button', { name: 'Lock now' }));
   await waitFor(() => expect(screen.getByText('The locker is locked')).toBeTruthy());
+});
+
+test('creating a locker shows how strong the password is, says when the two differ, and hides what is typed', async () => {
+  serve({});
+  const user = userEvent.setup();
+  render(<Vault />);
+  const first = await screen.findByLabelText<HTMLInputElement>('Password');
+  const second = screen.getByLabelText<HTMLInputElement>(/^Password again/);
+  for (const field of [first, second]) {
+    expect(field.type).toBe('password');
+    expect(field.autocomplete).toBe('off');
+  }
+  expect(screen.queryByRole('meter')).toBeNull();
+  await user.type(first, 'aaaaaaaaaaaa');
+  expect(screen.getByRole('meter', { name: 'Strength' }).getAttribute('aria-valuetext')).toBe('Weak');
+  await user.clear(first);
+  await user.type(first, 'river lamp orbit kettle');
+  expect(screen.getByRole('meter', { name: 'Strength' }).getAttribute('aria-valuetext')).toBe('Strong');
+  await user.type(second, 'river lamp');
+  expect(screen.getByRole('alert').textContent).toContain('do not match');
+  await user.type(second, ' orbit kettle');
+  expect(screen.queryByRole('alert')).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Create locker' }));
+  await waitFor(() => expect(screen.queryByDisplayValue('river lamp orbit kettle')).toBeNull());
+});
+
+test('several files are reported together, and the Keychain is used only after it is turned on', async () => {
+  let keychain = 'off';
+  let unlocked = true;
+  const sent: { path: string; body: unknown }[] = [];
+  vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
+    const body = init?.body ? JSON.parse(init.body as string) : null;
+    sent.push({ path, body });
+    const reply = (data: unknown) => new Response(JSON.stringify(data), { status: 200 });
+    if (path === '/api/v1/vault/import/') {
+      return reply({ imported: true, name: 'a.docx', added: ['a.docx', 'b.docx'], refused: [{ name: 'x.exe', reason: 'unsupported_type' }] });
+    }
+    if (path === '/api/v1/vault/items/') return reply({ items: [] });
+    if (path === '/api/v1/vault/keychain/') keychain = body.enabled ? 'on' : 'off';
+    if (path === '/api/v1/vault/lock/') unlocked = false;
+    if (path === '/api/v1/vault/keychain/unlock/') unlocked = true;
+    return reply({ exists: true, unlocked, count: 0, idle_minutes: 5, seconds_left: 1, retry_after: 0, keychain });
+  }));
+  const user = userEvent.setup();
+  render(<Vault />);
+  await user.click(await screen.findByRole('button', { name: 'Add files' }));
+  await waitFor(() => expect(screen.getByRole('status').textContent)
+    .toBe('Added 2 files. The originals are unchanged. x.exe was not added: This type of file cannot be used here.'));
+  await user.click(screen.getByRole('button', { name: 'Lock now' }));
+  expect(await screen.findByText('The locker is locked')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /Keychain/ })).toBeNull();
+  unlocked = true;
+  cleanup();
+  render(<Vault />);
+  await user.click(await screen.findByRole('checkbox', { name: /Keychain/ }));
+  expect(sent.at(-1)?.body).toEqual({ enabled: true });
+  await user.click(screen.getByRole('button', { name: 'Lock now' }));
+  await user.click(await screen.findByRole('button', { name: /Keychain/ }));
+  expect(await screen.findByText('Your locker is open')).toBeTruthy();
 });

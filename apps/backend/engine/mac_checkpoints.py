@@ -17,11 +17,14 @@ from core.private_dirs import ensure_private_directory
 from engine import mac_documents as office
 from engine.validator import Result
 from jobs import macos_worker
-from jobs.parser_boundary import ParserBoundary, _environment
+from jobs.parser_boundary import _environment, sandbox_verified
 from jobs.process_runner import python_command
 from jobs.registry import JobStopped
 
 _LIMIT = 8388608
+VERSIONS = 5                  # earlier states kept for each document
+_ALL_VERSIONS = 40            # and for all documents together
+VERSION_GAP_SECONDS = 300     # autosave runs every few seconds; a kept version should be worth going back to
 _SERVICE = "com.innovativeofficeai.live.recovery.v1"
 
 
@@ -46,11 +49,18 @@ def keychain_key(service: str, create: bool) -> bytes:
     return bytes(value)
 
 
+def forget_keychain_key(service: str) -> None:
+    import Security as sec
+
+    sec.SecItemDelete({sec.kSecClass: sec.kSecClassGenericPassword, sec.kSecAttrService: service,
+                       sec.kSecAttrAccount: "local-office"})
+
+
 def validate(kind: str, payload: bytes) -> None:
     """The worker sees a disposable copy. Only the exact authenticated parent bytes reach LOK."""
     with tempfile.TemporaryDirectory(prefix="office-check-") as folder:
         root = Path(folder).resolve()
-        if not ParserBoundary(root).verified(no_children=True):
+        if not sandbox_verified(root):
             raise ValueError("worker unavailable")
         source = root / ("input" + office.EXT[kind])
         source.write_bytes(payload)
@@ -80,6 +90,59 @@ class Store:
             raise ValueError
         return self.folder / f"{kind}-{uid}.live"
 
+    def _version(self, kind: str, uid: str, moment: int) -> Path:
+        if type(moment) is not int or not 0 < moment < 10**14:
+            raise ValueError
+        return self.path(kind, uid).with_suffix(f".{moment}.version")
+
+    def versions(self, kind: str, uid: str) -> list[int]:
+        """When each earlier state was saved, in milliseconds, newest first."""
+        found = [re.fullmatch(r"[a-z]+-[0-9a-f]{32}\.(\d{1,14})\.version", path.name)
+                 for path in self.folder.glob(f"{self.path(kind, uid).stem}.*.version")]
+        return sorted((int(match[1]) for match in found if match), reverse=True)
+
+    def _keep_version(self, kind: str, uid: str, payload: bytes) -> None:
+        """The state about to be replaced becomes a version, unless one was kept a short while ago."""
+        moment = int(self.path(kind, uid).stat().st_mtime * 1000)
+        kept = self.versions(kind, uid)
+        if kept and moment - kept[0] < VERSION_GAP_SECONDS * 1000:
+            return
+        target = self._version(kind, uid, moment)
+        nonce = secrets.token_bytes(12)
+        with atomic_output(target, overwrite=True) as temp:
+            temp.write_bytes(nonce + AESGCM(key(False)).encrypt(nonce, payload, bytes(target)))
+        for old in self.versions(kind, uid)[VERSIONS:]:
+            self._version(kind, uid, old).unlink(missing_ok=True)
+        everything = sorted(self.folder.glob("*.version"), key=lambda path: int(path.name.split(".")[1]))
+        for path in everything[:-_ALL_VERSIONS]:
+            path.unlink(missing_ok=True)
+
+    def read_version(self, kind: str, uid: str, moment: int) -> bytes:
+        return self._open(self._version(kind, uid, moment))
+
+    def remove(self, kind: str, uid: str) -> None:
+        """Deletes a copy the user picked, with its earlier versions."""
+        self.read(kind, uid)
+        for moment in self.versions(kind, uid):
+            self._version(kind, uid, moment).unlink(missing_ok=True)
+        self.path(kind, uid).unlink()
+
+    def expire(self, days: int, keep: set[str]) -> int:
+        """Deletes copies older than the user's limit. Documents open now (`keep`) are left alone."""
+        if days <= 0:
+            return 0
+        limit = time.time() - days * 86400
+        removed = 0
+        for path in self.folder.glob("*.live"):
+            kind, _, uid = path.stem.partition("-")
+            if uid in keep or path.stat().st_mtime >= limit:
+                continue
+            for moment in self.versions(kind, uid):
+                self._version(kind, uid, moment).unlink(missing_ok=True)
+            path.unlink(missing_ok=True)
+            removed += 1
+        return removed
+
     def write(self, kind: str, uid: str, payload: bytes) -> None:
         target = self.path(kind, uid)
         if not 0 < len(payload) <= _LIMIT:
@@ -87,15 +150,17 @@ class Store:
         exists = target.exists()
         if not exists and len(list(self.folder.glob("*.live"))) >= 20:
             raise RecoveryFull("recovery full")
-        if exists:
-            self.read(kind, uid)
+        if exists and (previous := self.read(kind, uid)) != payload:
+            self._keep_version(kind, uid, previous)
         nonce = secrets.token_bytes(12)
         encrypted = AESGCM(key(not exists)).encrypt(nonce, payload, bytes(target))
         with atomic_output(target, overwrite=exists) as temp:
             temp.write_bytes(nonce + encrypted)
 
     def read(self, kind: str, uid: str) -> bytes:
-        path = self.path(kind, uid)
+        return self._open(self.path(kind, uid))
+
+    def _open(self, path: Path) -> bytes:
         data = office.read(path, _LIMIT + 28)
         try:
             return AESGCM(key(False)).decrypt(data[:12], data[12:], bytes(path))
@@ -112,7 +177,8 @@ class Store:
             except (OSError, ValueError):
                 blocked += 1
                 continue
-            copies.append({"kind": kind, "document": uid, "modified": int(path.stat().st_mtime * 1000)})
+            copies.append({"kind": kind, "document": uid, "modified": int(path.stat().st_mtime * 1000),
+                           "versions": self.versions(kind, uid)})
         return {"result": "ok", "copies": copies, "blocked": blocked}
 
     def receipt(self, kind: str, payload: bytes, *, issue: bool) -> None:

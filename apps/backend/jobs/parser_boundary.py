@@ -293,3 +293,15 @@ class ParserBoundary:
             return result
         finally:
             remove_workdir(workdir)
+
+
+_sandbox_lock = threading.Lock()
+_sandbox_passed = False
+
+
+def sandbox_verified(folder: Path) -> bool:
+    """Whether the Mac sandbox refused everything it should, tried once in this process. A failure is tried again."""
+    global _sandbox_passed
+    with _sandbox_lock:
+        _sandbox_passed = _sandbox_passed or ParserBoundary(folder).verified(no_children=True)
+        return _sandbox_passed

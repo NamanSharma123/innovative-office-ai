@@ -224,3 +224,85 @@ program (loopback port is not a boundary against the same user; the code never l
 store is the web view's private profile). Residual: same-user processes can still connect to the loopback port and could read the
 web view's private storage if they run as that user; no claim is made against arbitrary same-user code. Not yet reviewed
 independently; no shell calls `issue_bootstrap_code()` yet (the Windows shell keeps the native header). Tests: `tests/security/test_bootstrap_cookie.py`.
+
+## Addendum 2026-12-30: recent file facts, locate and show in Finder (independent review pending)
+`GET documents/recent/` now examines listed files. Controls: the document path rules (no links, UNC, devices or traversal);
+macOS and Linux paths below attached-volume folders are not examined, so a listing does not contact a share mounted there; only size,
+change time and absence are returned, never a path. `POST documents/recent/locate/` changes a list entry only to a file the
+user picks in the system dialog, of the same type; nothing is read or opened. `POST documents/recent/reveal/` (macOS only)
+takes a list ID, never a path, and runs `/usr/bin/open -R` with a fixed argument list and no shell; `-R` selects the file in
+Finder and does not open it. Residual: a share mounted outside those folders, and a check-to-use race on the path.
+Tests: `tests/contract/test_maintenance_api.py`. Opening documents and macros is unchanged and stays closed.
+
+## Addendum 2026-12-31: more live editor commands on Mac
+
+The live editor's allow-list grew by about 50 fixed commands (formatting, tables, notes, comments, tracked changes, shapes, worksheets). The boundary is unchanged: the view names an operation, and the service builds the engine arguments itself.
+
+- Colours, borders, page sizes and columns are positions or pairs checked against a fixed list. No colour value, command name or dispatch JSON is accepted from the view.
+- Comment text is limited to 500 characters and control characters are refused. Watermark text and worksheet names accept only letters, digits, spaces and a few marks.
+- No command for macros, links, external data, embedded objects or fields other than page numbers was added.
+- Negative tests: `test_refuse_invalid_ribbon_arguments`. Documents made with the new tools were also passed through the recovery validator.
+- Residual risk: more engine code can now be reached from the view. It still runs in the existing sandboxed helper. Independent review: pending.
+
+## Addendum 2026-12-31: translator documents, vault Keychain, recent-file actions (independent review pending)
+
+- **Picked TXT or DOCX for translation (Mac).** The file is untrusted. It is copied into the verified worker sandbox (no network, no child processes) and only read. The reader bounds its size, refuses XML that declares a document type, and refuses more than 20,000 characters. It returns text and a paragraph format from a fixed list; the service checks both again. The file never reaches the office engine. Elsewhere the function is off.
+- **PDF of a translation.** The engine gets only a DOCX that this application has just written from that checked text. Residual: text chosen by the author of a hostile file reaches the engine as plain paragraphs, inside the existing sandbox.
+- **Opening the vault with the Mac's Keychain.** Off by default. Turning it on needs the open vault. The vault's master key is stored encrypted under a random key held in the login Keychain. This is weaker by design: anyone using the signed-in account, and possibly other programs of that user, can then open the vault without the password. The screen says so. Turning it off removes both parts.
+- **Several files at once.** At most 100 for each choice; each passes the same path and type checks; the reply names files, never paths.
+- **Recent files.** The list now also returns the name of the containing folder, not the path above it. Duplicate copies bytes to a new file and never replaces one. Open from the list uses the same encrypted receipt check as "Reopen": only a file this Mac's editor saved, unchanged. ADR 0003 is unchanged.
+- **Temporary files.** The locker's are mode 0600 beside the target and removed on success or failure. Residual: a sudden stop while saving a readable copy can leave a partial file.
+- Tests: `TEST-VLT-08` to `11`, `TEST-TRN-10` to `12`, `tests/contract/test_maintenance_api.py`, `tests/native/test_macos_parsers.py`, `test_reopen_and_duplicate_from_the_recent_list`.
+
+## Addendum 2026-12-31: PDF, OCR and recovery additions on Mac (independent review pending)
+
+- **PDF changes** (watermark, numbers, notes, highlights, passwords, page pictures, several files at once) run in the existing parser worker: no network, no child process, only copies of the inputs. The view sends an operation name, small numbers and typed words; unknown fields are refused before any dialog.
+- **Passwords and typed words** wait in memory under a random reference. The job record holds the reference only, and it is used once. The password reaches the worker on its standard input. Protection is AES-256. A password is removed only with the owner password, or with a password that opens the file with nothing forbidden; nothing is guessed. Python cannot reliably erase a password from memory.
+- **Printing** (`POST pdf/print/`): the system's PDF code runs outside the sandbox, so it never gets the chosen file. The worker draws each page as a picture and makes a new PDF from them (100 pages at most). Residual: a worker taken over by a hostile file could write that PDF itself. The same is already true of the page previews shown in the web view.
+- **Watermark letters** are drawn by the application because Hindi needs shaping; only the user's typed words are used, no file is read.
+- **Searchable PDF** goes to a place chosen in the save dialog; an existing file is never replaced. The worker's text, certainty and word list are checked for type and size.
+- **Office to PDF** accepts only files this Mac's editor saved and nobody changed (the same encrypted receipt check as reopening). Files from elsewhere stay closed (ADR 0003).
+- **Recovery versions** use the same key and the same binding to their own file name as the copies, so one cannot be swapped for another. Automatic deletion is off unless the user sets a limit; open documents are spared.
+- **Temporary folders** hold an unencrypted copy of an open document. Each run now has its own folder, and a start removes folders whose process is gone. Links are not followed. Between a crash and the next start the copy stays on the disk, readable by the same user.
+- **Close and Quit** ask first while an editor holds unsaved changes. A sheet cell being typed and not yet applied is not counted.
+- Tests: `test_pdf_tools.py`, `test_pdf_ocr_requests.py`, `test_ocr_pages.py`, `test_macos_parsers.py`, `test_mac_checkpoints.py`, `test_macos_closing.py`, `test_mac_live.py`.
+
+## Addendum 2026-12-31: Mac templates, letters, drawing and slide effects
+
+- **Rewriting finished files.** Margins, worksheet page setup, transitions, animations and ink on slides have no usable engine command. The service exports the open document from the sandboxed engine, changes one named part of that file with fixed text, and opens the result in a new sandboxed engine process. Only the engine's own export is rewritten, never a file the user picked. The view sends positions in fixed lists; ink is digits only (at most 60 lines, 500 points each, 30,000 characters). The old session stays until the new one has shown the document.
+- **Letters.** The typed list is limited to 12 fields, 50 people and 200 characters a value. Values reach the engine as replacement text, not as commands. A letter is made only after the text of the working copy has been compared with the original, so one person's details cannot stay in the next letter. pypdf joins PDFs that the engine wrote a moment before. The list is kept in the window's memory and is not saved.
+- **Built-in templates.** Generated by the service from text in the source; the view sends a name that is checked against the fixed list. No template file is read from disk.
+- **The user's templates.** Encrypted with the Keychain key that protects recovery copies, bound to the file's own place, at most 50. Import follows the rule for opening: only a file this Mac's editor saved, unchanged, and accepted by the isolated validator. Export uses the system dialog and never replaces a file. Names cannot hold path characters.
+- **Proposed file names.** The document's name is only a suggestion to the system save dialog. The path the user chose goes through the same output checks as before.
+- **New settings.** Ribbon layout and favourites are bounded lists of short plain names. The view ignores a name it does not know, and none is used as a command by the service.
+- **Negative tests:** `tests/contract/test_mac_templates_api.py`, `tests/contract/test_maintenance_api.py`.
+- **Residual risk:** the parent process rewrites XML inside the engine's own export, so a hostile document that reached the engine could shape that input. Documents from elsewhere stay closed (ADR 0003). Someone using the same Mac account can read the templates through the application. Independent review: pending.
+
+## Addendum 2026-12-31: Writer, Sheets and Slides tools on Mac (independent review pending)
+
+- **More commands.** Each has a name in a fixed list and checked arguments. Steps that only the service uses are refused when the view asks for them. Changes to protected or validated cells are refused before the engine sees them.
+- **Save to the same file, rename.** The service remembers the file chosen in a system dialog and its digest. It writes only if the file is still the one it saved or opened. The view never receives or sends a path.
+- **Other formats.** ODT, RTF, TXT, ODS, CSV and ODP open only with a receipt: byte for byte what this Mac's engine wrote. One changed byte is refused. Files from elsewhere stay closed (ADR 0003).
+- **Sound and video.** Chosen in a system dialog, limited in size, and checked for type. The validator accepts them only under `ppt/media/` with a matching type, and accepts one fixed play action. The content policy now has `media-src blob:`, so the view plays bytes it was handed and cannot load media from an address.
+- **Spelling** uses the macOS checker in the application's process. The application sends nothing to a network service for it.
+- **Engine signature.** See the performance addendum of 2026-12-31 below, which replaces the earlier rule.
+- **Negative tests:** `tests/contract/test_mac_tools.py`, `tests/native/test_mac_tools.py`.
+- **Residual risk:** macOS media decoders handle a file the user picked. Independent review: pending.
+
+## Addendum 2026-12-31: performance changes on Mac (independent review pending)
+
+- **Engine signature.** The full signature check runs in the background three seconds after the start and before the first document. It is repeated when the path, inode, size, mode or either time of any of the engine's files differs from the checked state; that comparison is made before every document, also when a file is reopened after a rewrite. Residual: someone who can write to the application and restore the change time (which needs administrator rights) would be missed until the next start.
+- **Worker sandbox probe.** Once per process instead of before each use. A failed probe is tried again and nothing runs without a passed one.
+- **Validator.** On Mac the shared `validate_isolated` now runs in the sandboxed worker and refuses the file when the worker fails.
+- **Developer checkout.** The worker profile may also read the Python library folder. In the packaged application that folder is the bundled runtime, as before.
+- **Pasted tables.** Several rows are sent to the worksheet as an HTML table that the service writes. Every character is escaped, so markup in the clipboard stays text. Cells that begin with `=`, `+` or `@` are still refused, and the view cannot ask for this operation.
+- **Job pages.** `jobs/pages/<number>/` takes 1 to 99 only and needs the same launch token.
+- **Negative tests:** `test_mac_editor_rows.py`, `test_mac_bundle_layout.py`, `test_efficiency.py`, `test_macos_parsers.py`.
+
+## Addendum 2026-12-31: Mac accounts and package (independent review pending)
+
+- **Accounts.** Data, logs, caches, recovery copies, the locker and Keychain entries belong to one macOS account. The data folder is created with mode 0700, and nothing is written to a shared place. Test: `tests/security/test_mac_accounts.py`. It uses two home folders under one login, not two real accounts.
+- **Script bridge.** The window library installs a message handler even when it is not used. The application replaces it with one that ignores every message. The test includes a control in which the library's own handler does pass the call on.
+- **Package.** The build refuses native code that loads libraries from outside the application, and works out the oldest macOS version from the files inside. The application carries its component list and license texts.
+- **Isolation of the package.** The editor helper refuses to work without its sandbox. The packaged application ran with developer tools and the internet denied by an outer sandbox. Its open files and sockets were its own, and its sockets stayed on this computer. Test: `tests/native/test_mac_package.py`.
+- **Open:** Developer ID signature, notarization and stapling, so Gatekeeper rejects the package today; macro boundary, not tested because macros may run only on a separate test machine; a second real account; a clean Mac; legal license review; owner approval of this model.

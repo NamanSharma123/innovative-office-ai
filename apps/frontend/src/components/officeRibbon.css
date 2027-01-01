@@ -1,8 +1,9 @@
 [data-module=writer] { --module: var(--writer); }
 [data-module=sheets] { --module: var(--sheets); }
 [data-module=slides] { --module: #be512c; }
-.workspace:has(.rb-page) .topbar { background: var(--ground); border: 0; padding: .35rem .8rem 0; gap: .5rem; }
-.workspace:has(.rb-page) .command-open { background: var(--surface); width: min(32vw,28rem); min-width: 9rem; height: 2rem; border-radius: .35rem; font-size: .8rem; }
+.workspace:has(.rb-page) .topbar { background: var(--surface); color: var(--ink); border: 0; min-height: 0; padding: .35rem .8rem 0; gap: .5rem; }
+.workspace:has(.rb-page) .topbar :focus-visible { outline-color: var(--focus); }
+.workspace:has(.rb-page) .command-open { border-color: var(--line); background: var(--ground); width: min(32vw,28rem); min-width: 9rem; height: 2rem; border-radius: .35rem; font-size: .8rem; }
 .workspace:has(.rb-page) .command-open span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 #office-quick { min-width: 0; flex: 0 1 43%; }
 .rb-quick, .rb-auto, .rb-tabs, .rb-row, .rb-body { display: flex; align-items: center; }
@@ -110,3 +111,121 @@
 .sheet-create { flex-wrap:wrap; }
 .sheet-create input { border:1px solid var(--line); background:var(--surface); color:var(--ink); padding:.25rem; }
 .sheet-add { color:var(--sheets); font-size:1.1rem; }
+
+/* The flat, full-width ribbon with drop-down menus. */
+.office-ribbon { margin-inline:-.55rem; background:var(--surface); border-bottom:1px solid var(--line); }
+.office-ribbon .lok-tools:not([hidden]) { border:0; border-top:1px solid var(--line); border-radius:0; box-shadow:none; overflow-x:auto; overflow-y:hidden; background:var(--raised); }
+.rb-tabs { width:62%; }
+.rb-page .editor-tabs { width:37%; }
+.rb-tabs [role=tab] { padding-inline:.72rem; }
+.rb-tabs [role=tab]:hover { background:color-mix(in srgb,var(--module) 9%,transparent); }
+.rb-menu { position:relative; display:flex; }
+.rb-chevron { width:.5rem !important; height:.32rem !important; fill:none; stroke:currentColor; stroke-width:1.4; flex:none; }
+.rb-big { padding-inline:.5rem; }
+.rb-big .rb-chevron { margin-top:-.2rem; }
+.rb-menu .rb-icon { gap:.12rem; }
+.rb-button[data-op=highlight] svg:first-child, .rb-button[data-op=fill] svg:first-child { color:#a87900; }
+.rb-button[data-op=color] svg:first-child { color:#c42b1c; }
+.rb-drop { position:fixed; z-index:60; min-width:11rem; max-height:60vh; overflow:auto; padding:.3rem; background:var(--surface); color:var(--ink); border:1px solid var(--line); border-radius:.45rem; box-shadow:0 8px 24px #10172f33; font-size:.82rem; }
+.rb-item { display:block; width:100%; text-align:left; padding:.42rem .65rem; border-radius:.3rem; white-space:nowrap; }
+.rb-drop-title { padding:.15rem .3rem .35rem; font-weight:600; }
+.rb-swatches { display:grid; grid-template-columns:repeat(6,1.6rem); gap:.2rem; padding:.3rem; }
+.rb-swatches button { padding:.15rem; border-radius:.2rem; }
+.rb-swatches svg { width:1.3rem; height:1.3rem; border:1px solid var(--muted); display:block; }
+.rb-grid { display:grid; grid-template-columns:repeat(8,1.15rem); gap:.15rem; padding:.3rem; }
+.rb-grid button { width:1.15rem; height:1.15rem; border:1px solid var(--muted); }
+.rb-grid button[data-on=true] { background:color-mix(in srgb,var(--module) 35%,var(--surface)); border-color:var(--module); }
+.rb-symbols { display:grid; grid-template-columns:repeat(8,1.9rem); }
+.rb-symbols button { height:1.9rem; font-size:1.05rem; border-radius:.2rem; }
+.rb-ask { display:grid; gap:.4rem; padding:.5rem; border-top:1px solid var(--line); width:15rem; }
+.rb-ask:first-child { border-top:0; }
+.rb-ask input { display:block; width:100%; margin-top:.2rem; height:1.9rem; }
+.office-ribbon .rb-ask .button { background:var(--module); color:var(--surface); justify-self:start; }
+.rb-pairs { display:grid; grid-template-rows:repeat(2,auto); grid-auto-flow:column; gap:.2rem .3rem; }
+.rb-note { font-size:.76rem; color:var(--muted); padding-inline:.3rem; }
+.rb-zoom { display:flex; align-items:center; gap:.2rem; }
+.rb-zoom input { width:7rem; accent-color:var(--module); }
+.rb-zoom span { min-width:2.7rem; text-align:right; }
+@media (max-width:1050px) {
+  .rb-tabs, .rb-page .editor-tabs { width:100%; }
+  .office-ribbon .lok-tools:not([hidden]) { flex-wrap:nowrap; }
+}
+
+/* The document's name, Quick Access, mode and sharing, in the top bar. */
+.rb-name { display:flex; align-items:center; gap:.35rem; min-width:0; }
+.rb-quick .rb-name .editor-name { background:transparent; color:var(--ink); border:1px solid transparent; border-radius:.3rem; padding:.22rem .4rem; margin-left:.3rem; min-width:4rem; max-width:18rem; font-weight:600; }
+.rb-name .editor-name:hover { border-color:var(--line); }
+.rb-name .editor-name:focus { border-color:var(--module); background:var(--ground); }
+.rb-dot { width:.45rem; height:.45rem; border-radius:50%; background:var(--module); flex:none; }
+.rb-access { display:flex; align-items:center; gap:.1rem; }
+#office-share { flex:none; }
+.rb-side { display:flex; align-items:center; gap:.45rem; font-size:.8rem; }
+.rb-mode { height:1.85rem; border:1px solid var(--line); border-radius:.3rem; background:var(--surface); color:var(--ink); padding:0 .4rem; cursor:pointer; }
+.rb-share { position:relative; }
+.rb-share > .rb-menu > button { background:var(--module); color:var(--surface); height:1.85rem; padding:.2rem .7rem; border-radius:.3rem; }
+.rb-share > .rb-menu > button:hover:not(:disabled) { filter:brightness(.93); }
+.rb-share > .rb-menu > button svg { color:inherit; }
+.rb-share [role=alert] { position:absolute; right:0; top:2.2rem; z-index:5; white-space:nowrap; background:var(--surface); border:1px solid var(--line); padding:.4rem .7rem; border-radius:.3rem; }
+.rb-side button:disabled { opacity:.5; }
+.rb-item:hover:not(:disabled), .rb-item:focus-visible { background:color-mix(in srgb,var(--module) 12%,transparent); }
+.rb-item[aria-pressed=true] { box-shadow:inset 3px 0 var(--module); }
+a.rb-item { color:inherit; text-decoration:none; }
+
+/* Rows of groups, with buttons at the ends when they do not fit. */
+.office-ribbon .lok-tools:not([hidden]) { overflow:visible; max-height:none; padding-inline:0; }
+.rb-groups { display:flex; flex:1; min-width:0; align-items:stretch; overflow-x:auto; overflow-y:hidden; scrollbar-width:none; scroll-behavior:smooth; }
+.rb-set { display:flex; align-items:stretch; border:0; margin:0; padding:0; min-width:max-content; }
+.rb-set > p { align-self:center; padding-inline:1.1rem; max-width:26rem; color:var(--muted); }
+.rb-more { flex:none; width:1.35rem; font-size:1.2rem; color:var(--module); background:var(--surface); }
+.rb-more:first-child { border-right:1px solid var(--line); }
+.rb-more:last-child { border-left:1px solid var(--line); }
+.rb-tabs [data-context] { color:var(--module); background:color-mix(in srgb,var(--module) 8%,transparent); }
+.rb-font .rb-line { width:9.5rem; justify-content:space-between; border:1px solid color-mix(in srgb,var(--muted) 55%,transparent); background:var(--surface); height:1.65rem; }
+.rb-font .rb-line span { overflow:hidden; text-overflow:ellipsis; }
+.rb-font .rb-item { font-size:1rem; }
+
+/* Compact: one line of commands, without group names. */
+[data-compact=true] .rb-group { min-height:0; padding-block:.1rem; }
+[data-compact=true] .rb-caption { display:none; }
+[data-compact=true] .rb-body, [data-compact=true] .rb-body > div:not(.rb-menu):not(.rb-row) { display:flex; align-items:center; gap:.15rem; }
+[data-compact=true] .rb-row + .rb-row { margin-top:0; }
+[data-compact=true] .rb-big { flex-direction:row; height:1.7rem; }
+[data-compact=true] .rb-big svg:not(.rb-chevron) { width:1.1rem; height:1.1rem; }
+[data-compact=true] .rb-big .rb-chevron { margin-top:0; }
+[data-compact=true] .rb-style { height:1.7rem; padding-block:0; }
+[data-compact=true] .rb-layout { width:auto; display:flex; align-items:center; gap:.3rem; }
+[data-compact=true] .rb-layout svg { width:1.7rem; }
+[data-compact=true] .rb-note, [data-compact=true] .rb-set > p { display:none; }
+
+.rb-pen { cursor:crosshair; touch-action:none; }
+.lok-tile .rb-pen { pointer-events:auto; }
+.rb-dialog { margin:auto; width:min(34rem,94vw); max-height:88vh; overflow:auto; padding:1.25rem 1.4rem; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:.6rem; font-size:.9rem; }
+.rb-dialog::backdrop { background:rgb(10 16 40 / .42); }
+.rb-dialog h2 { font-size:1.15rem; font-weight:650; margin-bottom:.8rem; }
+.rb-dialog fieldset { border:0; border-top:1px solid var(--line); padding:.8rem 0; margin:0; }
+.rb-dialog legend { float:left; width:100%; font-weight:600; padding-bottom:.45rem; }
+.rb-choices { clear:both; display:grid; grid-template-columns:repeat(3,1fr); gap:.4rem .8rem; }
+.rb-dialog fieldset label { clear:both; display:flex; gap:.45rem; align-items:center; }
+.rb-dialog textarea { width:100%; margin-top:.4rem; padding:.5rem; font-family:ui-monospace,monospace; font-size:.85rem; border:1px solid var(--line); border-radius:.3rem; background:var(--ground); color:var(--ink); }
+.rb-dialog .rb-note { padding:.4rem 0 0; }
+.rb-dialog-end { display:flex; justify-content:flex-end; gap:.6rem; padding-top:.9rem; }
+
+/* The slide show plays the transition that is saved in the file. */
+.lok-show [data-transition] { animation-duration:.55s; animation-fill-mode:both; animation-timing-function:ease-out; }
+.lok-show [data-transition=none] { animation:none; }
+.lok-show [data-transition=fade] { animation-name:show-fade; }
+.lok-show [data-transition=push], .lok-show [data-transition=cover] { animation-name:show-push; }
+.lok-show [data-transition=wipe] { animation-name:show-wipe; }
+.lok-show [data-transition=split] { animation-name:show-split; }
+@keyframes show-fade { from { opacity:0; } }
+@keyframes show-push { from { transform:translateX(100%); } }
+@keyframes show-wipe { from { clip-path:inset(0 0 0 100%); } to { clip-path:inset(0); } }
+@keyframes show-split { from { clip-path:inset(0 50%); } to { clip-path:inset(0); } }
+.lok-show { overflow:hidden; }
+@media (prefers-reduced-motion:reduce) { .lok-show [data-transition] { animation:none; } }
+
+/* Below this width the open documents get their own line, so that every tab stays in view. */
+@media (max-width:1240px) {
+  .rb-page .editor-tabs { position:static; width:100%; justify-content:flex-start; }
+  .rb-tabs { width:100%; }
+}

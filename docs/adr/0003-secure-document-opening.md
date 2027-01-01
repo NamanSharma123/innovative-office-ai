@@ -113,3 +113,11 @@ These tighten the layers above. They are requirements on the future implementati
 - **Writer coverage.** Fixtures for Writer constructs beyond linked images (INCLUDEPICTURE, attached template, linked sections, frames, altChunk, OLE links) are required for G3. First fixtures exist in `tests/engine/link_fixtures.py`; not all have a working control (see the test results in `docs/progress.md`).
 - **Concurrency.** Editor profile creation, launch and cleanup are serialised (review L1, fixed with a regression test). Opening from several threads must keep that property.
 - **Job object caveat.** The WMI probe in ADR 0002 started a process outside the job object, so a job does not contain process lifetime for hostile content.
+
+## Evidence on Mac (2027-01-01, development tests, one Apple M1 Mac, LibreOffice 26.8.3.1)
+The gate stays closed and opening stays off. Test: `tests/native/test_mac_external_content.py`, on the packaged editor.
+- **G3 first half:** the validator refused all 20 link fixtures.
+- **G3 second half, partly:** with the validator bypassed, the editor in its macOS sandbox opened and drew all 20 and made no request. Linked video in PPTX and ODP did make a request in the control, which is the same editor source without its start-up sandbox check and with this computer's addresses open. So blocking is shown for these two only.
+- **NO WORKING CONTROL for the other 18,** also with links allowed, a trusted folder, an open host list and the ordinary headless engine. Their silence proves nothing about the sandbox.
+- **Linked files on the same Mac:** ten fixtures showed no content of a private file, but neither did the control, so this is NOT VERIFIED by fixtures. The start-up check of the editor does confirm that it cannot open a file beside its folder.
+- **Still open on Mac:** G2, G4 (packet capture, DNS), G5, G6, G7, G8.

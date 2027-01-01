@@ -105,6 +105,7 @@ def test_security_headers_and_no_cookies(session: runtime.Session) -> None:
         assert response["X-Frame-Options"] == "DENY"
         assert response["Referrer-Policy"] == "no-referrer"
         assert response["Cache-Control"] == "no-store"
+        assert response["X-DNS-Prefetch-Control"] == "off"
         assert not response.cookies
         assert not any(header.lower().startswith("access-control-") for header in response.headers)
 

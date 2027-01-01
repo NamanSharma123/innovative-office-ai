@@ -2,7 +2,8 @@
 
 The models are an optional add-on. A direction exists only if every one of its files is exactly the file listed here, so
 a changed, partial or substituted model is never loaded. Nothing is downloaded. The worker function runs in a separate,
-memory-limited process; its input is text the user typed or pasted.
+memory-limited process. Its input is text the user typed or pasted or, on macOS inside the verified worker boundary, a
+TXT or DOCX the user picked (`translate_document`). Only its paragraphs and a few fixed formats are taken.
 """
 
 import hashlib
@@ -17,6 +18,9 @@ from jobs.registry import JobFailed
 
 MAX_TEXT = 5_000
 MAX_OUTPUT = 4 * MAX_TEXT
+DOCUMENT_SUFFIXES = (".txt", ".docx")
+MAX_DOCUMENT_TEXT = 20_000
+MAX_DOCUMENT_BYTES = 20 * 1024 * 1024
 _CHUNK_WORDS = 60
 _BATCH = 8
 
@@ -104,11 +108,8 @@ def numbers(text: str) -> list[str]:
     return sorted(re.findall(r"\d+(?:\.\d+)?", plain))
 
 
-def translate(params: dict[str, Any], workdir: Path, report: Callable[[int], None]) -> dict[str, Any]:
-    """Worker target. `params`: models (folder), direction, text, staging (where result.json is written)."""
-    folder, direction, text = Path(str(params["models"])), str(params["direction"]), str(params["text"])
-    if len(text) > MAX_TEXT:
-        raise JobFailed("input_too_large")
+def _lines(folder: Path, direction: str, lines: list[str], workdir: Path, report: Callable[[int], None]) -> list[str]:
+    """Translates line by line, so paragraphs and empty lines stay where they were."""
     # The macOS worker gets only a staged copy of this direction. Rebuild the expected
     # layout inside the private job directory and recheck all five digests there.
     if folder == workdir / "folder-models" and direction in MODELS:
@@ -125,17 +126,44 @@ def translate(params: dict[str, Any], workdir: Path, report: Callable[[int], Non
     translator = ctranslate2.Translator(str(model), device="cpu", compute_type="int8", intra_threads=4)
     source = sentencepiece.SentencePieceProcessor(model_proto=(model / "source.spm").read_bytes())
     target = sentencepiece.SentencePieceProcessor(model_proto=(model / "target.spm").read_bytes())
-    lines = [sentences(line) for line in text.replace("\r\n", "\n").split("\n")]
-    flat = [sentence for line in lines for sentence in line]
+    split = [sentences(line) for line in lines]
+    flat = [sentence for line in split for sentence in line]
     done: list[str] = []
     for start in range(0, len(flat), _BATCH):
         batch = [source.encode(sentence, out_type=str) for sentence in flat[start:start + _BATCH]]
         results = translator.translate_batch(batch, beam_size=4, max_decoding_length=256)
         done.extend(target.decode(result.hypotheses[0]) for result in results)
         report(min(99, (start + len(batch)) * 100 // len(flat)))
-    # The line breaks of the original are kept.
     remaining = iter(done)
-    output = "\n".join(" ".join(next(remaining) for _ in line) for line in lines)[:MAX_OUTPUT]
-    result = {"text": output, "numbers_differ": numbers(text) != numbers(output)}
+    return [" ".join(next(remaining) for _ in line) for line in split]
+
+
+def _write(params: dict[str, Any], result: dict[str, Any]) -> None:
     (Path(str(params["staging"])) / "result.json").write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
-    return {"sentences": len(flat)}
+
+
+def translate(params: dict[str, Any], workdir: Path, report: Callable[[int], None]) -> dict[str, Any]:
+    """Worker target. `params`: models (folder), direction, text, staging (where result.json is written)."""
+    text = str(params["text"])
+    if len(text) > MAX_TEXT:
+        raise JobFailed("input_too_large")
+    lines = text.replace("\r\n", "\n").split("\n")
+    done = _lines(Path(str(params["models"])), str(params["direction"]), lines, workdir, report)
+    output = "\n".join(done)[:MAX_OUTPUT]
+    _write(params, {"text": output, "numbers_differ": numbers(text) != numbers(output)})
+    return {"lines": len(lines)}
+
+
+def translate_document(params: dict[str, Any], workdir: Path, report: Callable[[int], None]) -> dict[str, Any]:
+    """Worker target for a picked file. Refuses a long document rather than translating only part of it."""
+    from engine.extract import paragraphs
+
+    found = paragraphs(Path(str(params["source"])), MAX_DOCUMENT_TEXT)
+    lines = [line for line, _ in found]
+    text = "\n".join(lines)
+    output = _lines(Path(str(params["models"])), str(params["direction"]), lines, workdir, report)
+    # One output line for each paragraph, so the formats still fit.
+    output = [" ".join(line.split()) for line in output]
+    _write(params, {"text": "\n".join(output), "numbers_differ": numbers(text) != numbers("\n".join(output)),
+                    "source": text, "formats": [style for _, style in found]})
+    return {"lines": len(lines)}

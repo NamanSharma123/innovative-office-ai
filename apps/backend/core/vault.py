@@ -8,7 +8,9 @@ encrypted: the folder shows random names and sizes only. The password is never s
 recovered. Python cannot erase a key from memory with certainty; locking drops the reference and the process holds
 no copy on disk.
 
-Folder layout: vault.meta (salt and a password check), index.ioaivault (encrypted list), items/<random>.ioaiitem.
+Folder layout: vault.meta (salt and a password check), index.ioaivault (encrypted list), items/<random>.ioaiitem, and
+only if the user asked for it, device.ioaivault: the master key encrypted under a random key that the operating
+system's key store holds. With it, this computer's signed-in user can open the vault without the password.
 """
 
 import hashlib
@@ -29,8 +31,9 @@ from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 from core.atomic import atomic_output
 from core.locker import CHUNK, MAX_BYTES, MIN_PASSWORD, SCRYPT_N, SCRYPT_P, SCRYPT_R, TAG, LockerError, _chunks, _nonce
 
-META, INDEX, ITEMS = "vault.meta", "index.ioaivault", "items"
+META, INDEX, ITEMS, DEVICE = "vault.meta", "index.ioaivault", "items", "device.ioaivault"
 META_MAGIC, INDEX_MAGIC, ITEM_MAGIC = b"IOAIVM1\x00", b"IOAIVX1\x00", b"IOAIVI1\x00"
+DEVICE_MAGIC = b"IOAIVD1\x00"
 CHECK = b"ioai-vault-password-check"
 MAX_ITEMS = 500
 MAX_NAME = 200
@@ -99,8 +102,8 @@ class Vault:
             raise LockerError("vault_exists")
         if len(password) < MIN_PASSWORD:
             raise LockerError("password_too_short")
-        self.folder.mkdir(parents=True, exist_ok=True)
-        (self.folder / ITEMS).mkdir(exist_ok=True)
+        self.folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+        (self.folder / ITEMS).mkdir(exist_ok=True, mode=0o700)
         salt, nonce = os.urandom(16), os.urandom(12)
         master = _master(password, salt)
         header = META_MAGIC + salt + nonce
@@ -130,6 +133,40 @@ class Vault:
                 self._blocked_until = self._clock() + WAIT_STEP_SECONDS * (self._failures - FAILURES_BEFORE_WAIT + 1)
             raise LockerError("wrong_password") from error
         self._failures, self._blocked_until = 0, 0.0
+        self._index = self._read_index(master)
+        self._key, self._last = master, self._clock()
+
+    # --- unlocking with a key from the operating system's key store (off until the user turns it on) ---
+
+    def remembered(self) -> bool:
+        return (self.folder / DEVICE).is_file()
+
+    def remember(self, device_key: bytes) -> None:
+        """The vault must be open: only someone who gave the password can turn this on."""
+        master = self._need()
+        nonce = os.urandom(12)
+        header = DEVICE_MAGIC + nonce
+        with atomic_output(self.folder / DEVICE, overwrite=True) as temporary:
+            temporary.write_bytes(header + AESGCM(device_key).encrypt(nonce, master, header))
+
+    def stop_remembering(self) -> None:
+        (self.folder / DEVICE).unlink(missing_ok=True)
+
+    def unlock_with(self, device_key: bytes) -> None:
+        if not self.exists():
+            raise LockerError("no_vault")
+        size = len(DEVICE_MAGIC) + 12
+        try:
+            raw = (self.folder / DEVICE).read_bytes()
+        except FileNotFoundError as error:
+            raise LockerError("keychain_off") from error
+        header = raw[:size]
+        try:
+            if not header.startswith(DEVICE_MAGIC) or len(raw) != size + 32 + TAG:
+                raise InvalidTag
+            master = AESGCM(device_key).decrypt(header[-12:], raw[size:], header)
+        except InvalidTag as error:
+            raise LockerError("keychain_refused") from error
         self._index = self._read_index(master)
         self._key, self._last = master, self._clock()
 

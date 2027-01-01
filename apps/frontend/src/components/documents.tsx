@@ -1,4 +1,6 @@
-import { mac } from '../lib/macDrafts';
+import { formatSize } from '../lib/format';
+import { create, mac, useDrafts } from '../lib/macDrafts';
+import { openLive, useLive } from '../lib/macLive';
 /** Real document actions. Buttons appear only when a supported LibreOffice installation was found. */
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
@@ -273,11 +275,49 @@ export function useRecentDocuments(connected: boolean) {
   return { documents, failed, refresh };
 }
 
-export function RecentList({ documents, failed, actions, limit, onForget, onPin }: {
+export const fileType = (name: string) => name.match(/\.([a-z0-9]{1,10})$/i)?.[1]?.toUpperCase() ?? 'Other';
+
+const LIVE_KINDS = { DOCX: 'writer', XLSX: 'sheets', PPTX: 'slides' } as const;
+
+/** Mac: opens a recent file in its editor. The service allows it only if the file is unchanged since this Mac saved it. */
+export function useReopen() {
+  const { current } = useDrafts();
+  const { documents } = useLive('writer');
+  return (item: RecentDocument): string => {
+    const kind = LIVE_KINDS[fileType(item.name) as keyof typeof LIVE_KINDS];
+    if (documents.some((doc) => doc.kind === kind)) return 'Close the document that is open in that editor first, then open this one.';
+    if (current(kind).text) create(kind);
+    openLive(current(kind), true, undefined, item.id);
+    window.location.hash = `#/${kind}`;
+    return '';
+  };
+}
+
+/** Mac: the system's own file dialog, for a file this Mac's editor saved. */
+export function useOpenSaved() {
+  const { current } = useDrafts();
+  const { documents } = useLive('writer');
+  return (kind: 'writer' | 'sheets' | 'slides'): string => {
+    if (documents.some((doc) => doc.kind === kind)) return 'Close the document that is open in that editor first, then open another.';
+    if (current(kind).text) create(kind);
+    openLive(current(kind), true);
+    window.location.hash = `#/${kind}`;
+    return '';
+  };
+}
+
+export function RecentList({ documents, failed, actions, limit, onForget, onPin, onLocate, onReveal, onFavorite, onOpen, onDuplicate }: {
   documents: RecentDocument[] | null; failed: boolean; actions: DocumentActions; limit?: number;
   /** Removes one entry from the list. The file itself is not touched. */
   onPin?: (id: number, pinned: boolean) => void;
   onForget?: (id: number) => void;
+  /** Lets the person show where a moved file is now. */
+  onLocate?: (id: number) => void;
+  onReveal?: (id: number) => void;
+  onFavorite?: (id: number, favorite: boolean) => void;
+  /** Mac only: opens the file again in the live editor. */
+  onOpen?: (item: RecentDocument) => void;
+  onDuplicate?: (id: number) => void;
 }) {
   const canOpen = useOpeningEnabled();
   if (failed) return <p role="alert">Recent files could not be read.</p>;
@@ -286,17 +326,38 @@ export function RecentList({ documents, failed, actions, limit, onForget, onPin 
     return <EmptyState title="No recent files to show">Documents you create or open here are listed on this computer only.</EmptyState>;
   }
   return (
-    <ul className="panel divide-y divide-line">
+    <ul className="panel divide-y divide-line long-list">
       {documents.slice(0, limit).map((item) => (
         <li key={item.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
           <div className="min-w-0 flex-1">
             <p className="font-semibold break-words">{item.name}</p>
-            <p className="status-note">{new Date(item.opened_at).toLocaleString()}</p>
+            <p className="status-note">
+              {fileType(item.name)}{item.size !== undefined && `, ${formatSize(item.size)}`}, last used {new Date(item.opened_at).toLocaleString()}
+              {item.modified_at && `, changed ${new Date(item.modified_at).toLocaleString()}`}
+            </p>
+            {(item.folder || item.created_at || item.last_opened_at) && <p className="status-note">
+              {[item.folder && `In folder ${item.folder}`,
+                item.created_at && `created here ${new Date(item.created_at).toLocaleDateString()}`,
+                item.last_opened_at && `opened here ${new Date(item.last_opened_at).toLocaleDateString()}`].filter(Boolean).join(', ')}
+            </p>}
+            {item.missing && <p className="text-sm font-semibold text-[var(--warn)]">The file was moved, renamed or deleted.</p>}
           </div>
+          {item.missing && onLocate && <button type="button" className="button-quiet" aria-label={`Locate ${item.name}`}
+            onClick={() => onLocate(item.id)}>Locate</button>}
+          {!item.missing && onOpen && /\.(docx|xlsx|pptx)$/i.test(item.name) && <button type="button" className="button"
+            aria-label={`Open ${item.name}`} onClick={() => onOpen(item)}>Open</button>}
+          {!item.missing && onDuplicate && <button type="button" className="button-quiet" aria-label={`Duplicate ${item.name}`}
+            onClick={() => onDuplicate(item.id)}>Duplicate</button>}
+          {!item.missing && onReveal && <button type="button" className="button-quiet" aria-label={`Show ${item.name} in Finder`}
+            onClick={() => onReveal(item.id)}>Show in Finder</button>}
+          {onFavorite ? <button type="button" className="button-quiet" aria-pressed={!!item.favorite}
+            aria-label={`${item.favorite ? 'Remove' : 'Add'} ${item.name} ${item.favorite ? 'from' : 'to'} favourites`}
+            onClick={() => onFavorite(item.id, !item.favorite)}>{item.favorite ? '★ Favourite' : '☆ Favourite'}</button>
+            : item.favorite && <span className="status-note">★ Favourite</span>}
           {onPin ? <button type="button" className="button-quiet" aria-pressed={!!item.pinned}
             aria-label={`${item.pinned ? 'Unpin' : 'Pin'} ${item.name}`} onClick={()=>onPin(item.id,!item.pinned)}>
             {item.pinned ? 'Unpin' : 'Pin'}</button> : item.pinned && <span className="status-note">Pinned</span>}
-          {!mac && canOpen && (
+          {!mac && canOpen && !item.missing && (
             <button type="button" className="button" disabled={actions.busy} onClick={() => void actions.open(item.id, item.name)}
               aria-label={`Open ${item.name}`}>
               Open

@@ -1,6 +1,7 @@
 """PDF API. Files come only from the operating system's dialogs; the client holds opaque IDs, never paths."""
 
 import logging
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -15,14 +16,18 @@ from core.document_access import GRANTS, AccessError, validate_output_path
 from core.errors import error_response, reason_response
 from core.logging_config import log_event
 from engine.pdf import (
+    BATCH,
     IMAGE_SUFFIXES,
     MAX_INPUTS,
     MAX_PAGES,
     MAX_QUERY,
     OUTPUT_SUFFIXES,
+    PASSWORD_OPERATIONS,
     PREVIEW_MAX_SIDE,
     PREVIEW_MIN_SIDE,
+    output_suffix,
 )
+from engine.pdf_marks import MAX_MARK_TEXT, MAX_NOTE_TEXT, MAX_PASSWORD_BYTES, MIN_PASSWORD
 from engine.pdf_service import PdfService
 from jobs import views as job_views
 from jobs.manager import QueueFull
@@ -31,6 +36,8 @@ from jobs.registry import JobFailed
 logger = logging.getLogger("ioai.pdf")
 
 _service: PdfService | None = None
+# Shows the system's print window for a PDF this application made. Set by the desktop shell.
+print_pdf: Callable[[bytes], bool] | None = None
 
 
 def set_pdf_service(service: PdfService | None) -> None:
@@ -79,6 +86,33 @@ class PdfRunSerializer(serializers.Serializer[Any]):
     angle = serializers.ChoiceField(choices=[90, 180, 270], required=False)
     every = serializers.IntegerField(min_value=1, max_value=MAX_PAGES, required=False)
     quality = serializers.IntegerField(min_value=30, max_value=90, required=False)
+    page = serializers.IntegerField(min_value=1, max_value=MAX_PAGES, required=False)
+    start = serializers.IntegerField(min_value=1, max_value=99_999, required=False)
+    text = serializers.CharField(max_length=MAX_NOTE_TEXT, required=False)
+    password = serializers.CharField(max_length=MAX_PASSWORD_BYTES, required=False, trim_whitespace=False)
+
+
+class PdfPrintSerializer(serializers.Serializer[Any]):
+    document = serializers.CharField(max_length=64)
+
+
+class PdfPrintResultSerializer(serializers.Serializer[Any]):
+    printing = serializers.BooleanField()
+
+
+def private_values(data: dict[str, Any]) -> dict[str, str] | None:
+    """The typed words or password one operation needs. None if one is missing, wrong or not wanted here."""
+    operation = data["operation"]
+    limits = {"watermark": MAX_MARK_TEXT, "highlight": MAX_QUERY, "note": MAX_NOTE_TEXT}
+    if ("text" in data) != (operation in limits) or ("password" in data) != (operation in PASSWORD_OPERATIONS):
+        return None
+    if "text" in data:
+        return {"text": data["text"]} if len(data["text"]) <= limits[operation] else None
+    if "password" in data:
+        password = data["password"]
+        short = operation == "protect" and len(password) < MIN_PASSWORD
+        return None if short or len(password.encode()) > MAX_PASSWORD_BYTES else {"password": password}
+    return {}
 
 
 class PdfRunResultSerializer(serializers.Serializer[Any]):
@@ -194,10 +228,13 @@ class PdfRunView(GenericAPIView[Any]):
         if not isinstance(service, PdfService):
             return service
         operation, documents = data["operation"], data["documents"]
-        many = operation in ("merge", "from_images")
+        many = operation in ("merge", "from_images") or operation in BATCH
+        private = private_values(data)
         missing = (
             (operation == "merge" and len(documents) < 2) or (not many and len(documents) != 1)
-            or (operation == "pages" and not data.get("pages")) or (operation == "rotate" and "angle" not in data)
+            or (operation in ("pages", "delete") and not data.get("pages"))
+            or (operation == "note" and "page" not in data) or private is None
+            or (operation == "rotate" and "angle" not in data)
         )
         if missing:
             return error_response(request._request, 400)
@@ -213,7 +250,7 @@ class PdfRunView(GenericAPIView[Any]):
             return error_response(request._request, 503)
         if not document_views.dialog_lock.acquire(blocking=False):
             return error_response(request._request, 429)
-        suffix = OUTPUT_SUFFIXES[operation]
+        suffix = output_suffix(operation, len(inputs))
         try:
             chosen = saver(suffix)
             if chosen is None:
@@ -224,12 +261,43 @@ class PdfRunView(GenericAPIView[Any]):
             return reason_response(request._request, 409 if error.code == "target_exists" else 400, error.code)
         finally:
             document_views.dialog_lock.release()
-        options: dict[str, Any] = {str(key): data[key] for key in ("pages", "angle", "every", "quality") if key in data}
+        names = ("pages", "angle", "every", "quality", "page", "start")
+        options: dict[str, Any] = {key: data[key] for key in names if key in data}
         try:
-            job = service.submit(manager, operation, inputs, target, options)
+            job = service.submit(manager, operation, inputs, target, options, private)
         except QueueFull:
             return error_response(request._request, 429)
         return Response({"selected": True, "job_id": job.pk}, status=202)
+
+
+class PdfPrintView(GenericAPIView[Any]):
+    """Opens the system's print window for a chosen PDF. Only pictures of its pages leave the protected reader."""
+
+    serializer_class = PdfPrintResultSerializer
+
+    def post(self, request: Request) -> Any:
+        data = validated(PdfPrintSerializer, request)
+        if data is None:
+            return error_response(request._request, 400)
+        refused = editions.refusal(request, "pdf_basic")
+        if refused is not None:
+            return refused
+        service = _ready(request)
+        if not isinstance(service, PdfService):
+            return service
+        path = resolve_document(request, data["document"], (".pdf",))
+        if not isinstance(path, Path):
+            return path
+        show = print_pdf
+        if show is None:
+            return error_response(request._request, 503)
+        try:
+            payload = service.printable(path)
+        except JobFailed as failure:
+            return reason_response(request._request, 422, failure.code)
+        if not payload.startswith(b"%PDF-") or not show(payload):
+            return error_response(request._request, 429)
+        return Response({"printing": True})
 
 
 class PdfOpenResultView(GenericAPIView[Any]):

@@ -36,6 +36,7 @@ CONTENT_SECURITY_POLICY = "; ".join(
         "script-src 'self'",
         "style-src 'self'",
         "img-src 'self' data:",
+        "media-src blob:",  # a recording from the open presentation, handed over by this page itself
         "font-src 'self'",
         "connect-src 'self'",
         "base-uri 'none'",

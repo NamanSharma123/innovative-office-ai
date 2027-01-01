@@ -30,8 +30,15 @@ IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg")
 # operation: the suffix of the file it makes.
 OUTPUT_SUFFIXES = {
     "merge": ".pdf", "pages": ".pdf", "rotate": ".pdf", "split": ".zip", "images": ".zip", "text": ".txt",
-    "from_images": ".pdf", "compress": ".pdf",
+    "from_images": ".pdf", "compress": ".pdf", "delete": ".pdf", "to_images": ".zip", "watermark": ".pdf",
+    "number": ".pdf", "note": ".pdf", "highlight": ".pdf", "protect": ".pdf", "unprotect": ".pdf",
 }
+# The same change made to several files, saved together in one ZIP file.
+BATCH = frozenset({"rotate", "compress", "text", "watermark", "number", "protect", "unprotect"})
+PASSWORD_OPERATIONS = frozenset({"protect", "unprotect"})
+MAX_PRINT_PAGES = 100
+PRINT_DPI = 200
+PICTURE_DPI = 150
 _RANGE = re.compile(r"(\d{1,5})(?:\s*-\s*(\d{1,5}))?")
 
 
@@ -270,11 +277,91 @@ def _compress(data: bytes, quality: int | None, target: Path, report: Callable[[
     return count
 
 
+def output_suffix(operation: str, count: int) -> str:
+    return ".zip" if operation in BATCH and count > 1 else OUTPUT_SUFFIXES[operation]
+
+
+def _rendered(data: bytes, dpi: int, limit: int) -> Any:
+    """(number, how many, picture) for each page, never larger than MAX_PIXELS / 4 whatever size the page claims."""
+    import pypdfium2
+
+    count = len(_reader(data).pages)
+    if count > limit:
+        raise JobFailed("too_many_pages")
+    document = pypdfium2.PdfDocument(data)
+    try:
+        for index in range(count):
+            page = document[index]
+            width, height = page.get_size()
+            if width <= 0 or height <= 0:
+                raise JobFailed("damaged_pdf")
+            scale = min(dpi / 72, (MAX_PIXELS / 4 / (width * height)) ** 0.5, 10_000 / max(width, height))
+            yield index + 1, count, page.render(scale=scale).to_pil().convert("RGB"), (width, height)
+    finally:
+        document.close()
+
+
+def _to_images(data: bytes, target: Path, report: Callable[[int], None]) -> int:
+    count = size = 0
+    with zipfile.ZipFile(target, "w", zipfile.ZIP_STORED) as archive:
+        for number, count, picture, _ in _rendered(data, PICTURE_DPI, MAX_PAGES):
+            part = io.BytesIO()
+            picture.save(part, "PNG")
+            size += part.tell()
+            if size > MAX_OUTPUT_BYTES:
+                raise JobFailed("output_too_large")
+            archive.writestr(f"page-{number:04d}.png", part.getvalue())
+            report(10 + 80 * number // count)
+    return count
+
+
+def _printable(data: bytes, target: Path) -> dict[str, Any]:
+    """The pages as pictures in a new PDF. The system's print window never sees the chosen file itself."""
+    from pypdf import PdfWriter
+
+    writer = PdfWriter()
+    for _, _, picture, (width, height) in _rendered(data, PRINT_DPI, MAX_PRINT_PAGES):
+        part = io.BytesIO()
+        picture.save(part, "PDF", resolution=72, quality=88)
+        writer.add_page(_reader(part.getvalue()).pages[0]).scale_to(width, height)
+    _write(writer, target)
+    return {"pages": len(writer.pages)}
+
+
+def _batch(
+    operation: str, inputs: list[bytes], options: dict[str, Any], target: Path, report: Callable[[int], None],
+) -> dict[str, int]:
+    suffix = OUTPUT_SUFFIXES[operation]
+    pages = size = 0
+    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
+        for number, data in enumerate(inputs, start=1):
+            part = target.with_name(f"part{suffix}")
+            try:
+                pages += _perform(operation, [data], options, part, lambda _: None)["pages"]
+                made = part.read_bytes()
+            except JobFailed as failure:
+                # A file that cannot shrink is passed on as it is; any other problem stops the whole task.
+                if failure.code != "not_smaller":
+                    raise
+                pages, made = pages + len(_reader(data).pages), data
+            size += len(made)
+            if size > MAX_OUTPUT_BYTES:
+                raise JobFailed("output_too_large")
+            archive.writestr(f"file-{number:02d}{suffix}", made)
+            part.unlink(missing_ok=True)
+            report(10 + 80 * number // len(inputs))
+    return {"pages": pages, "files": len(inputs)}
+
+
 def _perform(
     operation: str, inputs: list[bytes], options: dict[str, Any], target: Path, report: Callable[[int], None],
 ) -> dict[str, int]:
     from pypdf import PdfWriter
 
+    from engine import pdf_marks
+
+    if operation in BATCH and len(inputs) > 1:
+        return _batch(operation, inputs, options, target, report)
     files = 1
     if operation == "from_images":
         pages = _from_images(inputs, target, report)
@@ -313,6 +400,35 @@ def _perform(
         pages = _text(inputs[0], target, report)
     elif operation == "compress":
         pages = _compress(inputs[0], options.get("quality"), target, report)
+    elif operation == "delete":
+        reader = _reader(inputs[0])
+        removed = set(parse_pages(str(options.get("pages", "")), len(reader.pages)))
+        kept = [index for index in range(len(reader.pages)) if index not in removed]
+        if not kept:
+            raise JobFailed("nothing_left")
+        writer = PdfWriter()
+        writer.append(reader, pages=kept, import_outline=False)
+        _write(writer, target)
+        pages = len(kept)
+    elif operation == "to_images":
+        pages = files = _to_images(inputs[0], target, report)
+    elif operation == "watermark":
+        stamp = options.get("stamp")
+        text = str(options.get("text", "")).strip()
+        if not text or len(text) > pdf_marks.MAX_MARK_TEXT:
+            raise JobFailed("invalid_text")
+        pages = pdf_marks.watermark(_reader(inputs[0]), text, Path(str(stamp)) if stamp else None, target, report)
+    elif operation == "number":
+        pages = pdf_marks.number(_reader(inputs[0]), int(options.get("start", 1)), target, report)
+    elif operation == "note":
+        pages = pdf_marks.note(_reader(inputs[0]), int(options["page"]), str(options.get("text", "")), target)
+    elif operation == "highlight":
+        query = str(options.get("text", ""))[:MAX_QUERY]
+        pages, _ = pdf_marks.highlight(_reader(inputs[0]), inputs[0], query, target, report)
+    elif operation == "protect":
+        pages = pdf_marks.protect(_reader(inputs[0]), str(options.get("password", "")), target)
+    elif operation == "unprotect":
+        pages = pdf_marks.unprotect(inputs[0], str(options.get("password", "")), target, MAX_PAGES)
     else:
         raise JobFailed("unknown_operation")
     return {"pages": pages, "files": files}
@@ -323,6 +439,10 @@ def run(params: dict[str, Any], workdir: Path, report: Callable[[int], None]) ->
     operation = str(params["operation"])
     paths = [str(item) for item in params["inputs"]]
     options = dict(params.get("options") or {})
+    if params.get("stamp"):
+        options["stamp"] = str(params["stamp"])
+    if params.get("password") is not None:
+        options["password"] = str(params["password"])
     if not 1 <= len(paths) <= MAX_INPUTS:
         raise JobFailed("input_count")
     inputs = []
@@ -343,9 +463,11 @@ def run(params: dict[str, Any], workdir: Path, report: Callable[[int], None]) ->
             return _preview(inputs[0], int(options.get("page", 1)), staging / "page.png", side)
         if operation == "search":
             return _search(inputs[0], str(options.get("query", "")))
-        suffix = OUTPUT_SUFFIXES.get(operation)
-        if suffix is None:
+        if operation == "print":
+            return _printable(inputs[0], staging / "print.pdf")
+        if operation not in OUTPUT_SUFFIXES:
             raise JobFailed("unknown_operation")
+        suffix = output_suffix(operation, len(inputs))
         target = staging / f"result{suffix}"
         result = _perform(operation, inputs, options, target, report)
     except (JobFailed, MemoryError):

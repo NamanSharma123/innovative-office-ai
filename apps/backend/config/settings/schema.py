@@ -11,6 +11,8 @@ SPECTACULAR_SETTINGS = {
     "VERSION": __version__,
     "DESCRIPTION": "Authenticated loopback API. Errors use the Error schema.",
     "SECURITY": [{"launchToken": []}],
+    # Three requests of the Mac editor share this list of choices.
+    "ENUM_NAME_OVERRIDES": {"KindEnum": ["writer", "sheets", "slides"]},
     "APPEND_COMPONENTS": {
         "securitySchemes": {"launchToken": {"type": "http", "scheme": "bearer"}},
         "schemas": {

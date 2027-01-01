@@ -5,6 +5,7 @@ import {
 } from '../lib/api';
 import { savePreferences, usePreferences } from '../lib/preferences';
 import { formatSize } from '../lib/format';
+import { mac } from '../lib/macDrafts';
 
 // Measuring many files can take longer than an ordinary request.
 const STORAGE_TIMEOUT_MS = 30_000;
@@ -33,7 +34,8 @@ function Limits() {
     const form = new FormData(event.currentTarget);
     void savePreferences({
       retention_hours: Number(form.get('retention')), low_disk_gb: Number(form.get('lowdisk')),
-      autosave_minutes: Number(form.get('autosave')),
+      // The macOS editor has its own autosave settings, on the Recovery page.
+      ...(mac ? {} : { autosave_minutes: Number(form.get('autosave')) }),
     }).then((saved) => setStatus(saved ? 'Saved.' : 'Not saved. Try again.'));
   };
   return (
@@ -48,7 +50,7 @@ function Limits() {
         <input className="field mt-1" name="lowdisk" type="number" min={1} max={100} required
           defaultValue={preferences.low_disk_gb} />
       </label>
-      <label className="block">
+      {!mac && <label className="block">
         <span className="font-semibold">Keep a recovery copy of unsaved work</span>
         <select className="field mt-1" name="autosave" defaultValue={preferences.autosave_minutes ?? 5}>
           <option value={0}>Never</option>
@@ -56,7 +58,8 @@ function Limits() {
             <option key={minutes} value={minutes}>Every {minutes} {minutes === 1 ? 'minute' : 'minutes'}</option>
           ))}
         </select>
-      </label>
+      </label>}
+      {mac && <p className="status-note">Autosave times and how long copies are kept are set on the <a className="link" href="#/recovery">Recovery page</a>.</p>}
       <button type="submit" className="button">Save limits</button>
       <p role="status" className="status-note">{status}</p>
     </form>

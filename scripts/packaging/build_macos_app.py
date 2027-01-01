@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import os
 import plistlib
 import shutil
@@ -12,6 +13,12 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT / "apps/backend"), str(Path(__file__).resolve().parent)]
+import macos_inventory  # noqa: E402
+import make_icon  # noqa: E402
+
+from core import __version__  # noqa: E402
+
 DIST = Path(os.environ.get("IOAI_MAC_DIST", ROOT / "build" / "macos-dist")).resolve()
 APP = DIST / "Innovative Office AI.app"
 UI = ROOT / "apps" / "frontend" / "dist"
@@ -67,12 +74,16 @@ def main() -> None:
 
         verify_engine(args.office_engine.absolute())
     build_dir = ROOT / "build"
+    icon = build_dir / "app-icon.icns"
+    make_icon.write(icon)
     command = [
         sys.executable,
         "-m",
         "PyInstaller",
         "--noconfirm",
         "--windowed",
+        "--icon",
+        str(icon),
         "--name",
         "Innovative Office AI",
         "--osx-bundle-identifier",
@@ -150,7 +161,8 @@ def main() -> None:
         helpers = APP / "Contents/Helpers"
         helpers.mkdir(exist_ok=True)
         subprocess.run(  # noqa: S603 - fixed native source and compiler
-            ["/usr/bin/clang++", "-std=c++17", "-I", str(build_dir / "lo-test/include"),
+            # Without this the program would refuse every macOS older than the one it was built on.
+            ["/usr/bin/clang++", "-std=c++17", "-mmacosx-version-min=11.0", "-I", str(build_dir / "lo-test/include"),
              str(ROOT / "apps/desktop/native/macos_office.cpp"), "-o", str(helpers / "ioai-office")],
             check=True,
         )
@@ -162,6 +174,14 @@ def main() -> None:
         info["CFBundleName"] = info["CFBundleDisplayName"] = "Innovative Office AI Live"
     info["WKAppBoundDomains"] = ["ioaiapp:"]
     info["NSHighResolutionCapable"] = True
+    info["CFBundleShortVersionString"] = info["CFBundleVersion"] = __version__
+    info["LSApplicationCategoryType"] = "public.app-category.productivity"
+    info["NSHumanReadableCopyright"] = "Copyright (c) 2026 Innovative AI Solutions"
+    # macOS itself explains the reason when the application is opened on an older system.
+    newest, outside = macos_inventory.load_commands(macos_inventory.native_files(APP))
+    if outside:
+        raise SystemExit(f"Libraries outside the application: {outside}")
+    info["LSMinimumSystemVersion"] = ".".join(map(str, newest))
     with info_path.open("wb") as plist_file:
         plistlib.dump(info, plist_file, sort_keys=True)
 
@@ -171,6 +191,8 @@ def main() -> None:
     for filename in ("NOTICE.md", "LICENSE"):
         shutil.copy2(ROOT / filename, notices / filename)
     shutil.copytree(ROOT / "third_party_licenses", notices / "third_party_licenses")
+    parts = macos_inventory.document(APP, __version__, args.office_engine)
+    (notices / "components.cdx.json").write_text(json.dumps(parts, indent=1) + "\n", encoding="utf-8")
 
     # Sign our own app and helper BEFORE embedding the original vendor-signed engine.
     # Never use --deep when signing after embedding: doing so would replace its signature.

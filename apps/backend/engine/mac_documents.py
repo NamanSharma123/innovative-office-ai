@@ -1,6 +1,7 @@
 """Typed macOS drafts only. Never send a picked file, URL or command to LibreOfficeKit."""
 
 import base64
+import gc
 import io
 import os
 import re
@@ -15,7 +16,7 @@ from xml.sax.saxutils import escape
 
 from PIL import Image
 
-from engine.mac_bundle import bundle_paths, verify_engine
+from engine.mac_bundle import bundle_paths, ensure_engine
 from engine.text_documents import clean
 
 KINDS = ("writer", "sheets", "slides")
@@ -125,6 +126,9 @@ def _source(job: Path, kind: str, text: str, style: str) -> None:
             if style == "bold":
                 run.bold = True
         document.save(job / "input.docx")
+        # The parts of a python-docx document refer to each other. Left to itself Python kept up to 300 MB of them.
+        del document, para, run
+        gc.collect()
         return
     if kind == "sheets":
         name, tag, content = "input.ods", "spreadsheet", _sheet(text)
@@ -154,16 +158,25 @@ def read(path: Path, limit: int = 8388608) -> bytes:
         return data
 
 
-def render(kind: str, text: str, page: int = 0, style: str = "plain", pdf: bool = False) -> tuple[bytes, str]:
+def docx_pdf(document: bytes) -> bytes:
+    """A PDF of a DOCX that this application has just written. Never call it with a picked file."""
+    return render("writer", "document", pdf=True, document=document)[0]
+
+
+def render(kind: str, text: str, page: int = 0, style: str = "plain", pdf: bool = False,
+           document: bytes | None = None) -> tuple[bytes, str]:
     validate(kind, text, page, style)
     helper, office = paths()
-    verify_engine(office)
+    ensure_engine(office)
     with tempfile.TemporaryDirectory(prefix="office-") as directory, socket.create_server(("127.0.0.1", 0)) as server:
         root = Path(directory).resolve()
         (root / "canary").write_bytes(b"private")
         job = root / "job"
         job.mkdir(mode=0o700)
-        _source(job, kind, text, style)
+        if document is None:
+            _source(job, kind, text, style)
+        else:
+            (job / "input.docx").write_bytes(document)
         index = KINDS.index(kind)
         command = [
             "/usr/bin/sandbox-exec", "-D", f"PROGRAM={helper}", "-D", f"BIN={helper.parent}",

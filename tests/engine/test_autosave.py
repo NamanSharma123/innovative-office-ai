@@ -5,6 +5,7 @@ session, so no LibreOffice starts here: the behaviour in the installed window is
 
 import json
 import os
+import sys
 import time
 from pathlib import Path
 from typing import Any
@@ -15,8 +16,16 @@ from test_embed_multidoc import REGION, wait_ready
 from test_embed_open import OpenedSession, build, make_docx, sha
 
 from engine import autosave
-from engine.autosave import AutosaveError, AutosaveStore
+from engine.autosave import AutosaveError, AutosaveStore, Seal
 from engine.embed import manager as module
+
+
+@pytest.fixture(autouse=True)
+def _recovery_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests are about what happens to sealed snapshots. The key of the product needs Windows data protection;
+    elsewhere a fixed test key takes its place. That recovery stays closed without a key: test_recovery_trust."""
+    if sys.platform != "win32":
+        monkeypatch.setattr(AutosaveStore.__init__, "__defaults__", (lambda _root: Seal(bytes(range(32))),))
 
 
 def dead(store: AutosaveStore) -> None:

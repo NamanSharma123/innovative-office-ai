@@ -2,18 +2,21 @@
 
 import base64
 import contextlib
+import secrets
 import shutil
 import threading
 import time
 import uuid
+from collections import OrderedDict
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 from core.atomic import atomic_output
 from core.private_dirs import ensure_private_directory
-from engine.pdf import MAX_TOTAL_BYTES, OUTPUT_SUFFIXES
-from jobs.manager import JobManager
+from engine import pdf_stamp
+from engine.pdf import MAX_TOTAL_BYTES, OUTPUT_SUFFIXES, output_suffix
+from jobs.manager import MAX_QUEUED, JobManager
 from jobs.models import Job
 from jobs.parser_boundary import ParserBoundary, checked_result
 from jobs.process_runner import remove_workdir, run_process_job
@@ -21,12 +24,13 @@ from jobs.registry import JobContext, JobFailed, JobKind, JobStopped
 
 PDF_KIND = "pdf_task"
 TIMEOUT_SECONDS = 180
+_STAMP_BYTES = 32 * 1024 * 1024
 QUICK_TIMEOUT_SECONDS = 30
 # PDF files chosen by the user are untrusted input to native parsers. They are accepted ONLY when the parser container
 # (ADR 0006) has been verified on this computer in this run; otherwise they are refused (threat model SR-08, SR-10).
 # A code constant: no setting, option, variable or request can bypass the verification.
 PDF_USER_FILES_ENABLED = True
-_OUTPUT_NAMES = ("page.png", *sorted({f"result{suffix}" for suffix in OUTPUT_SUFFIXES.values()}))
+_OUTPUT_NAMES = ("page.png", "print.pdf", *sorted({f"result{suffix}" for suffix in OUTPUT_SUFFIXES.values()}))
 
 _WORKER = JobKind(
     name="pdf_worker", timeout_seconds=TIMEOUT_SECONDS, target="engine.pdf:run",
@@ -45,6 +49,9 @@ class PdfService:
         self._forced: bool | None = None
         self._quick_lock = threading.Lock()
         self._saved: dict[str, Path] = {}   # job id -> the file a finished job saved (newest 50), to view it in place
+        # Passwords and typed words wait here under a random name. The database and the logs never hold them.
+        self._private: OrderedDict[str, dict[str, str]] = OrderedDict()
+        self._private_lock = threading.Lock()
 
     @property
     def enabled(self) -> bool:
@@ -63,7 +70,8 @@ class PdfService:
         deadline = time.monotonic() + timeout
         if self.boundary.verified(no_children=True):
             return checked_result(self.boundary.run(
-                _WORKER, job_id, params, stop, deadline, report, inputs={"inputs": MAX_TOTAL_BYTES},
+                _WORKER, job_id, params, stop, deadline, report,
+                inputs={"inputs": MAX_TOTAL_BYTES, **({"stamp": _STAMP_BYTES} if "stamp" in params else {})},
                 outputs=_OUTPUT_NAMES, no_children=True,
             ))
         if self._forced:  # tests and developer fixtures only; the product never sets it
@@ -107,6 +115,29 @@ class PdfService:
                 remove_workdir(staging)
             self._quick_lock.release()
 
+    def printable(self, source: Path) -> bytes:
+        """The pages as pictures in a PDF made by the worker, for the system's print window."""
+        if not self.enabled:
+            raise JobFailed("pdf_disabled")
+        if not self._quick_lock.acquire(timeout=QUICK_TIMEOUT_SECONDS):
+            raise JobFailed("timeout")
+        job_id = uuid.uuid4().hex
+        staging = None
+        try:
+            staging = self._staging(job_id)
+            params: dict[str, Any] = {
+                "operation": "print", "inputs": [str(source)], "staging": str(staging), "options": {},
+            }
+            try:
+                self._worker(job_id, params, threading.Event(), TIMEOUT_SECONDS, lambda _: None)
+            except JobStopped:
+                raise JobFailed("timeout") from None
+            return (staging / "print.pdf").read_bytes()
+        finally:
+            if staging is not None:
+                remove_workdir(staging)
+            self._quick_lock.release()
+
     def saved_file(self, job_id: str) -> Path | None:
         return self._saved.get(job_id)
 
@@ -117,15 +148,30 @@ class PdfService:
                 raise JobFailed("pdf_disabled")
             operation = str(context.params["operation"])
             target = Path(str(context.params["target"]))
+            params = dict(context.params)
+            private: dict[str, str] = {}
+            if (reference := params.pop("private", None)) is not None:
+                with self._private_lock:
+                    kept = self._private.pop(reference, None)
+                if kept is None:
+                    raise JobFailed("content_unavailable")
+                private = kept
             staging = self._staging(context.job_id)
             try:
+                if "text" in private:
+                    params["options"] = {**params.get("options", {}), "text": private["text"]}
+                    stamp = staging / "stamp.png"
+                    if operation == "watermark" and pdf_stamp.draw(private["text"], stamp):
+                        params["stamp"] = str(stamp)
+                if "password" in private:
+                    params["password"] = private["password"]
                 result = self._worker(
-                    context.job_id, {**context.params, "staging": str(staging)}, context.stop, TIMEOUT_SECONDS,
+                    context.job_id, {**params, "staging": str(staging)}, context.stop, TIMEOUT_SECONDS,
                     context.progress,
                 )
                 context.check()
                 with atomic_output(target) as temporary:
-                    shutil.copyfile(staging / f"result{OUTPUT_SUFFIXES[operation]}", temporary)
+                    shutil.copyfile(staging / f"result{output_suffix(operation, len(params['inputs']))}", temporary)
                 self._saved[context.job_id] = target
                 while len(self._saved) > 50:
                     self._saved.pop(next(iter(self._saved)))
@@ -142,9 +188,23 @@ class PdfService:
 
     def submit(
         self, manager: JobManager, operation: str, inputs: list[Path], target: Path, options: dict[str, Any],
+        private: dict[str, str] | None = None,
     ) -> Job:
         params = {
             "operation": operation, "inputs": [str(path) for path in inputs], "target": str(target),
             "options": options,
         }
-        return manager.submit(PDF_KIND, params)
+        if not private:
+            return manager.submit(PDF_KIND, params)
+        reference = secrets.token_hex(16)
+        with self._private_lock:
+            self._private[reference] = dict(private)
+            # A job cancelled while queued never takes its words.
+            while len(self._private) > MAX_QUEUED * 2:
+                self._private.popitem(last=False)
+        try:
+            return manager.submit(PDF_KIND, {**params, "private": reference})
+        except Exception:
+            with self._private_lock:
+                self._private.pop(reference, None)
+            raise

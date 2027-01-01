@@ -2,6 +2,14 @@
 
 See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 app, Windows per-user setup, Ubuntu DEB, phase checklist and remaining release gates. Use synthetic documents only.
 
+**2026-12-31 Performance on ARM64.** Implemented: PASS for all 38 listed operations. Working: PARTIAL, start, module changes, typing and page changes were timed in the packaged application or the real window; wheel scrolling was checked by DOM and engine tests only. Verified: development measurements on one Apple M1, see `docs/benchmarks/baseline.md`; no restart of the Mac, battery run-down, Intel or 4 GB machine.
+
+**2026-12-31 Writer, Sheets and Slides on ARM64.** Implemented: PASS for every listed operation except legacy formats (04.83, 05.79), which stay blocked by ADR 0003. Working: PARTIAL, tabs, panels, dialogs, presenter view, audio and full screen were opened in the real Mac window (58 of 58 steps); most commands were not clicked there. Verified: PARTIAL, by files the packaged engine saved (see `docs/progress.md`). Windows, Ubuntu, clean machine, video in the window, paper printing and independent review were NOT RUN.
+
+**2026-12-31 Desktop UI, ribbon and templates on ARM64.** Implemented: PASS for Home, command palette, Office-style ribbon with customisation, modes, drawing, letters, transitions, animations, 33 templates and own templates. Working: PARTIAL, every ribbon tab, Home, Templates and the dark theme were opened in the real Mac window (37 of 37 checks); most commands were not clicked there. Verified: PARTIAL, by files the packaged engine saved (see `docs/progress.md`). Windows, Ubuntu, clean machine and independent review were NOT RUN.
+
+**2026-12-31 PDF, OCR and Autosave additions on ARM64.** Implemented: PASS for deleting pages, pages to pictures, watermark, page numbers, notes, highlights, passwords, batches, print copy, Office to PDF for this Mac's own files, OCR turning, levelling, region, certainty, batches and searchable PDF, autosave interval, earlier versions, retention, temporary folder cleanup and the question before quitting. Working: NOT TESTED, because no one has used these in the running desktop window. Verified: PARTIAL, by generated files with the packaged workers and engine (see `docs/progress.md`). A real power cut, paper printing and real scans were NOT RUN.
+
 **Offline storage and resources.** Mac source run with the desktop umask passed 194 tests plus 12 subtests. Twelve Windows-only checks skipped. Static UI validation, launch authentication and profile tests do not establish process-wide network isolation.
 
 **Offline development previews.** [Hosted run 52725948130](https://github.com/NamanSharma123/innovative-office-ai/actions/runs/52725948130) at b76b451 passed Windows and Ubuntu native source navigation. Each packaged process reported 20 UI assets across four service checks. Service startup ranged from 45 to 113 ms on Windows, 33 to 49 ms on Ubuntu and 36 to 50 ms on the local installed Mac build. These times exclude UI and editor readiness. Two disposable profiles under one account exercised separate SQLite markers, preferences and synthetic recovery listings. Multi-account isolation and clean-machine acceptance remain open.
@@ -221,3 +229,21 @@ Working is `PARTIAL` at most here: the runs were in the real window in developme
 |---|---|---|---|
 | Window failure cause codes (.NET bridge, blocked files) | Yes | NOT RUN | No, host tests only (TEST-WIN) |
 | Security gates G1-G8 and existing-file opening | Unchanged | NOT RUN | No, see `testing/windows-final-acceptance.md` |
+
+## Mac accounts, security and installer (2026-12-31)
+
+| Scope | Implemented | Working in the packaged Mac app | Verified |
+|---|---|---|---|
+| Data of each account kept apart | Yes | Checked with two home folders | Development tests only; second real account NOT RUN |
+| Editor, worker and network isolation, closed script bridge | Yes | Yes | Development tests only; independent review NOT RUN |
+| Application identity, component list, license texts | Yes | Yes | Development tests only; legal review NOT RUN |
+| Install, upgrade and removal from the DMG | Yes | Yes, in a temporary folder | Clean Mac NOT RUN |
+| Signing, notarization, stapling, Gatekeeper | No | No | No, needs an Apple Developer ID |
+| Macros | Off by rule | Off | No |
+
+## Mac files from elsewhere (2027-01-01)
+
+| Scope | Implemented | Working in the packaged Mac app | Verified |
+|---|---|---|---|
+| Opening Office files from elsewhere | Behind the gate, off | Off | No, ADR 0003 gate is closed |
+| Linked video stopped by the editor sandbox | Yes | Yes, in a test that bypasses the validator | Development test only |
