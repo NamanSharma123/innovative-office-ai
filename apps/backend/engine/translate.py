@@ -8,7 +8,9 @@ TXT or DOCX the user picked (`translate_document`). Only its paragraphs and a fe
 
 import hashlib
 import json
+import os
 import re
+import sys
 import threading
 from collections.abc import Callable
 from pathlib import Path
@@ -118,6 +120,9 @@ def _lines(folder: Path, direction: str, lines: list[str], workdir: Path, report
         folder = workdir
     if not verified(folder, direction):
         raise JobFailed("translation_unavailable")
+    if sys.platform == "linux":
+        # Intel's own library, chosen by itself on Intel processors, needs more memory than the sandbox allows there.
+        os.environ.setdefault("CT2_USE_MKL", "0")
     import ctranslate2  # type: ignore[import-untyped]
     import sentencepiece
 

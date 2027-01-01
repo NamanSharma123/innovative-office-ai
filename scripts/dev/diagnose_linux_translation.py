@@ -42,7 +42,7 @@ def main() -> int:
     passed = True
     for walls in ("walls", "none"):
         for isa in ("", "GENERIC", "AVX", "AVX2", "AVX512"):
-            for mkl in ("", "0", "1"):
+            for mkl in ("", "0"):   # "1" fails on some Intel processors; the product turns it off
                 with tempfile.TemporaryDirectory() as raw:
                     job = Path(raw).resolve()
                     shutil.copytree(models, job / "folder-models")
