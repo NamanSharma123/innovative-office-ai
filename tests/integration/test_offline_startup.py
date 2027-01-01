@@ -15,7 +15,9 @@ os.environ["DJANGO_SETTINGS_MODULE"] = "config.settings.desktop"
 import django
 django.setup()
 from ioai_launcher.server import LocalServer
-server = LocalServer(Path(sys.argv[1]))
+from ioai_launcher.app_dirs import configured_directory
+# Prepared as the entry point does it; on Windows a folder made in another way is refused as not private.
+server = LocalServer(configured_directory(sys.argv[1], dict(os.environ)))
 server.start()
 print("ready", flush=True)
 time.sleep(120)

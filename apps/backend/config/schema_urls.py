@@ -5,4 +5,5 @@ tests. The desktop launcher continues to use config.urls without filtering.
 """
 from config.urls import urlpatterns as desktop_patterns
 
-urlpatterns = [route for route in desktop_patterns if route.name not in {"mac-live", "mac-workspace"}]
+_MAC_ONLY = {"mac-live", "mac-templates", "mac-workspace"}
+urlpatterns = [route for route in desktop_patterns if route.name not in _MAC_ONLY]
