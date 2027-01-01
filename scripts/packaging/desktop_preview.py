@@ -20,7 +20,10 @@ TARGET = "windows-x64" if WINDOWS else "ubuntu-24.04-x64"
 LANGUAGES = os.environ.get("IOAI_PACKAGE_LANGUAGES")
 # Ubuntu's own packages. A computer without internet gets them from the offline kit (ubuntu_offline_kit.py).
 DEPENDS = ("libgtk-3-0t64", "libwebkit2gtk-4.1-0", "gir1.2-gtk-3.0", "gir1.2-webkit2-4.1", "libgirepository-2.0-0",
-           "libtesseract5", "tesseract-ocr-eng")
+           "libtesseract5", "tesseract-ocr-eng", "libenchant-2-2", "hunspell-en-us", "hunspell-en-gb", "hunspell-hi",
+           "fontconfig", "fonts-liberation", "fonts-lohit-deva", "libxinerama1", "libcups2t64", "libnss3")
+# A folder made by scripts/dev/fetch_office_engine.py: the private office engine and the editor's library.
+OFFICE = None if WINDOWS else os.environ.get("IOAI_PACKAGE_OFFICE")
 
 
 def language_files(folder: Path) -> list[str]:
@@ -92,6 +95,14 @@ def freeze(work: Path) -> Path:
     env = dict(os.environ, PYTHONPATH=os.pathsep.join((str(backend), str(desktop))))
     subprocess.run(args, cwd=work, check=True, env=env)  # noqa: S603 - fixed local build entry
     check_no_developer_code(work / "build")
+    if OFFICE:
+        from engine import linux_bundle
+
+        helper, engine = linux_bundle.packaged(Path(OFFICE).resolve(strict=True))
+        linux_bundle.verify_engine(engine)
+        inside = work / "dist" / NAME / "_internal"
+        shutil.copy2(helper, inside)
+        shutil.copytree(engine, inside / linux_bundle.ENGINE, symlinks=True)
     return work / "dist" / NAME
 
 
@@ -135,7 +146,8 @@ def review(folder: Path) -> None:
         + instructions
         + "\nPython and the compiled UI are included. No online setup.\n"
         + ("Hindi recognition data and the English and Hindi translation models are included.\n"
-           "No Office engine or AI models are shipped here.\n" if LANGUAGES else
+           "No AI models are shipped here.\n" + ("" if OFFICE else "No Office engine is shipped here.\n")
+           if LANGUAGES else
            "No Office engine, OCR data, translation packs or AI models are shipped here.\n")
         + "Do not redistribute as a commercial installer.\n",
         encoding="utf-8",

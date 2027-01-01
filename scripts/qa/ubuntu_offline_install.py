@@ -93,6 +93,32 @@ def tools(computer: Computer) -> None:
         check(f"installed translation {direction}", '"numbers_differ"' in found and good, found)
 
 
+def editors(computer: Computer) -> None:
+    """The installed engine draws and exports one document of each kind, closed in, as the application starts it."""
+    from engine import mac_documents as office
+
+    inside = f"{PROGRAM}/_internal"
+    with tempfile.TemporaryDirectory() as raw:
+        for index, kind in enumerate(office.KINDS):
+            made = Path(raw) / kind
+            made.mkdir()
+            office._source(made, kind, "Title\nReport\nहिन्दी", "plain")
+            source = next(made.iterdir())
+            root, job = f"/home/person/office-{kind}", f"/home/person/office-{kind}/job"
+            computer.run("sh", "-c", f"mkdir -m 700 {root} {job}; echo private > {root}/canary", user=USER)
+            subprocess.run([DOCKER, "cp", str(source), f"{computer.name}:{job}/{source.name}"], check=True,  # noqa: S603
+                           capture_output=True)
+            computer.run("chown", "-R", USER, root)
+            call = json.dumps([f"{inside}/libioai-office.so", f"{inside}/office-engine", job, "9", str(index), "0", "pdf"])
+            reply = computer.run("sh", "-c", f"cd {job} && exec {EXE} --worker jobs.linux_office", user=USER, HOME=job,
+                                 TMPDIR=job, XDG_CACHE_HOME=job, XDG_CONFIG_HOME=job, USER="office", LANG="C.UTF-8",
+                                 IOAI_OFFICE=call)
+            files = computer.run("ls", job).stdout.split()
+            check(f"installed {kind} draws and exports a document",
+                  reply.returncode == 0 and {"page.raw", "output.pdf"} <= set(files),
+                  f"{reply.returncode} {files} {reply.stderr}")
+
+
 def started(computer: Computer, label: str) -> None:
     reply = computer.run(EXE, "--check", "--isolation", "--data-dir", "/home/person/data", user=USER,
                          HOME="/home/person")
@@ -143,6 +169,7 @@ def main() -> int:
                 return 1
             started(computer, "installed")
             tools(computer)
+            editors(computer)
             entry = computer.run("cat", f"/usr/share/applications/{SLUG}.desktop").stdout
             check("the menu entry points to the program", f"Exec=/{PROGRAM.strip('/')}/start.sh" in entry
                   and computer.run("test", "-x", f"{PROGRAM}/start.sh").returncode == 0, entry)

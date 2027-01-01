@@ -1,4 +1,4 @@
-"""Opt-in GTK development window. No Office editor. Picked files go only to the services and their parser sandbox."""
+"""Opt-in GTK development window. Picked files go only to the services and their parser sandbox."""
 from __future__ import annotations
 
 import os
@@ -126,6 +126,69 @@ def _guarded_view(gtk: Any, soup: Any, session: runtime.Session, state: dict[str
     return Guarded
 
 
+def _show_print_dialog(gtk: Any, payload: bytes) -> None:
+    """The desktop's own print dialog. The finished PDF goes to the chosen printer, or to a file, as it is."""
+    import tempfile
+
+    dialog = gtk.PrintUnixDialog.new("Print", None)
+    dialog.set_manual_capabilities(gtk.PrintCapabilities.GENERATE_PDF)
+    try:
+        if dialog.run() != gtk.ResponseType.OK:
+            return
+        printer = dialog.get_selected_printer()
+        if printer is None or not printer.accepts_pdf():
+            return
+        descriptor, name = tempfile.mkstemp(prefix="print-", suffix=".pdf")  # the application's private folder
+        with os.fdopen(descriptor, "wb") as handle:
+            handle.write(payload)
+        job = gtk.PrintJob.new("Innovative Office AI", printer, dialog.get_settings(), dialog.get_page_setup())
+        job.set_source_file(name)
+        job.send(lambda *_: Path(name).unlink(missing_ok=True))
+    finally:
+        dialog.destroy()
+
+
+def connect_editor(window: Any, gtk: Any) -> None:
+    """Printing, full screen, and the question before unsaved documents are closed."""
+    from core import document_views
+    from engine import mac_live, pdf_views
+
+    def queue_print(payload: bytes) -> bool:
+        if not document_views.dialog_lock.acquire(blocking=False):
+            return False
+
+        def show() -> bool:
+            try:
+                _show_print_dialog(gtk.gtk, payload)
+            finally:
+                document_views.dialog_lock.release()
+            return False
+
+        gtk.glib.idle_add(show)
+        return True
+
+    def may_close() -> bool:
+        count = mac_live.unsaved()
+        if not count:
+            return True
+        kit = gtk.gtk
+        text = "A document has unsaved changes." if count == 1 else f"{count} documents have unsaved changes."
+        dialog = kit.MessageDialog(message_type=kit.MessageType.WARNING, buttons=kit.ButtonsType.NONE, text=text)
+        dialog.format_secondary_text(
+            "Go back and use Save As to keep them. Changes that were autosaved can be restored from Recovery.")
+        dialog.add_button("Quit without saving", kit.ResponseType.CLOSE)
+        dialog.add_button("Go back", kit.ResponseType.CANCEL)
+        dialog.set_default_response(kit.ResponseType.CANCEL)
+        try:
+            return bool(dialog.run() == kit.ResponseType.CLOSE)
+        finally:
+            dialog.destroy()
+
+    mac_live.print_pdf = pdf_views.print_pdf = queue_print
+    mac_live.toggle_fullscreen = window.toggle_fullscreen
+    window.events.closing += may_close
+
+
 def preview_profile(directory: Path) -> bool:
     """Permit reuse only for our dedicated, private synthetic GTK profile."""
     from core.private_dirs import verify_contents, verify_private_directory
@@ -182,6 +245,7 @@ def run_desktop(data_directory: Path, ui_directory: Path) -> tuple[int, str | No
         window = webview.create_window("Innovative Office AI · Linux development", html="<html></html>",
                                        width=1220, height=700, min_size=(520, 560), text_select=True)
         file_dialogs.connect(window, webview.FileDialog, dialog_folder, both_cases=True)
+        connect_editor(window, gtk)
         webview.start(gui="gtk", private_mode=True, debug=False, http_server=False)
     except Exception:
         state["failed"] = True

@@ -10,6 +10,7 @@ from core import document_views
 from core.document_access import ALLOWED_SUFFIXES, GRANTS
 from core.locker import SUFFIX as LOCKED_SUFFIX
 from core.locker_views import LOCKABLE
+from engine import mac_live, pdf_views
 from engine.extract import SUFFIXES as TEXT_SUFFIXES
 from engine.pdf import IMAGE_SUFFIXES
 from engine.translate import DOCUMENT_SUFFIXES
@@ -35,9 +36,9 @@ def connect(window: Any, dialogs: Any, folder: Callable[[], str], *, both_cases:
         chosen = choose(label, suffixes)
         return chosen[0] if chosen else None
 
-    def destination(suffix: str) -> str | None:
+    def destination(suffix: str, name: str = "Untitled") -> str | None:
         chosen = window.create_file_dialog(
-            dialogs.SAVE, directory=folder(), save_filename="Untitled" + suffix, file_types=(f"Document (*{suffix})",)
+            dialogs.SAVE, directory=folder(), save_filename=name + suffix, file_types=(f"Document (*{suffix})",)
         )
         if not chosen:
             return None
@@ -46,6 +47,7 @@ def connect(window: Any, dialogs: Any, folder: Callable[[], str], *, both_cases:
     document_views.set_file_picker(lambda: one("Documents", ALLOWED_SUFFIXES))
     document_views.set_save_picker(destination)
     document_views.set_image_picker(lambda: one("Pictures", IMAGE_SUFFIXES))
+    document_views.set_media_picker(lambda: one("Sound or video", mac_live.MEDIA_SUFFIXES))
     document_views.set_any_picker(lambda: one("Files", (*LOCKABLE, LOCKED_SUFFIX)))
     document_views.set_many_picker(lambda: choose("Files", LOCKABLE, several=True))
     document_views.set_text_picker(lambda: one("Documents", TEXT_SUFFIXES))
@@ -61,4 +63,6 @@ def disconnect() -> None:
         document_views.set_translation_picker, document_views.set_signed_picker,
     ):
         clear(None)
+    document_views.set_media_picker(None)
+    mac_live.print_pdf = pdf_views.print_pdf = mac_live.toggle_fullscreen = None
     GRANTS.clear()

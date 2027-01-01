@@ -43,9 +43,17 @@ jobs:
           key: language-files-${{ runner.os }}-${{ hashFiles('scripts/dev/fetch_language_files.py', 'apps/backend/engine/translate.py') }}
       - name: Get the pinned language files
         run: python scripts/dev/fetch_language_files.py /home/runner/language-files
-      - name: Build the package with the language files
+      - name: Keep the office engine between runs
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: /home/runner/linux-office/office-engine
+          key: office-engine-${{ hashFiles('scripts/dev/fetch_office_engine.py', 'apps/backend/engine/linux_bundle.py') }}
+      - name: Get the pinned office engine and build the editor's library
+        run: python scripts/dev/fetch_office_engine.py /home/runner/linux-office
+      - name: Build the package with the language files and the office engine
         env:
           IOAI_PACKAGE_LANGUAGES: /home/runner/language-files
+          IOAI_PACKAGE_OFFICE: /home/runner/linux-office
         run: python scripts/packaging/desktop_preview.py
       - name: Collect Ubuntu's packages for a computer without internet
         run: python scripts/packaging/ubuntu_offline_kit.py build/preview/*.deb "$RUNNER_TEMP/kit"

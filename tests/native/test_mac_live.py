@@ -398,6 +398,7 @@ with override_settings(IOAI_DATA_DIR=sys.argv[1]), patch.object(mac_checkpoints,
             with self.assertRaises(ValueError):
                 self.api.encode(kind, op, text, [0]*4)
 
+    @unittest.skipUnless(sys.platform == "darwin", "the Mac's print dialog")
     def test_confirm_print(self):
         import AppKit
         from pypdf import PdfWriter
