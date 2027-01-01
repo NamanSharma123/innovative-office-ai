@@ -93,6 +93,9 @@ jobs:
           key: language-files-${{ runner.os }}-${{ hashFiles('scripts/dev/fetch_language_files.py', 'apps/backend/engine/translate.py') }}
       - name: Get the pinned language files
         run: python scripts/dev/fetch_language_files.py "$IOAI_LANGUAGE_DATA"
+      - name: Translate behind the walls with each processor path
+        if: always()
+        run: python scripts/dev/diagnose_linux_translation.py "$IOAI_TRANSLATION_MODELS"
       - name: Run the tests
         run: python -m pytest -q -rA --tb=short --show-capture=no -p no:cacheprovider --durations=10 tests/engine/test_ocr.py tests/engine/test_ocr_pages.py tests/engine/test_ocr_service.py tests/engine/test_ocr_languages.py tests/engine/test_translate.py tests/security/test_linux_worker.py tests/security/test_linux_recognition.py
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
