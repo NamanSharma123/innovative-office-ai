@@ -39,6 +39,7 @@ PNG = bytes.fromhex(
     "00000301010018dd8db00000000049454e44ae426082"
 )
 EVIDENCE: dict[str, Any] = {}
+WITH_ENGINE = ENGINE.state == "available" or bool(os.environ.get("IOAI_TEST_BUNDLE"))
 
 # Legitimate documents the validator refuses TODAY, and why. Fail-closed by design; each needs a reviewed allow-list
 # before it can be accepted (embedded workbooks and sub-documents are parsed by LibreOffice's own readers).
@@ -225,7 +226,8 @@ def test_false_refusals_are_measured_and_only_the_known_ones_exist(corpus: dict[
     for label, codes in KNOWN_FALSE_REFUSALS.items():
         if label in refused:
             assert set(refused[label]["refused_for"]) == codes, label
-    assert len(rows) >= 14
+    # Without an engine only the documents made by the three libraries exist.
+    assert len(rows) >= (14 if WITH_ENGINE else 9)
 
 
 def test_a_legitimate_corpus_document_is_refused_by_default_only_when_it_carries_macros(
@@ -292,7 +294,8 @@ def test_random_byte_mutations_never_crash_hang_or_get_accepted_by_mistake(
             stats["runs"] += 1
             stats["accepted" if result.accepted else "refused"] += 1
     EVIDENCE["byte_fuzz"] = stats
-    assert stats["exceptions"] == 0 and stats["slowest_seconds"] < 5 and stats["runs"] >= 600
+    assert stats["exceptions"] == 0 and stats["slowest_seconds"] < 5 and stats["runs"] == 60 * len(seeds)
+    assert stats["runs"] >= (600 if WITH_ENGINE else 480)
 
 
 OOXML_PAYLOADS = {
@@ -355,5 +358,5 @@ def test_injected_hostile_content_is_always_refused(corpus: dict[str, Path], tmp
                 if result.accepted:
                     failures.append(f"{label}: {name}")
     EVIDENCE["injection_fuzz"] = {"runs": runs, "accepted_by_mistake": len(failures), "cases": sorted(set(failures))[:20]}  # noqa: E501 - test data
-    assert runs >= 300
+    assert runs >= (300 if WITH_ENGINE else 200)
     assert failures == [], f"hostile content accepted: {sorted(set(failures))[:10]}"

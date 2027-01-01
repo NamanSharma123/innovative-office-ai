@@ -103,7 +103,12 @@ _TABLE: dict[str, dict[str, Capability]] = {
     WINDOWS: _WINDOWS,
     MACOS_ARM64: _MACOS,
     MACOS_X64: _POSIX_COMMON,
-    LINUX: {**_POSIX_COMMON, "editor_host": _LINUX_EDITOR},
+    LINUX: {
+        **_POSIX_COMMON, "editor_host": _LINUX_EDITOR,
+        "parser_sandbox": Capability(
+            "available", "Landlock and seccomp worker for PDF, x86-64 and Linux 6.2 or later; no independent review."
+        ),
+    },
     UNSUPPORTED: {name: Capability("not_implemented", "Unsupported operating system.") for name in CAPABILITIES},
 }
 

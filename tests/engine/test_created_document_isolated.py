@@ -14,10 +14,14 @@ from test_documents_api import App, app  # noqa: F401
 from core import document_views
 from engine import editor, views
 from engine import service as engine_service
+from engine.detect import detect
 from engine.editor import launch_editor
 from jobs.models import Job
 
-pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="NOT RUN: the restricted editor is Windows-only")
+pytestmark = [
+    pytest.mark.skipif(sys.platform != "win32", reason="NOT RUN: the restricted editor is Windows-only"),
+    pytest.mark.skipif(detect().state != "available", reason="NOT RUN: supported LibreOffice not installed"),
+]
 
 
 def test_a_created_document_is_edited_in_the_restricted_editor_on_a_private_copy(app: App) -> None:  # noqa: F811

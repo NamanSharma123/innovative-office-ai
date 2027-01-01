@@ -55,6 +55,14 @@ def command(args: list[str], workdir: Path) -> list[str]:
 
 def run(args: list[str], environment: dict[str, str], workdir: Path, request: dict[str, Any],
         memory: int, stop: threading.Event, deadline: float, report: Callable[[int], None]) -> dict[str, Any]:
+    if stop.is_set() or time.monotonic() >= deadline:
+        raise JobStopped
+    return supervise(command(args, workdir), environment, workdir, request, memory, stop, deadline, report)
+
+
+def supervise(command: list[str], environment: dict[str, str], workdir: Path, request: dict[str, Any],
+              memory: int, stop: threading.Event, deadline: float, report: Callable[[int], None]) -> dict[str, Any]:
+    """Runs one prepared worker command under the time and memory limits. The Linux worker uses it too."""
     from jobs.process_runner import _drain, _read_lines, _send_request, _supervise
 
     if stop.is_set() or time.monotonic() >= deadline:
@@ -62,7 +70,7 @@ def run(args: list[str], environment: dict[str, str], workdir: Path, request: di
     payload = json.dumps(request).encode() + b"\n"
     lines: queue.Queue[bytes | None] = queue.Queue(maxsize=100)
     with subprocess.Popen(  # noqa: S603 - fixed sandbox and internal worker command
-        command(args, workdir), cwd=workdir, env=environment, start_new_session=True,
+        command, cwd=workdir, env=environment, start_new_session=True,
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
     ) as process:
         class Limits:

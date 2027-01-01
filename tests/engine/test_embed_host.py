@@ -10,7 +10,7 @@ import pytest
 
 from engine.embed import windows
 from engine.embed.host import HostState, Region, RegionError
-from engine.embed.windows import WindowsEditorHost
+from engine.embed.windows import REPOST_SECONDS, WindowsEditorHost
 
 SHELL, EDITOR, PID = 100, 200, 4242
 
@@ -219,6 +219,7 @@ def test_following_another_window_coming_in_front() -> None:
     host.set_region(REGION)
     host.start()
     assert until(lambda: host.status().state is HostState.READY)
+    time.sleep(REPOST_SECONDS + 0.2)  # a move held back by the post limit is made once more
     placed = native.names().count("place")
     time.sleep(0.2)
     assert native.names().count("place") == placed  # unchanged rectangle and neighbour: nothing is posted again

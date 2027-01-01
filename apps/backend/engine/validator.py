@@ -882,7 +882,7 @@ def validate_isolated(path: Path, workdir: Path, limits: Limits = DEFAULT_LIMITS
         "path": str(path), "allow_macros": allow_macros,
         "limits": {key: getattr(limits, key) for key in limits.__dataclass_fields__},
     }
-    if sys.platform == "darwin":
+    if sys.platform != "win32":
         return _validate_sandboxed(path, workdir, request, seconds)
     try:
         reply = run_worker(
@@ -900,12 +900,12 @@ def validate_isolated(path: Path, workdir: Path, limits: Limits = DEFAULT_LIMITS
 
 
 def _validate_sandboxed(path: Path, workdir: Path, request: dict[str, Any], seconds: float) -> Result:
-    """The same check on a Mac: the worker runs in the parser sandbox and can read only a copy of the file."""
+    """The same check on a Mac or Linux: the worker runs in the parser sandbox and can read only a copy of the file."""
     import threading
     import time
 
     from core.private_dirs import ensure_private_directory
-    from jobs import macos_worker, parser_boundary
+    from jobs import parser_boundary
     from jobs.process_runner import python_command, remove_workdir
     from jobs.registry import JobFailed, JobStopped
 
@@ -916,7 +916,7 @@ def _validate_sandboxed(path: Path, workdir: Path, request: dict[str, Any], seco
             return Result(findings=[Finding("malformed", detail="checker failed")])
         copy = folder.resolve() / ("input" + path.suffix)
         shutil.copyfile(path, copy)
-        reply = macos_worker.run(
+        reply = parser_boundary.posix_worker().run(
             python_command("engine.validator_worker"), parser_boundary._environment(folder), folder.resolve(),
             {**request, "path": str(copy)}, VALIDATION_MEMORY_BYTES, threading.Event(),
             time.monotonic() + seconds, lambda _: None,

@@ -21,9 +21,10 @@ from jobs.registry import JobFailed, JobKind, JobStopped
 
 PROGRAM = ocr.find_tesseract()
 needs_tesseract = pytest.mark.skipif(PROGRAM is None, reason="NOT RUN: a protected Tesseract is not installed")
-FONT = ImageFont.truetype(
-    "/System/Library/Fonts/Supplemental/Arial.ttf" if sys.platform == "darwin" else r"C:\Windows\Fonts\arial.ttf", 40
-)
+FONT = ImageFont.truetype({
+    "darwin": "/System/Library/Fonts/Supplemental/Arial.ttf",
+    "linux": "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+}.get(sys.platform, r"C:\Windows\Fonts\arial.ttf"), 40)
 ROWS = [("Item", "Quantity", "Price"), ("Paper", "12", "450"), ("Pencil", "30", "90")]
 
 

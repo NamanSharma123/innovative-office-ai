@@ -25,7 +25,9 @@ def test_every_platform_answers_every_capability() -> None:
 @pytest.mark.parametrize("name", [platform.MACOS_X64, platform.LINUX, platform.UNSUPPORTED])
 def test_unimplemented_platforms_do_not_claim_security_capabilities(name: str) -> None:
     table = platform.capabilities(name)
-    assert [key for key in SECURITY if table[key].state == "available"] == []
+    # Linux has the parser sandbox only (tests/security/test_linux_worker.py).
+    expected = ["parser_sandbox"] if name == platform.LINUX else []
+    assert [key for key in SECURITY if table[key].state == "available"] == expected
     assert table["desktop_shell"].state != "available" and not platform.can_open_window(name)
     assert table["editor_host"].state in {"blocked", "not_implemented"}
 

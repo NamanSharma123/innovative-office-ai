@@ -155,9 +155,20 @@ class _DiskWatch(threading.Event):
         return self.exceeded or self._stop_requested.is_set()
 
 
+def posix_worker() -> Any:
+    """The module that runs a sandboxed worker on this system (Mac or Linux)."""
+    if sys.platform == "darwin":
+        from jobs import macos_worker
+
+        return macos_worker
+    from jobs import linux_worker
+
+    return linux_worker
+
+
 class ParserBoundary:
     def __init__(self, temp_root: Path) -> None:
-        self.temp_root = temp_root.resolve() if sys.platform == "darwin" else temp_root
+        self.temp_root = temp_root.resolve() if sys.platform != "win32" else temp_root
         self._passed: set[bool] = set()
         self._failed_at: dict[bool, float] = {}
         self._lock = threading.Lock()
@@ -166,9 +177,8 @@ class ParserBoundary:
         self, workdir: Path, kind: JobKind, target: str, params: dict[str, Any], stop: threading.Event,
         deadline: float, report: Callable[[int], None], no_children: bool,
     ) -> dict[str, Any]:
-        if sys.platform == "darwin":
-            from jobs.macos_worker import run
-
+        if sys.platform in ("darwin", "linux"):
+            run = posix_worker().run
             request = {"target": target, "params": params, "workdir": str(workdir)}
             return run(_command(), _environment(workdir), workdir, request, kind.memory_limit_bytes,
                        stop, deadline, report)
@@ -203,7 +213,7 @@ class ParserBoundary:
             return False
 
     def _probe(self, no_children: bool) -> bool:
-        if sys.platform != "darwin" and not appcontainer.supported():
+        if sys.platform not in ("darwin", "linux") and not appcontainer.supported():
             return False
         name = uuid.uuid4().hex
         workdir = self.temp_root / f"probe-{name}"
@@ -216,7 +226,7 @@ class ParserBoundary:
             listener = socket.create_server(("127.0.0.1", 0))
             params = {
                 "outside": str(outside), "port": listener.getsockname()[1],
-                "system": "" if sys.platform == "darwin" else os.environ.get("SYSTEMROOT", r"C:\Windows"),
+                "system": "" if sys.platform in ("darwin", "linux") else os.environ.get("SYSTEMROOT", r"C:\Windows"),
             }
             kind = JobKind(name="isolation_probe", timeout_seconds=PROBE_SECONDS, target="jobs.isolation_probe:run",
                            memory_limit_bytes=512 * 1024 * 1024, process_limit=4)
@@ -224,8 +234,8 @@ class ParserBoundary:
                 workdir, kind, "jobs.isolation_probe:run", params, threading.Event(), time.monotonic() + PROBE_SECONDS,
                 lambda _: None, no_children,
             )
-            required = (*_REQUIRED, "child_refused") if no_children or sys.platform == "darwin" else _REQUIRED
-            if sys.platform == "darwin":
+            required = (*_REQUIRED, "child_refused") if no_children or sys.platform != "win32" else _REQUIRED
+            if sys.platform != "win32":
                 required = (*required, "link_refused", "spawn_refused")
             failed = [key for key in required if found.get(key) is not True]
             if failed:
@@ -300,7 +310,7 @@ _sandbox_passed = False
 
 
 def sandbox_verified(folder: Path) -> bool:
-    """Whether the Mac sandbox refused everything it should, tried once in this process. A failure is tried again."""
+    """Whether the Mac or Linux sandbox refused everything it should, tried once. A failure is tried again."""
     global _sandbox_passed
     with _sandbox_lock:
         _sandbox_passed = _sandbox_passed or ParserBoundary(folder).verified(no_children=True)

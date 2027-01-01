@@ -41,5 +41,13 @@ jobs:
           python -m pip install -q --require-hashes --only-binary=:all: -r requirements/build.lock
           python -m pip install -q --require-hashes --no-build-isolation --only-binary=:all: --no-binary=proxy-tools -r requirements/runtime.lock
           python -m pip install -q --require-hashes --only-binary=:all: -r requirements/test.lock -r requirements/dev.lock
+      - name: Let the parser container read the program files
+        if: runner.os == 'Windows'
+        run: python scripts/dev/grant_parser_runtime.py
+      - name: Font used by the picture tests
+        if: runner.os == 'Linux'
+        run: sudo apt-get install -qq -y --no-install-recommends fonts-dejavu-core
+      # bash: Windows PowerShell started from PowerShell 7 inherits module folders it cannot use.
       - name: Run the tests
+        shell: bash
         run: python -m pytest -q -rA --tb=short --show-capture=no -p no:cacheprovider --durations=10 --continue-on-collection-errors ${{ matrix.part.paths }}
