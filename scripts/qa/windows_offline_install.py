@@ -128,9 +128,12 @@ def started(target: Path, data: Path, label: str) -> None:
 
 def tools(target: Path, work: Path) -> None:
     """The product's own services with the installed program as their worker, each in its container."""
+    import django
     from PIL import Image, ImageDraw, ImageFont
     from pypdf import PdfWriter
 
+    os.environ["DJANGO_SETTINGS_MODULE"] = "config.settings.desktop"
+    django.setup()
     from core.private_dirs import ensure_private_directory
     from engine import mac_documents as office
     from engine import ocr_service, pdf_service, translate_service
@@ -290,9 +293,15 @@ def main() -> int:
         check("Windows lists the program with its version", listed.get("DisplayVersion") == version
               and Path(str(listed.get("InstallLocation"))) == target, listed)
         started(target, work / "data", "installed")
-        tools(target, work)
-        window(places["Programs"], pictures)
+        # One broken part must not hide the result of repair, upgrade and removal.
+        for name, part in (("tools", lambda: tools(target, work)),
+                           ("window", lambda: window(places["Programs"], pictures))):
+            try:
+                part()
+            except Exception as error:
+                check(f"the check of the installed {name} itself", False, f"{type(error).__name__}: {error}")
         mine = data / "mine.txt"
+        mine.parent.mkdir(exist_ok=True)
         mine.write_text("mine", encoding="ascii")
 
         (target / "app/NOTICE.md").unlink()
