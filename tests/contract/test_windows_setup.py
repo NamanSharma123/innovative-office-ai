@@ -120,8 +120,9 @@ def test_a_failed_script_is_reported_as_failed(kit: Path) -> None:
 
 
 def test_too_little_space_and_too_long_a_folder_are_refused(kit: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    far = Path(Path.cwd().anchor + "x" * 240)
     with pytest.raises(ws.Refused, match="too long"):
-        ws.setup(kit, pins(kit), options(target=Path("/" + "x" * 240)), Person(), run=Runs(), runtime=lambda: "1")
+        ws.setup(kit, pins(kit), options(target=far), Person(), run=Runs(), runtime=lambda: "1")
     monkeypatch.setattr(ws, "SPARE_BYTES", 2 ** 60)
     with pytest.raises(ws.Refused, match="space"):
         ws.setup(kit, pins(kit), options(), Person(), run=Runs(), runtime=lambda: "140.0")
