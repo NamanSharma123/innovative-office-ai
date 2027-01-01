@@ -4,8 +4,9 @@
 
 Makes <folder>/office-engine, <folder>/ioai-office.dll and, only for comparing during development,
 <folder>/ioai-office-diagnosis.dll, which does not check that it is closed in and must never be packaged. LibreOffice
-26.8.3 comes unchanged from The Document Foundation; the download must match its published SHA-256. Needs Microsoft's
-C++ compiler. Nothing is installed: Windows Installer only unpacks the package.
+26.8.3 comes from The Document Foundation; files of unused languages are left out, no file is changed. The
+download must match its published SHA-256. Needs Microsoft's C++ compiler. Nothing is installed: Windows Installer only
+unpacks the package.
 """
 
 import os
@@ -26,6 +27,8 @@ PACKAGE = ("https://download.documentfoundation.org/libreoffice/stable/26.8.3/wi
            "LibreOffice_26.8.3_Win_x86-64.msi", "0e6918c273eabbdbbd800ee0dacbbf130a14c13c2e4cec861b06dd59e015bf94")
 
 
+# Every file of that package, as `linux_bundle.identity` reads it.
+COMPLETE = "a87fa20defee051bb5f5eddec63e40bb00fda701f041f57511acc325bb9fe686"
 # The package for Windows holds over a hundred languages, those for macOS and Linux only English. The editor never shows
 # the engine's own menus, and it checks spelling with Windows itself. English, Spanish and French word lists are also in
 # the other two packages; the rest are languages of India and Nepal.
@@ -53,6 +56,16 @@ def copy_smaller(engine: Path, target: Path) -> None:
         return [name for name in names if other_language((place / name).as_posix())]
 
     shutil.copytree(engine, target, ignore=unneeded)
+
+
+def make_smaller(engine: Path, raw: Path) -> None:
+    """Takes the other languages out, but only from the files exactly as they were published."""
+    if linux_bundle.identity(engine) != COMPLETE:
+        return
+    smaller = raw / "smaller"
+    copy_smaller(engine, smaller)
+    shutil.rmtree(engine)
+    smaller.rename(engine)
 
 
 def unpack(package: Path, target: Path) -> None:
@@ -95,7 +108,12 @@ def main() -> int:
             shutil.rmtree(engine, ignore_errors=True)
             fresh.rename(engine)
         print("engine holds", sorted(path.name for path in engine.iterdir()))
-        print("office engine", linux_bundle.identity(engine), flush=True)
+        make_smaller(engine, raw)
+        found = linux_bundle.identity(engine)
+        print("office engine", found, "pinned" if found == windows_bundle.IDENTITY else "NOT the pinned files",
+              flush=True)
+        if found != windows_bundle.IDENTITY:
+            return 1
         build(raw, output)
     print("editor library built")
     return 0

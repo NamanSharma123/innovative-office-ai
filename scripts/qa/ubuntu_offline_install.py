@@ -226,9 +226,8 @@ def main() -> int:
             entry = computer.run("cat", f"/usr/share/applications/{SLUG}.desktop").stdout
             check("the menu entry points to the program", f"Exec=/{PROGRAM.strip('/')}/start.sh" in entry
                   and computer.run("test", "-x", f"{PROGRAM}/start.sh").returncode == 0, entry)
+            folders(computer)  # before the window: its test screen leaves a folder of its own in /tmp
             window(computer, pictures)
-
-            folders(computer)
 
             computer.run("sh", "-c", "echo mine > /home/person/data/mine.txt", user=USER)
             computer.run("sh", "-c", "umask 077; cat > /home/person/data/settings.json", user=USER,

@@ -18,21 +18,21 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 06 | Slides | 127 / 129 | 98.4% | 1.6% |
 | 07 | PDF Studio | 75 / 75 | 100.0% | 0.0% |
 | 08 | Document OCR | 66 / 66 | 100.0% | 0.0% |
-| 09 | Offline Translator | 46 / 48 | 95.8% | 4.2% |
+| 09 | Offline Translator | 48 / 48 | 100.0% | 0.0% |
 | 10 | Secure Locker | 41 / 46 | 89.1% | 10.9% |
 | 11 | Formula Builder | 45 / 45 | 100.0% | 0.0% |
 | 12 | Templates | 117 / 117 | 100.0% | 0.0% |
 | 13 | Autosave And Recovery | 48 / 48 | 100.0% | 0.0% |
-| 14 | Recent Documents | 55 / 57 | 96.5% | 3.5% |
+| 14 | Recent Documents | 56 / 57 | 98.2% | 1.8% |
 | 15 | Offline AI Assistant | 7 / 150 | 4.7% | 95.3% |
 | 16 | External Office File Compatibility | 30 / 105 | 28.6% | 71.4% |
 | 17 | Macro Execution | 3 / 63 | 4.8% | 95.2% |
-| 18 | Multi-User Data Isolation | 34 / 44 | 77.3% | 22.7% |
+| 18 | Multi-User Data Isolation | 39 / 44 | 88.6% | 11.4% |
 | 19 | Security Verification | 64 / 81 | 79.0% | 21.0% |
-| 20 | Performance Optimization | 107 / 114 | 93.9% | 6.1% |
-| 21 | Complete Offline Installation | 88 / 103 | 85.4% | 14.6% |
-| 22 | Commercial Distribution | 73 / 111 | 65.8% | 34.2% |
-| All | All applicable target checks | 1861 / 2263 | 82.2% | 17.8% |
+| 20 | Performance Optimization | 106 / 114 | 93.0% | 7.0% |
+| 21 | Complete Offline Installation | 89 / 103 | 86.4% | 13.6% |
+| 22 | Commercial Distribution | 76 / 111 | 68.5% | 31.5% |
+| All | All applicable target checks | 1872 / 2263 | 82.7% | 17.3% |
 
 ## 01 · Complete Offline Architecture
 
@@ -509,7 +509,7 @@ Ubuntu credits of 2027-01-01 for phase 08 (GitHub run 53102864903, hosted x64, U
 | 09.12 | Copy | ✓ | ✓ | ✓ |
 | 09.13 | DOCX export | ✓ | ✓ | ✓ |
 | 09.14 | TXT export | ✓ | ✓ | ✓ |
-| 09.15 | PDF export where supported | ✓ | · | · |
+| 09.15 | PDF export where supported | ✓ | ✓ | ✓ |
 | 09.16 | Formatting preservation where feasible | ✓ | ✓ | ✓ |
 
 09.05 tells English from Hindi by script and only offers the change; mixed text gets no suggestion. 09.07 and 09.08 were shown with the packaged worker and real models: several paragraphs both ways, and a DOCX and a TXT from English to Hindi. 09.08 takes TXT and DOCX up to 20,000 characters. 09.15 is a PDF written by the bundled engine from the translated text. 09.16 keeps headings, lists, alignment and paragraphs that are wholly bold or italic; tables, pictures and page layout are not kept.
@@ -658,7 +658,7 @@ Windows credits for 13.07 to 13.09, 13.16 and 10.10 are from run 53128230654: th
 | 14.14 | Remove from recent list | ✓ | ✓ | ✓ |
 | 14.15 | Clear history | ✓ | ✓ | ✓ |
 | 14.16 | Locate missing file | ✓ | ✓ | ✓ |
-| 14.17 | Open containing folder | ✓ | · | · |
+| 14.17 | Open containing folder | ✓ | · | ✓ |
 | 14.18 | Reopen document | ✓ | ✓ | ✓ |
 | 14.19 | Duplicate document | ✓ | ✓ | ✓ |
 
@@ -803,19 +803,19 @@ Credits of 2027-01-01 for phase 16 (16.24 to 16.30, 16.32, 16.34, 16.35) are for
 | 18.06 | Logs | ✓ | ✓ | ✓ |
 | 18.07 | AI history | ✓ | ✓ | · |
 | 18.08 | Private vault | ✓ | ✓ | ✓ |
-| 18.09 | User templates | ✓ | · | · |
+| 18.09 | User templates | ✓ | ✓ | ✓ |
 | 18.10 | Preferences | ✓ | ✓ | ✓ |
 | 18.11 | Credential storage | ✓ | ✓ | · |
-| 18.12 | LocalAppData | n/a | · | n/a |
+| 18.12 | LocalAppData | n/a | ✓ | n/a |
 | 18.13 | Restricted Windows permissions | n/a | ✓ | n/a |
 | 18.14 | Library/Application Support | ✓ | n/a | n/a |
 | 18.15 | Library/Caches | ✓ | n/a | n/a |
 | 18.16 | Library/Logs | ✓ | n/a | n/a |
 | 18.17 | Keychain | ✓ | n/a | n/a |
-| 18.18 | XDG_DATA_HOME | n/a | n/a | · |
+| 18.18 | XDG_DATA_HOME | n/a | n/a | ✓ |
 | 18.19 | XDG_CONFIG_HOME | n/a | n/a | · |
 | 18.20 | XDG_CACHE_HOME | n/a | n/a | · |
-| 18.21 | Private application directories | n/a | n/a | · |
+| 18.21 | Private application directories | n/a | n/a | ✓ |
 | 18.22 | Secret Service where appropriate | n/a | n/a | · |
 
 Mac credits of 2026-12-31 for phase 18 use two separate home folders and keys under one login (`tests/security/test_mac_accounts.py`). A second real macOS account was NOT RUN.
@@ -864,7 +864,7 @@ Windows and Ubuntu credits of 2027-01-01 in phases 01, 18 and 19 come from tests
 
 | ID | Operation | Mac | Windows | Ubuntu |
 |---|---|:---:|:---:|:---:|
-| 20.01 | Cold startup | ✓ | · | ✓ |
+| 20.01 | Cold startup | ✓ | · | · |
 | 20.02 | Warm startup | ✓ | ✓ | ✓ |
 | 20.03 | Time to interactive dashboard | ✓ | ✓ | ✓ |
 | 20.04 | Writer readiness | ✓ | · | ✓ |
@@ -905,7 +905,7 @@ Windows and Ubuntu credits of 2027-01-01 in phases 01, 18 and 19 come from tests
 
 Mac credits of 2026-12-31 for phase 20 were measured on one Apple M1 with 8 GB (numbers in `docs/benchmarks/baseline.md`). 20.01 is a start with the application's files dropped from the file cache, not a restart of the Mac; the very first start of a new copy took about 9 seconds while macOS checked it. 20.18 is the power figure of `top` at rest, not a battery run-down. 20.27: a worksheet draws only what is in view and long lists skip rows out of view. 20.30 to 20.32 are the job queue, its cancel and its progress; jobs in a separate process are Windows only. 20.36 was timed in the real window by script, not judged by a person.
 
-Credits of 2027-01-01 from e916bea: 07.23 and 20.23 on Windows and Ubuntu (runs 53167410950, 53167411105, 53167411154), and 20.01, 20.04, 20.07, 20.19, 20.20 and 20.24 on Ubuntu (53167411105), all on hosted computers. On Windows 20.04 and 20.07 **failed** their limits (8.0 s and 6.7 s; limits 8 s and 4 s). 20.17 on Ubuntu: 1291 MB installed (53167411006); on Windows it **failed** with 1993 MB (53167411012; limit 1536 MB). From e88eb20 on Ubuntu (53170835702): 07.13, 20.26, 20.27, 20.28, 20.29 and 20.32. The same on Windows, with 20.07 (3.2 s), 20.19 and 20.20 (53170835791); there 20.01 and 20.04 **failed** again.
+Credits of 2027-01-01 from e916bea: 07.23 and 20.23 on Windows and Ubuntu (runs 53167410950, 53167411105, 53167411154), and 20.01, 20.04, 20.07, 20.19, 20.20 and 20.24 on Ubuntu (53167411105), all on hosted computers. On Windows 20.04 and 20.07 **failed** their limits (8.0 s and 6.7 s; limits 8 s and 4 s). 20.17 on Ubuntu: 1291 MB installed (53167411006); on Windows it **failed** with 1993 MB (53167411012; limit 1536 MB). From e88eb20 on Ubuntu (53170835702): 07.13, 20.26, 20.27, 20.28, 20.29 and 20.32. The same on Windows, with 20.07 (3.2 s), 20.19 and 20.20 (53170835791); there 20.01 and 20.04 **failed** again. From 4aaa2f9: 18.12, 22.17, 22.18 on Windows (53174591713); 18.18 (the program, not the preview window, which has its own folder), 18.21, 21.49, 22.17 on Ubuntu (53174591735); 09.15 and 18.09 on both and 14.17 on Ubuntu, with a program in place of the file manager (53174592110, 53174591708). 20.01 on Ubuntu is **taken back**: one of three cold starts took 7.1 s there (limit 6 s), after 2.6 s in an earlier run.
 
 ## 21 · Complete Offline Installation
 
@@ -959,7 +959,7 @@ Credits of 2027-01-01 from e916bea: 07.23 and 20.23 on Windows and Ubuntu (runs 
 | 21.46 | Git | ✓ | ✓ | ✓ |
 | 21.47 | GitHub | ✓ | ✓ | ✓ |
 | 21.48 | Terminal commands | ✓ | · | · |
-| 21.49 | Developer tools | ✓ | · | · |
+| 21.49 | Developer tools | ✓ | · | ✓ |
 | 21.50 | Internet access | ✓ | ✓ | ✓ |
 | 21.51 | Manual dependency configuration | ✓ | · | · |
 
@@ -987,8 +987,8 @@ Windows, 2027-01-01: the setup program installed on a hosted Windows computer wi
 | 22.14 | Update preview | · | · | · |
 | 22.15 | Backup before upgrade | ✓ | ✓ | ✓ |
 | 22.16 | Rollback | · | ✓ | · |
-| 22.17 | Preserve user settings | · | · | · |
-| 22.18 | Preserve documents | · | · | ✓ |
+| 22.17 | Preserve user settings | · | ✓ | ✓ |
+| 22.18 | Preserve documents | · | ✓ | ✓ |
 | 22.19 | Database migration checks | ✓ | ✓ | ✓ |
 | 22.20 | Original branding | · | · | · |
 | 22.21 | Product logo | ✓ | ✓ | ✓ |

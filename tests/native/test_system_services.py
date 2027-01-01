@@ -87,14 +87,15 @@ class SystemServices(unittest.TestCase):
                  "-Command"]
         self.addCleanup(subprocess.run, [*shell, CLOSE], env={**os.environ, "IOAI_SHOWN": str(place)}, check=False)
         self.assertEqual(self.reveal(file), 200)
-        found, end = [], time.monotonic() + 30
+        reply, found, end = "", [], time.monotonic() + 30
         while time.monotonic() < end:
             reply = subprocess.run([*shell, SHOWN], capture_output=True, text=True, check=False).stdout  # noqa: S603
             found = [item for item in json.loads(reply or "[]") if Path(item["folder"]) == place]
             if found and found[0]["chosen"]:
                 break
             time.sleep(0.5)
-        self.assertEqual([Path(name) for item in found for name in item["chosen"]], [file])
+        self.assertEqual([Path(name) for item in found for name in item["chosen"]], [file],
+                         f"File Explorer shows: {reply}")
 
     @unittest.skipUnless(sys.platform == "linux" and shutil.which("xdg-open"), "NOT RUN: Linux with xdg-open only")
     def test_the_file_manager_is_given_the_folder(self):

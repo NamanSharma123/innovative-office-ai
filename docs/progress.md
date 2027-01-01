@@ -6,7 +6,22 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](OFFLINE-DESKTOP-PREVIEW.md).
 
-## 2027-01-01: checks for data folders, upgrades, templates and two system services (local only)
+## 2027-01-02: the smaller Windows office engine is switched on (local only), and results of 4aaa2f9
+
+- **Measured on hosted Windows (run 53174592110, job `editors`):** without the unused languages the engine takes 771 MB instead of 1510 MB, and is ready 0.6 s after its library is loaded instead of 4.0 s and more. Closed in, one document of each kind is written, read back and exported in 2.0 to 2.2 s instead of 4.9 to 5.3 s. All three kinds worked. So the many languages were what made every opening slow.
+- **Implemented:** the build step takes the other languages out, only if the files are exactly the published ones, and stops if the result does not have the pinned checksum. The product now accepts only the smaller engine. No file of LibreOffice is changed.
+- **Works on hosted computers (4aaa2f9):** settings and documents stay after an upgrade; data folders on both systems; a translation as PDF and own templates on both; the folder given to `xdg-open` on Ubuntu. First Writer document on Windows 6.8 s (limit 8 s, it failed in the two runs before), saved file 3.3 s. Not credited until it also holds with the smaller engine.
+- **Failed:**
+  - Cold starts on Windows 10.1, 6.1 and 6.0 s (limit 6 s). On Ubuntu 7.1, 3.8 and 3.6 s, where an earlier run had 2.6 s, so the Ubuntu credit for 20.01 is taken back.
+  - File Explorer with the file selected (14.17 on Windows): Windows accepted the request, but the check found no such window in 30 s. Whether the check or the application is wrong is open. The check now prints which windows it sees.
+  - The size on Windows, 1993 MB: still the old engine.
+  - `test_the_real_firewall_can_be_read_without_changing_it` on Windows: the query of the firewall ran into its time limit once. Nothing near it was changed, and it passed in the earlier runs; cause not known.
+- **Corrected in a check:** "nothing is left in other places" on Ubuntu failed because of a folder that the test's own screen makes in `/tmp`.
+- **Ledger:** 12 rows more and 1 taken back: 1872 of 2263 (Mac 646, Windows 610, Ubuntu 616).
+- **Verified on this Mac:** the Python tests (635 passed, 117 skipped).
+- **NOT RUN:** the product with the smaller engine: size, speed and the long editor tests on Windows, because it is not pushed.
+
+## 2027-01-01: checks for data folders, upgrades, templates and two system services (pushed as 4aaa2f9)
 
 - **Implemented, checks only; the product is not changed:**
   - Ubuntu installation: the installed program follows `XDG_DATA_HOME`, ignores a relative one, leaves nothing elsewhere, and a second person cannot list or open the files (18.18, 18.21); no developer tools on the computer (21.49); settings stay after an upgrade (22.17). The preview's window still keeps its own folder `~/.ioai-gtk-preview`, so 18.18 is about the program, not that window.
