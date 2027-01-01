@@ -6,6 +6,21 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](OFFLINE-DESKTOP-PREVIEW.md).
 
+## 2027-01-01: Live editors on Ubuntu, offline kit, Windows engine prototype
+
+**Implemented.** Writer, Sheets and Slides run on Ubuntu with LibreOffice 26.8.3, closed in with Landlock and seccomp before the engine loads. Ubuntu dialogs, printing, spelling, full screen and an offline installation kit. Whole-document translation on Windows and Ubuntu. Windows prototype: the same editor library inside an AppContainer (`jobs/windows_office.py`).
+
+**Works and was verified on hosted Ubuntu 24.04** (commit e0ee938 unless stated):
+- Editor tests: 95 passed, 3 skipped, 1 failed. The failure was a step that exists only on a Mac; the test is corrected and passes on the Mac, its Ubuntu result is not in yet.
+- Real window tour (d59afc6): 62 of 63 steps. The remaining step saved the file, but the check read the name from the wrong place; corrected, not yet repeated.
+- Offline kit in a container without network, as an ordinary user: install, start, window, PDF, OCR, translation both ways, the three editors, upgrade and removal: 16 of 16. The kit is unsigned.
+- Dialogs in the real window: PDF and picture passed. Choosing two files for the Locker failed in the check; changed, not yet repeated. Document translation through the dialog: NOT RUN.
+- Translation on eight hosted machines passed after Intel MKL was switched off; before, one processor type ran out of the sandbox's memory.
+
+**Not shown on Ubuntu, so not credited:** the print dialog, zoom, input methods, slide show keys, gallery search and favourites, autosave controls, performance. **Windows live editor:** no result yet; the existing Windows editor is unchanged.
+
+Ledger: 1182 of 2263 (Mac 611, Windows 142, Ubuntu 429).
+
 ## Offline Desktop on Apple Silicon
 
 Updated desktop navigation and filter, selection dialog, worksheet keyboard navigation and queue handling, recovery status, recent export filtering, document previews, password mismatch feedback and translation restoration. Built offline using a separate checkout matching the local runtime changes. Ran npm test, lint, TypeScript checks, scripts/qa/macos_editor_window.py --live and --offline and verified the development DMG checksum. Corrected lint failures in the new tests. See reports/offline-desktop for local evidence. Full feature parity, hardware testing and release acceptance remain open.
