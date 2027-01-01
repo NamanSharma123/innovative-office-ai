@@ -6,6 +6,14 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](OFFLINE-DESKTOP-PREVIEW.md).
 
+## 2027-01-01: First Windows runs of the live editor, Ubuntu window parts
+
+The owner allowed a few pushes to the feature branch and then asked to push nothing again. Later work is local only.
+
+**Windows (hosted, 51a0d5a), outside the container only:** the editor's library builds, and Writer opened, saved and exported a PDF. Sheets and Slides stop while the file is opened; cause not known yet. The one-thread mode crashes in LibreOffice on Windows and was removed. Inside the container nothing has opened yet: the wall check took a correct refusal for an open wall; corrected, result pending.
+**Windows, passed:** spelling with Windows' own checker, and refusing to show a missing file. Service, platform and language runs passed on all systems.
+**Ubuntu (306adf1), real window:** speed 9 of 9 steps (95% of the time: changing the page 254 ms, typing 127 ms) and the tour passed. Editing failed in 5 steps and the print dialog, settings in 1. The pictures show a click while the document copied itself for recovery, when its buttons are off. The check now waits for that; NOT RUN again. Only rows whose own steps passed are credited (28): 1248 of 2263 (Mac 611, Windows 164, Ubuntu 473).
+
 ## 2027-01-01: Live editor in the Windows window (local only, not pushed)
 
 **Implemented.** `ioai_launcher/windows_editor.py`: printing through the system's print dialog, full screen, and the question before unsaved documents are closed. A PDF is not read in the application: the parser's container turns each page into plain pixels (`PdfService.pixels`). `engine/windows_shell.py`: spelling with Windows' own checker and "Show in folder", both without a command line. The page shows the live editor on Windows only when the engine is part of the installation; otherwise the existing LibreOffice editor stays. The preview package can carry the engine. `scripts/qa/windows_editor_window.py` and a `window` job repeat the shared window steps there.

@@ -11,28 +11,28 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | Phase | Development checks | Passed / applicable | Coverage | Unverified |
 |---|---|---:|---:|---:|
 | 01 | Complete Offline Architecture | 75 / 81 | 92.6% | 7.4% |
-| 02 | Desktop UI And Dashboard | 58 / 132 | 43.9% | 56.1% |
-| 03 | Dynamic Ribbon And Toolbar | 72 / 162 | 44.4% | 55.6% |
-| 04 | Writer | 160 / 249 | 64.3% | 35.7% |
+| 02 | Desktop UI And Dashboard | 68 / 132 | 51.5% | 48.5% |
+| 03 | Dynamic Ribbon And Toolbar | 76 / 162 | 46.9% | 53.1% |
+| 04 | Writer | 162 / 249 | 65.1% | 34.9% |
 | 05 | Sheets | 155 / 237 | 65.4% | 34.6% |
-| 06 | Slides | 82 / 129 | 63.6% | 36.4% |
+| 06 | Slides | 84 / 129 | 65.1% | 34.9% |
 | 07 | PDF Studio | 69 / 75 | 92.0% | 8.0% |
 | 08 | Document OCR | 66 / 66 | 100.0% | 0.0% |
 | 09 | Offline Translator | 46 / 48 | 95.8% | 4.2% |
 | 10 | Secure Locker | 40 / 46 | 87.0% | 13.0% |
-| 11 | Formula Builder | 37 / 45 | 82.2% | 17.8% |
-| 12 | Templates | 75 / 117 | 64.1% | 35.9% |
-| 13 | Autosave And Recovery | 27 / 48 | 56.2% | 43.8% |
-| 14 | Recent Documents | 51 / 57 | 89.5% | 10.5% |
+| 11 | Formula Builder | 38 / 45 | 84.4% | 15.6% |
+| 12 | Templates | 77 / 117 | 65.8% | 34.2% |
+| 13 | Autosave And Recovery | 31 / 48 | 64.6% | 35.4% |
+| 14 | Recent Documents | 52 / 57 | 91.2% | 8.8% |
 | 15 | Offline AI Assistant | 7 / 150 | 4.7% | 95.3% |
 | 16 | External Office File Compatibility | 0 / 105 | 0.0% | 100.0% |
 | 17 | Macro Execution | 0 / 63 | 0.0% | 100.0% |
 | 18 | Multi-User Data Isolation | 34 / 44 | 77.3% | 22.7% |
 | 19 | Security Verification | 56 / 81 | 69.1% | 30.9% |
-| 20 | Performance Optimization | 49 / 114 | 43.0% | 57.0% |
+| 20 | Performance Optimization | 51 / 114 | 44.7% | 55.3% |
 | 21 | Complete Offline Installation | 61 / 103 | 59.2% | 40.8% |
 | 22 | Commercial Distribution | 0 / 111 | 0.0% | 100.0% |
-| All | All applicable target checks | 1220 / 2263 | 53.9% | 46.1% |
+| All | All applicable target checks | 1248 / 2263 | 55.1% | 44.9% |
 
 ## 01 · Complete Offline Architecture
 
@@ -76,18 +76,18 @@ Mac credits added 2026-12-30 are source-level development tests on Apple Silicon
 | 02.02 | Modern productivity application layout | ✓ | · | · |
 | 02.03 | Crystal White theme | ✓ | · | ✓ |
 | 02.04 | Aurora Midnight theme | ✓ | · | ✓ |
-| 02.05 | System appearance mode | ✓ | · | · |
+| 02.05 | System appearance mode | ✓ | · | ✓ |
 | 02.06 | Consistent visual hierarchy | ✓ | · | · |
 | 02.07 | High-quality locally bundled SVG icons | ✓ | · | · |
 | 02.08 | Consistent typography | ✓ | · | · |
 | 02.09 | Professional spacing | ✓ | · | · |
 | 02.10 | Smooth animations | ✓ | · | · |
 | 02.11 | Clear hover and selected states | ✓ | · | · |
-| 02.12 | Responsive desktop layout | ✓ | · | · |
+| 02.12 | Responsive desktop layout | ✓ | · | ✓ |
 | 02.13 | Keyboard accessibility | ✓ | · | · |
 | 02.14 | High-DPI and Retina support | ✓ | · | · |
 | 02.15 | Home | ✓ | ✓ | ✓ |
-| 02.16 | Recent Documents | ✓ | · | · |
+| 02.16 | Recent Documents | ✓ | · | ✓ |
 | 02.17 | Writer | ✓ | · | ✓ |
 | 02.18 | Sheets | ✓ | · | ✓ |
 | 02.19 | Slides | ✓ | · | ✓ |
@@ -97,16 +97,16 @@ Mac credits added 2026-12-30 are source-level development tests on Apple Silicon
 | 02.23 | Secure Locker | ✓ | · | · |
 | 02.24 | AI Assistant | ✓ | · | · |
 | 02.25 | Offline Translator | ✓ | · | · |
-| 02.26 | Formula Builder | ✓ | · | · |
-| 02.27 | Recovery | ✓ | · | · |
+| 02.26 | Formula Builder | ✓ | · | ✓ |
+| 02.27 | Recovery | ✓ | · | ✓ |
 | 02.28 | Macro Manager | ✓ | · | · |
 | 02.29 | Jobs | ✓ | · | · |
 | 02.30 | Settings | ✓ | ✓ | ✓ |
-| 02.31 | Diagnostics | ✓ | · | · |
-| 02.32 | Create new document | ✓ | · | · |
+| 02.31 | Diagnostics | ✓ | · | ✓ |
+| 02.32 | Create new document | ✓ | · | ✓ |
 | 02.33 | Open existing supported document | ✓ | · | · |
-| 02.34 | Recent files | ✓ | · | · |
-| 02.35 | Pinned documents | ✓ | · | · |
+| 02.34 | Recent files | ✓ | · | ✓ |
+| 02.35 | Pinned documents | ✓ | · | ✓ |
 | 02.36 | Favorite actions | ✓ | · | · |
 | 02.37 | Search | ✓ | · | · |
 | 02.38 | Command palette | ✓ | · | · |
@@ -114,7 +114,7 @@ Mac credits added 2026-12-30 are source-level development tests on Apple Silicon
 | 02.40 | Template gallery | ✓ | · | ✓ |
 | 02.41 | Local service status | ✓ | ✓ | ✓ |
 | 02.42 | Application version | ✓ | · | ✓ |
-| 02.43 | User preferences | ✓ | · | · |
+| 02.43 | User preferences | ✓ | · | ✓ |
 | 02.44 | Storage information | ✓ | · | · |
 
 Mac credits of 2026-12-31 for phase 02 are UI rule tests, service tests and a tour of the real Mac window with pictures (`scripts/qa/macos_editor_window.py --ribbon`). No designer, accessibility specialist or user has reviewed them. 02.33 opens only files this Mac's editor saved and nobody changed since; Office files from elsewhere stay closed (ADR 0003).
@@ -126,7 +126,7 @@ Mac credits of 2026-12-31 for phase 02 are UI rule tests, service tests and a to
 | 03.01 | Application icon | ✓ | · | · |
 | 03.02 | Document name | ✓ | · | · |
 | 03.03 | Editable document title | ✓ | · | · |
-| 03.04 | Autosave toggle | ✓ | · | · |
+| 03.04 | Autosave toggle | ✓ | · | ✓ |
 | 03.05 | Save button | ✓ | · | ✓ |
 | 03.06 | Undo | ✓ | · | · |
 | 03.07 | Redo | ✓ | · | · |
@@ -172,9 +172,9 @@ Mac credits of 2026-12-31 for phase 02 are UI rule tests, service tests and a to
 | 03.47 | Dropdown menus | ✓ | · | · |
 | 03.48 | Color pickers | ✓ | · | · |
 | 03.49 | Font previews | ✓ | · | · |
-| 03.50 | Compact ribbon | ✓ | · | · |
-| 03.51 | Expandable ribbon | ✓ | · | · |
-| 03.52 | Context menus | ✓ | · | · |
+| 03.50 | Compact ribbon | ✓ | · | ✓ |
+| 03.51 | Expandable ribbon | ✓ | · | ✓ |
+| 03.52 | Context menus | ✓ | · | ✓ |
 | 03.53 | Toolbar overflow handling | ✓ | · | · |
 | 03.54 | Ribbon customization | ✓ | · | · |
 
@@ -191,7 +191,7 @@ Mac credits of 2026-12-31 for phase 03: every tab of the three editors was opene
 | 04.05 | Print | ✓ | · | · |
 | 04.06 | Print Preview | ✓ | · | ✓ |
 | 04.07 | PDF export | ✓ | · | ✓ |
-| 04.08 | Close | ✓ | · | · |
+| 04.08 | Close | ✓ | · | ✓ |
 | 04.09 | Duplicate | ✓ | · | ✓ |
 | 04.10 | Rename | ✓ | · | ✓ |
 | 04.11 | Multiple document tabs | ✓ | · | ✓ |
@@ -253,7 +253,7 @@ Mac credits of 2026-12-31 for phase 03: every tab of the three editors was opene
 | 04.67 | Spell checking | ✓ | · | ✓ |
 | 04.68 | Comments | ✓ | · | ✓ |
 | 04.69 | Track changes | ✓ | · | ✓ |
-| 04.70 | Zoom | ✓ | · | · |
+| 04.70 | Zoom | ✓ | · | ✓ |
 | 04.71 | Rulers | ✓ | · | ✓ |
 | 04.72 | Navigation panel | ✓ | · | ✓ |
 | 04.73 | English | ✓ | · | ✓ |
@@ -389,12 +389,12 @@ Mac credits of 2026-12-31 for phase 03: every tab of the three editors was opene
 | 06.31 | Shape formatting | ✓ | · | ✓ |
 | 06.32 | Transitions | ✓ | · | ✓ |
 | 06.33 | Animations | ✓ | · | ✓ |
-| 06.34 | Slideshow | ✓ | · | · |
+| 06.34 | Slideshow | ✓ | · | ✓ |
 | 06.35 | Fullscreen presentation | ✓ | · | ✓ |
 | 06.36 | Presenter view | ✓ | · | ✓ |
 | 06.37 | Speaker notes | ✓ | · | ✓ |
 | 06.38 | Slide timings | ✓ | · | ✓ |
-| 06.39 | Keyboard navigation | ✓ | · | · |
+| 06.39 | Keyboard navigation | ✓ | · | ✓ |
 | 06.40 | Supported offline audio and video playback | ✓ | · | · |
 | 06.41 | PPTX | ✓ | · | ✓ |
 | 06.42 | ODP | ✓ | · | ✓ |
@@ -534,7 +534,7 @@ Windows and Ubuntu credits of 2027-01-01 (GitHub run 53097800106, hosted x64 run
 | 11.09 | Formula preview | ✓ | ✓ | ✓ |
 | 11.10 | Result preview | ✓ | ✓ | ✓ |
 | 11.11 | Copy formula | ✓ | ✓ | ✓ |
-| 11.12 | Insert formula into selected spreadsheet cell | ✓ | · | · |
+| 11.12 | Insert formula into selected spreadsheet cell | ✓ | · | ✓ |
 | 11.13 | Recent formulas | ✓ | ✓ | ✓ |
 | 11.14 | Favorite formulas | ✓ | ✓ | ✓ |
 | 11.15 | English and Hindi descriptions | ✓ | · | · |
@@ -579,9 +579,9 @@ Windows and Ubuntu credits of 2027-01-01 are the same engine and browser-DOM tes
 | 12.30 | Training presentation | ✓ | · | ✓ |
 | 12.31 | Locally stored templates | ✓ | · | ✓ |
 | 12.32 | Professional thumbnails | ✓ | · | ✓ |
-| 12.33 | Search | ✓ | · | · |
+| 12.33 | Search | ✓ | · | ✓ |
 | 12.34 | Categories | ✓ | · | · |
-| 12.35 | Favorites | ✓ | · | · |
+| 12.35 | Favorites | ✓ | · | ✓ |
 | 12.36 | Create from template | ✓ | · | ✓ |
 | 12.37 | Custom user templates | ✓ | · | ✓ |
 | 12.38 | Save as template | ✓ | · | ✓ |
@@ -593,8 +593,8 @@ Mac credits of 2026-12-31 for phase 12: each template was opened and saved by th
 
 | ID | Operation | Mac | Windows | Ubuntu |
 |---|---|:---:|:---:|:---:|
-| 13.01 | Automatic saving | ✓ | · | · |
-| 13.02 | Configurable autosave intervals | ✓ | · | · |
+| 13.01 | Automatic saving | ✓ | · | ✓ |
+| 13.02 | Configurable autosave intervals | ✓ | · | ✓ |
 | 13.03 | Manual save | ✓ | · | ✓ |
 | 13.04 | Per-document autosave state | ✓ | · | · |
 | 13.05 | Unsaved changes indicator | ✓ | · | · |
@@ -604,10 +604,10 @@ Mac credits of 2026-12-31 for phase 12: each template was opened and saved by th
 | 13.09 | Power-loss recovery | ✓ | · | ✓ |
 | 13.10 | Previous versions | ✓ | · | ✓ |
 | 13.11 | Restore document | ✓ | · | ✓ |
-| 13.12 | Recovery dashboard | ✓ | · | · |
+| 13.12 | Recovery dashboard | ✓ | · | ✓ |
 | 13.13 | Recovery retention settings | ✓ | · | ✓ |
 | 13.14 | Safe temporary file cleanup | ✓ | ✓ | ✓ |
-| 13.15 | Save confirmation before closing dirty documents | ✓ | · | · |
+| 13.15 | Save confirmation before closing dirty documents | ✓ | · | ✓ |
 | 13.16 | Multiple-document recovery | ✓ | · | ✓ |
 
 13.06 covers encrypted recovery copies on Mac: write, replace, reopen and tamper refusal. 13.07: the service was killed while two documents were being edited in the real engine, and a new one restored both. 13.09 is a simulation: the process was stopped at each step of a write and a whole copy remained, and writes now ask the drive to empty its memory. No real power cut was made. 13.15 covers closing a document and closing or quitting the application; the native question was built and read, not clicked by a person.
@@ -620,7 +620,7 @@ Mac credits of 2026-12-31 for phase 12: each template was opened and saved by th
 |---|---|:---:|:---:|:---:|
 | 14.01 | Recently created documents | ✓ | ✓ | ✓ |
 | 14.02 | Recently opened documents | ✓ | ✓ | ✓ |
-| 14.03 | Recently saved documents | ✓ | · | · |
+| 14.03 | Recently saved documents | ✓ | · | ✓ |
 | 14.04 | Last modified date | ✓ | ✓ | ✓ |
 | 14.05 | File type | ✓ | ✓ | ✓ |
 | 14.06 | File location | ✓ | ✓ | ✓ |
@@ -870,8 +870,8 @@ Windows and Ubuntu credits of 2027-01-01 in phases 01, 18 and 19 come from tests
 | 20.32 | Progress indicators | ✓ | · | · |
 | 20.33 | Interactive dashboard within 5 seconds | ✓ | · | · |
 | 20.34 | Warm startup within 3 seconds | ✓ | · | · |
-| 20.35 | Ordinary module navigation within 300 ms | ✓ | · | · |
-| 20.36 | Responsive typing and scrolling | ✓ | · | · |
+| 20.35 | Ordinary module navigation within 300 ms | ✓ | · | ✓ |
+| 20.36 | Responsive typing and scrolling | ✓ | · | ✓ |
 | 20.37 | No persistent unnecessary background CPU usage | ✓ | · | · |
 | 20.38 | No uncontrolled memory growth | ✓ | · | · |
 
