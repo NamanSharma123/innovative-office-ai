@@ -22,7 +22,31 @@ static void alarm(unsigned seconds) {
         }).detach();
     });
 }
-static void usleep(unsigned microseconds) { Sleep((microseconds + 999) / 1000); }
+// The engine runs in this thread alone ("unipoll"), so its timers and redraws only happen while messages are handled.
+static void usleep(unsigned microseconds) {
+    const auto end = GetTickCount64() + (microseconds + 999) / 1000;
+    for (;;) {
+        MSG message;
+        while (GetTickCount64() < end && PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
+            TranslateMessage(&message);
+            DispatchMessageW(&message);
+        }
+        const auto now = GetTickCount64();
+        if (now >= end) return;
+        MsgWaitForMultipleObjects(0, nullptr, FALSE, static_cast<DWORD>(end - now), QS_ALLINPUT);
+    }
+}
+// The work is written and this process belongs to one document: the engine's own shutdown is not needed.
+[[noreturn]] static void leave(int code) {
+    fflush(stdout);
+    TerminateProcess(GetCurrentProcess(), static_cast<UINT>(code));
+    for (;;) Sleep(1000);
+}
+#ifdef IOAI_DIAGNOSIS
+static void stage(const char* name) { fprintf(stderr, "[%llu] %s\n", GetTickCount64(), name); fflush(stderr); }
+#else
+static void stage(const char*) {}
+#endif
 static void setenv(const char* name, const char* value, int) { _putenv_s(name, value); }
 
 static bool denied(const wchar_t* path, DWORD access, DWORD how) {
@@ -43,8 +67,27 @@ static int open_wall(int port) {
         addr.sin_family = AF_INET;
         addr.sin_port = htons(static_cast<u_short>(port));
         addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-        const bool blocked = connect(fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) == SOCKET_ERROR
-            && WSAGetLastError() == WSAEACCES;
+        // The container either refuses at once or drops the attempt without a word. The parent listens on this port,
+        // so a connection, or any other answer such as "nobody listens", means that the network can be reached.
+        u_long waiting = 1;
+        ioctlsocket(fd, FIONBIO, &waiting);
+        bool blocked = false;
+        if (connect(fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) == SOCKET_ERROR) {
+            const int error = WSAGetLastError();
+            blocked = error == WSAEACCES;
+            if (error == WSAEWOULDBLOCK) {
+                fd_set done, failed;
+                FD_ZERO(&done);
+                FD_ZERO(&failed);
+                FD_SET(fd, &done);
+                FD_SET(fd, &failed);
+                timeval limit{2, 0};
+                const int ready = select(0, nullptr, &done, &failed, &limit);
+                int found = 0, size = sizeof(found);
+                if (ready > 0) getsockopt(fd, SOL_SOCKET, SO_ERROR, reinterpret_cast<char*>(&found), &size);
+                blocked = ready == 0 || (ready > 0 && found == WSAEACCES);
+            }
+        }
         closesocket(fd);
         if (!blocked) return 4;
     } else if (WSAGetLastError() != WSAEACCES) return 5;

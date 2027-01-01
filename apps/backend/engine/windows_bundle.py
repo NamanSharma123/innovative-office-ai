@@ -7,8 +7,8 @@ from engine import linux_bundle
 HELPER = "ioai-office.dll"
 ENGINE = "office-engine"
 # Every file of LibreOffice 26.8.3 as Windows Installer unpacks it from The Document Foundation's package, read by
-# `linux_bundle.identity`. Empty: not pinned yet, and then no engine is accepted.
-IDENTITY = ""
+# `linux_bundle.identity`. Seen once, on a hosted Windows Server; a second computer must confirm it before release.
+IDENTITY = "a87fa20defee051bb5f5eddec63e40bb00fda701f041f57511acc325bb9fe686"
 
 
 def packaged(folder: Path) -> tuple[Path, Path]:

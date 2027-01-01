@@ -40,19 +40,21 @@ def attempt(way: str, folder: Path, index: int, pictures: Path | None) -> bool:
         arguments = [str(helper), str(engine), str(job), str(server.getsockname()[1]), str(index), "0", "pdf"]
         started, said = time.monotonic(), ""
         try:
-            if way == "open":
+            if way.startswith("open"):
                 arguments[0] = str(folder / "ioai-office-diagnosis.dll")
                 environment = parser_boundary.worker_environment(job)
                 environment[windows_office.VARIABLE] = json.dumps(arguments)
+                if way == "open-threads":
+                    environment["IOAI_THREADS"] = "1"
                 done = subprocess.run(  # noqa: S603 - this project's own worker
-                    parser_boundary.worker_command("jobs.windows_office"), cwd=job, env=environment, timeout=75,
+                    parser_boundary.worker_command("jobs.windows_office"), cwd=job, env=environment, timeout=50,
                     stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", check=False)
                 code: object = done.returncode
                 said = (done.stdout + done.stderr)[-1500:]
             else:
                 running = windows_office.Engine(arguments, job, restrict_ui=way == "closed")
                 try:
-                    code = running.wait(75)
+                    code = running.wait(50)
                 except subprocess.TimeoutExpired:
                     running.kill()
                     code = f"no end, {running.wait(20)}"
@@ -77,7 +79,7 @@ def main() -> int:
     _, sid = appcontainer.runtime_capability()
     appcontainer.grant(folder, sid, "(RX)")
     passed = {way: [attempt(way, folder, index, pictures) for index in range(3)]
-              for way in ("open", "windows-allowed", "closed")}
+              for way in ("open", "open-threads", "windows-allowed", "closed")}
     print(passed, os.cpu_count(), "processors")
     return 0 if all(passed["closed"]) else 1
 

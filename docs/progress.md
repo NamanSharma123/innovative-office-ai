@@ -11,13 +11,13 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 **Implemented.** Writer, Sheets and Slides run on Ubuntu with LibreOffice 26.8.3, closed in with Landlock and seccomp before the engine loads. Ubuntu dialogs, printing, spelling, full screen and an offline installation kit. Whole-document translation on Windows and Ubuntu. Windows prototype: the same editor library inside an AppContainer (`jobs/windows_office.py`).
 
 **Works and was verified on hosted Ubuntu 24.04** (commit e0ee938 unless stated):
-- Editor tests: 95 passed, 3 skipped, 1 failed. The failure was a step that exists only on a Mac; the test is corrected and passes on the Mac, its Ubuntu result is not in yet.
+- Editor tests: 95 passed, 3 skipped, 1 failed. The failure was a step that exists only on a Mac. After correcting the test: 95 passed, 3 skipped, none failed (dcdfefc).
 - Real window tour (dcdfefc): 69 of 69 steps, with DOCX, XLSX and PPTX saved from the window.
 - Offline kit in a container without network, as an ordinary user: install, start, window, PDF, OCR, translation both ways, the three editors, upgrade and removal: 16 of 16. The kit is unsigned.
 - Dialogs in the real window: PDF and picture passed. Two files chosen at once were added to the Locker, but the check expected another status code; corrected, not yet repeated. Document translation through the dialog: NOT RUN.
 - Translation on eight hosted machines passed after Intel MKL was switched off; before, one processor type ran out of the sandbox's memory.
 
-**Not shown on Ubuntu, so not credited:** the print dialog, zoom, input methods, slide show keys, gallery search and favourites, autosave controls, performance. **Windows live editor:** no result yet; the existing Windows editor is unchanged.
+**Not shown on Ubuntu, so not credited:** the print dialog, zoom, input methods, slide show keys, gallery search and favourites, autosave controls, performance. **Windows live editor does not work yet** (dcdfefc, hosted Windows): without the container Writer drew a page and a PDF but ended with an error; Sheets and Slides did not finish in 40 seconds. In the container all three stopped at the network check, because the connection timed out instead of being refused. Changes for all three causes are written but have NOT RUN on Windows. The existing Windows editor is unchanged.
 
 Ledger: 1182 of 2263 (Mac 611, Windows 142, Ubuntu 429).
 

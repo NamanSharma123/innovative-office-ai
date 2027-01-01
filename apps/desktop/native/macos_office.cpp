@@ -80,6 +80,11 @@ int main(int argc, char **argv) {
     wchar_t folder[MAX_PATH];
     if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, resources.c_str(), -1, folder, MAX_PATH)) return 4;
     SetDllDirectoryW(folder);
+#ifdef IOAI_DIAGNOSIS
+    if (!getenv("IOAI_THREADS"))
+#endif
+    setenv("SAL_LOK_OPTIONS", "unipoll", 1);
+    stage("load the engine");
     auto lib = LoadLibraryExW((std::wstring(folder) + L"\\mergedlo.dll").c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
     if (!lib) return 4;
 #else
@@ -95,11 +100,17 @@ int main(int argc, char **argv) {
     if (!hook) return 5;
     auto kit = hook(resources.c_str(), (base + "/profile").c_str());
     if (!kit) return 6;
+#ifdef _WIN32
+    stage("engine ready");
+#endif
     auto load = [&](std::string name) {
         auto doc = kit->pClass->documentLoad(kit, (base + "/" + name).c_str());
         if (!doc || !LIBREOFFICEKIT_HAS_MEMBER(LibreOfficeKitDocumentClass, paste, doc->pClass->nSize)
             || doc->pClass->getDocumentType(doc) != kind) exit(7);
         doc->pClass->initializeForRendering(doc, "{}");
+#ifdef _WIN32
+        stage(name.c_str());
+#endif
         return doc;
     };
     const std::string mode(argv[6]);
@@ -110,12 +121,18 @@ int main(int argc, char **argv) {
     if (resume || std::string(argv[6]) == "live") {
         if (kind == 2 && page < doc->pClass->getParts(doc)) doc->pClass->setPart(doc, page);
         int result = interactive(doc,base,kind,formats[kind]);
+#ifdef _WIN32
+        leave(result);
+#endif
         doc->pClass->destroy(doc);
         kit->pClass->destroy(kit);
         return result;
     }
     const auto output = std::string("output.") + formats[kind];
     if (!doc->pClass->saveAs(doc, (base + "/" + output).c_str(), formats[kind], nullptr)) return 8;
+#ifdef _WIN32
+    stage("saved");
+#endif
     doc->pClass->destroy(doc);
     doc = load(output);
     auto api = doc->pClass;
@@ -134,6 +151,9 @@ int main(int argc, char **argv) {
                    kind == 2 ? h : kind == 1 ? 9606 : 16408);
     auto file = fopen("page.raw", "wbx");
     if (!file || fwrite(pixels.data(), 1, pixels.size(), file) != pixels.size() || fclose(file)) return 12;
+#ifdef _WIN32
+    leave(0);
+#endif
     api->destroy(doc);
     kit->pClass->destroy(kit);
 }
