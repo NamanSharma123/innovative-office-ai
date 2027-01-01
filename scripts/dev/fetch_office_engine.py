@@ -14,6 +14,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import urllib.request
 from pathlib import Path
 
@@ -33,8 +34,16 @@ HEADERS = {
 
 
 def download(url: str, expected: str, target: Path) -> None:
-    with urllib.request.urlopen(url, timeout=60) as reply, target.open("wb") as handle:  # noqa: S310 - fixed https
-        shutil.copyfileobj(reply, handle, 1024 * 1024)
+    for wait in (15, 45, 90, 0):
+        try:
+            with urllib.request.urlopen(url, timeout=60) as reply, target.open("wb") as handle:  # noqa: S310 - fixed https
+                shutil.copyfileobj(reply, handle, 1024 * 1024)
+            break
+        except OSError as error:  # A mirror sometimes refuses; the SHA-256 below decides what is accepted.
+            if not wait:
+                raise
+            print(f"download refused ({error}); again in {wait} seconds", flush=True)
+            time.sleep(wait)
     with target.open("rb") as handle:
         if hashlib.file_digest(handle, "sha256").hexdigest() != expected:
             raise SystemExit(f"the download is not the published file: {url}")

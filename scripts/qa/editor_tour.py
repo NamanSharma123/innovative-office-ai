@@ -2,6 +2,8 @@
 
 JS = """(()=>{
 const q=s=>document.querySelector(s);
+// The name is a text box in the ribbon and a heading elsewhere.
+const title=()=>{const t=q('.editor-name'); return t ? (t.value ?? t.textContent) : '';};
 const b=name=>[...document.querySelectorAll('button')].find(t=>
     t.innerText.trim()===name || t.getAttribute("aria-label")===name);
 const tab=name=>[...document.querySelectorAll('.rb-tabs [role=tab]')].find(t=>t.innerText.trim()===name);

@@ -32,8 +32,20 @@ def editing() -> list[tuple[str, str, str]]:
         ("select", "b('Select all').click()", "ready()"),
         ("bold", "b('Bold').click()", "ready() && b('Bold').getAttribute('aria-pressed')==='true'"),
         ("file", "tab('File').click()", "b('Save as DOCX')"),
-        ("writer-saved", "b('Save as DOCX').click()", "q('.editor-name').textContent.includes('sample.docx')"),
+        ("writer-saved", "b('Save as DOCX').click()", "title().includes('sample.docx')"),
     ]
+
+
+def saving() -> list[tuple[str, str, str]]:
+    """The other two kinds are saved as well, after the tour."""
+    steps = []
+    for kind, button, name in (("sheets", "Save as XLSX", "sample.xlsx"), ("slides", "Save as PPTX", "sample.pptx")):
+        steps += [
+            (f"{kind}-open", f"location.hash='#/{kind}'", "ready() && q('.rb-tabs')"),
+            (f"{kind}-file", "tab('File').click()", f"b('{button}')"),
+            (f"{kind}-saved", f"b('{button}').click()", f"title().includes('{name}')"),
+        ]
+    return steps
 
 
 def check(engine: Path, pictures: Path) -> int:
@@ -45,7 +57,7 @@ def check(engine: Path, pictures: Path) -> int:
 
     mac_documents.paths = lambda: linux_bundle.packaged(engine)
     saved = Path.home() / "sample.docx"
-    steps = editing() + editor_tour.ribbon_tour()
+    steps = editing() + editor_tour.ribbon_tour() + saving()
     failed: list[str] = []
     factory = linux_window._guarded_view
 
@@ -57,7 +69,7 @@ def check(engine: Path, pictures: Path) -> int:
                 super().on_load_finish(view, status)
                 if state["loaded"] and not self.started:
                     self.started = True
-                    document_views.set_save_picker(lambda *_: str(saved))
+                    document_views.set_save_picker(lambda ext, *_: str(saved.with_suffix(ext)))
                     threading.Thread(target=self.tour, daemon=True).start()
 
             def on_main(self, begin: Any) -> Any:
@@ -122,6 +134,10 @@ def check(engine: Path, pictures: Path) -> int:
             words = package.read("word/document.xml").decode()
     if "Office report" not in words or "\u092d" not in words:
         failed.append("the saved document does not hold the text")
+    for name, part in (("sample.xlsx", "xl/workbook.xml"), ("sample.pptx", "ppt/presentation.xml")):
+        file = saved.with_name(name)
+        if not file.is_file() or part not in zipfile.ZipFile(file).namelist():
+            failed.append(f"{name} was not written")
     print(f"{len(steps)} steps, failed: {failed}, window: {code} {reason}")
     return 1 if failed or code else 0
 

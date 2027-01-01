@@ -134,7 +134,7 @@ def started(computer: Computer, label: str) -> None:
 
 def window(computer: Computer, pictures: Path) -> None:
     added = computer.run("sh", "-c", "dpkg -i /screen/*.deb 2>&1 | tail -5; command -v Xvfb xwininfo xwd").stdout
-    shell = ("export HOME=/home/person; Xvfb :7 -screen 0 1280x800x24 >/dev/null 2>&1 & sleep 2; export DISPLAY=:7;"
+    shell = ("export HOME=/home/person LANG=C.UTF-8; Xvfb :7 -screen 0 1280x800x24 >/dev/null 2>&1 & sleep 2; export DISPLAY=:7;"
              f" timeout -s INT 25 {PROGRAM}/start.sh > /home/person/window.log 2>&1 & sleep 18;"
              " DISPLAY=:7 xwininfo -root -tree; DISPLAY=:7 xwd -root -silent -out /home/person/window.xwd;"
              " ps -A -o args | grep -c '[I]nnovativeOfficeAI'")

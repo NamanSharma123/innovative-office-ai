@@ -30,29 +30,35 @@ class Person:
         self.answer: Any = None
         self.titles: list[str] = []
         self.seen: Any = None
+        self.ticks = 0
 
     def tick(self, gtk: Any) -> bool:
         for dialog in gtk.Window.list_toplevels():
             if not isinstance(dialog, gtk.FileChooserDialog) or not dialog.get_visible():
                 continue
             if self.seen is not dialog:
-                self.seen = dialog
+                self.seen, self.ticks = dialog, 0
                 self.titles.append(dialog.get_filter().get_name() if dialog.get_filter() else "")
                 if isinstance(self.answer, list):
-                    for path in self.answer:
-                        dialog.select_filename(str(path))
+                    dialog.set_current_folder(str(self.answer[0].parent))
                 elif self.answer is not None:
                     dialog.set_current_folder(str(self.answer.parent))
                     dialog.set_current_name(self.answer.name)
             elif self.answer is None:
                 dialog.response(gtk.ResponseType.CANCEL)
             elif isinstance(self.answer, list):
-                # The dialog reads its folder in the background, so a file may need to be chosen again.
-                missing = {str(path) for path in self.answer} - set(dialog.get_filenames())
-                for name in missing:
-                    dialog.select_filename(name)
-                if not missing:
+                # The dialog reads its folder in the background, and choosing starts that again: so give it a second.
+                self.ticks += 1
+                held = set(dialog.get_filenames())
+                if {str(path) for path in self.answer} <= held:
                     dialog.response(gtk.ResponseType.OK)
+                elif self.ticks > 130:
+                    print("gave up on a dialog; it holds", sorted(held), flush=True)
+                    dialog.response(gtk.ResponseType.CANCEL)
+                elif self.ticks % 7 == 0:
+                    for path in self.answer:
+                        if str(path) not in held:
+                            dialog.select_filename(str(path))
             elif dialog.get_filename() == str(self.answer):
                 dialog.response(gtk.ResponseType.OK)
         return True
@@ -166,7 +172,12 @@ def check() -> None:
             target.mkdir(parents=True)
             for file in (Path(models) / direction).iterdir():
                 shutil.copyfile(file, target / file.name)
-    person, done, failed = Person(), [], []  # type: ignore[var-annotated]
+    class Done(list[str]):
+        def append(self, line: str) -> None:
+            super().append(line)
+            print("Real window:", line, flush=True)
+
+    person, done, failed = Person(), Done(), []  # type: ignore[var-annotated]
     factory = linux_window._guarded_view
 
     def observed(gtk: Any, soup: Any, session: Any, state: Any) -> Any:
@@ -185,6 +196,7 @@ def check() -> None:
                     work(session, person, folder, done)
                 except Exception as error:
                     failed.append(f"{type(error).__name__}: {error}")
+                    print("failed:", failed[-1], flush=True)
                 finally:
                     gtk.glib.idle_add(self.window.close)
 
@@ -192,8 +204,6 @@ def check() -> None:
 
     linux_window._guarded_view = observed
     code, reason = linux_window.run_desktop(profile, UI)
-    for line in done:
-        print("Real window:", line)
     print("Dialogs seen:", person.titles)
     if failed or code:
         raise SystemExit(f"failed ({code}, {reason}): {failed}")
