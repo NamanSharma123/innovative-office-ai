@@ -58,7 +58,8 @@ extern "C" __declspec(dllexport) int ioai_office(int argc, char **argv) {
     alarm(40);
     if (argc != 7) return 2;
 #ifndef IOAI_DIAGNOSIS  // Only the developer's comparison build leaves this out.
-    if (const int wall = open_wall(atoi(argv[3]))) return 40 + wall;
+    if (const int wall = open_wall()) return 40 + wall;
+    auto network = std::async(std::launch::async, open_network, atoi(argv[3]));
 #endif
 #else
 int main(int argc, char **argv) {
@@ -84,6 +85,7 @@ int main(int argc, char **argv) {
     stage("load the engine");
     auto lib = LoadLibraryExW((std::wstring(folder) + L"\\mergedlo.dll").c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
     if (!lib) return 4;
+    stage("library loaded");
 #else
     auto lib = dlopen((bundle + MERGED).c_str(), RTLD_NOW | RTLD_LOCAL);
     if (!lib) return 4;
@@ -99,6 +101,9 @@ int main(int argc, char **argv) {
     if (!kit) return 6;
 #ifdef _WIN32
     stage("engine ready");
+#ifndef IOAI_DIAGNOSIS
+    if (const int wall = network.get()) leave(40 + wall);  // before any document is opened
+#endif
 #endif
     auto work = [&]() -> int {
     auto load = [&](std::string name) {

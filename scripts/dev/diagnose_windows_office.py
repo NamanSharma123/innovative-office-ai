@@ -9,11 +9,13 @@ engine's own thread, 41 to 48 name an open wall, 30 the library itself.
 
 import json
 import os
+import shutil
 import socket
 import subprocess
 import sys
 import tempfile
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -21,8 +23,8 @@ sys.path[:0] = [str(ROOT / "apps" / "backend"), str(ROOT / "apps" / "desktop")]
 
 from PIL import Image  # noqa: E402
 
+from engine import mac_bundle, windows_bundle  # noqa: E402
 from engine import mac_documents as office  # noqa: E402
-from engine import windows_bundle  # noqa: E402
 from jobs import appcontainer, parser_boundary, windows_office  # noqa: E402
 
 HEIGHTS = (1230, 720, 540)
@@ -44,7 +46,8 @@ def stacks(process: int) -> str:
         return f"no stacks: {type(error).__name__}"
 
 
-def attempt(way: str, folder: Path, index: int, pictures: Path | None) -> bool:
+def attempt(way: str, folder: Path, index: int, pictures: Path | None, profile: Path | None = None,
+            keep: Path | None = None) -> bool:
     kind = office.KINDS[index]
     helper, engine = windows_bundle.packaged(folder)
     with (tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as raw,
@@ -53,6 +56,8 @@ def attempt(way: str, folder: Path, index: int, pictures: Path | None) -> bool:
         (root / "canary").write_bytes(b"private")
         job = root / "job"
         job.mkdir()
+        if profile:
+            shutil.copytree(profile, job / "profile")
         office._source(job, kind, "Title\nReport\nहिन्दी", "plain")
         arguments = [str(helper), str(engine), str(job), str(server.getsockname()[1]), str(index), "0", "pdf"]
         started, said = time.monotonic(), ""
@@ -84,11 +89,53 @@ def attempt(way: str, folder: Path, index: int, pictures: Path | None) -> bool:
             code = f"{type(error).__name__}: {error} / {error.__cause__}"
         files = sorted(path.name for path in job.iterdir())
         print(f"{way} {kind}: code {code}, {time.monotonic() - started:.1f} s, {files}", said, flush=True)
+        if keep:
+            shutil.copytree(job / "profile", keep)
         page = job / "page.raw"
         if pictures and page.is_file():
             Image.frombytes("RGBA", (960, HEIGHTS[index]), page.read_bytes(), "raw", "BGRA").save(
                 pictures / f"{way}-{kind}.png")
         return code == 0 and {"page.raw", "output.pdf"} <= set(files)
+
+
+def timed(name: str, work: Callable[[], object], times: int = 3) -> None:
+    """Every value, in order: the first one often finds the files not read yet."""
+    spent = []
+    for _ in range(times):
+        begun = time.monotonic()
+        work()
+        spent.append(round((time.monotonic() - begun) * 1000))
+    print(f"TIME {name}: {spent} ms", flush=True)
+
+
+def costs(folder: Path) -> None:
+    """What opening a document spends outside the engine, and whether a profile that exists already makes it faster."""
+    _, engine = windows_bundle.packaged(folder)
+    timed("every file of the engine read", lambda: windows_bundle.verify_engine(engine), 2)
+    timed("names and times of the engine's files", lambda: mac_bundle._fingerprint(engine))
+
+    def worker() -> None:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as raw:
+            job = Path(raw).resolve() / "job"
+            job.mkdir()
+            running = windows_office.Engine([], job)  # no work for it: it starts, and ends with an error
+            running.wait(50)
+            running.stdin.close()
+            running.stdout.close()
+
+    def container() -> None:
+        with (tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as raw, appcontainer.container() as identity):
+            appcontainer.grant(Path(raw), identity.sid_text, "(M)")
+            appcontainer.revoke(Path(raw), identity.sid_text)
+
+    timed("a container with the rights to its folder, and its end", container)
+    timed("the same with a worker that has nothing to do", worker)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as raw:
+        kept = Path(raw) / "kept"
+        for way in ("open", "closed"):
+            attempt(way, folder, 0, None, keep=None if kept.exists() else kept)
+            print("^ new profile; the next one has a profile from an earlier start", flush=True)
+            attempt(way, folder, 0, None, profile=kept)
 
 
 def main() -> int:
@@ -101,6 +148,7 @@ def main() -> int:
     passed = {way: [attempt(way, folder, index, pictures) for index in range(3)]
               for way in ("open", "windows-allowed", "closed")}
     print(passed, os.cpu_count(), "processors")
+    costs(folder)
     return 0 if all(passed["closed"]) else 1
 
 

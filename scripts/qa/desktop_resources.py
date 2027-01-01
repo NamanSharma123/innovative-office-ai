@@ -24,7 +24,9 @@ LIMITS = {"start to dashboard": 3000, "processor at rest": 3.0, "memory growth":
 # Only WebView2 can be told to collect the page's garbage, so Windows must report this one.
 OPTIONAL = set() if sys.platform == "win32" else {"memory kept"}
 
-HELPERS = ("ioai-office", "ioai-office-new", "jobs.windows_office", "jobs.linux_office")
+# A program on a Mac. Elsewhere a worker; there "ioai-office" is also the folder that the check itself is given.
+PROGRAMS, WORKERS = ("ioai-office", "ioai-office-new"), ("jobs.windows_office", "jobs.linux_office")
+HELPERS = PROGRAMS if sys.platform == "darwin" else WORKERS
 
 
 def family() -> list[psutil.Process]:
@@ -65,7 +67,6 @@ def engines() -> int:
     found = 0
     for process in family():
         try:
-            # A program on a Mac; elsewhere a worker of its own that is given the library to load.
             found += any(Path(word).name in HELPERS for word in process.cmdline())
         except psutil.Error:
             continue
@@ -110,6 +111,13 @@ class Notes:
             cold = "cold " if "IOAI_COLD" in os.environ else ""
             self.say(cold + "start to dashboard", (time.time() - psutil.Process().create_time()) * 1000, "ms")
         elif name == "settled":
+            if sys.platform == "win32":  # the engine's files are read once after the first screen; that is not rest
+                from ioai_launcher import prepared
+
+                begun = time.monotonic()
+                if not prepared.finished.wait(60):
+                    raise RuntimeError("the office engine was not checked ahead of the first document")
+                print(f"engine checked {time.monotonic() - begun:.1f} s after the first rest", flush=True)
             used, begun = seconds_used(), time.monotonic()
             time.sleep(REST_SECONDS)
             self.say("processor at rest", (seconds_used() - used) / (time.monotonic() - begun) * 100, "% of one core")

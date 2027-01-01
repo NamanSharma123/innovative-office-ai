@@ -6,6 +6,21 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](OFFLINE-DESKTOP-PREVIEW.md).
 
+## 2027-01-01: opening documents on Windows, first corrections (local only)
+
+- **Found (run 53167410950):**
+  - Of the 6 to 7 s for each document the office engine itself needs about 2.7 s before it can open anything (2.6, 2.9 and 4.6 s, the first one with files not read yet; job `editors`). Where the rest goes is only partly known.
+  - The check that the network is closed waits one second on Windows, before the engine was loaded.
+  - The first document also waited until every file of the engine had been read. The Mac does that ahead, 3 s after the first screen; on Windows this step was missing.
+- **Implemented:** `ioai_launcher/prepared.py`, used by the Mac and now by Windows. The network check is unchanged but runs on a thread of its own while the engine loads; the process still ends before any document is opened if that wall is open.
+- **Written wrongly first, found before any run:** asking for the network's answer only after the engine was loaded. Windows reports a dropped attempt as failed after about two seconds, which would have been taken for an open wall, so no document would have opened.
+- **A check that failed wrongly:** "one office engine at rest" on Windows. The count took the folder `C:\ioai-office`, which the check itself is given, for an engine. Corrected, with a test.
+- **New measurements in `scripts/dev/diagnose_windows_office.py`:** time of the file check, of the container, of a worker without work, and a start with a profile that exists already, compared with a new one.
+- **Other results of e916bea:** both installations work with every step, but on Windows the installed program takes 1993 MB (limit 1536 MB, **failed**); on Ubuntu 1291 MB. Cold starts on Windows 9.6, 6.3 and 5.8 s (limit 6 s, **failed**). Both are open and not touched here.
+- **Ledger:** 1 row more (20.17 on Ubuntu): 1846 of 2263 (Mac 646, Windows 596, Ubuntu 604).
+- **Verified on this Mac:** 617 Python tests passed, 117 skipped, the window part `start`, and the logic of the network check compiled with this Mac's calls: an open port and a refusal without a wall both count as open, a process without network rights as closed.
+- **NOT RUN:** everything on Windows, and the C++ for Windows has not been compiled, because it is not pushed. The corrections alone are not expected to reach 4 s for a saved file (about 1 s less than 6.7 s); the new measurements decide the next step. 20.04 and 20.07 stay open.
+
 ## 2027-01-01: checks for long lists, progress and Office to PDF (local only), and results of e916bea
 
 - **Implemented, checks only, in the window part `more` of all three systems; the product is not changed:**

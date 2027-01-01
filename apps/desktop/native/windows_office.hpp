@@ -6,6 +6,7 @@
 #include <io.h>
 #include <atomic>
 #include <functional>
+#include <future>
 #include <thread>
 #include <utility>
 
@@ -150,10 +151,9 @@ static bool denied(const wchar_t* path, DWORD access, DWORD how) {
     CloseHandle(file);
     return false;
 }
-// 0 if closed in, else which wall is open.
-static int open_wall(int port) {
-    if (!denied(L"..\\canary", GENERIC_READ, OPEN_EXISTING)) return 1;
-    if (!denied(L"..\\outside", GENERIC_WRITE, CREATE_NEW)) return 2;
+// 0 if the network is closed, else the number of the wall. Takes a second where attempts are dropped, so it runs on a
+// thread of its own while the engine is loaded. It must not be read late instead: see the note on two seconds below.
+static int open_network(int port) {
     WSADATA data;
     if (WSAStartup(MAKEWORD(2, 2), &data)) return 3;
     SOCKET fd = socket(AF_INET, SOCK_STREAM, 0);
@@ -185,8 +185,14 @@ static int open_wall(int port) {
             }
         }
         closesocket(fd);
-        if (!blocked) return 4;
-    } else if (WSAGetLastError() != WSAEACCES) return 5;
+        return blocked ? 0 : 4;
+    }
+    return WSAGetLastError() == WSAEACCES ? 0 : 5;
+}
+// The walls that answer at once: 0 if closed in, else which one is open.
+static int open_wall() {
+    if (!denied(L"..\\canary", GENERIC_READ, OPEN_EXISTING)) return 1;
+    if (!denied(L"..\\outside", GENERIC_WRITE, CREATE_NEW)) return 2;
     wchar_t program[32768];
     if (!GetModuleFileNameW(nullptr, program, 32768)) return 6;
     STARTUPINFOW start{};

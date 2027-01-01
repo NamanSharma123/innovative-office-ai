@@ -29,10 +29,10 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 17 | Macro Execution | 3 / 63 | 4.8% | 95.2% |
 | 18 | Multi-User Data Isolation | 34 / 44 | 77.3% | 22.7% |
 | 19 | Security Verification | 64 / 81 | 79.0% | 21.0% |
-| 20 | Performance Optimization | 93 / 114 | 81.6% | 18.4% |
+| 20 | Performance Optimization | 94 / 114 | 82.5% | 17.5% |
 | 21 | Complete Offline Installation | 88 / 103 | 85.4% | 14.6% |
 | 22 | Commercial Distribution | 73 / 111 | 65.8% | 34.2% |
-| All | All applicable target checks | 1845 / 2263 | 81.5% | 18.5% |
+| All | All applicable target checks | 1846 / 2263 | 81.6% | 18.4% |
 
 ## 01 · Complete Offline Architecture
 
@@ -880,7 +880,7 @@ Windows and Ubuntu credits of 2027-01-01 in phases 01, 18 and 19 come from tests
 | 20.14 | AI generation speed | ✓ | · | · |
 | 20.15 | Memory usage | ✓ | ✓ | ✓ |
 | 20.16 | CPU usage | ✓ | ✓ | ✓ |
-| 20.17 | Disk usage | ✓ | · | · |
+| 20.17 | Disk usage | ✓ | · | ✓ |
 | 20.18 | Battery impact | ✓ | · | · |
 | 20.19 | Lazy initialization | ✓ | · | ✓ |
 | 20.20 | Deferred module loading | ✓ | · | ✓ |
@@ -905,7 +905,7 @@ Windows and Ubuntu credits of 2027-01-01 in phases 01, 18 and 19 come from tests
 
 Mac credits of 2026-12-31 for phase 20 were measured on one Apple M1 with 8 GB (numbers in `docs/benchmarks/baseline.md`). 20.01 is a start with the application's files dropped from the file cache, not a restart of the Mac; the very first start of a new copy took about 9 seconds while macOS checked it. 20.18 is the power figure of `top` at rest, not a battery run-down. 20.27: a worksheet draws only what is in view and long lists skip rows out of view. 20.30 to 20.32 are the job queue, its cancel and its progress; jobs in a separate process are Windows only. 20.36 was timed in the real window by script, not judged by a person.
 
-Credits of 2027-01-01 from e916bea: 07.23 and 20.23 on Windows and Ubuntu (runs 53167410950, 53167411105, 53167411154), and 20.01, 20.04, 20.07, 20.19, 20.20 and 20.24 on Ubuntu (53167411105), all on hosted computers. On Windows 20.04 and 20.07 **failed** their limits (8.0 s and 6.7 s; limits 8 s and 4 s).
+Credits of 2027-01-01 from e916bea: 07.23 and 20.23 on Windows and Ubuntu (runs 53167410950, 53167411105, 53167411154), and 20.01, 20.04, 20.07, 20.19, 20.20 and 20.24 on Ubuntu (53167411105), all on hosted computers. On Windows 20.04 and 20.07 **failed** their limits (8.0 s and 6.7 s; limits 8 s and 4 s). 20.17 on Ubuntu: 1291 MB installed (53167411006); on Windows it **failed** with 1993 MB (53167411012; limit 1536 MB).
 
 ## 21 · Complete Offline Installation
 

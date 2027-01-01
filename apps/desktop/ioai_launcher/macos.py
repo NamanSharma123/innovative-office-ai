@@ -12,7 +12,6 @@ import http.client
 import logging
 import os
 import shutil
-import subprocess
 import sys
 import tempfile
 import threading
@@ -24,19 +23,10 @@ from urllib.parse import urlsplit
 
 from core.logging_config import log_event
 from core.runtime import Session
+from ioai_launcher import prepared
 
 logger = logging.getLogger("ioai.macos")
 _ready_noted = threading.Event()
-
-
-def _prepare_engine() -> None:
-    """Checks the engine before the first document is opened. Starts nothing; opening repeats what is needed."""
-    from engine import mac_documents
-
-    try:
-        mac_documents.ensure_engine(mac_documents.paths()[1])
-    except (OSError, ValueError, subprocess.SubprocessError):
-        log_event(logger, "engine_not_prepared", logging.WARNING)
 
 
 def _note_ready() -> None:
@@ -45,9 +35,7 @@ def _note_ready() -> None:
         _ready_noted.set()
         import psutil
 
-        timer = threading.Timer(3, _prepare_engine)  # after the first screen, so that it does not slow it down
-        timer.daemon = True
-        timer.start()
+        prepared.later()
         log_event(logger, "dashboard_ready", duration_ms=round((time.time() - psutil.Process().create_time()) * 1000))
 
 

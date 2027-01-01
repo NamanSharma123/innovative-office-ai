@@ -24,7 +24,7 @@ from core import runtime
 from core.logging_config import log_event
 from engine.embed import registry as embed_registry
 from engine.embed.views import reset_manager
-from ioai_launcher import file_dialogs, webview_policy, window_failure, windows_editor
+from ioai_launcher import file_dialogs, prepared, webview_policy, window_failure, windows_editor
 from ioai_launcher.profile_dirs import ProfileDirectory, remove_stale_profiles
 from ioai_launcher.server import LocalServer, StartupError
 
@@ -291,6 +291,7 @@ def run_desktop(
         file_dialogs.connect(window, webview.FileDialog, lambda: dialog_folder())
         windows_editor.connect(window)
         threading.Thread(target=_watch_guards, args=(state, guard_timeout), daemon=True).start()
+        window.events.loaded += lambda: prepared.later()
         if inspector is not None:
             window.events.loaded += lambda: _run_once(state, inspector, session)
         # Forcing the renderer: the legacy MSHTML fallback must never be used.

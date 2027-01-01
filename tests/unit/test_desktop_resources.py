@@ -69,9 +69,15 @@ def test_an_engine_is_known_by_what_it_was_started_with(monkeypatch: pytest.Monk
               Process("WebKitWebProcess", "7")]
     monkeypatch.setattr(resources, "family", lambda: others)
     assert resources.engines() == 0
-    for words in (("/x/ioai-office", "a"), ("python", "jobs.windows_office"), ("python", "jobs.linux_office")):
+    for names, words in ((resources.PROGRAMS, ("/x/ioai-office", "a")),
+                         (resources.WORKERS, ("python", "jobs.windows_office")),
+                         (resources.WORKERS, ("python", "jobs.linux_office"))):
+        monkeypatch.setattr(resources, "HELPERS", names)
         monkeypatch.setattr(resources, "family", lambda words=words: [*others, Process(*words)])
         assert resources.engines() == 1, words
+    # On Windows the check itself is given this folder, and was once counted as an engine.
+    monkeypatch.setattr(resources, "family", lambda: [Process("python.exe", "--child", "/ioai-office", "start")])
+    assert resources.engines() == 0
 
 
 def test_this_process_has_memory_and_processor_time() -> None:

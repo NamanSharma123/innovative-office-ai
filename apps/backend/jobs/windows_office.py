@@ -1,7 +1,7 @@
 """The office engine on Windows, for one document: inside an AppContainer of its own, then loaded into this process.
 
 The container has no network, may not start another program, and can write only to this document's folder. The editor's
-library checks those walls itself before it loads the engine. Its protocol on standard input and output is that of
+library checks those walls itself before it opens a document. Its protocol on standard input and output is that of
 macos_live.hpp.
 """
 
