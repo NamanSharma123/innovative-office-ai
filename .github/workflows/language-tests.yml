@@ -1,0 +1,57 @@
+name: Recognition and translation tests
+# Real Tesseract and real translation models on a throwaway Windows machine. Everything downloaded is a published file
+# with a pinned SHA-256. The product itself downloads nothing.
+on:
+  push:
+    branches: [feature/cross-platform-office]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: language-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  language:
+    name: language (windows-latest)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      IOAI_LANGUAGE_DATA: D:\language-files
+      IOAI_TRANSLATION_MODELS: D:\language-files
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.14'
+      - name: Install hash-locked runtime and test tools
+        run: |
+          python -m pip install -q --require-hashes --only-binary=:all: -r requirements/build.lock
+          python -m pip install -q --require-hashes --no-build-isolation --only-binary=:all: --no-binary=proxy-tools -r requirements/runtime.lock
+          python -m pip install -q --require-hashes --only-binary=:all: -r requirements/test.lock -r requirements/dev.lock
+      - name: Install the pinned Tesseract
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = Join-Path $env:RUNNER_TEMP 'tesseract-setup.exe'
+          Invoke-WebRequest 'https://github.com/UB-Mannheim/tesseract/releases/download/v5.4.0.20240606/tesseract-ocr-w64-setup-5.4.0.20240606.exe' -OutFile $setup
+          # The value the Windows Package Manager publishes for this version.
+          if ((Get-FileHash $setup -Algorithm SHA256).Hash -ne 'C885FFF6998E0608BA4BB8AB51436E1C6775C2BAFC2559A19B423E18678B60C9') { throw 'Not the published file' }
+          $done = Start-Process $setup -ArgumentList '/S' -Wait -PassThru
+          if ($done.ExitCode -ne 0) { throw "Setup ended with $($done.ExitCode)" }
+          & 'C:\Program Files\Tesseract-OCR\tesseract.exe' --version
+          Get-ChildItem 'C:\Program Files\Tesseract-OCR\tessdata\*.traineddata' | Select-Object Name, Length
+          Get-ChildItem C:\Windows\Fonts\Nirmala*, C:\Windows\Fonts\mangal* | Select-Object Name
+      - name: Keep the converted language files between runs
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: D:\language-files
+          key: language-files-${{ runner.os }}-${{ hashFiles('scripts/dev/fetch_language_files.py', 'apps/backend/engine/translate.py') }}
+      - name: Get the pinned language files
+        continue-on-error: true
+        run: python -X utf8 scripts/dev/fetch_language_files.py D:\language-files
+      - name: Let the parser container read the program files
+        run: python scripts/dev/grant_parser_runtime.py
+      - name: Run the tests
+        shell: bash
+        run: python -X utf8 -m pytest -q -rA --tb=short --show-capture=no -p no:cacheprovider --durations=10 tests/engine/test_ocr.py tests/engine/test_ocr_pages.py tests/engine/test_ocr_service.py tests/engine/test_ocr_languages.py tests/engine/test_translate.py
