@@ -113,10 +113,9 @@ def _lines(folder: Path, direction: str, lines: list[str], workdir: Path, report
     # A contained worker gets only a staged copy of this direction. Rebuild the expected
     # layout inside the private job directory and recheck all five digests there.
     if folder == workdir / "folder-models" and direction in MODELS:
-        root = workdir / "models"
-        root.mkdir()
-        folder.rename(root / direction)
-        folder = root
+        # Renamed in place: the Linux sandbox refuses to move anything between two folders.
+        folder.rename(workdir / direction)
+        folder = workdir
     if not verified(folder, direction):
         raise JobFailed("translation_unavailable")
     import ctranslate2  # type: ignore[import-untyped]
