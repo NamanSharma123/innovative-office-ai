@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import {
   ApiError, apiGet, apiPost, isJob, isPdfLook, isPdfPick, isPdfRun, isPdfState, isPrinting, type Job, type PdfLook,
 } from '../lib/api';
+import { computer } from '../lib/device';
 import { formatSize } from '../lib/format';
 import { mac } from '../lib/macDrafts';
 import { convertToPdf } from '../lib/macLive';
@@ -126,7 +127,7 @@ function OfficeToPdf() {
   return (
     <section className="panel mt-3 space-y-2 p-4" aria-label="Office to PDF">
       <p className="section-title">Office to PDF</p>
-      <p className="status-note">For files saved by this application's Writer, Sheets or Slides on this Mac and not changed since.</p>
+      <p className="status-note">For files saved by this application's Writer, Sheets or Slides on this {computer} and not changed since.</p>
       <div className="flex flex-wrap gap-2">
         {([['writer', 'Word document'], ['sheets', 'Excel workbook'], ['slides', 'PowerPoint presentation']] as const)
           .map(([kind, name]) => (

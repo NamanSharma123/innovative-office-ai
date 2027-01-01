@@ -361,15 +361,18 @@ class RecentRevealView(GenericAPIView[Any]):
         data = _validated(RecentChoiceSerializer, request)
         if data is None:
             return error_response(request._request, 400)
-        if _service is None or sys.platform != "darwin":
+        if _service is None or sys.platform not in ("darwin", "linux"):
             return error_response(request._request, 503)
         entry = RecentFile.objects.filter(pk=data["recent_id"]).first()
         if entry is None:
             return error_response(request._request, 404)
         try:
             path = validate_document_path(str(entry.path))
-            # -R selects the file and never opens it. The validated path is absolute, so it cannot be an option.
-            subprocess.run(["/usr/bin/open", "-R", str(path)], check=True, timeout=10,  # noqa: S603
+            # -R selects the file and never opens it; on Linux its folder opens. The validated path is absolute, so it
+            # cannot be an option.
+            show = ["/usr/bin/open", "-R", str(path)] if sys.platform == "darwin" else [
+                "/usr/bin/xdg-open", str(path.parent)]
+            subprocess.run(show, check=True, timeout=10,  # noqa: S603
                            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except AccessError as error:
             log_event(logger, "document_refused", logging.WARNING, error_code=error.code)

@@ -1,3 +1,5 @@
+import { linux, shortcut } from './device';
+
 /** The parts of the ribbon a person can arrange. The settings hold names from these lists; any other name is ignored. */
 export const QUICK_COMMANDS = {
   save: 'Save', undo: 'Undo', redo: 'Redo', print: 'Print', pdf: 'Save as PDF', cut: 'Cut', copy: 'Copy', paste: 'Paste',
@@ -15,10 +17,10 @@ export const SHORTCUTS: Record<string, string> = {
   save: '⌘S', undo: '⌘Z', redo: '⇧⌘Z', print: '⌘P', cut: '⌘X', copy: '⌘C', paste: '⌘V', bold: '⌘B', italic: '⌘I', underline: '⌘U',
   all: '⌘A', find: '⌘F', left: '⌘L', center: '⌘E', right: '⌘R', justify: '⌘J', present: 'F5',
 };
-export const tip = (op: string, label: string) => SHORTCUTS[op] ? `${label} (${SHORTCUTS[op]})` : label;
+export const tip = (op: string, label: string) => SHORTCUTS[op] ? `${label} (${shortcut(SHORTCUTS[op])})` : label;
 
 /** The same shortcut in the form that a screen reader announces. */
-export const ariaKeys = (op: string) => SHORTCUTS[op]?.replace('⇧⌘', 'Shift+Meta+').replace('⌘', 'Meta+');
+export const ariaKeys = (op: string) => SHORTCUTS[op]?.replace('⇧⌘', linux ? 'Control+Shift+' : 'Shift+Meta+').replace('⌘', linux ? 'Control+' : 'Meta+');
 
 export const quickCommands = (chosen: readonly string[] | undefined): QuickCommand[] =>
   (chosen ?? QUICK_DEFAULT).filter((name): name is QuickCommand => Object.hasOwn(QUICK_COMMANDS, name));

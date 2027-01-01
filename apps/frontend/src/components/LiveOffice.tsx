@@ -6,6 +6,7 @@ import { Ask, Colours, MenuItems, RibbonMenu, TableGrid } from './RibbonMenu';
 import { DOCUMENT_TYPES } from '../lib/catalog';
 import { currentPreferences, savePreferences, usePreferences } from '../lib/preferences';
 import { ariaKeys, readPeople, tip } from '../lib/ribbon';
+import { shortcut } from '../lib/device';
 import { CustomiseDialog, DocumentName, ModeSelect, PEN_WIDTHS, PenLayer, PeopleDialog, QuickAccess, RibbonRow, ShareMenu, inkText, unavailable, useDialog, usePen, type Pen } from './ribbonParts';
 import { leaveLive, openLive, useLive, type LiveDocument } from '../lib/macLive';
 import type { Tab } from '../lib/macDrafts';
@@ -231,8 +232,8 @@ function Tile({doc, zoom, builder, pen, view}: {view: View; pen: Pen; doc: LiveD
         <button className="button-quiet float-right" onClick={()=>builder.current?.close()}>Close</button>
         <h2>Formula Builder · {address}</h2>
         <FormulaBuilder expanded onCopy={value=>{
-          if (!navigator.clipboard) return setFeedback('Select the formula and press ⌘C.');
-          void navigator.clipboard.writeText(value).then(()=>setFeedback('Copied'),()=>setFeedback('Select the formula and press ⌘C.'));
+          if (!navigator.clipboard) return setFeedback(shortcut('Select the formula and press ⌘C.'));
+          void navigator.clipboard.writeText(value).then(()=>setFeedback('Copied'),()=>setFeedback(shortcut('Select the formula and press ⌘C.')));
         }} onInsert={value=>{
           const parts = /^=(?:SUM|COUNT|COUNTA|MIN|MAX|AVERAGE)\(([A-Z]+)(\d+):\1(\d+)\)$/.exec(value);
           if (!parts) return setFeedback('Insert supports six single-range functions. Copy a conditional formula separately.');
@@ -802,9 +803,9 @@ function Commands({doc,zoom,setZoom,actions,builder,pen,customise,view}: {view:V
             onClick={()=>void savePreferences({ribbon_compact:!currentPreferences()?.ribbon_compact})}><RibbonIcon name="collapse"/>Compact</button>
           <button type="button" className="rb-button rb-big" onClick={customise}><RibbonIcon name="customize"/>Customise</button></>)}
         {group('Appearance',<a href="#/settings">Settings</a>)}</>}
-      {active==='Help' && <>{group('Shortcuts',<p>⌘S Save · ⌘P Print · ⌘Z Undo · ⌘F Find · ⌘B ⌘I ⌘U Bold, italic, underline<br/>
-        {!sheets && <>⌘L ⌘E ⌘R Align left, centre, right · </>}⌘K Commands · ⇧⌘B Dashboard<br/>
-        ⌘V Paste plain text from macOS. Ribbon Cut, Copy and Paste work within this document.</p>)}
+      {active==='Help' && <>{group('Shortcuts',<p>{shortcut('⌘S Save · ⌘P Print · ⌘Z Undo · ⌘F Find · ⌘B ⌘I ⌘U Bold, italic, underline')}<br/>
+        {!sheets && shortcut('⌘L ⌘E ⌘R Align left, centre, right · ')}{shortcut('⌘K Commands · ⇧⌘B Dashboard')}<br/>
+        {shortcut('⌘V Paste plain text from other programs.')} Ribbon Cut, Copy and Paste work within this document.</p>)}
         {group('Recovery',<a href="#/recovery">Restore autosaves</a>)}</>}
       </fieldset></RibbonRow>
     </div>

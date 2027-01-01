@@ -2,6 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 import { apiPost, isRevealed, type Preferences } from '../lib/api';
+import { FILES } from '../lib/device';
 import type { LiveDocument } from '../lib/macLive';
 import { savePreferences, usePreferences } from '../lib/preferences';
 import { HIDEABLE, QUICK_COMMANDS, QUICK_DEFAULT, QUICK_LIMIT, ariaKeys, quickCommands, readPeople, tip } from '../lib/ribbon';
@@ -78,14 +79,14 @@ export function ShareMenu({ doc }: { doc: LiveDocument }) {
   const show = () => {
     setProblem('');
     apiPost('/api/v1/documents/recent/reveal/', isRevealed, { body: { recent_id: saved ?? 0 } })
-      .catch(() => setProblem('Finder could not show the file. It may have been moved.'));
+      .catch(() => setProblem('The file could not be shown. It may have been moved.'));
   };
   return (
     <div className="rb-share">
       <RibbonMenu op="share" label="Share" disabled={!doc.id || doc.busy}>{(close) => <>
         <MenuItems close={close} items={[
           ['Save a copy…', () => doc.send('savecopy', `${doc.name.replace(/\.\w{4}$/, '')} copy`)], ['Save as PDF…', () => doc.send('pdf')], ['Print…', () => doc.send('print')],
-          ...(saved ? [['Show in Finder', show] as const] : []),
+          ...(saved ? [[`Show in ${FILES}`, show] as const] : []),
         ]} />
         <a className="rb-item" href="#/locker">Lock a saved file with a password</a>
         <p className="rb-note">Nothing is uploaded. Send the saved file yourself.</p>

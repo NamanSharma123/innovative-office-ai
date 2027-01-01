@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { apiPost, type RequestOptions } from './api';
 import { DOCUMENT_TYPES, type DocumentType } from './catalog';
 
-export const mac = window.location.protocol === 'ioaiapp:';
+export { mac } from './device';
 export type Kind = DocumentType['id'];
 type Snapshot = { kind: Kind; text: string; format: string; page: number };
 export type Tab = Snapshot & { opened: boolean; undo: Snapshot[]; redo: Snapshot[]; id: number; name: string; dirty: boolean; png: string; notice: string; copy?: string; tracking: boolean; status: string };

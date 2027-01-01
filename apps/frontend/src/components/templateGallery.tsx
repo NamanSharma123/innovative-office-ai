@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 
 import { apiPost } from '../lib/api';
+import { computer } from '../lib/device';
 import { DOCUMENT_TYPES } from '../lib/catalog';
 import { create, useDrafts, type Kind } from '../lib/macDrafts';
 import { openTemplate } from '../lib/macLive';
@@ -68,7 +69,7 @@ function OwnTemplates({ start }: { start: (kind: Kind, template: string, name: s
     try {
       const reply = await call(body);
       setMessage(reply.result === 'ok' ? done(reply) : reply.result === 'cancelled' ? '' : reply.result === 'unknown'
-        ? 'Choose a file that the editor on this Mac saved and that has not changed since.'
+        ? `Choose a file that the editor on this ${computer} saved and that has not changed since.`
         : 'It could not be done. There may already be 50 templates, or a file with that name.');
     } catch { setMessage('The service did not respond. Nothing was changed.'); }
     setBusy(false);
@@ -79,7 +80,7 @@ function OwnTemplates({ start }: { start: (kind: Kind, template: string, name: s
   const items = state && state !== 'failed' ? state.templates ?? [] : [];
   return (
     <Section title="My templates">
-      <p className="status-note max-w-prose">Save one from the editor with File, Save as template. They are encrypted on this Mac.</p>
+      <p className="status-note max-w-prose">Save one from the editor with File, Save as template. They are encrypted on this {computer}.</p>
       <div className="my-3 flex flex-wrap items-center gap-2">
         {DOCUMENT_TYPES.map((type) => (
           <button type="button" key={type.id} className="button-quiet" disabled={busy} title={FILES[type.id]}

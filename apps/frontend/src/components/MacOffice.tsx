@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { DOCUMENT_TYPES } from '../lib/catalog';
 import { mac, close, create, discard, edit, forget, livePreview, markOpened, recover, run, select, showPage, toggle, travel, useDrafts, type Kind, type Tab } from '../lib/macDrafts';
+import { computer, linux, shortcut } from '../lib/device';
 import { openLive, useLive, liveCopies, type LiveCopy } from '../lib/macLive';
 import { savePreferences, usePreferences } from '../lib/preferences';
 import { LiveOffice } from './LiveOffice';
@@ -119,7 +120,7 @@ function DraftOffice({kind,launch,active}:{kind:Kind; launch:(resume:boolean,end
   }
   return <div className="editor-page">
     <fieldset className="editor-stage mac-office" disabled={busy} onKeyDown={e => {
-      if (!e.metaKey || e.nativeEvent.isComposing) return;
+      if (!(e.metaKey || (linux && e.ctrlKey)) || e.nativeEvent.isComposing) return;
       const key = e.key.toLowerCase();
       if (key === 's') { e.preventDefault(); if (!empty) void run(tab, 'save'); }
       if (key === 'z') { e.preventDefault(); travel(tab, e.shiftKey ? 'redo' : 'undo'); }
@@ -141,7 +142,7 @@ function DraftOffice({kind,launch,active}:{kind:Kind; launch:(resume:boolean,end
           <button className="button" title="Live documents have separate edits. Save them before quitting."
             onClick={()=>launch(false)}>{active?'Return to live document':'Edit a copy in LibreOffice'}</button>
           {!active && <button className="button-quiet" onClick={()=>launch(true)}>Reopen live export</button>}
-          {!active && <select className="rb-mode" aria-label="Open another format" title="Files this Mac's editor saved in another format" value=""
+          {!active && <select className="rb-mode" aria-label="Open another format" title={`Files this ${computer}'s editor saved in another format`} value=""
             onChange={e=>launch(true,e.target.value)}>
             <option value="" disabled>Other formats</option>
             {OTHERS[kind].map(ending=><option key={ending} value={ending}>Open {ending.slice(1).toUpperCase()}</option>)}
@@ -195,7 +196,7 @@ function DraftOffice({kind,launch,active}:{kind:Kind; launch:(resume:boolean,end
       <div className="mac-info"><span>{kind === 'slides' ? 'Slide ' + (tab.page + 1) + ' of ' + text.split('\f').length :
         kind === 'writer' ? (text.trim() ? text.trim().split(/\s+/).length : 0) + ' words' : 'Sheet1'}</span>
         <span role="status">{tab.notice || (tab.dirty ? 'Unsaved changes' : type?.name)} {tab.status}</span>
-        <span>{rendered ? (kind === 'writer' ? 'Page 1' : 'Preview') : '⌘S saves a new copy'}</span>
+        <span>{rendered ? (kind === 'writer' ? 'Page 1' : 'Preview') : shortcut('⌘S saves a new copy')}</span>
       </div>
     </fieldset>
   </div>;
@@ -240,7 +241,7 @@ function LiveRecovery() {
   // The list is newest first, so the first of each type is its newest.
   const newest = items.filter((item,index)=>!taken(item.kind) && items.findIndex(other=>other.kind===item.kind)===index);
   return <Section title="Live Office autosaves"><div className="space-y-3">
-    <p>Up to 20 encrypted copies on this Mac, each with up to 5 earlier versions. Close the open document of the same type before restoring.</p>
+    <p>Up to 20 encrypted copies on this {computer}, each with up to 5 earlier versions. Close the open document of the same type before restoring.</p>
     <div className="flex flex-wrap items-center gap-3">
       <button className="link" onClick={()=>void refresh()}>Refresh autosaves</button>
       {newest.length>1 && <button className="button" onClick={()=>{

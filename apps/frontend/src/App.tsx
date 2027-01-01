@@ -7,6 +7,7 @@ import { EngineProvider } from './components/documents';
 import { Icon } from './components/icons';
 import { OpenPalette, Palette, routeIcon } from './components/palette';
 import { apiGet, isJobList } from './lib/api';
+import { linux, mac } from './lib/device';
 import { useEditorOverlay } from './lib/editorOverlay';
 import { loadPreferences } from './lib/preferences';
 import { NAV_GROUPS, ROUTES, useRoute, type RouteId } from './lib/router';
@@ -117,7 +118,7 @@ export function App() {
   const { connection, retry } = useConnection();
   const connected = connection.state === 'connected';
   const [palette, setPalette] = useState(false);
-  const nativeMac = window.location.protocol === 'ioaiapp:';
+  const nativeMac = mac;
   const editor = ['writer','sheets','slides'].includes(route);
   const [pinned,setPinned] = useState<boolean>();
   const floating = !(pinned ?? !(nativeMac && editor));
@@ -241,8 +242,8 @@ export function App() {
         <header className="topbar">
             <button ref={menu} aria-label={floating?'Open dashboard':'Hide dashboard'} className="dashboard-toggle"
               aria-haspopup={floating?'dialog':undefined} aria-expanded={!floating || drawerOpen}
-              aria-controls={floating?'dashboard-dialog':undefined} aria-keyshortcuts={nativeMac?'Meta+Shift+B':'Control+Shift+B'}
-              title={nativeMac?'Dashboard  ⇧⌘B':'Dashboard  Ctrl+Shift+B'} onClick={()=>{
+              aria-controls={floating?'dashboard-dialog':undefined} aria-keyshortcuts={nativeMac&&!linux?'Meta+Shift+B':'Control+Shift+B'}
+              title={nativeMac&&!linux?'Dashboard  ⇧⌘B':'Dashboard  Ctrl+Shift+B'} onClick={()=>{
                 if (floating) {
                   if (drawer.current?.open) drawer.current.close();
                   else if (drawer.current) {
@@ -259,7 +260,7 @@ export function App() {
           <button type="button" className="command-open" onClick={openPalette}>
             <Icon name="search" className="size-4" />
             <span>Search commands and recent files</span>
-            <kbd className="ml-auto">{window.location.protocol === 'ioaiapp:' ? '⌘ K' : 'Ctrl K'}</kbd>
+            <kbd className="ml-auto">{mac && !linux ? '⌘ K' : 'Ctrl K'}</kbd>
           </button>
           {nativeMac && editor && <div id="office-share" />}
           <div className="topbar-end">

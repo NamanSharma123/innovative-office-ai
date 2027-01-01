@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import { apiPost, isPinned } from '../lib/api';
+import { computer } from '../lib/device';
 import { mac } from '../lib/macDrafts';
 import { OFFICE_TEMPLATES, templatePicture } from '../lib/officeTemplates';
 import { savePreferences, usePreferences } from '../lib/preferences';
@@ -112,7 +113,7 @@ export default function Home({ connected }: { connected: boolean }) {
         <DocumentTiles types={DOCUMENT_TYPES} actions={actions}
           onNew={(type) => startNew(type.id)} />
         {mac && <div className="mt-3 flex flex-wrap items-center gap-2">
-          <span className="status-note">Open a file you saved with this Mac's editor:</span>
+          <span className="status-note">Open a file you saved with this {computer}'s editor:</span>
           {DOCUMENT_TYPES.map((type) => <button type="button" key={type.id} className="button-quiet"
             onClick={() => setProblem(openSaved(type.id))}>{type.name} file…</button>)}
         </div>}

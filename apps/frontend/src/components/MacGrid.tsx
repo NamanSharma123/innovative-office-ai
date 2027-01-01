@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 
 import { edit, type Tab } from '../lib/macDrafts';
+import { shortcut } from '../lib/device';
 import { displayCell, draftAggregate, type DraftResult } from '../lib/macSheet';
 import { FormulaBuilder } from './formulas';
 
@@ -45,8 +46,8 @@ export function MacGrid({ tab }: { tab: Tab }) {
     </div>
     {message && <p role="status">{message}</p>}
     {builder && <div className="mac-builder"><FormulaBuilder onCopy={value => {
-      if (!navigator.clipboard) return report('Select the formula and press ⌘C.');
-      void navigator.clipboard.writeText(value).then(() => report('Copied'), () => report('Select the formula and press ⌘C.'));
+      if (!navigator.clipboard) return report(shortcut('Select the formula and press ⌘C.'));
+      void navigator.clipboard.writeText(value).then(() => report('Copied'), () => report(shortcut('Select the formula and press ⌘C.')));
     }} onInsert={value => {
       if (!draftAggregate(value, row, col)) {
         report('Use SUM, AVERAGE, COUNT, COUNTA, MIN or MAX over preceding rows in the active column. Other formulas remain text.');

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { apiPost, type RequestOptions } from './api';
+import { computer } from './device';
 import type { Kind, Tab } from './macDrafts';
 import { currentPreferences } from './preferences';
 
@@ -28,7 +29,7 @@ function notify() { revision++; listeners.forEach(fn => fn()); }
 const reports: Record<string, string> = {
   full: 'Close another live document or free some memory before opening a new one.',
   refused: 'The operation was refused. Check the selection or choose a new filename.',
-  cancelled: 'Cancelled', unknown: 'Choose an unchanged file saved by this Mac’s live editor.',
+  cancelled: 'Cancelled', unknown: `Choose an unchanged file saved by this ${computer}’s live editor.`,
   unavailable: 'The bundled engine could not be found.', failed: 'Engine operation failed. Check the document before retrying.',
   closed: 'This session has ended.',
   protected: 'This worksheet is protected. Choose Review, then Unprotect sheet, to change it.',

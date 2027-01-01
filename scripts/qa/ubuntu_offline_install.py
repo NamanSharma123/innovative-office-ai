@@ -109,7 +109,8 @@ def editors(computer: Computer) -> None:
             subprocess.run([DOCKER, "cp", str(source), f"{computer.name}:{job}/{source.name}"], check=True,  # noqa: S603
                            capture_output=True)
             computer.run("chown", "-R", USER, root)
-            call = json.dumps([f"{inside}/libioai-office.so", f"{inside}/office-engine", job, "9", str(index), "0", "pdf"])
+            call = json.dumps([f"{inside}/libioai-office.so", f"{inside}/office-engine", job, "9", str(index), "0",
+                               "pdf"])
             reply = computer.run("sh", "-c", f"cd {job} && exec {EXE} --worker jobs.linux_office", user=USER, HOME=job,
                                  TMPDIR=job, XDG_CACHE_HOME=job, XDG_CONFIG_HOME=job, USER="office", LANG="C.UTF-8",
                                  IOAI_OFFICE=call)
@@ -132,14 +133,15 @@ def started(computer: Computer, label: str) -> None:
 
 
 def window(computer: Computer, pictures: Path) -> None:
-    reply = computer.run("sh", "-c", "dpkg -i /screen/*.deb 2>&1 | tail -3")
+    added = computer.run("sh", "-c", "dpkg -i /screen/*.deb 2>&1 | tail -5; command -v Xvfb xwininfo xwd").stdout
     shell = ("export HOME=/home/person; Xvfb :7 -screen 0 1280x800x24 >/dev/null 2>&1 & sleep 2; export DISPLAY=:7;"
              f" timeout -s INT 25 {PROGRAM}/start.sh > /home/person/window.log 2>&1 & sleep 18;"
              " DISPLAY=:7 xwininfo -root -tree; DISPLAY=:7 xwd -root -silent -out /home/person/window.xwd;"
              " ps -A -o args | grep -c '[I]nnovativeOfficeAI'")
     reply = computer.run("sh", "-c", shell, user=USER, LIBGL_ALWAYS_SOFTWARE="1")
     log = computer.run("cat", "/home/person/window.log").stdout
-    check("the installed window opens", "Innovative Office AI" in reply.stdout, reply.stdout + reply.stderr + log)
+    check("the installed window opens", "Innovative Office AI" in reply.stdout,
+          added + reply.stdout + reply.stderr + log)
     subprocess.run([DOCKER, "cp", f"{computer.name}:/home/person/window.xwd", str(pictures)], check=False)  # noqa: S603
 
 

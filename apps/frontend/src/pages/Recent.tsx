@@ -10,6 +10,7 @@ import { mac } from '../lib/macDrafts';
 import {
   ApiError, apiPost, isFavorite, isForgotten, isLocated, isOcrSave, isPinned, isRevealed, type RecentDocument,
 } from '../lib/api';
+import { computer } from '../lib/device';
 
 const DIALOG_MS = 30 * 60_000;
 
@@ -94,7 +95,7 @@ export default function Recent({ connected }: { connected: boolean }) {
     try {
       await apiPost('/api/v1/documents/recent/reveal/', isRevealed, { body: { recent_id: id } });
     } catch {
-      setProblem('Finder could not show the file. It may have been moved.');
+      setProblem('The file could not be shown. It may have been moved.');
       recent.refresh();
     }
   };
@@ -140,7 +141,7 @@ export default function Recent({ connected }: { connected: boolean }) {
         {any && <ClearList onClear={() => void forget({ confirm: true })} />}
       </Section>
       {mac && any && <p className="status-note">
-        Open works for files saved by the editor on this Mac and not changed since. Other files stay closed for safety.
+        Open works for files saved by the editor on this {computer} and not changed since. Other files stay closed for safety.
       </p>}
       {mac && <Section title="Draft copies from this session"><MacRecent /></Section>}
       <p className="status-note">

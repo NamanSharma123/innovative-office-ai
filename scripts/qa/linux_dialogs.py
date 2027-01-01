@@ -47,7 +47,11 @@ class Person:
             elif self.answer is None:
                 dialog.response(gtk.ResponseType.CANCEL)
             elif isinstance(self.answer, list):
-                if sorted(dialog.get_filenames()) == sorted(map(str, self.answer)):
+                # The dialog reads its folder in the background, so a file may need to be chosen again.
+                missing = {str(path) for path in self.answer} - set(dialog.get_filenames())
+                for name in missing:
+                    dialog.select_filename(name)
+                if not missing:
                     dialog.response(gtk.ResponseType.OK)
             elif dialog.get_filename() == str(self.answer):
                 dialog.response(gtk.ResponseType.OK)

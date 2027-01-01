@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { Heading, LiveDocument, Misspelt, Reply, Source } from '../lib/macLive';
 import { MenuItems, RibbonMenu } from './RibbonMenu';
 import { useDialog } from './ribbonParts';
+import { computer, linux } from '../lib/device';
 
 const picture = (png: string) => 'data:image/png;base64,' + png;
 
@@ -99,7 +100,7 @@ export function SpellingPanel({ doc, close }: { doc: LiveDocument; close: () => 
                 <button type="button" className="tool ed-quiet" aria-label={`Ignore ${item.word}`}
                   onClick={() => setIgnored([...ignored, item.word])}>Ignore</button></div>
             </li>))}</ul>}
-      <p className="rb-note">Checked on this Mac with the macOS dictionary. A change applies everywhere in the document.</p>
+      <p className="rb-note">Checked on this {computer} with {linux ? 'its installed' : 'the macOS'} dictionary. A change applies everywhere in the document.</p>
     </SidePanel>
   );
 }

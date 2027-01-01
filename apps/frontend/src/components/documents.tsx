@@ -1,5 +1,6 @@
 import { formatSize } from '../lib/format';
 import { create, mac, useDrafts } from '../lib/macDrafts';
+import { FILES } from '../lib/device';
 import { openLive, useLive } from '../lib/macLive';
 /** Real document actions. Buttons appear only when a supported LibreOffice installation was found. */
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -100,8 +101,8 @@ export function engineDescription(engine: EngineState): string {
     case 'available':
       return `LibreOffice ${engine.version ?? ''} found. Documents open inside this window.`.replace('  ', ' ');
     case 'missing':
-      if (window.location.protocol === 'ioaiapp:') {
-        return 'Writer, Sheets and Slides editing is unavailable in this macOS development build.';
+      if (mac) {
+        return 'Writer, Sheets and Slides editing is unavailable in this development build.';
       }
       return 'The editor component is not installed. An administrator installs it with Install-Engine.ps1 from the '
         + 'engine package; then open Innovative Office AI again.';
@@ -348,8 +349,8 @@ export function RecentList({ documents, failed, actions, limit, onForget, onPin,
             aria-label={`Open ${item.name}`} onClick={() => onOpen(item)}>Open</button>}
           {!item.missing && onDuplicate && <button type="button" className="button-quiet" aria-label={`Duplicate ${item.name}`}
             onClick={() => onDuplicate(item.id)}>Duplicate</button>}
-          {!item.missing && onReveal && <button type="button" className="button-quiet" aria-label={`Show ${item.name} in Finder`}
-            onClick={() => onReveal(item.id)}>Show in Finder</button>}
+          {!item.missing && onReveal && <button type="button" className="button-quiet" aria-label={`Show ${item.name} in ${FILES}`}
+            onClick={() => onReveal(item.id)}>Show in {FILES}</button>}
           {onFavorite ? <button type="button" className="button-quiet" aria-pressed={!!item.favorite}
             aria-label={`${item.favorite ? 'Remove' : 'Add'} ${item.name} ${item.favorite ? 'from' : 'to'} favourites`}
             onClick={() => onFavorite(item.id, !item.favorite)}>{item.favorite ? '★ Favourite' : '☆ Favourite'}</button>
