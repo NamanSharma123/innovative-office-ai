@@ -10,7 +10,9 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 The owner allowed a few pushes to the feature branch and then asked to push nothing again. Later work is local only.
 
-**Windows (hosted, 51a0d5a), outside the container only:** the editor's library builds, and Writer opened, saved and exported a PDF. Sheets and Slides stop while the file is opened; cause not known yet. The one-thread mode crashes in LibreOffice on Windows and was removed. Inside the container nothing has opened yet: the wall check took a correct refusal for an open wall; corrected, result pending.
+**Windows (hosted, 51a0d5a), outside the container only:** the editor's library builds, and Writer opened, saved and exported a PDF. The one-thread mode crashes in LibreOffice on Windows and was removed.
+**Windows (hosted, 6e58896), inside the container with every wall up:** Writer opened, saved, drew its page and exported a PDF in 7.4 s. Sheets and Slides stop while opening, in and outside the container. The stacks show a deadlock in LibreOffice: our thread holds its lock and waits for a window message, and its own thread waits for that lock without answering messages.
+**Correction, NOT RUN on Windows:** all work now runs on the engine's own thread, on a second stack (`engine_thread` in `windows_office.hpp`). Its logic passed with stand-ins for the Windows calls on a Mac. The shared source was built for the Mac and all 82 editor tests passed.
 **Windows, passed:** spelling with Windows' own checker, and refusing to show a missing file. Service, platform and language runs passed on all systems.
 **Ubuntu (306adf1), real window:** speed 9 of 9 steps (95% of the time: changing the page 254 ms, typing 127 ms) and the tour passed. Editing failed in 5 steps and the print dialog, settings in 1. The pictures show a click while the document copied itself for recovery, when its buttons are off. The check now waits for that; NOT RUN again. Only rows whose own steps passed are credited (28): 1248 of 2263 (Mac 611, Windows 164, Ubuntu 473).
 

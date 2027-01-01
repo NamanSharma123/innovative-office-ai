@@ -16,6 +16,7 @@
 #include <fcntl.h>
 #include <sys/socket.h>
 #include <unistd.h>
+static char* next_line(char* line, int size) { return fgets(line, size, stdin); }
 #endif
 #include "macos_live.hpp"
 
@@ -99,10 +100,17 @@ int main(int argc, char **argv) {
 #ifdef _WIN32
     stage("engine ready");
 #endif
+    auto work = [&]() -> int {
     auto load = [&](std::string name) {
         auto doc = kit->pClass->documentLoad(kit, (base + "/" + name).c_str());
         if (!doc || !LIBREOFFICEKIT_HAS_MEMBER(LibreOfficeKitDocumentClass, paste, doc->pClass->nSize)
-            || doc->pClass->getDocumentType(doc) != kind) exit(7);
+            || doc->pClass->getDocumentType(doc) != kind) {
+#ifdef _WIN32
+            leave(7);
+#else
+            exit(7);
+#endif
+        }
         doc->pClass->initializeForRendering(doc, "{}");
 #ifdef _WIN32
         stage(name.c_str());
@@ -152,4 +160,11 @@ int main(int argc, char **argv) {
 #endif
     api->destroy(doc);
     kit->pClass->destroy(kit);
+    return 0;
+    };
+#ifdef _WIN32
+    return engine_thread::perform(work);
+#else
+    return work();
+#endif
 }

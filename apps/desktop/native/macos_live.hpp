@@ -127,7 +127,7 @@ static int interactive(LibreOfficeKitDocument* doc, const std::string& base, int
     int offset = 0, horizontal = 0, pageHeight = 16408;
     for (;;) {
         alarm(0);
-        if (!fgets(line, sizeof(line), stdin)) break;
+        if (!next_line(line, sizeof(line))) break;
         alarm(35);
         char token[24] = {};
         int a=0, b=0, c=0, d=0, size=0;

@@ -3,7 +3,8 @@
     python scripts/dev/diagnose_windows_office.py <folder of fetch_office_engine_windows.py> [<folder for pictures>]
 
 Generated text only. Ends with 0 only if all three kinds drew a page and exported a PDF with all walls up.
-Codes: 2 to 12 come from macos_office.cpp, 14 is its deadline, 41 to 48 name an open wall, 30 the library itself.
+Codes: 2 to 12 come from macos_office.cpp, 14 is its deadline, 15 to 18 mean that the work could not be moved to the
+engine's own thread, 41 to 48 name an open wall, 30 the library itself.
 """
 
 import json

@@ -5,7 +5,9 @@
 #include <fcntl.h>
 #include <io.h>
 #include <atomic>
+#include <functional>
 #include <thread>
+#include <utility>
 
 static std::atomic<unsigned long long> deadline{0};
 // Ends the process if one request takes too long, as alarm(2) does.
@@ -22,25 +24,90 @@ static void alarm(unsigned seconds) {
         }).detach();
     });
 }
-// The engine has a thread of its own. Messages for this one are still handled, so that nothing waits for it.
-static void usleep(unsigned microseconds) {
-    const auto end = GetTickCount64() + (microseconds + 999) / 1000;
-    for (;;) {
-        MSG message;
-        while (GetTickCount64() < end && PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
-            TranslateMessage(&message);
-            DispatchMessageW(&message);
-        }
-        const auto now = GetTickCount64();
-        if (now >= end) return;
-        MsgWaitForMultipleObjects(0, nullptr, FALSE, static_cast<DWORD>(end - now), QS_ALLINPUT);
-    }
-}
 // The work is written and this process belongs to one document: the engine's own shutdown is not needed.
 [[noreturn]] static void leave(int code) {
     fflush(stdout);
     TerminateProcess(GetCurrentProcess(), static_cast<UINT>(code));
     for (;;) Sleep(1000);
+}
+// LibreOffice owns its windows on a thread of its own, and while that thread waits for the engine's lock it does not
+// answer messages (it runs in COM's multithreaded mode). A document opened from any other thread holds that lock and
+// waits for just such an answer: both stop for good. So all work is done on the engine's own thread, on a second stack
+// (a fiber). Whenever the work waits, the engine's loop goes on with its timers, redraws and commands.
+namespace engine_thread {
+constexpr UINT BEGIN = WM_APP + 0x1A5, WAKE = WM_APP + 0x1A6;
+constexpr UINT_PTR PAUSE = 0x10A1;
+static HWND window = nullptr;
+static WNDPROC original = nullptr;
+static void *loop = nullptr, *work = nullptr;
+static std::function<int()> task;
+
+static void CALLBACK run(void*) { leave(task()); }
+static void resume() {
+    // Messages also arrive while the work itself is inside the engine. Then it is not waiting.
+    if (loop && work && GetCurrentFiber() == loop) SwitchToFiber(work);
+}
+static void wait() { SwitchToFiber(loop); }
+static LRESULT CALLBACK message(HWND target, UINT kind, WPARAM first, LPARAM second) {
+    if (kind == BEGIN && !loop) {
+        loop = ConvertThreadToFiberEx(nullptr, FIBER_FLAG_FLOAT_SWITCH);
+        if (loop) work = CreateFiberEx(1 << 16, 1 << 24, FIBER_FLAG_FLOAT_SWITCH, run, nullptr);
+        if (!work) leave(17);
+        resume();
+        return 0;
+    }
+    if (kind == WAKE || (kind == WM_TIMER && first == PAUSE)) {
+        if (kind == WM_TIMER) KillTimer(target, PAUSE);
+        resume();
+        return 0;
+    }
+    return CallWindowProcW(original, target, kind, first, second);
+}
+// Does not return if it succeeds: the process ends with the code of the work.
+static int perform(std::function<int()> what) {
+    while ((window = FindWindowExW(nullptr, window, L"SALCOMWND", nullptr))) {
+        DWORD process = 0;
+        GetWindowThreadProcessId(window, &process);
+        if (process == GetCurrentProcessId()) break;
+    }
+    if (!window) return 15;
+    task = std::move(what);
+    original = reinterpret_cast<WNDPROC>(GetWindowLongPtrW(window, GWLP_WNDPROC));
+    if (!original || !SetWindowLongPtrW(window, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(message))
+        || !PostMessageW(window, BEGIN, 0, 0)) return 16;
+    for (;;) Sleep(INFINITE);
+}
+}
+static void usleep(unsigned microseconds) {
+    const auto end = GetTickCount64() + (microseconds + 999) / 1000;
+    for (auto now = GetTickCount64(); now < end; now = GetTickCount64()) {
+        if (!SetTimer(engine_thread::window, engine_thread::PAUSE, static_cast<UINT>(end - now), nullptr)) leave(18);
+        engine_thread::wait();
+    }
+}
+// Reads on a thread of its own, so that the engine's loop goes on between two requests without using the processor.
+static char* next_line(char* line, int size) {
+    static HANDLE wanted = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    static std::atomic<bool> done{false};
+    static char* target = nullptr;
+    static char* found = nullptr;
+    static int room = 0;
+    static std::once_flag once;
+    target = line;
+    room = size;
+    done = false;
+    std::call_once(once, [] {
+        std::thread([] {
+            while (WaitForSingleObject(wanted, INFINITE) == WAIT_OBJECT_0) {
+                found = fgets(target, room, stdin);
+                done = true;
+                PostMessageW(engine_thread::window, engine_thread::WAKE, 0, 0);
+            }
+        }).detach();
+    });
+    SetEvent(wanted);
+    while (!done) engine_thread::wait();
+    return found;
 }
 #ifdef IOAI_DIAGNOSIS
 static void stage(const char* name) { fprintf(stderr, "[%llu] %s\n", GetTickCount64(), name); fflush(stderr); }
