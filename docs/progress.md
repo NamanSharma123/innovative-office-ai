@@ -6,6 +6,14 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](OFFLINE-DESKTOP-PREVIEW.md).
 
+## 2027-01-01: the live editor works on Windows; work moved to `main`
+
+- **Implemented:** the engine's hidden document window gets the keyboard within its own process, so typing and commands reach the document (f086269); the network check of the container no longer races with Windows' own two-second limit (fe8bb59); Ubuntu prints with GTK's print operation, from pixels made in the parser sandbox, and Windows shares that code (f9d9e33); open editors are closed with the application on Windows too. All branches on GitHub except `main` were deleted at the owner's request; each was fully contained in `main`.
+- **Works (real Windows window on a hosted runner, sample data):** tour 68 of 69 steps, editing 92 of 93, settings 29 of 29, performance 9 of 9 (typing to picture p95 93 ms, navigation p95 33 ms). On Ubuntu every step passed except the print dialog.
+- **Verified:** run 53124694035, Windows engine tests 105 passed, 4 failed, 3 skipped; run 53124693737, Ubuntu engine tests 95 passed, 3 skipped. The ledger gained 287 Windows checks: 67.8% covered, 32.2% unverified.
+- **Failed:** `Gtk.PrintUnixDialog` is not available to Python on Ubuntu, so printing did nothing there until f9d9e33. On Windows: two checks of the simulated power cut used a POSIX-only module in the test; the killed-service recovery test and one context report after ink are not explained yet; folders of documents still open at exit could stay behind.
+- **Blocked or NOT RUN:** the results of f9d9e33 on Windows and Ubuntu; the installed Windows package with this engine; physical computers; Hindi keyboards.
+
 ## 2027-01-01: new Mac application from the current source, local only
 
 - **Implemented:** rebuilt the ARM64 application from the current source with python.org Python 3.14.2, as the previous build was. A build with Homebrew's Python 3.14.8 stopped correctly: it adds `libmpdec` and `libsqlite3`, which are not in the license inventory. The notices now hold 195 files by the same count that gave 174 for the 31 December application.

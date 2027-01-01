@@ -11,28 +11,28 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | Phase | Development checks | Passed / applicable | Coverage | Unverified |
 |---|---|---:|---:|---:|
 | 01 | Complete Offline Architecture | 75 / 81 | 92.6% | 7.4% |
-| 02 | Desktop UI And Dashboard | 68 / 132 | 51.5% | 48.5% |
-| 03 | Dynamic Ribbon And Toolbar | 76 / 162 | 46.9% | 53.1% |
-| 04 | Writer | 162 / 249 | 65.1% | 34.9% |
-| 05 | Sheets | 155 / 237 | 65.4% | 34.6% |
-| 06 | Slides | 84 / 129 | 65.1% | 34.9% |
+| 02 | Desktop UI And Dashboard | 85 / 132 | 64.4% | 35.6% |
+| 03 | Dynamic Ribbon And Toolbar | 98 / 162 | 60.5% | 39.5% |
+| 04 | Writer | 242 / 249 | 97.2% | 2.8% |
+| 05 | Sheets | 232 / 237 | 97.9% | 2.1% |
+| 06 | Slides | 124 / 129 | 96.1% | 3.9% |
 | 07 | PDF Studio | 69 / 75 | 92.0% | 8.0% |
 | 08 | Document OCR | 66 / 66 | 100.0% | 0.0% |
 | 09 | Offline Translator | 46 / 48 | 95.8% | 4.2% |
 | 10 | Secure Locker | 40 / 46 | 87.0% | 13.0% |
-| 11 | Formula Builder | 38 / 45 | 84.4% | 15.6% |
-| 12 | Templates | 77 / 117 | 65.8% | 34.2% |
-| 13 | Autosave And Recovery | 31 / 48 | 64.6% | 35.4% |
-| 14 | Recent Documents | 52 / 57 | 91.2% | 8.8% |
+| 11 | Formula Builder | 39 / 45 | 86.7% | 13.3% |
+| 12 | Templates | 115 / 117 | 98.3% | 1.7% |
+| 13 | Autosave And Recovery | 40 / 48 | 83.3% | 16.7% |
+| 14 | Recent Documents | 53 / 57 | 93.0% | 7.0% |
 | 15 | Offline AI Assistant | 7 / 150 | 4.7% | 95.3% |
 | 16 | External Office File Compatibility | 0 / 105 | 0.0% | 100.0% |
 | 17 | Macro Execution | 0 / 63 | 0.0% | 100.0% |
 | 18 | Multi-User Data Isolation | 34 / 44 | 77.3% | 22.7% |
 | 19 | Security Verification | 56 / 81 | 69.1% | 30.9% |
-| 20 | Performance Optimization | 51 / 114 | 44.7% | 55.3% |
+| 20 | Performance Optimization | 53 / 114 | 46.5% | 53.5% |
 | 21 | Complete Offline Installation | 61 / 103 | 59.2% | 40.8% |
 | 22 | Commercial Distribution | 0 / 111 | 0.0% | 100.0% |
-| All | All applicable target checks | 1248 / 2263 | 55.1% | 44.9% |
+| All | All applicable target checks | 1535 / 2263 | 67.8% | 32.2% |
 
 ## 01 · Complete Offline Architecture
 
@@ -66,6 +66,8 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 01.26 | Crash-safe startup | ✓ | ✓ | ✓ |
 | 01.27 | Persistent application settings | ✓ | ✓ | ✓ |
 
+Windows credits of 2027-01-01 for the live editor (GitHub run 53124694035, hosted x64, screen 1024 by 768): an operation is credited only where the test that proved it on Ubuntu also passed on Windows. Engine tests: 105 passed, 4 failed, 3 skipped. Application window: tour 68 of 69 steps, editing 92 of 93, settings 29 of 29, performance 9 of 9. Not credited: crash, shutdown and power-loss recovery (13.07 to 13.09, 13.16), full screen (06.35), responsive layout (02.12), temporary storage (10.10) and everything about installation (phase 21). File dialogs were synthetic.
+
 Mac credits added 2026-12-30 are source-level development tests on Apple Silicon (429 passed, 107 skipped; 10 native shell tests), not packaged-app or clean-machine acceptance. 01.03 covers the job threads only; native process workers are Windows-only. 01.15 covers the response header, not observed DNS traffic. Windows and Ubuntu receive no credit until the extended hosted checks have run.
 
 ## 02 · Desktop UI And Dashboard
@@ -74,9 +76,9 @@ Mac credits added 2026-12-30 are source-level development tests on Apple Silicon
 |---|---|:---:|:---:|:---:|
 | 02.01 | Professional desktop appearance | ✓ | · | · |
 | 02.02 | Modern productivity application layout | ✓ | · | · |
-| 02.03 | Crystal White theme | ✓ | · | ✓ |
-| 02.04 | Aurora Midnight theme | ✓ | · | ✓ |
-| 02.05 | System appearance mode | ✓ | · | ✓ |
+| 02.03 | Crystal White theme | ✓ | ✓ | ✓ |
+| 02.04 | Aurora Midnight theme | ✓ | ✓ | ✓ |
+| 02.05 | System appearance mode | ✓ | ✓ | ✓ |
 | 02.06 | Consistent visual hierarchy | ✓ | · | · |
 | 02.07 | High-quality locally bundled SVG icons | ✓ | · | · |
 | 02.08 | Consistent typography | ✓ | · | · |
@@ -87,34 +89,34 @@ Mac credits added 2026-12-30 are source-level development tests on Apple Silicon
 | 02.13 | Keyboard accessibility | ✓ | · | · |
 | 02.14 | High-DPI and Retina support | ✓ | · | · |
 | 02.15 | Home | ✓ | ✓ | ✓ |
-| 02.16 | Recent Documents | ✓ | · | ✓ |
-| 02.17 | Writer | ✓ | · | ✓ |
-| 02.18 | Sheets | ✓ | · | ✓ |
-| 02.19 | Slides | ✓ | · | ✓ |
-| 02.20 | Templates | ✓ | · | ✓ |
+| 02.16 | Recent Documents | ✓ | ✓ | ✓ |
+| 02.17 | Writer | ✓ | ✓ | ✓ |
+| 02.18 | Sheets | ✓ | ✓ | ✓ |
+| 02.19 | Slides | ✓ | ✓ | ✓ |
+| 02.20 | Templates | ✓ | ✓ | ✓ |
 | 02.21 | PDF Studio | ✓ | · | · |
 | 02.22 | Document OCR | ✓ | · | · |
 | 02.23 | Secure Locker | ✓ | · | · |
 | 02.24 | AI Assistant | ✓ | · | · |
 | 02.25 | Offline Translator | ✓ | · | · |
-| 02.26 | Formula Builder | ✓ | · | ✓ |
-| 02.27 | Recovery | ✓ | · | ✓ |
+| 02.26 | Formula Builder | ✓ | ✓ | ✓ |
+| 02.27 | Recovery | ✓ | ✓ | ✓ |
 | 02.28 | Macro Manager | ✓ | · | · |
 | 02.29 | Jobs | ✓ | · | · |
 | 02.30 | Settings | ✓ | ✓ | ✓ |
-| 02.31 | Diagnostics | ✓ | · | ✓ |
-| 02.32 | Create new document | ✓ | · | ✓ |
+| 02.31 | Diagnostics | ✓ | ✓ | ✓ |
+| 02.32 | Create new document | ✓ | ✓ | ✓ |
 | 02.33 | Open existing supported document | ✓ | · | · |
-| 02.34 | Recent files | ✓ | · | ✓ |
-| 02.35 | Pinned documents | ✓ | · | ✓ |
+| 02.34 | Recent files | ✓ | ✓ | ✓ |
+| 02.35 | Pinned documents | ✓ | ✓ | ✓ |
 | 02.36 | Favorite actions | ✓ | · | · |
 | 02.37 | Search | ✓ | · | · |
 | 02.38 | Command palette | ✓ | · | · |
 | 02.39 | Quick actions | ✓ | · | · |
-| 02.40 | Template gallery | ✓ | · | ✓ |
+| 02.40 | Template gallery | ✓ | ✓ | ✓ |
 | 02.41 | Local service status | ✓ | ✓ | ✓ |
-| 02.42 | Application version | ✓ | · | ✓ |
-| 02.43 | User preferences | ✓ | · | ✓ |
+| 02.42 | Application version | ✓ | ✓ | ✓ |
+| 02.43 | User preferences | ✓ | ✓ | ✓ |
 | 02.44 | Storage information | ✓ | · | · |
 
 Mac credits of 2026-12-31 for phase 02 are UI rule tests, service tests and a tour of the real Mac window with pictures (`scripts/qa/macos_editor_window.py --ribbon`). No designer, accessibility specialist or user has reviewed them. 02.33 opens only files this Mac's editor saved and nobody changed since; Office files from elsewhere stay closed (ADR 0003).
@@ -126,8 +128,8 @@ Mac credits of 2026-12-31 for phase 02 are UI rule tests, service tests and a to
 | 03.01 | Application icon | ✓ | · | · |
 | 03.02 | Document name | ✓ | · | · |
 | 03.03 | Editable document title | ✓ | · | · |
-| 03.04 | Autosave toggle | ✓ | · | ✓ |
-| 03.05 | Save button | ✓ | · | ✓ |
+| 03.04 | Autosave toggle | ✓ | ✓ | ✓ |
+| 03.05 | Save button | ✓ | ✓ | ✓ |
 | 03.06 | Undo | ✓ | · | · |
 | 03.07 | Redo | ✓ | · | · |
 | 03.08 | Quick Access Toolbar | ✓ | · | · |
@@ -135,22 +137,22 @@ Mac credits of 2026-12-31 for phase 02 are UI rule tests, service tests and a to
 | 03.10 | Editing mode | ✓ | · | · |
 | 03.11 | Local export and sharing options | ✓ | · | · |
 | 03.12 | Window controls | ✓ | · | · |
-| 03.13 | File | ✓ | · | ✓ |
-| 03.14 | Home | ✓ | · | ✓ |
-| 03.15 | Insert | ✓ | · | ✓ |
-| 03.16 | Draw | ✓ | · | ✓ |
-| 03.17 | Design | ✓ | · | ✓ |
-| 03.18 | Layout | ✓ | · | ✓ |
-| 03.19 | References | ✓ | · | ✓ |
-| 03.20 | Mailings | ✓ | · | ✓ |
-| 03.21 | Formulas | ✓ | · | ✓ |
-| 03.22 | Data | ✓ | · | ✓ |
-| 03.23 | Transitions | ✓ | · | ✓ |
-| 03.24 | Animations | ✓ | · | ✓ |
-| 03.25 | Slide Show | ✓ | · | ✓ |
-| 03.26 | Review | ✓ | · | ✓ |
-| 03.27 | View | ✓ | · | ✓ |
-| 03.28 | Help | ✓ | · | ✓ |
+| 03.13 | File | ✓ | ✓ | ✓ |
+| 03.14 | Home | ✓ | ✓ | ✓ |
+| 03.15 | Insert | ✓ | ✓ | ✓ |
+| 03.16 | Draw | ✓ | ✓ | ✓ |
+| 03.17 | Design | ✓ | ✓ | ✓ |
+| 03.18 | Layout | ✓ | ✓ | ✓ |
+| 03.19 | References | ✓ | ✓ | ✓ |
+| 03.20 | Mailings | ✓ | ✓ | ✓ |
+| 03.21 | Formulas | ✓ | ✓ | ✓ |
+| 03.22 | Data | ✓ | ✓ | ✓ |
+| 03.23 | Transitions | ✓ | ✓ | ✓ |
+| 03.24 | Animations | ✓ | ✓ | ✓ |
+| 03.25 | Slide Show | ✓ | ✓ | ✓ |
+| 03.26 | Review | ✓ | ✓ | ✓ |
+| 03.27 | View | ✓ | ✓ | ✓ |
+| 03.28 | Help | ✓ | ✓ | ✓ |
 | 03.29 | Clipboard | ✓ | · | · |
 | 03.30 | Font | ✓ | · | · |
 | 03.31 | Paragraph | ✓ | · | · |
@@ -165,16 +167,16 @@ Mac credits of 2026-12-31 for phase 02 are UI rule tests, service tests and a to
 | 03.40 | Page Setup | ✓ | · | · |
 | 03.41 | Review | ✓ | · | · |
 | 03.42 | Context-sensitive toolbar | ✓ | · | · |
-| 03.43 | Active formatting indicators | ✓ | · | ✓ |
+| 03.43 | Active formatting indicators | ✓ | ✓ | ✓ |
 | 03.44 | Selection-aware controls | ✓ | · | · |
 | 03.45 | Native keyboard shortcuts | ✓ | · | · |
 | 03.46 | Hover tooltips | ✓ | · | · |
 | 03.47 | Dropdown menus | ✓ | · | · |
 | 03.48 | Color pickers | ✓ | · | · |
 | 03.49 | Font previews | ✓ | · | · |
-| 03.50 | Compact ribbon | ✓ | · | ✓ |
-| 03.51 | Expandable ribbon | ✓ | · | ✓ |
-| 03.52 | Context menus | ✓ | · | ✓ |
+| 03.50 | Compact ribbon | ✓ | ✓ | ✓ |
+| 03.51 | Expandable ribbon | ✓ | ✓ | ✓ |
+| 03.52 | Context menus | ✓ | ✓ | ✓ |
 | 03.53 | Toolbar overflow handling | ✓ | · | · |
 | 03.54 | Ribbon customization | ✓ | · | · |
 
@@ -184,221 +186,221 @@ Mac credits of 2026-12-31 for phase 03: every tab of the three editors was opene
 
 | ID | Operation | Mac | Windows | Ubuntu |
 |---|---|:---:|:---:|:---:|
-| 04.01 | New document | ✓ | · | ✓ |
-| 04.02 | Open document | ✓ | · | ✓ |
-| 04.03 | Save | ✓ | · | ✓ |
-| 04.04 | Save As | ✓ | · | ✓ |
+| 04.01 | New document | ✓ | ✓ | ✓ |
+| 04.02 | Open document | ✓ | ✓ | ✓ |
+| 04.03 | Save | ✓ | ✓ | ✓ |
+| 04.04 | Save As | ✓ | ✓ | ✓ |
 | 04.05 | Print | ✓ | · | · |
-| 04.06 | Print Preview | ✓ | · | ✓ |
-| 04.07 | PDF export | ✓ | · | ✓ |
-| 04.08 | Close | ✓ | · | ✓ |
-| 04.09 | Duplicate | ✓ | · | ✓ |
-| 04.10 | Rename | ✓ | · | ✓ |
-| 04.11 | Multiple document tabs | ✓ | · | ✓ |
-| 04.12 | Font family | ✓ | · | ✓ |
-| 04.13 | Font size | ✓ | · | ✓ |
-| 04.14 | Bold | ✓ | · | ✓ |
-| 04.15 | Italic | ✓ | · | ✓ |
-| 04.16 | Underline | ✓ | · | ✓ |
-| 04.17 | Strikethrough | ✓ | · | ✓ |
-| 04.18 | Superscript | ✓ | · | ✓ |
-| 04.19 | Subscript | ✓ | · | ✓ |
-| 04.20 | Font color | ✓ | · | ✓ |
-| 04.21 | Highlight color | ✓ | · | ✓ |
-| 04.22 | Change case | ✓ | · | ✓ |
-| 04.23 | Clear formatting | ✓ | · | ✓ |
-| 04.24 | Format Painter | ✓ | · | ✓ |
-| 04.25 | Character spacing | ✓ | · | ✓ |
-| 04.26 | Left alignment | ✓ | · | ✓ |
-| 04.27 | Center alignment | ✓ | · | ✓ |
-| 04.28 | Right alignment | ✓ | · | ✓ |
-| 04.29 | Justify | ✓ | · | ✓ |
-| 04.30 | Line spacing | ✓ | · | ✓ |
-| 04.31 | Paragraph spacing | ✓ | · | ✓ |
-| 04.32 | Indentation | ✓ | · | ✓ |
-| 04.33 | Bullets | ✓ | · | ✓ |
-| 04.34 | Numbering | ✓ | · | ✓ |
-| 04.35 | Multilevel lists | ✓ | · | ✓ |
-| 04.36 | Borders | ✓ | · | ✓ |
-| 04.37 | Shading | ✓ | · | ✓ |
-| 04.38 | Images | ✓ | · | ✓ |
-| 04.39 | Tables | ✓ | · | ✓ |
-| 04.40 | Shapes | ✓ | · | ✓ |
-| 04.41 | Text boxes | ✓ | · | ✓ |
-| 04.42 | Hyperlinks | ✓ | · | ✓ |
-| 04.43 | Symbols | ✓ | · | ✓ |
-| 04.44 | Equations | ✓ | · | ✓ |
-| 04.45 | Page breaks | ✓ | · | ✓ |
-| 04.46 | Section breaks | ✓ | · | ✓ |
-| 04.47 | Header | ✓ | · | ✓ |
-| 04.48 | Footer | ✓ | · | ✓ |
-| 04.49 | Page numbers | ✓ | · | ✓ |
-| 04.50 | Watermarks | ✓ | · | ✓ |
-| 04.51 | Margins | ✓ | · | ✓ |
-| 04.52 | Portrait | ✓ | · | ✓ |
-| 04.53 | Landscape | ✓ | · | ✓ |
-| 04.54 | Paper size | ✓ | · | ✓ |
-| 04.55 | Columns | ✓ | · | ✓ |
-| 04.56 | Page background | ✓ | · | ✓ |
-| 04.57 | Page borders | ✓ | · | ✓ |
-| 04.58 | Styles | ✓ | · | ✓ |
-| 04.59 | Headings | ✓ | · | ✓ |
-| 04.60 | Table of contents | ✓ | · | ✓ |
-| 04.61 | Footnotes | ✓ | · | ✓ |
-| 04.62 | Endnotes | ✓ | · | ✓ |
-| 04.63 | Citations | ✓ | · | ✓ |
-| 04.64 | Mail merge | ✓ | · | ✓ |
-| 04.65 | Find and Replace | ✓ | · | ✓ |
-| 04.66 | Word count | ✓ | · | ✓ |
-| 04.67 | Spell checking | ✓ | · | ✓ |
-| 04.68 | Comments | ✓ | · | ✓ |
-| 04.69 | Track changes | ✓ | · | ✓ |
-| 04.70 | Zoom | ✓ | · | ✓ |
-| 04.71 | Rulers | ✓ | · | ✓ |
-| 04.72 | Navigation panel | ✓ | · | ✓ |
-| 04.73 | English | ✓ | · | ✓ |
-| 04.74 | Hindi | ✓ | · | ✓ |
-| 04.75 | Unicode | ✓ | · | ✓ |
-| 04.76 | Indic text shaping | ✓ | · | ✓ |
+| 04.06 | Print Preview | ✓ | ✓ | ✓ |
+| 04.07 | PDF export | ✓ | ✓ | ✓ |
+| 04.08 | Close | ✓ | ✓ | ✓ |
+| 04.09 | Duplicate | ✓ | ✓ | ✓ |
+| 04.10 | Rename | ✓ | ✓ | ✓ |
+| 04.11 | Multiple document tabs | ✓ | ✓ | ✓ |
+| 04.12 | Font family | ✓ | ✓ | ✓ |
+| 04.13 | Font size | ✓ | ✓ | ✓ |
+| 04.14 | Bold | ✓ | ✓ | ✓ |
+| 04.15 | Italic | ✓ | ✓ | ✓ |
+| 04.16 | Underline | ✓ | ✓ | ✓ |
+| 04.17 | Strikethrough | ✓ | ✓ | ✓ |
+| 04.18 | Superscript | ✓ | ✓ | ✓ |
+| 04.19 | Subscript | ✓ | ✓ | ✓ |
+| 04.20 | Font color | ✓ | ✓ | ✓ |
+| 04.21 | Highlight color | ✓ | ✓ | ✓ |
+| 04.22 | Change case | ✓ | ✓ | ✓ |
+| 04.23 | Clear formatting | ✓ | ✓ | ✓ |
+| 04.24 | Format Painter | ✓ | ✓ | ✓ |
+| 04.25 | Character spacing | ✓ | ✓ | ✓ |
+| 04.26 | Left alignment | ✓ | ✓ | ✓ |
+| 04.27 | Center alignment | ✓ | ✓ | ✓ |
+| 04.28 | Right alignment | ✓ | ✓ | ✓ |
+| 04.29 | Justify | ✓ | ✓ | ✓ |
+| 04.30 | Line spacing | ✓ | ✓ | ✓ |
+| 04.31 | Paragraph spacing | ✓ | ✓ | ✓ |
+| 04.32 | Indentation | ✓ | ✓ | ✓ |
+| 04.33 | Bullets | ✓ | ✓ | ✓ |
+| 04.34 | Numbering | ✓ | ✓ | ✓ |
+| 04.35 | Multilevel lists | ✓ | ✓ | ✓ |
+| 04.36 | Borders | ✓ | ✓ | ✓ |
+| 04.37 | Shading | ✓ | ✓ | ✓ |
+| 04.38 | Images | ✓ | ✓ | ✓ |
+| 04.39 | Tables | ✓ | ✓ | ✓ |
+| 04.40 | Shapes | ✓ | ✓ | ✓ |
+| 04.41 | Text boxes | ✓ | ✓ | ✓ |
+| 04.42 | Hyperlinks | ✓ | ✓ | ✓ |
+| 04.43 | Symbols | ✓ | ✓ | ✓ |
+| 04.44 | Equations | ✓ | ✓ | ✓ |
+| 04.45 | Page breaks | ✓ | ✓ | ✓ |
+| 04.46 | Section breaks | ✓ | ✓ | ✓ |
+| 04.47 | Header | ✓ | ✓ | ✓ |
+| 04.48 | Footer | ✓ | ✓ | ✓ |
+| 04.49 | Page numbers | ✓ | ✓ | ✓ |
+| 04.50 | Watermarks | ✓ | ✓ | ✓ |
+| 04.51 | Margins | ✓ | ✓ | ✓ |
+| 04.52 | Portrait | ✓ | ✓ | ✓ |
+| 04.53 | Landscape | ✓ | ✓ | ✓ |
+| 04.54 | Paper size | ✓ | ✓ | ✓ |
+| 04.55 | Columns | ✓ | ✓ | ✓ |
+| 04.56 | Page background | ✓ | ✓ | ✓ |
+| 04.57 | Page borders | ✓ | ✓ | ✓ |
+| 04.58 | Styles | ✓ | ✓ | ✓ |
+| 04.59 | Headings | ✓ | ✓ | ✓ |
+| 04.60 | Table of contents | ✓ | ✓ | ✓ |
+| 04.61 | Footnotes | ✓ | ✓ | ✓ |
+| 04.62 | Endnotes | ✓ | ✓ | ✓ |
+| 04.63 | Citations | ✓ | ✓ | ✓ |
+| 04.64 | Mail merge | ✓ | ✓ | ✓ |
+| 04.65 | Find and Replace | ✓ | ✓ | ✓ |
+| 04.66 | Word count | ✓ | ✓ | ✓ |
+| 04.67 | Spell checking | ✓ | ✓ | ✓ |
+| 04.68 | Comments | ✓ | ✓ | ✓ |
+| 04.69 | Track changes | ✓ | ✓ | ✓ |
+| 04.70 | Zoom | ✓ | ✓ | ✓ |
+| 04.71 | Rulers | ✓ | ✓ | ✓ |
+| 04.72 | Navigation panel | ✓ | ✓ | ✓ |
+| 04.73 | English | ✓ | ✓ | ✓ |
+| 04.74 | Hindi | ✓ | ✓ | ✓ |
+| 04.75 | Unicode | ✓ | ✓ | ✓ |
+| 04.76 | Indic text shaping | ✓ | ✓ | ✓ |
 | 04.77 | IME input | ✓ | · | · |
-| 04.78 | Mixed-language paragraphs | ✓ | · | ✓ |
-| 04.79 | DOCX | ✓ | · | ✓ |
-| 04.80 | ODT | ✓ | · | ✓ |
-| 04.81 | RTF | ✓ | · | ✓ |
-| 04.82 | TXT | ✓ | · | ✓ |
+| 04.78 | Mixed-language paragraphs | ✓ | ✓ | ✓ |
+| 04.79 | DOCX | ✓ | ✓ | ✓ |
+| 04.80 | ODT | ✓ | ✓ | ✓ |
+| 04.81 | RTF | ✓ | ✓ | ✓ |
+| 04.82 | TXT | ✓ | ✓ | ✓ |
 | 04.83 | Supported legacy formats after security acceptance | · | · | · |
 
 ## 05 · Sheets
 
 | ID | Operation | Mac | Windows | Ubuntu |
 |---|---|:---:|:---:|:---:|
-| 05.01 | Cell selection | ✓ | · | ✓ |
-| 05.02 | Multi-cell selection | ✓ | · | ✓ |
-| 05.03 | Cell editing | ✓ | · | ✓ |
-| 05.04 | Formula bar | ✓ | · | ✓ |
-| 05.05 | Name box | ✓ | · | ✓ |
-| 05.06 | Row numbers | ✓ | · | ✓ |
-| 05.07 | Column headers | ✓ | · | ✓ |
-| 05.08 | Worksheet tabs | ✓ | · | ✓ |
-| 05.09 | Multiple worksheets | ✓ | · | ✓ |
-| 05.10 | Add worksheet | ✓ | · | ✓ |
-| 05.11 | Rename worksheet | ✓ | · | ✓ |
-| 05.12 | Duplicate worksheet | ✓ | · | ✓ |
-| 05.13 | Delete worksheet | ✓ | · | ✓ |
-| 05.14 | Move worksheet | ✓ | · | ✓ |
-| 05.15 | Freeze panes | ✓ | · | ✓ |
-| 05.16 | Split view | ✓ | · | ✓ |
+| 05.01 | Cell selection | ✓ | ✓ | ✓ |
+| 05.02 | Multi-cell selection | ✓ | ✓ | ✓ |
+| 05.03 | Cell editing | ✓ | ✓ | ✓ |
+| 05.04 | Formula bar | ✓ | ✓ | ✓ |
+| 05.05 | Name box | ✓ | ✓ | ✓ |
+| 05.06 | Row numbers | ✓ | ✓ | ✓ |
+| 05.07 | Column headers | ✓ | ✓ | ✓ |
+| 05.08 | Worksheet tabs | ✓ | ✓ | ✓ |
+| 05.09 | Multiple worksheets | ✓ | ✓ | ✓ |
+| 05.10 | Add worksheet | ✓ | ✓ | ✓ |
+| 05.11 | Rename worksheet | ✓ | ✓ | ✓ |
+| 05.12 | Duplicate worksheet | ✓ | ✓ | ✓ |
+| 05.13 | Delete worksheet | ✓ | ✓ | ✓ |
+| 05.14 | Move worksheet | ✓ | ✓ | ✓ |
+| 05.15 | Freeze panes | ✓ | ✓ | ✓ |
+| 05.16 | Split view | ✓ | ✓ | ✓ |
 | 05.17 | Zoom | ✓ | · | · |
-| 05.18 | Font formatting | ✓ | · | ✓ |
-| 05.19 | Cell background | ✓ | · | ✓ |
-| 05.20 | Borders | ✓ | · | ✓ |
-| 05.21 | Alignment | ✓ | · | ✓ |
-| 05.22 | Wrap text | ✓ | · | ✓ |
-| 05.23 | Merge and center | ✓ | · | ✓ |
-| 05.24 | Row height | ✓ | · | ✓ |
-| 05.25 | Column width | ✓ | · | ✓ |
-| 05.26 | AutoFit | ✓ | · | ✓ |
-| 05.27 | Number formats | ✓ | · | ✓ |
-| 05.28 | Currency | ✓ | · | ✓ |
-| 05.29 | Percentage | ✓ | · | ✓ |
-| 05.30 | Date and time | ✓ | · | ✓ |
-| 05.31 | Conditional formatting | ✓ | · | ✓ |
-| 05.32 | SUM | ✓ | · | ✓ |
-| 05.33 | AVERAGE | ✓ | · | ✓ |
-| 05.34 | COUNT | ✓ | · | ✓ |
-| 05.35 | COUNTA | ✓ | · | ✓ |
-| 05.36 | MIN | ✓ | · | ✓ |
-| 05.37 | MAX | ✓ | · | ✓ |
-| 05.38 | IF | ✓ | · | ✓ |
-| 05.39 | IFS | ✓ | · | ✓ |
-| 05.40 | SUMIF | ✓ | · | ✓ |
-| 05.41 | SUMIFS | ✓ | · | ✓ |
-| 05.42 | COUNTIF | ✓ | · | ✓ |
-| 05.43 | COUNTIFS | ✓ | · | ✓ |
-| 05.44 | VLOOKUP | ✓ | · | ✓ |
-| 05.45 | HLOOKUP | ✓ | · | ✓ |
-| 05.46 | XLOOKUP where supported | ✓ | · | ✓ |
-| 05.47 | INDEX | ✓ | · | ✓ |
-| 05.48 | MATCH | ✓ | · | ✓ |
-| 05.49 | Text functions | ✓ | · | ✓ |
-| 05.50 | Date functions | ✓ | · | ✓ |
-| 05.51 | Financial functions | ✓ | · | ✓ |
-| 05.52 | Logical functions | ✓ | · | ✓ |
-| 05.53 | Sort ascending and descending | ✓ | · | ✓ |
-| 05.54 | Filters | ✓ | · | ✓ |
-| 05.55 | Advanced filters | ✓ | · | ✓ |
-| 05.56 | Data validation | ✓ | · | ✓ |
-| 05.57 | Dropdown lists | ✓ | · | ✓ |
-| 05.58 | Remove duplicates | ✓ | · | ✓ |
-| 05.59 | Text to columns | ✓ | · | ✓ |
-| 05.60 | Find and Replace | ✓ | · | ✓ |
-| 05.61 | AutoFill | ✓ | · | ✓ |
-| 05.62 | Flash-fill equivalents where supported | ✓ | · | ✓ |
-| 05.63 | Pivot tables | ✓ | · | ✓ |
-| 05.64 | Named ranges | ✓ | · | ✓ |
-| 05.65 | Sheet protection | ✓ | · | ✓ |
-| 05.66 | Bar chart | ✓ | · | ✓ |
-| 05.67 | Column chart | ✓ | · | ✓ |
-| 05.68 | Line chart | ✓ | · | ✓ |
-| 05.69 | Pie chart | ✓ | · | ✓ |
-| 05.70 | Area chart | ✓ | · | ✓ |
-| 05.71 | Scatter chart | ✓ | · | ✓ |
-| 05.72 | Chart titles | ✓ | · | ✓ |
-| 05.73 | Legends | ✓ | · | ✓ |
-| 05.74 | Data labels | ✓ | · | ✓ |
-| 05.75 | Chart styling | ✓ | · | ✓ |
-| 05.76 | XLSX | ✓ | · | ✓ |
-| 05.77 | ODS | ✓ | · | ✓ |
-| 05.78 | CSV | ✓ | · | ✓ |
+| 05.18 | Font formatting | ✓ | ✓ | ✓ |
+| 05.19 | Cell background | ✓ | ✓ | ✓ |
+| 05.20 | Borders | ✓ | ✓ | ✓ |
+| 05.21 | Alignment | ✓ | ✓ | ✓ |
+| 05.22 | Wrap text | ✓ | ✓ | ✓ |
+| 05.23 | Merge and center | ✓ | ✓ | ✓ |
+| 05.24 | Row height | ✓ | ✓ | ✓ |
+| 05.25 | Column width | ✓ | ✓ | ✓ |
+| 05.26 | AutoFit | ✓ | ✓ | ✓ |
+| 05.27 | Number formats | ✓ | ✓ | ✓ |
+| 05.28 | Currency | ✓ | ✓ | ✓ |
+| 05.29 | Percentage | ✓ | ✓ | ✓ |
+| 05.30 | Date and time | ✓ | ✓ | ✓ |
+| 05.31 | Conditional formatting | ✓ | ✓ | ✓ |
+| 05.32 | SUM | ✓ | ✓ | ✓ |
+| 05.33 | AVERAGE | ✓ | ✓ | ✓ |
+| 05.34 | COUNT | ✓ | ✓ | ✓ |
+| 05.35 | COUNTA | ✓ | ✓ | ✓ |
+| 05.36 | MIN | ✓ | ✓ | ✓ |
+| 05.37 | MAX | ✓ | ✓ | ✓ |
+| 05.38 | IF | ✓ | ✓ | ✓ |
+| 05.39 | IFS | ✓ | ✓ | ✓ |
+| 05.40 | SUMIF | ✓ | ✓ | ✓ |
+| 05.41 | SUMIFS | ✓ | ✓ | ✓ |
+| 05.42 | COUNTIF | ✓ | ✓ | ✓ |
+| 05.43 | COUNTIFS | ✓ | ✓ | ✓ |
+| 05.44 | VLOOKUP | ✓ | ✓ | ✓ |
+| 05.45 | HLOOKUP | ✓ | ✓ | ✓ |
+| 05.46 | XLOOKUP where supported | ✓ | ✓ | ✓ |
+| 05.47 | INDEX | ✓ | ✓ | ✓ |
+| 05.48 | MATCH | ✓ | ✓ | ✓ |
+| 05.49 | Text functions | ✓ | ✓ | ✓ |
+| 05.50 | Date functions | ✓ | ✓ | ✓ |
+| 05.51 | Financial functions | ✓ | ✓ | ✓ |
+| 05.52 | Logical functions | ✓ | ✓ | ✓ |
+| 05.53 | Sort ascending and descending | ✓ | ✓ | ✓ |
+| 05.54 | Filters | ✓ | ✓ | ✓ |
+| 05.55 | Advanced filters | ✓ | ✓ | ✓ |
+| 05.56 | Data validation | ✓ | ✓ | ✓ |
+| 05.57 | Dropdown lists | ✓ | ✓ | ✓ |
+| 05.58 | Remove duplicates | ✓ | ✓ | ✓ |
+| 05.59 | Text to columns | ✓ | ✓ | ✓ |
+| 05.60 | Find and Replace | ✓ | ✓ | ✓ |
+| 05.61 | AutoFill | ✓ | ✓ | ✓ |
+| 05.62 | Flash-fill equivalents where supported | ✓ | ✓ | ✓ |
+| 05.63 | Pivot tables | ✓ | ✓ | ✓ |
+| 05.64 | Named ranges | ✓ | ✓ | ✓ |
+| 05.65 | Sheet protection | ✓ | ✓ | ✓ |
+| 05.66 | Bar chart | ✓ | ✓ | ✓ |
+| 05.67 | Column chart | ✓ | ✓ | ✓ |
+| 05.68 | Line chart | ✓ | ✓ | ✓ |
+| 05.69 | Pie chart | ✓ | ✓ | ✓ |
+| 05.70 | Area chart | ✓ | ✓ | ✓ |
+| 05.71 | Scatter chart | ✓ | ✓ | ✓ |
+| 05.72 | Chart titles | ✓ | ✓ | ✓ |
+| 05.73 | Legends | ✓ | ✓ | ✓ |
+| 05.74 | Data labels | ✓ | ✓ | ✓ |
+| 05.75 | Chart styling | ✓ | ✓ | ✓ |
+| 05.76 | XLSX | ✓ | ✓ | ✓ |
+| 05.77 | ODS | ✓ | ✓ | ✓ |
+| 05.78 | CSV | ✓ | ✓ | ✓ |
 | 05.79 | Supported legacy formats after security acceptance | · | · | · |
 
 ## 06 · Slides
 
 | ID | Operation | Mac | Windows | Ubuntu |
 |---|---|:---:|:---:|:---:|
-| 06.01 | New presentation | ✓ | · | ✓ |
-| 06.02 | New slide | ✓ | · | ✓ |
-| 06.03 | Duplicate slide | ✓ | · | ✓ |
-| 06.04 | Delete slide | ✓ | · | ✓ |
-| 06.05 | Reorder slides | ✓ | · | ✓ |
+| 06.01 | New presentation | ✓ | ✓ | ✓ |
+| 06.02 | New slide | ✓ | ✓ | ✓ |
+| 06.03 | Duplicate slide | ✓ | ✓ | ✓ |
+| 06.04 | Delete slide | ✓ | ✓ | ✓ |
+| 06.05 | Reorder slides | ✓ | ✓ | ✓ |
 | 06.06 | Slide thumbnails | ✓ | · | · |
-| 06.07 | Slide navigation | ✓ | · | ✓ |
-| 06.08 | Sections | ✓ | · | ✓ |
-| 06.09 | Slide layouts | ✓ | · | ✓ |
-| 06.10 | Slide master | ✓ | · | ✓ |
-| 06.11 | Slide numbering | ✓ | · | ✓ |
-| 06.12 | Text boxes | ✓ | · | ✓ |
-| 06.13 | Images | ✓ | · | ✓ |
-| 06.14 | Shapes | ✓ | · | ✓ |
-| 06.15 | Tables | ✓ | · | ✓ |
-| 06.16 | Charts | ✓ | · | ✓ |
-| 06.17 | Icons | ✓ | · | ✓ |
-| 06.18 | Lines | ✓ | · | ✓ |
-| 06.19 | Connectors | ✓ | · | ✓ |
-| 06.20 | Object grouping | ✓ | · | ✓ |
-| 06.21 | Object alignment | ✓ | · | ✓ |
-| 06.22 | Object rotation | ✓ | · | ✓ |
-| 06.23 | Object resizing | ✓ | · | ✓ |
-| 06.24 | Object ordering | ✓ | · | ✓ |
-| 06.25 | Themes | ✓ | · | ✓ |
-| 06.26 | Backgrounds | ✓ | · | ✓ |
-| 06.27 | Color palettes | ✓ | · | ✓ |
-| 06.28 | Font combinations | ✓ | · | ✓ |
-| 06.29 | Slide dimensions | ✓ | · | ✓ |
-| 06.30 | Properties panel | ✓ | · | ✓ |
-| 06.31 | Shape formatting | ✓ | · | ✓ |
-| 06.32 | Transitions | ✓ | · | ✓ |
-| 06.33 | Animations | ✓ | · | ✓ |
-| 06.34 | Slideshow | ✓ | · | ✓ |
+| 06.07 | Slide navigation | ✓ | ✓ | ✓ |
+| 06.08 | Sections | ✓ | ✓ | ✓ |
+| 06.09 | Slide layouts | ✓ | ✓ | ✓ |
+| 06.10 | Slide master | ✓ | ✓ | ✓ |
+| 06.11 | Slide numbering | ✓ | ✓ | ✓ |
+| 06.12 | Text boxes | ✓ | ✓ | ✓ |
+| 06.13 | Images | ✓ | ✓ | ✓ |
+| 06.14 | Shapes | ✓ | ✓ | ✓ |
+| 06.15 | Tables | ✓ | ✓ | ✓ |
+| 06.16 | Charts | ✓ | ✓ | ✓ |
+| 06.17 | Icons | ✓ | ✓ | ✓ |
+| 06.18 | Lines | ✓ | ✓ | ✓ |
+| 06.19 | Connectors | ✓ | ✓ | ✓ |
+| 06.20 | Object grouping | ✓ | ✓ | ✓ |
+| 06.21 | Object alignment | ✓ | ✓ | ✓ |
+| 06.22 | Object rotation | ✓ | ✓ | ✓ |
+| 06.23 | Object resizing | ✓ | ✓ | ✓ |
+| 06.24 | Object ordering | ✓ | ✓ | ✓ |
+| 06.25 | Themes | ✓ | ✓ | ✓ |
+| 06.26 | Backgrounds | ✓ | ✓ | ✓ |
+| 06.27 | Color palettes | ✓ | ✓ | ✓ |
+| 06.28 | Font combinations | ✓ | ✓ | ✓ |
+| 06.29 | Slide dimensions | ✓ | ✓ | ✓ |
+| 06.30 | Properties panel | ✓ | ✓ | ✓ |
+| 06.31 | Shape formatting | ✓ | ✓ | ✓ |
+| 06.32 | Transitions | ✓ | ✓ | ✓ |
+| 06.33 | Animations | ✓ | ✓ | ✓ |
+| 06.34 | Slideshow | ✓ | ✓ | ✓ |
 | 06.35 | Fullscreen presentation | ✓ | · | ✓ |
-| 06.36 | Presenter view | ✓ | · | ✓ |
-| 06.37 | Speaker notes | ✓ | · | ✓ |
-| 06.38 | Slide timings | ✓ | · | ✓ |
-| 06.39 | Keyboard navigation | ✓ | · | ✓ |
+| 06.36 | Presenter view | ✓ | ✓ | ✓ |
+| 06.37 | Speaker notes | ✓ | ✓ | ✓ |
+| 06.38 | Slide timings | ✓ | ✓ | ✓ |
+| 06.39 | Keyboard navigation | ✓ | ✓ | ✓ |
 | 06.40 | Supported offline audio and video playback | ✓ | · | · |
-| 06.41 | PPTX | ✓ | · | ✓ |
-| 06.42 | ODP | ✓ | · | ✓ |
-| 06.43 | PDF export | ✓ | · | ✓ |
+| 06.41 | PPTX | ✓ | ✓ | ✓ |
+| 06.42 | ODP | ✓ | ✓ | ✓ |
+| 06.43 | PDF export | ✓ | ✓ | ✓ |
 
 Mac credits added 2026-12-31 in Phases 03 to 06 come from ribbon tests in a browser DOM and from saving a document with the packaged engine and reading the result back. Drawing, mailings, transitions, animations, page margins, table of contents, spelling, pivot tables, data validation and many functions are not offered on Mac and have no credit.
 
@@ -534,7 +536,7 @@ Windows and Ubuntu credits of 2027-01-01 (GitHub run 53097800106, hosted x64 run
 | 11.09 | Formula preview | ✓ | ✓ | ✓ |
 | 11.10 | Result preview | ✓ | ✓ | ✓ |
 | 11.11 | Copy formula | ✓ | ✓ | ✓ |
-| 11.12 | Insert formula into selected spreadsheet cell | ✓ | · | ✓ |
+| 11.12 | Insert formula into selected spreadsheet cell | ✓ | ✓ | ✓ |
 | 11.13 | Recent formulas | ✓ | ✓ | ✓ |
 | 11.14 | Favorite formulas | ✓ | ✓ | ✓ |
 | 11.15 | English and Hindi descriptions | ✓ | · | · |
@@ -547,45 +549,45 @@ Windows and Ubuntu credits of 2027-01-01 are the same engine and browser-DOM tes
 
 | ID | Operation | Mac | Windows | Ubuntu |
 |---|---|:---:|:---:|:---:|
-| 12.01 | Resume | ✓ | · | ✓ |
-| 12.02 | Cover letter | ✓ | · | ✓ |
-| 12.03 | Application | ✓ | · | ✓ |
-| 12.04 | Business letter | ✓ | · | ✓ |
-| 12.05 | Government letter | ✓ | · | ✓ |
-| 12.06 | Invoice | ✓ | · | ✓ |
-| 12.07 | Agreement | ✓ | · | ✓ |
-| 12.08 | Certificate | ✓ | · | ✓ |
-| 12.09 | Notice | ✓ | · | ✓ |
-| 12.10 | Meeting minutes | ✓ | · | ✓ |
-| 12.11 | Report | ✓ | · | ✓ |
-| 12.12 | Letterhead | ✓ | · | ✓ |
-| 12.13 | Attendance register | ✓ | · | ✓ |
-| 12.14 | Salary sheet | ✓ | · | ✓ |
-| 12.15 | Expense tracker | ✓ | · | ✓ |
-| 12.16 | Monthly budget | ✓ | · | ✓ |
-| 12.17 | Stock management | ✓ | · | ✓ |
-| 12.18 | Sales register | ✓ | · | ✓ |
-| 12.19 | Purchase register | ✓ | · | ✓ |
-| 12.20 | Invoice register | ✓ | · | ✓ |
-| 12.21 | Student marksheet | ✓ | · | ✓ |
-| 12.22 | EMI calculator | ✓ | · | ✓ |
-| 12.23 | Profit and loss statement | ✓ | · | ✓ |
-| 12.24 | Tax calculation templates with clearly stated assumptions | ✓ | · | ✓ |
-| 12.25 | Business presentation | ✓ | · | ✓ |
-| 12.26 | Educational presentation | ✓ | · | ✓ |
-| 12.27 | Project report | ✓ | · | ✓ |
-| 12.28 | Company introduction | ✓ | · | ✓ |
-| 12.29 | Sales presentation | ✓ | · | ✓ |
-| 12.30 | Training presentation | ✓ | · | ✓ |
-| 12.31 | Locally stored templates | ✓ | · | ✓ |
-| 12.32 | Professional thumbnails | ✓ | · | ✓ |
-| 12.33 | Search | ✓ | · | ✓ |
+| 12.01 | Resume | ✓ | ✓ | ✓ |
+| 12.02 | Cover letter | ✓ | ✓ | ✓ |
+| 12.03 | Application | ✓ | ✓ | ✓ |
+| 12.04 | Business letter | ✓ | ✓ | ✓ |
+| 12.05 | Government letter | ✓ | ✓ | ✓ |
+| 12.06 | Invoice | ✓ | ✓ | ✓ |
+| 12.07 | Agreement | ✓ | ✓ | ✓ |
+| 12.08 | Certificate | ✓ | ✓ | ✓ |
+| 12.09 | Notice | ✓ | ✓ | ✓ |
+| 12.10 | Meeting minutes | ✓ | ✓ | ✓ |
+| 12.11 | Report | ✓ | ✓ | ✓ |
+| 12.12 | Letterhead | ✓ | ✓ | ✓ |
+| 12.13 | Attendance register | ✓ | ✓ | ✓ |
+| 12.14 | Salary sheet | ✓ | ✓ | ✓ |
+| 12.15 | Expense tracker | ✓ | ✓ | ✓ |
+| 12.16 | Monthly budget | ✓ | ✓ | ✓ |
+| 12.17 | Stock management | ✓ | ✓ | ✓ |
+| 12.18 | Sales register | ✓ | ✓ | ✓ |
+| 12.19 | Purchase register | ✓ | ✓ | ✓ |
+| 12.20 | Invoice register | ✓ | ✓ | ✓ |
+| 12.21 | Student marksheet | ✓ | ✓ | ✓ |
+| 12.22 | EMI calculator | ✓ | ✓ | ✓ |
+| 12.23 | Profit and loss statement | ✓ | ✓ | ✓ |
+| 12.24 | Tax calculation templates with clearly stated assumptions | ✓ | ✓ | ✓ |
+| 12.25 | Business presentation | ✓ | ✓ | ✓ |
+| 12.26 | Educational presentation | ✓ | ✓ | ✓ |
+| 12.27 | Project report | ✓ | ✓ | ✓ |
+| 12.28 | Company introduction | ✓ | ✓ | ✓ |
+| 12.29 | Sales presentation | ✓ | ✓ | ✓ |
+| 12.30 | Training presentation | ✓ | ✓ | ✓ |
+| 12.31 | Locally stored templates | ✓ | ✓ | ✓ |
+| 12.32 | Professional thumbnails | ✓ | ✓ | ✓ |
+| 12.33 | Search | ✓ | ✓ | ✓ |
 | 12.34 | Categories | ✓ | · | · |
-| 12.35 | Favorites | ✓ | · | ✓ |
-| 12.36 | Create from template | ✓ | · | ✓ |
-| 12.37 | Custom user templates | ✓ | · | ✓ |
-| 12.38 | Save as template | ✓ | · | ✓ |
-| 12.39 | Import and export templates | ✓ | · | ✓ |
+| 12.35 | Favorites | ✓ | ✓ | ✓ |
+| 12.36 | Create from template | ✓ | ✓ | ✓ |
+| 12.37 | Custom user templates | ✓ | ✓ | ✓ |
+| 12.38 | Save as template | ✓ | ✓ | ✓ |
+| 12.39 | Import and export templates | ✓ | ✓ | ✓ |
 
 Mac credits of 2026-12-31 for phase 12: each template was opened and saved by the real engine. The words are samples; no lawyer, accountant or government office has approved the agreement, tax or government letter templates. 12.39 imports only a template file that this application exported.
 
@@ -593,21 +595,21 @@ Mac credits of 2026-12-31 for phase 12: each template was opened and saved by th
 
 | ID | Operation | Mac | Windows | Ubuntu |
 |---|---|:---:|:---:|:---:|
-| 13.01 | Automatic saving | ✓ | · | ✓ |
-| 13.02 | Configurable autosave intervals | ✓ | · | ✓ |
-| 13.03 | Manual save | ✓ | · | ✓ |
+| 13.01 | Automatic saving | ✓ | ✓ | ✓ |
+| 13.02 | Configurable autosave intervals | ✓ | ✓ | ✓ |
+| 13.03 | Manual save | ✓ | ✓ | ✓ |
 | 13.04 | Per-document autosave state | ✓ | · | · |
 | 13.05 | Unsaved changes indicator | ✓ | · | · |
-| 13.06 | Recovery snapshots | ✓ | · | ✓ |
+| 13.06 | Recovery snapshots | ✓ | ✓ | ✓ |
 | 13.07 | Crash recovery | ✓ | · | ✓ |
 | 13.08 | Unexpected shutdown recovery | ✓ | · | ✓ |
 | 13.09 | Power-loss recovery | ✓ | · | ✓ |
-| 13.10 | Previous versions | ✓ | · | ✓ |
-| 13.11 | Restore document | ✓ | · | ✓ |
-| 13.12 | Recovery dashboard | ✓ | · | ✓ |
-| 13.13 | Recovery retention settings | ✓ | · | ✓ |
+| 13.10 | Previous versions | ✓ | ✓ | ✓ |
+| 13.11 | Restore document | ✓ | ✓ | ✓ |
+| 13.12 | Recovery dashboard | ✓ | ✓ | ✓ |
+| 13.13 | Recovery retention settings | ✓ | ✓ | ✓ |
 | 13.14 | Safe temporary file cleanup | ✓ | ✓ | ✓ |
-| 13.15 | Save confirmation before closing dirty documents | ✓ | · | ✓ |
+| 13.15 | Save confirmation before closing dirty documents | ✓ | ✓ | ✓ |
 | 13.16 | Multiple-document recovery | ✓ | · | ✓ |
 
 13.06 covers encrypted recovery copies on Mac: write, replace, reopen and tamper refusal. 13.07: the service was killed while two documents were being edited in the real engine, and a new one restored both. 13.09 is a simulation: the process was stopped at each step of a write and a whole copy remained, and writes now ask the drive to empty its memory. No real power cut was made. 13.15 covers closing a document and closing or quitting the application; the native question was built and read, not clicked by a person.
@@ -620,7 +622,7 @@ Mac credits of 2026-12-31 for phase 12: each template was opened and saved by th
 |---|---|:---:|:---:|:---:|
 | 14.01 | Recently created documents | ✓ | ✓ | ✓ |
 | 14.02 | Recently opened documents | ✓ | ✓ | ✓ |
-| 14.03 | Recently saved documents | ✓ | · | ✓ |
+| 14.03 | Recently saved documents | ✓ | ✓ | ✓ |
 | 14.04 | Last modified date | ✓ | ✓ | ✓ |
 | 14.05 | File type | ✓ | ✓ | ✓ |
 | 14.06 | File location | ✓ | ✓ | ✓ |
@@ -870,8 +872,8 @@ Windows and Ubuntu credits of 2027-01-01 in phases 01, 18 and 19 come from tests
 | 20.32 | Progress indicators | ✓ | · | · |
 | 20.33 | Interactive dashboard within 5 seconds | ✓ | · | · |
 | 20.34 | Warm startup within 3 seconds | ✓ | · | · |
-| 20.35 | Ordinary module navigation within 300 ms | ✓ | · | ✓ |
-| 20.36 | Responsive typing and scrolling | ✓ | · | ✓ |
+| 20.35 | Ordinary module navigation within 300 ms | ✓ | ✓ | ✓ |
+| 20.36 | Responsive typing and scrolling | ✓ | ✓ | ✓ |
 | 20.37 | No persistent unnecessary background CPU usage | ✓ | · | · |
 | 20.38 | No uncontrolled memory growth | ✓ | · | · |
 
