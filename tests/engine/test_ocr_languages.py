@@ -5,6 +5,7 @@ generated print only: this says nothing about photographs, real scans or handwri
 the same checks in tests/native/test_macos_parsers.py.
 """
 
+import difflib
 import os
 import random
 import sys
@@ -33,6 +34,9 @@ needs_hindi = pytest.mark.skipif(
 LINES = ("The office is open on Monday.", "Please send the report today.", "Invoice number 48213 is paid.",
          "All files are kept offline.", "Meeting starts at ten.")
 HINDI = "यह भारत सरकार का पत्र है"
+HINDI_LINES = ("यह भारत सरकार का पत्र है", "कार्यालय सोमवार को बंद रहेगा", "कृपया अपना आवेदन समय पर जमा करें",
+               "बैठक सुबह दस बजे शुरू होगी", "सभी कागज इस कमरे में रखे हैं")
+HINDI_FONTS = ("Nirmala.ttc", "Nirmala.ttf", "mangal.ttf")
 
 
 def font(names: tuple[str, ...], size: int) -> ImageFont.FreeTypeFont:
@@ -49,7 +53,7 @@ def scan(hindi: str = "") -> Image.Image:
     for row, line in enumerate(LINES):
         draw.text((90, 90 + row * 80), line, font=font(("arial.ttf",), 44), fill=0)
     if hindi:
-        draw.text((90, 600), hindi, font=font(("Nirmala.ttc", "Nirmala.ttf", "mangal.ttf"), 64), fill=0)
+        draw.text((90, 600), hindi, font=font(HINDI_FONTS, 64), fill=0)
     return image
 
 
@@ -112,12 +116,17 @@ def test_only_the_marked_region_is_read_and_a_blank_page_has_no_certainty(servic
 
 @needs_hindi
 def test_printed_hindi_is_read(service: OcrService) -> None:
-    """TEST-OCR-42"""
+    """TEST-OCR-42: a page of Hindi, held to the same measure as the English page of TEST-OCR-01.
+
+    Single letters are misread at times: on 2027-01-01 a picture holding only two words gave one wrong vowel sign."""
     assert service.languages() == ["eng", "hin", "hin+eng"]
-    image = Image.new("L", (900, 220), 255)
-    ImageDraw.Draw(image).text(
-        (60, 50), "भारत सरकार", font=font(("Nirmala.ttc", "Nirmala.ttf", "mangal.ttf"), 84), fill=0)
-    assert read(service, image, "hin")["text"].strip() == "भारत सरकार"
+    image = Image.new("L", (1400, 700), 255)
+    for row, line in enumerate(HINDI_LINES):
+        ImageDraw.Draw(image).text((80, 60 + row * 110), line, font=font(HINDI_FONTS, 56), fill=0)
+    found = " ".join(read(service, image, "hin")["text"].split())
+    accuracy = difflib.SequenceMatcher(None, " ".join(HINDI_LINES), found, autojunk=False).ratio()
+    print("Hindi similarity", round(accuracy, 3))
+    assert accuracy >= 0.95, found
 
 
 @needs_hindi

@@ -14,6 +14,8 @@ Licence file inside both releases: CC BY 4.0 (commercial use and redistribution 
 | English to Hindi | https://object.pouta.csc.fi/Tatoeba-MT-models/eng-hin/opus+bt-2021-04-10.zip | `48801b2a15e2ab9985e78154a1544a757895dbc339806cdccf06c1faf4e35a47` |
 | Hindi to English | https://object.pouta.csc.fi/OPUS-MT-models/hi-en/opus-2019-12-18.zip | `24228662b66469e64abdeb5c66e584c715d77655cb72c85275f9d83aa081b0a2` |
 
+**2027-01-01: the publisher replaced both archives on 2026-12-28.** New SHA-256: English to Hindi `3988f1d0a82aaeed4e4bf0ca914312cf8f37008be3c3f0a8d67f83cdbf8d1121`, Hindi to English `8e8279b46a1803235b79402562d3af9ad356405648d2411beb7ed6043e05a9c9`. Both were converted again: every file pinned in `engine/translate.py` came out identical (`config.json` and `shared_vocabulary.json` after giving them Windows line ends), so the models did not change. The archives now say "Apache-2.0 OR CC-BY-4.0" and carry both texts. What the product ships and shows is still the CC BY 4.0 notice; the license reviewer should see this. `scripts/dev/fetch_language_files.py` repeats the download, check and conversion.
+
 Change made here: conversion to the CTranslate2 int8 format (81 MB each). The SHA-256 of every converted file is in `engine/translate.py`.
 
 ## Design

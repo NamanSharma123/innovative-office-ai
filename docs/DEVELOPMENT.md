@@ -74,7 +74,7 @@ The application loads each only if its SHA-256 matches the value in the source. 
 ```powershell
 .venv\Scripts\python.exe -I -m ctranslate2.converters.opus_mt --model_dir <extracted> --output_dir <data>\translation-models\<en-hi or hi-en> --quantization int8
 ```
-Copy `source.spm`, `target.spm`, `LICENSE` and `README.md` from the extracted folder into the output folder. Whether a second computer produces byte-identical files has not been tested; if the application does not offer a direction, get the converted files from a maintainer. For tests and packaging set `IOAI_TRANSLATION_MODELS` to the folder holding `en-hi` and `hi-en`.
+Copy `source.spm`, `target.spm`, `LICENSE` and `README.md` from the extracted folder into the output folder. `python scripts/dev/fetch_language_files.py <folder>` does all of this and the recognition data. Byte-identical files were reproduced on a second computer on 2027-01-01; if the application does not offer a direction, get the converted files from a maintainer. For tests and packaging set `IOAI_TRANSLATION_MODELS` to the folder holding `en-hi` and `hi-en`.
 
 Without these files the related tests report NOT RUN (skipped). Some build and test defaults point at `D:\InnovativeOfficeAI_Data`; use the variables above.
 

@@ -24,9 +24,9 @@ from engine import ocr, translate  # noqa: E402
 HINDI = "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/hin.traineddata"
 MODELS = {
     "en-hi": ("https://object.pouta.csc.fi/Tatoeba-MT-models/eng-hin/opus+bt-2021-04-10.zip",
-              "48801b2a15e2ab9985e78154a1544a757895dbc339806cdccf06c1faf4e35a47"),
+              "3988f1d0a82aaeed4e4bf0ca914312cf8f37008be3c3f0a8d67f83cdbf8d1121"),
     "hi-en": ("https://object.pouta.csc.fi/OPUS-MT-models/hi-en/opus-2019-12-18.zip",
-              "24228662b66469e64abdeb5c66e584c715d77655cb72c85275f9d83aa081b0a2"),
+              "8e8279b46a1803235b79402562d3af9ad356405648d2411beb7ed6043e05a9c9"),
 }
 
 
@@ -56,8 +56,12 @@ def convert(direction: str, output: Path) -> None:
             [sys.executable, "-I", "-m", "ctranslate2.converters.opus_mt", "--model_dir", str(source),
              "--output_dir", str(output / direction), "--quantization", "int8"], check=True,
         )
-        for name in ("source.spm", "target.spm", "LICENSE", "README.md"):
+        for name in ("source.spm", "target.spm", "LICENSE", "LICENSE-CC-BY-4.0", "README.md"):
             shutil.copyfile(source / name, output / direction / name)
+        # The pinned files were converted on Windows, where the converter ends lines its own way.
+        for name in ("config.json", "shared_vocabulary.json"):
+            text = (output / direction / name).read_bytes().replace(b"\r\n", b"\n")
+            (output / direction / name).write_bytes(text.replace(b"\n", b"\r\n"))
 
 
 def main() -> int:
