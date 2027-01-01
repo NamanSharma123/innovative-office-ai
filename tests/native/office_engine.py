@@ -6,18 +6,19 @@ from pathlib import Path
 from unittest.mock import patch
 
 BUNDLE = os.getenv("IOAI_TEST_BUNDLE") if sys.platform == "darwin" else None
-FOLDER = os.getenv("IOAI_TEST_OFFICE") if sys.platform == "linux" else None
+FOLDER = os.getenv("IOAI_TEST_OFFICE") if sys.platform in ("linux", "win32") else None
 AVAILABLE = bool(BUNDLE or FOLDER)
-NEEDED = "needs IOAI_TEST_BUNDLE on a Mac or IOAI_TEST_OFFICE on Linux"
+NEEDED = "needs IOAI_TEST_BUNDLE on a Mac or IOAI_TEST_OFFICE on Linux or Windows"
 
 
 def paths():
     """The editor and the engine."""
-    from engine import linux_bundle
+    from engine import linux_bundle, windows_bundle
     from engine.mac_bundle import bundle_paths
 
     if FOLDER:
-        return linux_bundle.packaged(Path(FOLDER).resolve(strict=True))
+        bundle = windows_bundle if sys.platform == "win32" else linux_bundle
+        return bundle.packaged(Path(FOLDER).resolve(strict=True))
     helper, engine = bundle_paths(Path(BUNDLE).resolve(strict=True))
     if os.getenv("IOAI_TEST_HELPER"):
         helper = Path(os.environ["IOAI_TEST_HELPER"]).resolve(strict=True)

@@ -15,11 +15,12 @@ import sys
 import tempfile
 import zipfile
 from pathlib import Path
+from typing import Any
 from xml.sax.saxutils import escape
 
 from PIL import Image
 
-from engine import linux_bundle
+from engine import linux_bundle, windows_bundle
 from engine.mac_bundle import bundle_paths, ensure_engine
 from engine.text_documents import clean
 
@@ -59,6 +60,10 @@ def paths() -> tuple[Path, Path]:
         return linux_bundle.packaged(
             Path(getattr(sys, "_MEIPASS", "")) if getattr(sys, "frozen", False)
             else Path(__file__).resolve().parents[3] / "build" / "linux-office")
+    if sys.platform == "win32":
+        return windows_bundle.packaged(
+            Path(getattr(sys, "_MEIPASS", "")) if getattr(sys, "frozen", False)
+            else Path(__file__).resolve().parents[3] / "build" / "windows-office")
     if getattr(sys, "frozen", False):
         contents = Path(sys.executable).resolve().parents[1]
         return bundle_paths(contents.parent)
@@ -70,6 +75,8 @@ def available() -> bool:
     helper, office = paths()
     if sys.platform == "linux":
         return platform.machine() == "x86_64" and helper.is_file() and not office.is_symlink() and office.is_dir()
+    if sys.platform == "win32":
+        return platform.machine() == "AMD64" and helper.is_file() and not office.is_junction() and office.is_dir()
     return (sys.platform == "darwin" and helper.is_file() and not office.is_symlink() and office.is_dir()
             and Path("/usr/bin/sandbox-exec").is_file())
 
@@ -87,6 +94,20 @@ def launch(helper: Path, engine: Path, job: Path, port: int, kind: int, page: in
         str(engine / "Contents"), job.as_uri(), str(port), str(kind), str(page), mode,
     ], {"HOME": str(job), "TMPDIR": str(job) + "/", "XDG_CACHE_HOME": str(job),
         "PATH": "/usr/bin:/bin", "USER": "office", "LANG": "en_US.UTF-8"}
+
+
+def start(helper: Path, engine: Path, job: Path, port: int, kind: int, page: int, mode: str) -> Any:
+    """One closed-in engine with its two pipes: a `Popen`, or on Windows something with the same few parts."""
+    if sys.platform == "win32":
+        from jobs import windows_office
+
+        return windows_office.Engine(
+            [str(helper), str(engine), str(job), str(port), str(kind), str(page), mode], job)
+    command, environment = launch(helper, engine, job, port, kind, page, mode)
+    return subprocess.Popen(  # noqa: S603 - fixed sandbox and pinned engine, no user command
+        command, cwd=job, env=environment,
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+    )
 
 
 def validate(kind: str, text: str, page: int, style: str) -> None:
@@ -173,7 +194,13 @@ def _source(job: Path, kind: str, text: str, style: str) -> None:
 
 
 def read(path: Path, limit: int = 8388608) -> bytes:
-    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as file:
+    if sys.platform == "win32":
+        if path.is_symlink() or path.is_junction():
+            raise ValueError("invalid file")
+        flags = os.O_RDONLY | os.O_BINARY
+    else:
+        flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+    with os.fdopen(os.open(path, flags), "rb") as file:
         info = os.fstat(file.fileno())
         if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > limit:
             raise ValueError("invalid file")
@@ -203,13 +230,18 @@ def render(kind: str, text: str, page: int = 0, style: str = "plain", pdf: bool 
         else:
             (job / "input.docx").write_bytes(document)
         index = KINDS.index(kind)
-        command, environment = launch(helper, office, job, server.getsockname()[1], index, page,
-                                      "pdf" if pdf else "office")
-        subprocess.run(  # noqa: S603 - fixed helper, no user command
-            command, check=True, timeout=45, cwd=job, stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            env=environment,
-        )
+        engine = start(helper, office, job, server.getsockname()[1], index, page, "pdf" if pdf else "office")
+        engine.stdin.close()
+        try:
+            code = engine.wait(timeout=45)
+        except subprocess.TimeoutExpired:
+            engine.kill()
+            engine.wait()
+            raise
+        finally:
+            engine.stdout.close()
+        if code:
+            raise subprocess.CalledProcessError(code, "office engine")
         height = (1230, 720, 540)[index]
         tile = Image.frombytes("RGBA", (960, height), read(job / "page.raw"), "raw", "BGRA")
         out = io.BytesIO()

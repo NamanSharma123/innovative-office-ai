@@ -30,7 +30,7 @@ class Engine:
         self._process: Any = None
         self._group: Any = None
         self._error: BaseException | None = None
-        self._ready, self._end = threading.Event(), threading.Event()
+        self._ready, self._end, self._closing = threading.Event(), threading.Event(), threading.Lock()
         self._keeper = threading.Thread(target=self._keep, args=(arguments, job, restrict_ui), daemon=True)
         self._keeper.start()
         if not self._ready.wait(START_SECONDS) or self._error is not None:
@@ -56,8 +56,7 @@ class Engine:
                     self._ready.set()
                     self._end.wait()
                 finally:
-                    if self._group is not None:
-                        self._group.close()
+                    self.kill()
                     # The name is used again by later documents, so a folder that survives must not stay open to it.
                     with contextlib.suppress(OSError, subprocess.SubprocessError):
                         appcontainer.revoke(job, identity.sid_text)
@@ -82,8 +81,9 @@ class Engine:
         return code
 
     def kill(self) -> None:
-        if self._group is not None:
-            self._group.close()
+        with self._closing:  # A watchdog and the thread that keeps the container may both end it.
+            if self._group is not None:
+                self._group.close()
 
 
 def main() -> int:

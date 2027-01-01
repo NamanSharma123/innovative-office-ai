@@ -7,7 +7,7 @@ import sys
 import threading
 from pathlib import Path
 
-from engine import linux_bundle
+from engine import linux_bundle, windows_bundle
 
 SIGNER = ('-R=anchor apple generic and identifier "org.libreoffice.script" '
           'and certificate leaf[subject.OU] = "7P5S3ZLCN7" and cdhash H"55485a06e42aafb07bc99329e196c3f8731b0b28"')
@@ -25,6 +25,9 @@ def verify_engine(office: Path) -> None:
         raise ValueError("Missing or linked private LibreOffice engine")
     if sys.platform == "linux":
         linux_bundle.verify_engine(office)
+        return
+    if sys.platform == "win32":
+        windows_bundle.verify_engine(office)
         return
     subprocess.run(  # noqa: S603 - fixed pinned engine
         ["/usr/bin/codesign", "--verify", "--deep", "--strict", SIGNER, str(office)],

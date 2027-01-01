@@ -216,7 +216,7 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("api/v1/system/resources/", SystemResourcesView.as_view(), name="system-resources"),
 ]
 
-if sys.platform in ("darwin", "linux"):
+if sys.platform in ("darwin", "linux", "win32"):
     from engine.mac_live import LiveOffice
     from engine.mac_templates import TemplatesView
     from engine.mac_workspace import Workspace

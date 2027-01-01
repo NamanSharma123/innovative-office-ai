@@ -14,6 +14,7 @@ from typing import Any
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
+from core import dpapi
 from core.atomic import atomic_output
 from core.private_dirs import ensure_private_directory
 from engine import mac_documents as office
@@ -36,15 +37,19 @@ def key(create: bool) -> bytes:
 
 def _key_file(service: str, create: bool) -> bytes:
     """Linux has no key store that is always there, so the key lies beside the copies, for this account only. It shows
-    that a copy is ours and unchanged. It does not hide the copies from another program of the same person."""
+    that a copy is ours and unchanged. It does not hide the copies from another program of the same person. On Windows
+    the file is also encrypted for this account (DPAPI), so a copied or stolen disk does not give the key away."""
     from django.conf import settings
 
     target = ensure_private_directory(Path(settings.IOAI_DATA_DIR) / "keys", check_contents=True) / f"{service}.key"
     if create and not target.exists():
         with contextlib.suppress(FileExistsError), atomic_output(target) as temp:
-            temp.write_bytes(secrets.token_bytes(32))
+            raw = secrets.token_bytes(32)
+            temp.write_bytes(dpapi.protect(raw, service.encode()) if sys.platform == "win32" else raw)
     try:
-        found = office.read(target, 32)
+        found = office.read(target, 32 if sys.platform != "win32" else 4096)
+        if sys.platform == "win32":
+            found = dpapi.unprotect(found, service.encode())
     except OSError as error:
         raise ValueError("key unavailable") from error
     if len(found) != 32:
@@ -53,7 +58,7 @@ def _key_file(service: str, create: bool) -> bytes:
 
 
 def keychain_key(service: str, create: bool) -> bytes:
-    if sys.platform == "linux":
+    if sys.platform != "darwin":
         return _key_file(service, create)
     import Security as sec
     from Foundation import NSData
@@ -72,7 +77,7 @@ def keychain_key(service: str, create: bool) -> bytes:
 
 
 def forget_keychain_key(service: str) -> None:
-    if sys.platform == "linux":
+    if sys.platform != "darwin":
         from django.conf import settings
 
         (Path(settings.IOAI_DATA_DIR) / "keys" / f"{service}.key").unlink(missing_ok=True)
@@ -87,6 +92,13 @@ def validate(kind: str, payload: bytes) -> None:
     """The worker sees a disposable copy. Only the exact authenticated parent bytes reach LOK."""
     with tempfile.TemporaryDirectory(prefix="office-check-") as folder:
         root = Path(folder).resolve()
+        if sys.platform == "win32":
+            from engine.validator import validate_isolated
+
+            source = root / ("input" + office.EXT[kind])
+            source.write_bytes(payload)
+            _accept(validate_isolated(source, root), payload)
+            return
         if not sandbox_verified(root):
             raise ValueError("worker unavailable")
         source = root / ("input" + office.EXT[kind])
@@ -100,8 +112,12 @@ def validate(kind: str, payload: bytes) -> None:
             result = Result.from_json(answer)
         except (JobStopped, KeyError, TypeError) as exc:
             raise ValueError("worker failed") from exc
-        if not result.accepted or result.kind != "ooxml" or result.sha256 != hashlib.sha256(payload).hexdigest():
-            raise ValueError("invalid document")
+        _accept(result, payload)
+
+
+def _accept(result: Result, payload: bytes) -> None:
+    if not result.accepted or result.kind != "ooxml" or result.sha256 != hashlib.sha256(payload).hexdigest():
+        raise ValueError("invalid document")
 
 
 class RecoveryFull(ValueError):
