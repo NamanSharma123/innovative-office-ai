@@ -6,6 +6,13 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](OFFLINE-DESKTOP-PREVIEW.md).
 
+## 2027-01-01: One set of window checks for all systems (local only, not pushed)
+
+**Implemented.** The Mac's window steps moved to `scripts/qa/editor_tour.py` and follow today's ribbon. `linux_editor_window.py` has four parts: tour, live (editing, recovery, zoom, slide show, print dialog), settings (themes, backup, template search and favourites, autosave times) and perf.
+**Verified on this Mac** in a real window with the installed build of 31 December: live 90 steps and the saved DOCX, XLSX, PPTX and PDF; settings 31 results including the backup's integrity; perf 10 steps (95% of the time: typing 83 ms, changing the page 53 ms).
+**Corrected.** The font step had passed without choosing a font, because the list had become a menu. The saved file showed it. The product was not at fault. The test window now ignores the mouse, since clicks by the person at the Mac changed a run.
+**NOT RUN.** The new parts on Ubuntu, and everything on Windows. The owner asked on 2027-01-01 to push nothing for now, and these systems are only available on GitHub.
+
 ## 2027-01-01: Live editors on Ubuntu, offline kit, Windows engine prototype
 
 **Implemented.** Writer, Sheets and Slides run on Ubuntu with LibreOffice 26.8.3, closed in with Landlock and seccomp before the engine loads. Ubuntu dialogs, printing, spelling, full screen and an offline installation kit. Whole-document translation on Windows and Ubuntu. Windows prototype: the same editor library inside an AppContainer (`jobs/windows_office.py`).

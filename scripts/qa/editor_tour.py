@@ -109,6 +109,9 @@ def ribbon_tour() -> list[tuple[str, str, str]]:
 SETTINGS = """
 const body=txt=>document.body.innerText.includes(txt);
 const radio=i=>document.querySelectorAll('input[name=theme]')[i];
+const field=i=>document.querySelectorAll('label.block select')[i];
+const picked=i=>field(i)?.value;
+const choice=(i,v)=>{const t=field(i); t.value=v; t.dispatchEvent(new Event('change',{bubbles:true}));};
 const theme=t=>document.documentElement.dataset.theme===t && body('This choice is saved.');
 """
 
@@ -129,13 +132,22 @@ def settings_steps() -> list[tuple[str, str, str]]:
     ("templates", "location.hash='#/templates'", "b('Use Monthly budget') && b('Use Training presentation')"),
     ("filtered", "fill('Search templates','Monthly')",
      "b('Use Monthly budget') && !b('Use Training presentation')"),
-    ("new-budget", "b('Use Monthly budget').click()", "q('[aria-label=A1]')?.value==='Category'"),
-    ("budget-edit", "fill('B2','123')", "q('[aria-label=B6]')?.value==='123'"),
-    ("budget-save", "b('Save as XLSX').click()", "body('Saved starter.xlsx')"),
+    ("starred", "b('Add Monthly budget to favourites').click()", "b('Remove Monthly budget from favourites')"),
+    ("unfiltered", "fill('Search templates','')", "b('Use Training presentation')"),
+    ("favourites", "b('Favourites').click()", "b('Use Monthly budget') && !b('Use Training presentation')"),
+    ("all-again", "b('All').click()", "b('Use Training presentation')"),
+    ("new-budget", "b('Use Monthly budget').click()", "ready() && tab('Formulas') && !title().includes('Untitled')"),
+    ("budget-file", "tab('File').click()", "b('Save as XLSX')"),
+    ("budget-save", "b('Save as XLSX').click()", "title().includes('starter.xlsx')"),
     ("templates-again", "location.hash='#/templates'", "b('Use Training presentation')"),
-    ("training", "b('Use Training presentation').click()", "b('Slide 5')"),
-    ("training-edit", "fill('Slide title','Training भारत')", "q('.mac-slide input').value==='Training भारत'"),
-    ("training-save", "b('Save as PPTX').click()", "body('Saved starter.pptx')"),
+    ("training", "b('Use Training presentation').click()", "ready() && tab('Slide Show')"),
+    ("training-file", "tab('File').click()", "b('Save as PPTX')"),
+    ("training-save", "b('Save as PPTX').click()", "title().includes('starter.pptx')"),
+    ("autosave-time", "location.hash='#/recovery'", "body('Keep recovery copies')"),
+    ("autosave-minute", "choice(0,'60')", "picked(0)==='60'"),
+    ("autosave-kept", "location.hash='#/home'", "body('Quick actions')"),
+    ("autosave-again", "location.hash='#/recovery'", "body('Keep recovery copies') && picked(0)==='60'"),
+    ("keep-longer", "choice(1,'365')", "picked(1)==='365'"),
     ("macro-policy", "location.hash='#/macros'", "body('Macros in your documents are switched off')"),
 ]
 

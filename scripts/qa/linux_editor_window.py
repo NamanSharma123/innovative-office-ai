@@ -1,7 +1,8 @@
 """Every tab of Writer, Sheets and Slides in the real GTK window, with the real engine. Sample text only.
 
     xvfb-run -a -s "-screen 0 1440x900x24" dbus-run-session -- \\
-        python scripts/qa/linux_editor_window.py <folder of fetch_office_engine.py> <folder for pictures>
+        python scripts/qa/linux_editor_window.py <folder of fetch_office_engine.py> <folder for pictures> \\
+        [tour|live|settings|perf]
 
 The steps act on the page by script, as the Mac check does; file dialogs are checked by linux_dialogs.py. Ends with 0
 only if every step passed.
@@ -21,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / folder) for folder in ("apps/backend", "apps/desktop", "scripts/qa")]
 UI = ROOT / "apps/frontend/dist"
 STEP_SECONDS = 20
+MODES = ("tour", "live", "settings", "perf")
 PICTURES = ("home-page", "templates-page", "writer-saved", "sheets-home", "slides-design", "dark-writer")
 
 
@@ -48,7 +50,15 @@ def saving() -> list[tuple[str, str, str]]:
     return steps
 
 
-def check(engine: Path, pictures: Path) -> int:
+def printing() -> list[tuple[str, str, str]]:
+    return [
+        ("print-open", "location.hash='#/writer'", "ready() && tab('File')"),
+        ("print-file", "tab('File').click()", "b('Print')"),
+        ("print", "b('Print').click(); setTimeout(()=>{window.seen=1},3000)", "window.seen && ready()"),
+    ]
+
+
+def check(engine: Path, pictures: Path, mode: str) -> int:
     import editor_tour
 
     from core import document_views
@@ -57,7 +67,18 @@ def check(engine: Path, pictures: Path) -> int:
 
     mac_documents.paths = lambda: linux_bundle.packaged(engine)
     saved = Path.home() / "sample.docx"
-    steps = editing() + editor_tour.ribbon_tour() + saving()
+    steps = {
+        "tour": lambda: editing() + editor_tour.ribbon_tour() + saving(),
+        "live": lambda: editor_tour.live_steps() + printing(),
+        "settings": editor_tour.settings_steps, "perf": editor_tour.perf_tour,
+    }[mode]()
+    stem = "starter" if mode == "settings" else "sample"
+    step_seconds = 45 if mode == "perf" else STEP_SECONDS
+    printed: list[bool] = []
+    if mode == "live":
+        from PIL import Image
+
+        Image.new("RGB", (120, 80), "#407be2").save(saved.with_name("test.png"))
     failed: list[str] = []
     factory = linux_window._guarded_view
 
@@ -69,7 +90,8 @@ def check(engine: Path, pictures: Path) -> int:
                 super().on_load_finish(view, status)
                 if state["loaded"] and not self.started:
                     self.started = True
-                    document_views.set_save_picker(lambda ext, *_: str(saved.with_suffix(ext)))
+                    document_views.set_save_picker(lambda ext, *_: str(saved.with_name(stem + ext)))
+                    document_views.set_image_picker(lambda: str(saved.with_name("test.png")))
                     threading.Thread(target=self.tour, daemon=True).start()
 
             def on_main(self, begin: Any) -> Any:
@@ -100,23 +122,31 @@ def check(engine: Path, pictures: Path) -> int:
 
             def tour(self) -> None:
                 helpers = editor_tour.JS + editor_tour.LIVE
+                if mode == "settings":
+                    helpers += editor_tour.SETTINGS
                 try:
                     for name, action, wanted in steps:
+                        if name in ("small-drawer", "wide-drawer"):
+                            size = (520, 560) if name == "small-drawer" else (1220, 700)
+                            gtk.glib.idle_add(lambda size=size: self.window.resize(*size))
                         before = time.monotonic()
                         said = self.js(f"{helpers}{action}; return 'done'; }})()")
                         good = ""
-                        while time.monotonic() - before < STEP_SECONDS:
-                            good = self.js(f"{helpers}return String(!!({wanted})); }})()")
-                            if good == "true":
+                        while time.monotonic() - before < step_seconds:
+                            good = self.js(
+                                f"{helpers}const r=({wanted}); "
+                                f"return typeof r==='string' && r ? r : String(!!r); }})()")
+                            if good not in ("", "false", "no answer") and not good.startswith("error "):
                                 break
                             time.sleep(0.15)
-                        passed = good == "true"
+                        passed = good not in ("", "false", "no answer") and not good.startswith("error ")
                         print(f"{'PASS' if passed else 'FAIL'} {name} {time.monotonic() - before:.1f} s"
-                              + ("" if passed else f" (action: {said}; check: {good})"), flush=True)
+                              + ("" if good == "true" else f" {good}" if passed else
+                                 f" (action: {said}; check: {good})"), flush=True)
                         if not passed:
                             failed.append(name)
-                        if name in PICTURES or not passed:
-                            self.picture(name)
+                        if (mode == "tour" and name in PICTURES) or not passed:
+                            self.picture(f"{mode}-{name}")
                         if len(failed) > 8:
                             break
                 except Exception as error:
@@ -127,18 +157,40 @@ def check(engine: Path, pictures: Path) -> int:
         return Checked
 
     linux_window._guarded_view = observed
+    show_print_dialog = linux_window._show_print_dialog
+
+    def watched(gtk: Any, payload: bytes) -> None:
+        """A person looks at the system's print dialog and cancels it. Nothing is printed."""
+        from gi.repository import GLib
+
+        def answer() -> bool:
+            for dialog in gtk.Window.list_toplevels():
+                if isinstance(dialog, gtk.PrintUnixDialog) and dialog.get_visible():
+                    printed.append(payload.startswith(b"%PDF-"))
+                    dialog.response(gtk.ResponseType.CANCEL)
+                    return False
+            return True
+
+        GLib.timeout_add(300, answer)
+        show_print_dialog(gtk, payload)
+
+    linux_window._show_print_dialog = watched
     code, reason = linux_window.run_desktop(Path.home() / ".ioai-gtk-preview", UI)
-    words = ""
-    if saved.is_file():
-        with zipfile.ZipFile(saved) as package:
-            words = package.read("word/document.xml").decode()
-    if "Office report" not in words or "\u092d" not in words:
-        failed.append("the saved document does not hold the text")
-    for name, part in (("sample.xlsx", "xl/workbook.xml"), ("sample.pptx", "ppt/presentation.xml")):
-        file = saved.with_name(name)
-        if not file.is_file() or part not in zipfile.ZipFile(file).namelist():
-            failed.append(f"{name} was not written")
-    print(f"{len(steps)} steps, failed: {failed}, window: {code} {reason}")
+    if mode in ("tour", "live"):
+        words = ""
+        if saved.is_file():
+            with zipfile.ZipFile(saved) as package:
+                words = package.read("word/document.xml").decode()
+        for text in ("Office report", "\u092d", *(("Times New Roman", "<w:tbl>") if mode == "live" else ())):
+            if text not in words:
+                failed.append(f"the saved document lacks {text}")
+    if mode == "live" and printed != [True]:
+        failed.append(f"the print dialog did not open once with a PDF: {printed}")
+    for ending, part in ((".xlsx", "xl/workbook.xml"), (".pptx", "ppt/presentation.xml")):
+        file = saved.with_name(stem + ending)
+        if mode != "perf" and (not file.is_file() or part not in zipfile.ZipFile(file).namelist()):
+            failed.append(f"{file.name} was not written")
+    print(f"{mode}: {len(steps)} steps, failed: {failed}, window: {code} {reason}")
     return 1 if failed or code else 0
 
 
@@ -152,12 +204,15 @@ if __name__ == "__main__":
 
         django.setup()
         os.umask(0o077)
-        sys.exit(check(Path(sys.argv[2]), Path(sys.argv[3])))
+        sys.exit(check(Path(sys.argv[2]), Path(sys.argv[3]), sys.argv[4]))
+    chosen = sys.argv[3] if len(sys.argv) > 3 else "tour"
+    if chosen not in MODES:
+        raise SystemExit(__doc__)
     shots = Path(sys.argv[2]).resolve()
     shots.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=Path.home().resolve(), ignore_cleanup_errors=True) as root:
         env = dict(os.environ, HOME=root, XDG_CACHE_HOME=str(Path(root) / "cache"))
         done = subprocess.run(  # noqa: S603 - this script again
-            [sys.executable, __file__, "--child", str(Path(sys.argv[1]).resolve(strict=True)), str(shots)],
+            [sys.executable, __file__, "--child", str(Path(sys.argv[1]).resolve(strict=True)), str(shots), chosen],
             env=env, check=False, timeout=420)
     sys.exit(done.returncode)
