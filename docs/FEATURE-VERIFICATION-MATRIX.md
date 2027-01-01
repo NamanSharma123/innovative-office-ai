@@ -6,6 +6,8 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **2027-01-01 Recognition and translation on Windows.** Implemented: PASS for text; whole-document translation is off on Windows. Working: NOT RUN in an installed application for this change. Verified: automated tests with the real Tesseract and models on a hosted runner, run 53099962849, 53 passed.
 
+**2027-01-01 Recognition on Ubuntu.** Implemented: PASS from source. Working: NOT RUN in an installed application. Verified: automated tests with Ubuntu's Tesseract on a hosted runner, run 53102864903, 54 passed.
+
 **2026-12-31 Performance on ARM64.** Implemented: PASS for all 38 listed operations. Working: PARTIAL, start, module changes, typing and page changes were timed in the packaged application or the real window; wheel scrolling was checked by DOM and engine tests only. Verified: development measurements on one Apple M1, see `docs/benchmarks/baseline.md`; no restart of the Mac, battery run-down, Intel or 4 GB machine.
 
 **2026-12-31 Writer, Sheets and Slides on ARM64.** Implemented: PASS for every listed operation except legacy formats (04.83, 05.79), which stay blocked by ADR 0003. Working: PARTIAL, tabs, panels, dialogs, presenter view, audio and full screen were opened in the real Mac window (58 of 58 steps); most commands were not clicked there. Verified: PARTIAL, by files the packaged engine saved (see `docs/progress.md`). Windows, Ubuntu, clean machine, video in the window, paper printing and independent review were NOT RUN.

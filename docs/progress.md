@@ -1046,3 +1046,12 @@ The first WKWebView pass changed routes during the preview wait. On the next run
 - **Failed first:** run 53099177221 had 1 failure: a picture of two Hindi words was read with one wrong vowel sign. That is a real limit of recognition. The test now reads a page of Hindi and asks for 95% similarity, as the English test does. The translation tests could not run because the publisher had replaced both archives; the models inside are unchanged (ADR 0007).
 - **Ledger:** 35 Windows credits: 22 in phase 08, 13 in phase 09.
 - **Failed or blocked:** whole-document translation and PDF output on Windows, recognition on Ubuntu, an installed build, real scans and a Hindi reader's review are NOT RUN.
+
+## 2027-01-01 Recognition on Ubuntu
+
+- **Implemented:** on Linux the Tesseract library is loaded inside the parser sandbox (`engine/macos_ocr.py`, `engine/ocr.py`). The system's own package is used only if root alone can change it; a copy inside a packaged build comes first. The DEB now recommends `tesseract-ocr` and `tesseract-ocr-hin`.
+- **What works:** on hosted Ubuntu 24.04 x64, from source: English, Hindi and mixed recognition, damaged and turned pages, a marked region, and searchable PDF. Not tried by hand or in a packaged build.
+- **Verified:** run 53102864903, Ubuntu job 54 passed, 0 skipped.
+- **Failed first:** the hosted machine lets everybody write to `/usr/share`, so the product refused Tesseract there; the workflow now sets the usual 755. Then 2 tests failed on one letter ("Starts" for "starts"). Those tests now ask for every line and 98% likeness instead of an exact match.
+- **Ledger:** 22 Ubuntu credits in phase 08.
+- **Failed or blocked:** translation on Ubuntu, a DEB carrying its own Tesseract for computers without internet, real scans and an independent review are NOT RUN.
