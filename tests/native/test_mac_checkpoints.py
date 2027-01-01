@@ -79,6 +79,8 @@ with patch.object(mac_checkpoints, "key", return_value=sys.stdin.buffer.read(32)
             "core.atomic.fcntl_step": b"committed",           # in the drive's own memory
             "core.atomic._settle_folder": b"interrupted",     # renamed, the folder not yet on the disk
         }
+        if sys.platform != "darwin":
+            del steps["core.atomic.fcntl_step"]           # only a Mac needs to ask the drive as well
         for step, expected in steps.items():
             with self.subTest(step=step):
                 self.store.path("writer", self.uid).unlink()
