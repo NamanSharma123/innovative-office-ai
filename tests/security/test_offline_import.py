@@ -79,6 +79,28 @@ def test_licence_is_kept_bound_to_this_installation_and_rechecked(tmp_path: Path
     assert offline.current_license(data, TODAY - datetime.timedelta(days=30)) == (None, "clock_turned_back")
 
 
+def test_an_expired_licence_is_renewed_from_local_media(tmp_path: Path) -> None:
+    """TEST-OFF-05: the new file replaces the expired one; a changed one does not."""
+    data, media = tmp_path / "data", tmp_path / "usb"
+    media.mkdir()
+    offline.import_license(data, licence(tmp_path, ["translation"]))
+    later = datetime.date(2999, 2, 1)
+    assert offline.current_license(data, later) == (None, "expired")
+    renewed = sealed(media / "new.ioailicense", "license", {
+        "product": "innovative-office-ai", "license_id": "T2", "customer": "Test", "edition": "test",
+        "features": ["translation"], "issued": "2020-01-01", "expires": "3999-01-01", "installation_id": None,
+    })
+    good = renewed.read_bytes()
+    renewed.write_bytes(good.replace(b'"signature": "', b'"signature": "AAAA'))
+    with pytest.raises(SignedError):
+        offline.import_license(data, renewed)
+    assert offline.current_license(data, later) == (None, "expired")
+    renewed.write_bytes(good)
+    offline.import_license(data, renewed)
+    kept, state = offline.current_license(data, later)
+    assert kept is not None and kept.license_id == "T2" and state == ""
+
+
 def test_no_key_file_means_nothing_is_trusted(tmp_path: Path) -> None:
     """TEST-OFF-02: keys come from the application folder only, and a damaged file configures none."""
     path = licence(tmp_path, [])

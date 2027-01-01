@@ -182,6 +182,8 @@ static int interactive(LibreOfficeKitDocument* doc, const std::string& base, int
                 api->postKeyEvent(doc,1,0,1281);
                 usleep(20000);
             }
+            // As after Escape below: a command that comes before the engine has left the line is silently ignored.
+            usleep(350000);
         } else if ((op=="equation" || op=="boxed") && kind==0) {
             // Both commands turn the selected text into the object, so the text goes in first and is selected again.
             if (op=="boxed") {

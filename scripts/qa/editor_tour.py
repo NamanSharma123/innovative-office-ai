@@ -119,6 +119,7 @@ def ribbon_tour() -> list[tuple[str, str, str]]:
 
 SETTINGS = """
 const body=txt=>document.body.innerText.includes(txt);
+const heading=name=>[...document.querySelectorAll('h1')].some(t=>t.innerText.trim()===name);
 const radio=i=>document.querySelectorAll('input[name=theme]')[i];
 const field=i=>document.querySelectorAll('label.block select')[i];
 const picked=i=>field(i)?.value;
@@ -160,6 +161,26 @@ def settings_steps() -> list[tuple[str, str, str]]:
     ("autosave-again", "location.hash='#/recovery'", "body('Keep recovery copies') && picked(0)==='60'"),
     ("keep-longer", "choice(1,'365')", "picked(1)==='365'"),
     ("macro-policy", "location.hash='#/macros'", "body('Macros in your documents are switched off')"),
+    # Every other screen, reached as a person reaches it, and what each must offer.
+    ("about", "location.hash='#/settings'; setTimeout(()=>b('About').click(),400)",
+     "body('Application version') && /\\d+\\.\\d+\\.\\d+/.test(q('main').innerText) && "
+     "q('img[alt=\"Innovative AI Solutions logo\"]')?.naturalWidth>0"),
+    ("licence", "b('Licensing and updates').click()", "body('Installation ID') && b('Import licence')"),
+    ("storage", "b('Storage').click()", "q('[aria-label=\"Storage used\"]')"),
+    ("palette", "window.dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true,bubbles:true}))",
+     "document.activeElement===q('[aria-label=\"Search commands\"]')"),
+    ("palette-search", "fill('Search commands','Lock a file')",
+     "document.querySelectorAll('#palette-list [role=option]').length===1"),
+    ("palette-go", "q('[aria-label=\"Search commands\"]').dispatchEvent("
+     "new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))", "location.hash==='#/locker' && !q('.palette')"),
+    ("screen-locker", "void 0", "heading('Secure Locker') && b('Choose a file to lock')"),
+    ("screen-pdf", "location.hash='#/pdf'", "heading('PDF Studio') && "
+     "document.querySelectorAll('main input[type=radio]').length>=14"),
+    ("screen-ocr", "location.hash='#/ocr'", "heading('Document OCR') && !q('main [role=alert]')"),
+    ("screen-translator", "location.hash='#/translator'", "heading('Translator') && !q('main [role=alert]')"),
+    ("screen-jobs", "location.hash='#/jobs'", "heading('Jobs') && body('Back up application data')"),
+    ("screen-recent", "location.hash='#/recent'", "heading('Recent') && b('Pin starter.xlsx')"),
+    ("recent-search", "fill('Search recent files','pptx')", "b('Pin starter.pptx') && !b('Pin starter.xlsx')"),
 ]
 
 
@@ -170,6 +191,8 @@ def live_steps() -> list[tuple[str, str, str]]:
         ("type", "fill('LibreOffice keyboard input','Office report भारत')", "ready()"),
         ("select", "b('Select all').click()", "ready()"),
         ("bold", "b('Bold').click()", "ready() && b('Bold').getAttribute('aria-pressed')==='true'"),
+        ("undo", "b('Undo').click()", "ready() && b('Bold').getAttribute('aria-pressed')==='false'"),
+        ("redo", "b('Redo').click()", "ready() && b('Bold').getAttribute('aria-pressed')==='true'"),
         ("font-menu", "q('[aria-label=\"Font family\"]').click()", "b('Times New Roman')"),
         ("font", "b('Times New Roman').click()", "ready() && family().includes('Times New Roman')"),
         ("size", "choose('Font size','22')",
@@ -225,7 +248,7 @@ def live_steps() -> list[tuple[str, str, str]]:
         ("reuse", "b('Reuse =SUM(B2:B50)').click()", "b('Build formula')"),
         ("clear-ranges", "b('Clear session formulas').click()", "!b('Remove favorite')"),
     ]
-    steps[9:9] = [
+    steps[11:11] = [  # after undo, redo, the font and the table
         ("image", "b('Insert image').click()", "ready()"),
         ("toolbar", "tab('Layout').click()",
          "q('.lok-tools').scrollHeight <= q('.lok-tools').clientHeight+1"),

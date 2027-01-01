@@ -9,7 +9,8 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
-from django.db import OperationalError, connection
+from django.core.management import call_command
+from django.db import OperationalError, connection, connections
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
@@ -245,3 +246,18 @@ def test_a_junction_is_not_accepted_as_a_private_folder(tmp_path: Path) -> None:
     )
     with pytest.raises(PrivateDirectoryError, match="not_a_plain_directory"):
         ensure_private_directory(tmp_path / "tmp")
+
+
+def test_an_older_database_is_copied_before_it_is_changed(storage: Path) -> None:
+    """An upgrade keeps the jobs and leaves the earlier database beside the new one."""
+    Job.objects.create(id="c" * 32, kind="k", created_at=timezone.now())
+    call_command("migrate", "jobs", "0002", verbosity=0, interactive=False)
+    connections["default"].close()
+    database.open_database(storage.parent)
+    (earlier,) = storage.parent.glob("before-migration-*.sqlite3")
+    with sqlite3.connect(earlier) as raw:
+        names = {name for (name,) in raw.execute("SELECT name FROM django_migrations WHERE app='jobs'")}
+        kept = raw.execute("SELECT count(*) FROM jobs_job").fetchone()
+    raw.close()
+    assert "0002_recentfile_pinned" in names and "0003_recentfile_history" not in names and kept == (1,)
+    assert Job.objects.filter(id="c" * 32).exists()

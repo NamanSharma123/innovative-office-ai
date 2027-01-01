@@ -6,6 +6,15 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](OFFLINE-DESKTOP-PREVIEW.md).
 
+## 2027-01-01: what could be finished without a push (local only)
+
+- **Implemented:** five guides in `docs/guides` with a test that their names, messages and options exist in the product; tests for renewing an expired licence from local media and for the copy made before a database upgrade; 15 more steps of the shared window check (About, licence, storage, command palette, PDF Studio, OCR, Translator, Locker, Jobs, Recent, undo and redo). The engine now waits after pen drawing until it has left the line: a table inserted at once was silently ignored on Windows.
+- **Works (real Mac window, test data):** settings and screens 44 of 44 reported checks, editing 96 of 96, with the installed application.
+- **Verified:** run 53128230654 ended with 109 Windows engine tests passed, 1 failed, 3 skipped; the failure is the pen case above. Licence, update, checker and working copy tests passed here and in run 53128230560 on Windows and Ubuntu. With the corrected engine helper this Mac passed 96 native editor tests, 2 skipped.
+- **Ledger:** 95 rows more, mostly phases 16 and 22, whose tests had never been compared with the list. They are development evidence: test keys only, and opening outside files stays off. Now 1645 of 2263 (Mac 646, Windows 490, Ubuntu 509).
+- **Failed:** nothing on this Mac.
+- **Blocked or NOT RUN:** the pen correction, the Windows setup program and the new window steps on Windows and Ubuntu, because nothing is pushed. The correction is in the source, not in the installed Mac application. The guides were not read by a second person.
+
 ## 2027-01-01: Windows setup program (local only, NOT RUN on Windows)
 
 - **Implemented:** `scripts/packaging/windows_setup.py` (one EXE for this user: installs, repairs, upgrades, refuses an older version, a changed package, too little space or too long a folder; installs Microsoft's WebView2 Runtime from the setup folder if the computer lacks it), `windows_kit.py` (builds it with the package's hash inside), Tesseract and the office engine in the Windows package, and optional desktop shortcut and Windows Settings entry in `Install.ps1` and `Uninstall.ps1`. `scripts/qa/windows_offline_install.py` and the workflow `windows-offline.yml` install it with the network closed to it, use every tool, repair, upgrade and remove it.

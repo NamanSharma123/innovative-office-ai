@@ -19,20 +19,20 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 07 | PDF Studio | 69 / 75 | 92.0% | 8.0% |
 | 08 | Document OCR | 66 / 66 | 100.0% | 0.0% |
 | 09 | Offline Translator | 46 / 48 | 95.8% | 4.2% |
-| 10 | Secure Locker | 40 / 46 | 87.0% | 13.0% |
+| 10 | Secure Locker | 41 / 46 | 89.1% | 10.9% |
 | 11 | Formula Builder | 39 / 45 | 86.7% | 13.3% |
 | 12 | Templates | 115 / 117 | 98.3% | 1.7% |
-| 13 | Autosave And Recovery | 40 / 48 | 83.3% | 16.7% |
+| 13 | Autosave And Recovery | 44 / 48 | 91.7% | 8.3% |
 | 14 | Recent Documents | 53 / 57 | 93.0% | 7.0% |
 | 15 | Offline AI Assistant | 7 / 150 | 4.7% | 95.3% |
-| 16 | External Office File Compatibility | 0 / 105 | 0.0% | 100.0% |
-| 17 | Macro Execution | 0 / 63 | 0.0% | 100.0% |
+| 16 | External Office File Compatibility | 30 / 105 | 28.6% | 71.4% |
+| 17 | Macro Execution | 3 / 63 | 4.8% | 95.2% |
 | 18 | Multi-User Data Isolation | 34 / 44 | 77.3% | 22.7% |
 | 19 | Security Verification | 56 / 81 | 69.1% | 30.9% |
 | 20 | Performance Optimization | 53 / 114 | 46.5% | 53.5% |
 | 21 | Complete Offline Installation | 61 / 103 | 59.2% | 40.8% |
-| 22 | Commercial Distribution | 0 / 111 | 0.0% | 100.0% |
-| All | All applicable target checks | 1550 / 2263 | 68.5% | 31.5% |
+| 22 | Commercial Distribution | 57 / 111 | 51.4% | 48.6% |
+| All | All applicable target checks | 1645 / 2263 | 72.7% | 27.3% |
 
 ## 01 · Complete Offline Architecture
 
@@ -513,7 +513,7 @@ Windows credits of 2027-01-01 for phase 09 (GitHub run 53099962849, hosted x64, 
 | 10.07 | Secure password entry | ✓ | ✓ | ✓ |
 | 10.08 | Automatic locking | ✓ | ✓ | ✓ |
 | 10.09 | Local encrypted vault | ✓ | ✓ | ✓ |
-| 10.10 | Secure temporary storage | ✓ | · | ✓ |
+| 10.10 | Secure temporary storage | ✓ | ✓ | ✓ |
 | 10.11 | Integrity verification | ✓ | ✓ | ✓ |
 | 10.12 | Tamper detection | ✓ | ✓ | ✓ |
 | 10.13 | Batch protection where supported | ✓ | ✓ | ✓ |
@@ -605,20 +605,22 @@ Mac credits of 2026-12-31 for phase 12: each template was opened and saved by th
 | 13.04 | Per-document autosave state | ✓ | · | · |
 | 13.05 | Unsaved changes indicator | ✓ | · | · |
 | 13.06 | Recovery snapshots | ✓ | ✓ | ✓ |
-| 13.07 | Crash recovery | ✓ | · | ✓ |
-| 13.08 | Unexpected shutdown recovery | ✓ | · | ✓ |
-| 13.09 | Power-loss recovery | ✓ | · | ✓ |
+| 13.07 | Crash recovery | ✓ | ✓ | ✓ |
+| 13.08 | Unexpected shutdown recovery | ✓ | ✓ | ✓ |
+| 13.09 | Power-loss recovery | ✓ | ✓ | ✓ |
 | 13.10 | Previous versions | ✓ | ✓ | ✓ |
 | 13.11 | Restore document | ✓ | ✓ | ✓ |
 | 13.12 | Recovery dashboard | ✓ | ✓ | ✓ |
 | 13.13 | Recovery retention settings | ✓ | ✓ | ✓ |
 | 13.14 | Safe temporary file cleanup | ✓ | ✓ | ✓ |
 | 13.15 | Save confirmation before closing dirty documents | ✓ | ✓ | ✓ |
-| 13.16 | Multiple-document recovery | ✓ | · | ✓ |
+| 13.16 | Multiple-document recovery | ✓ | ✓ | ✓ |
 
 13.06 covers encrypted recovery copies on Mac: write, replace, reopen and tamper refusal. 13.07: the service was killed while two documents were being edited in the real engine, and a new one restored both. 13.09 is a simulation: the process was stopped at each step of a write and a whole copy remained, and writes now ask the drive to empty its memory. No real power cut was made. 13.15 covers closing a document and closing or quitting the application; the native question was built and read, not clicked by a person.
 
 13.14 on Windows and Ubuntu: `test_maintenance.py` (GitHub run 53097800106, hosted x64 runners). The other rows need an editor there and have no credit.
+
+Windows credits for 13.07 to 13.09, 13.16 and 10.10 are from run 53128230654: the recovery, simulated power cut, ended service and folder removal tests that had failed before now pass there.
 
 ## 14 · Recent Documents
 
@@ -730,18 +732,20 @@ Windows and Ubuntu credits of 2027-01-01 (GitHub run 53097800106, hosted x64 run
 | 16.21 | Save As | · | · | · |
 | 16.22 | Format conversion | · | · | · |
 | 16.23 | Reopen | · | · | · |
-| 16.24 | Original-file integrity verification | · | · | · |
-| 16.25 | File type validation | · | · | · |
-| 16.26 | Extension and content verification | · | · | · |
-| 16.27 | Size limits | · | · | · |
-| 16.28 | Archive expansion limits | · | · | · |
-| 16.29 | External resource restrictions | · | · | · |
-| 16.30 | External link restrictions | · | · | · |
+| 16.24 | Original-file integrity verification | ✓ | ✓ | ✓ |
+| 16.25 | File type validation | ✓ | ✓ | ✓ |
+| 16.26 | Extension and content verification | ✓ | ✓ | ✓ |
+| 16.27 | Size limits | ✓ | ✓ | ✓ |
+| 16.28 | Archive expansion limits | ✓ | ✓ | ✓ |
+| 16.29 | External resource restrictions | ✓ | ✓ | ✓ |
+| 16.30 | External link restrictions | ✓ | ✓ | ✓ |
 | 16.31 | Protected parsing | · | · | · |
-| 16.32 | Private working copies | · | · | · |
+| 16.32 | Private working copies | ✓ | ✓ | ✓ |
 | 16.33 | Isolated editor processes | · | · | · |
-| 16.34 | Macro restrictions | · | · | · |
-| 16.35 | Safe output publishing | · | · | · |
+| 16.34 | Macro restrictions | ✓ | ✓ | ✓ |
+| 16.35 | Safe output publishing | ✓ | ✓ | ✓ |
+
+Credits of 2027-01-01 for phase 16 (16.24 to 16.30, 16.32, 16.34, 16.35) are for the checker and the working copy themselves, with generated and deliberately hostile files: this Mac, and run 53128230560 on Windows and Ubuntu. **They do not open anything: opening Office files from elsewhere stays switched off** until the gate of ADR 0003 passes, and no row that needs an opened file is credited.
 
 ## 17 · Macro Execution
 
@@ -754,7 +758,7 @@ Windows and Ubuntu credits of 2027-01-01 (GitHub run 53097800106, hosted x64 run
 | 17.05 | Trusted publisher management | · | · | · |
 | 17.06 | Macro permissions | · | · | · |
 | 17.07 | Macro allowlist | · | · | · |
-| 17.08 | Macro disable controls | · | · | · |
+| 17.08 | Macro disable controls | ✓ | ✓ | ✓ |
 | 17.09 | Execution confirmation | · | · | · |
 | 17.10 | Execution timeout | · | · | · |
 | 17.11 | Resource restrictions | · | · | · |
@@ -768,6 +772,8 @@ Windows and Ubuntu credits of 2027-01-01 (GitHub run 53097800106, hosted x64 run
 | 17.19 | Enforce memory and CPU limits | · | · | · |
 | 17.20 | Protect user credentials | · | · | · |
 | 17.21 | Preserve original documents | · | · | · |
+
+17.08 is the switch-off itself: no setting or code path turns macros on (`test_macro_policy.py`, all three systems). Nothing else in phase 17 is credited.
 
 ## 18 · Multi-User Data Isolation
 
@@ -947,40 +953,42 @@ Windows, 2027-01-01: a setup program (21.01 to 21.04, 21.06, 21.07 and the conte
 
 | ID | Operation | Mac | Windows | Ubuntu |
 |---|---|:---:|:---:|:---:|
-| 22.01 | Offline product license | · | · | · |
-| 22.02 | Signed license file | · | · | · |
-| 22.03 | Offline activation | · | · | · |
-| 22.04 | License validation | · | · | · |
-| 22.05 | Edition management | · | · | · |
-| 22.06 | License import | · | · | · |
-| 22.07 | License status | · | · | · |
+| 22.01 | Offline product license | ✓ | ✓ | ✓ |
+| 22.02 | Signed license file | ✓ | ✓ | ✓ |
+| 22.03 | Offline activation | ✓ | ✓ | ✓ |
+| 22.04 | License validation | ✓ | ✓ | ✓ |
+| 22.05 | Edition management | ✓ | ✓ | ✓ |
+| 22.06 | License import | ✓ | ✓ | ✓ |
+| 22.07 | License status | ✓ | ✓ | ✓ |
 | 22.08 | Organization deployment support | · | · | · |
 | 22.09 | OEM installation support | · | · | · |
-| 22.10 | License renewal through local media | · | · | · |
-| 22.11 | Signed offline updates | · | · | · |
-| 22.12 | Version verification | · | · | · |
-| 22.13 | Integrity verification | · | · | · |
+| 22.10 | License renewal through local media | ✓ | · | · |
+| 22.11 | Signed offline updates | ✓ | ✓ | ✓ |
+| 22.12 | Version verification | ✓ | ✓ | ✓ |
+| 22.13 | Integrity verification | ✓ | ✓ | ✓ |
 | 22.14 | Update preview | · | · | · |
-| 22.15 | Backup before upgrade | · | · | · |
-| 22.16 | Rollback | · | · | · |
+| 22.15 | Backup before upgrade | ✓ | · | · |
+| 22.16 | Rollback | · | ✓ | · |
 | 22.17 | Preserve user settings | · | · | · |
-| 22.18 | Preserve documents | · | · | · |
-| 22.19 | Database migration checks | · | · | · |
+| 22.18 | Preserve documents | · | · | ✓ |
+| 22.19 | Database migration checks | ✓ | ✓ | ✓ |
 | 22.20 | Original branding | · | · | · |
-| 22.21 | Product logo | · | · | · |
-| 22.22 | Application icons | · | · | · |
+| 22.21 | Product logo | ✓ | · | · |
+| 22.22 | Application icons | ✓ | · | ✓ |
 | 22.23 | Installer branding | · | · | · |
-| 22.24 | About screen | · | · | · |
-| 22.25 | Version information | · | · | · |
+| 22.24 | About screen | ✓ | · | · |
+| 22.25 | Version information | ✓ | · | · |
 | 22.26 | Privacy policy | · | · | · |
 | 22.27 | End-user license agreement | · | · | · |
-| 22.28 | Third-party notices | · | · | · |
+| 22.28 | Third-party notices | ✓ | · | · |
 | 22.29 | Dependency license compliance | · | · | · |
 | 22.30 | Model license compliance | · | · | · |
 | 22.31 | Open-source obligations | · | · | · |
-| 22.32 | Software bill of materials | · | · | · |
-| 22.33 | User manual | · | · | · |
-| 22.34 | Administrator manual | · | · | · |
-| 22.35 | Installation guide | · | · | · |
-| 22.36 | Troubleshooting guide | · | · | · |
-| 22.37 | Release notes | · | · | · |
+| 22.32 | Software bill of materials | ✓ | · | · |
+| 22.33 | User manual | ✓ | ✓ | ✓ |
+| 22.34 | Administrator manual | ✓ | · | ✓ |
+| 22.35 | Installation guide | ✓ | · | ✓ |
+| 22.36 | Troubleshooting guide | ✓ | ✓ | ✓ |
+| 22.37 | Release notes | ✓ | ✓ | ✓ |
+
+Credits of 2027-01-01 for phase 22 are development evidence with **test keys made and thrown away by the tests**: licences, editions, updates and database checks (this Mac; run 53128230560 on Windows and Ubuntu). The product trusts no key, so it accepts no real licence or update. 22.10 and 22.15 have new tests that ran on this Mac only. 22.16 is the Windows installer putting the old copy back. 22.18 is the Ubuntu upgrade and removal. 22.21, 22.24 and 22.25 were seen in the real Mac window; 22.22, 22.28 and 22.32 in the Mac package, 22.22 also in the Ubuntu package. 22.33 to 22.37 are written in `docs/guides`, with names checked against the product but not yet read by a second person; 22.34 and 22.35 are open for Windows, where the setup was never run. 22.14, 22.17, 22.20, 22.23, 22.26, 22.27, 22.29 to 22.31, and 22.08 and 22.09 stay open.
