@@ -126,7 +126,7 @@ def check(engine: Path, folder: Path, mode: str) -> int:
                 if len(failed) > 8:
                     break
             end = time.monotonic() + 60
-            while mode == "live" and document_views.dialog_lock.locked() and time.monotonic() < end:
+            while mode in ("live", "more") and document_views.dialog_lock.locked() and time.monotonic() < end:
                 time.sleep(0.2)
         except Exception as error:
             failed.append(f"{type(error).__name__}: {error}")
@@ -140,7 +140,7 @@ def check(engine: Path, folder: Path, mode: str) -> int:
             if text not in words:
                 failed.append(f"the saved document lacks {text}")
     if mode == "more":
-        failed += editor_tour.more_missing(folder)
+        failed += editor_tour.more_missing(folder) + editor_tour.bar_missing(paper)
     if mode == "commands":
         failed += ["not saved: " + name for name in editor_tour.missing(folder)]
     if mode == "live" and not (paper.is_file() and paper.read_bytes().startswith(b"%PDF-")):

@@ -16,6 +16,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
+import psutil
 import pypdfium2
 import pytest
 from docx import Document
@@ -25,6 +26,7 @@ from test_translate import MODELS, needs_models
 
 from core import document_views
 from engine import ocr, ocr_views, pdf_views, translate_views
+from jobs.models import Job, JobState
 
 __all__ = ["client"]
 
@@ -164,3 +166,38 @@ def test_translation(client: Client, capsys: pytest.CaptureFixture[str], directi
     timed(capsys, f"translation {direction}, one sentence", 10, lambda _: run(sentences[0]))
     page = "\n".join([" ".join(sentences)] * PARAGRAPHS)
     timed(capsys, f"translation {direction}, {len(page.split())} words", 30, lambda _: run(page))
+
+
+@needs_models
+def test_the_model_leaves_memory_after_the_translation(client: Client, capsys: pytest.CaptureFixture[str]) -> None:
+    """TEST-PERF-UNLOAD: the model is loaded in a worker of its own, which ends with the job."""
+    service = translate_views._service
+    assert service is not None
+    service.models = MODELS
+    me = psutil.Process()
+    body = {"direction": "en-hi", "text": "\n".join([" ".join(SENTENCES)] * PARAGRAPHS)}
+    finished(client, "/api/v1/translate/run/", body)  # what this process itself loads once is not the model
+    before, known = me.memory_full_info().uss, {child.pid for child in me.children(recursive=True)}
+    status, started = client.call("POST", "/api/v1/translate/run/", body)
+    assert status == 202, started
+    most, workers, end = 0, set(), time.monotonic() + 90
+    while Job.objects.get(pk=started["job_id"]).state in (JobState.QUEUED, JobState.RUNNING):
+        assert time.monotonic() < end, "the job did not finish"
+        for child in me.children(recursive=True):
+            if child.pid not in known:
+                workers.add(child.pid)
+                try:
+                    most = max(most, child.memory_info().rss)
+                except psutil.Error:
+                    continue
+        time.sleep(0.01)
+    assert client.finish(started["job_id"]).state == "succeeded"
+    end = time.monotonic() + 10
+    while workers & {child.pid for child in me.children(recursive=True)} and time.monotonic() < end:
+        time.sleep(0.05)
+    left = (me.memory_full_info().uss - before) / 1024 ** 2
+    with capsys.disabled():
+        print(f"\nMEASURED model in memory: {most / 1024 ** 2:.0f} MB in the worker, {left:.1f} MB kept afterwards")
+    assert most > 50 * 1024 ** 2, "no worker with a model was seen, so its end proves nothing"
+    assert not workers & {child.pid for child in me.children(recursive=True)}, "the worker with the model still runs"
+    assert left < 20

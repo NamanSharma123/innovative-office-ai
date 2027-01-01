@@ -132,6 +132,8 @@ def started(computer: Computer, label: str) -> None:
           and state.get("clean_shutdown") is True and state.get("debug") is False, reply.stdout + reply.stderr)
     print("  ", reply.stdout.strip()[:600])
 
+MOST_MEGABYTES = 1536  # the contract's provisional upper figure, 1.5 GB
+
 
 def colours(picture: Path) -> int:
     """How many colours a screen picture of `xwd` holds. A window that never loaded has about four."""
@@ -190,6 +192,9 @@ def main() -> int:
             check("screens, templates, icons, fonts, licences and the list of parts are installed", not lacking,
                   str(lacking))
             shutil.rmtree(copy)
+            size = int(computer.run("du", "-sm", PROGRAM).stdout.split()[0])
+            check(f"the installed program takes {size} MB of the disk, at most {MOST_MEGABYTES}",
+                  size <= MOST_MEGABYTES, str(size))
             started(computer, "installed")
             tools(computer)
             editors(computer)

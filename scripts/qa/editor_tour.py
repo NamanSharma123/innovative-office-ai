@@ -535,17 +535,44 @@ def more_steps() -> list[tuple[str, str, str]]:
         # The screen first checks on this computer that the PDF reader is closed in. That can take some seconds.
         ("pdf-screen", "location.hash='#/pdf'", f"{pick}"),
         ("pdf-open", f"{pick}.click()", "b('Read text with OCR')"),
+        # The checks on Windows and Ubuntu send it to a file. A Mac has its own print window, which stays closed here.
+        ("pdf-print", "window.seen=0; b('Print').click(); setTimeout(()=>{window.seen=1},3000)",
+         f"window.seen && !b('Print').disabled && {text}.includes('The print window is open.')"),
         ("pdf-to-ocr", "b('Read text with OCR').click()",
          f"q('h1').innerText==='Document OCR' && {text}.includes('in.pdf')"),
     ]
 
 
 def sample_pdf(path: Path) -> None:
+    """One small page, wider than high, with a black bar over its left half."""
     from pypdf import PdfWriter
+    from pypdf.generic import DecodedStreamObject, NameObject
 
-    writer = PdfWriter()
-    writer.add_blank_page(300, 200)
+    writer, stream = PdfWriter(), DecodedStreamObject()
+    stream.set_data(b"0 g 0 50 150 100 re f")
+    page = writer.add_blank_page(300, 200)
+    page[NameObject("/Contents")] = writer._add_object(stream)
     writer.write(path)
+
+
+def bar_missing(paper: Path) -> list[str]:
+    """What is wrong with the printed page of `sample_pdf`: dark on its left, white on its right, and not turned."""
+    import pypdfium2
+
+    if not paper.is_file():
+        return ["the PDF was not printed"]
+    document = pypdfium2.PdfDocument(paper.read_bytes())
+    try:
+        page = document[0].render(scale=1).to_pil().convert("L")
+        dark = page.point(lambda value: 255 if value < 100 else 0).getbbox()
+        if len(document) != 1 or not dark:
+            return [f"the printed PDF has {len(document)} pages and dark parts {dark}"]
+        # The bar is 150 by 100 of a page of 300 by 200: half as wide and half as high as the page.
+        wide, high = dark[2] - dark[0], dark[3] - dark[1]
+        good = page.width > page.height and 1.3 < wide / high < 1.7 and dark[2] < page.width * 0.6
+        return [] if good else [f"the printed bar {dark} on a page of {page.size}"]
+    finally:
+        document.close()
 
 
 def more_missing(folder: Path) -> list[str]:
@@ -595,7 +622,8 @@ def perf_tour() -> list[tuple[str, str, str]]:
                 ` ${{i}}/${{page}}:${{Math.round(shown-t)}}+${{Math.round(took-shown+t)}}`+
                 (late ? ` (${{late}} scripts)` : '');}}
             finish('navigation',list,300);}})()""", "window.measured && window.measured+(window.slow||'')"),
-        ("writer", "window.measured=''; location.hash='#/writer'", "ready() && tab('Home')"),
+        ("writer-ready", opening("writer", "References"), "window.measured"),
+        ("writer", "window.measured=''; tab('Home').click()", "ready() && tab('Home')"),
         ("typing", "again(40,250,'typing to picture',i=>keys('abcdefghij'[i%10]))", "window.measured"),
         ("long", "window.measured=''; const d=new DataTransfer(); d.setData('text/plain',Array.from({length:900},"
          "(_,i)=>'Line '+i+' of a long synthetic document.').join('\\n')); q('.lok-input').dispatchEvent("
@@ -616,6 +644,13 @@ def perf_tour() -> list[tuple[str, str, str]]:
                 q('.rb-access [aria-label=Save]').click();
                 await until(()=>!q('.rb-dot')&&ready()); await frame(); list.push(performance.now()-t);}
             finish('saving 900 lines',list,3000);})()""", "window.measured"),
+        ("close-file", "tab('File').click()", "b('Close document')"),
+        ("closed", "b('Close document').click()", "!title().includes('sample.docx')"),
+        ("recent", "location.hash='#/recent'", "b('Open sample.docx')"),
+        ("opening", """window.measured=''; (async()=>{const t=performance.now(); b('Open sample.docx').click();
+            await until(()=>q('.rb-side[data-module=writer]')&&title().includes('sample.docx')&&ready()&&tile());
+            await frame(); finish('opening a saved file of 900 lines',[performance.now()-t],4000);})()""",
+         "window.measured"),
         ("sheets-ready", opening("sheets", "Formulas"), "window.measured"),
         ("slides-ready", opening("slides", "Transitions"), "window.measured"),
         ("documents", """window.measured=''; (async()=>{const list=[]; for(let i=0;i<15;i++){
@@ -639,6 +674,16 @@ def start_steps(last: bool) -> list[tuple[str, str, str]]:
     if not last:
         return steps
     steps += [("settled", "setTimeout(()=>{window.settled=1},8000)", "window.settled"),
+              # The dashboard comes first; the code of the other screens is fetched after it is shown.
+              ("deferred", "void 0", """(()=>{
+                if(!location.protocol.startsWith('http')) return 'this window reports no times';  // on a Mac
+                const late=performance.getEntriesByType('resource')
+                    .filter(e=>/\\/assets\\/(Office|PdfStudio|OcrStudio|Translator|Settings)-.*[.]js$/.test(e.name));
+                const shown=performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? 1000;
+                const names=new Set(late.map(e=>e.name)), first=Math.round(Math.min(...late.map(e=>e.startTime)));
+                return (names.size===5 && first>shown ? '' : 'error ')+
+                    `${names.size} of 5 screens fetched from ${first} ms on, first picture at ${Math.round(shown)} ms`
+                })()"""),
               rounds("round-first", 10), rounds("round-middle", 30), rounds("round-last", 30)]
     if sys.platform == "win32":
         # After the measurement: which part of it makes the page's process grow? Each lasts about as long as 15 rounds.
@@ -646,7 +691,9 @@ def start_steps(last: bool) -> list[tuple[str, str, str]]:
                   rounds("only-still-screens", 80, "['formula','settings']"),
                   rounds("only-templates", 80, "['templates','formula']"),
                   rounds("only-lists", 27, "['recent','jobs','locker','recovery','pdf','ocr']")]
-    return steps
+    return steps + [("engine-opened", "location.hash='#/writer'", "ready() && tab('File')"),
+                    ("engine-file", "tab('File').click()", "b('Close document')"),
+                    ("engine-closed", "b('Close document').click()", "!q('.lok-tile img')")]
 
 
 def opening(page: str, name: str) -> str:

@@ -180,7 +180,7 @@ def check(engine: Path, pictures: Path, mode: str) -> int:
                     failed.append(f"{type(error).__name__}: {error}")
                 finally:
                     limit = time.monotonic() + 15
-                    while (mode == "live" and time.monotonic() < limit
+                    while (mode in ("live", "more") and time.monotonic() < limit
                            and (not paper.exists() or document_views.dialog_lock.locked())):
                         time.sleep(0.2)  # the dialog opens after the page has its answer
                     gtk.glib.idle_add(self.window.destroy)
@@ -233,7 +233,7 @@ def check(engine: Path, pictures: Path, mode: str) -> int:
     if mode == "live":
         failed += blank_print(paper)
     if mode == "more":
-        failed += editor_tour.more_missing(saved.parent)
+        failed += editor_tour.more_missing(saved.parent) + editor_tour.bar_missing(paper)
     if mode == "commands":
         failed += ["not saved: " + name for name in editor_tour.missing(saved.parent)]
     for ending, part in ((".xlsx", "xl/workbook.xml"), (".pptx", "ppt/presentation.xml")):

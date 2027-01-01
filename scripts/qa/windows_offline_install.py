@@ -312,6 +312,8 @@ def main() -> int:
 
         lacking = problems(target / "app")
         check("screens, templates, icons, fonts, licences and the list of parts are installed", not lacking, lacking)
+        size = sum(item.stat().st_size for item in target.rglob("*") if item.is_file()) // 1024 ** 2
+        check(f"the installed program takes {size} MB of the disk, at most 1536", size <= 1536, size)
         started(target, work / "data", "installed")
         # One broken part must not hide the result of repair, upgrade and removal.
         for name, part in (("tools", lambda: tools(target, work)),

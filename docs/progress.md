@@ -6,6 +6,20 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](OFFLINE-DESKTOP-PREVIEW.md).
 
+## 2027-01-01: checks for printing a PDF and for the speed rows still open (local only)
+
+- **Implemented, checks only; the product is not changed:**
+  - 07.23: PDF Studio's Print in the real window. On Ubuntu the system's dialog is seen and cancelled and the pages go to a file; on Windows they go through "Microsoft Print to PDF" without the dialog. The printed page is read back: a black bar must be on its left half, in its right shape, on a page that is not turned.
+  - 20.01: three starts after the system has forgotten its cached files (`scripts/qa/cold_files.py`, hosted computers only), limit 6 s from the contract. If that is refused, the check fails and does not call a start cold.
+  - 20.04 and 20.07: a new document in Writer (own limit 8 s) and a saved file of 900 lines opened from Recent (contract: 4 s).
+  - 20.17: the installed program may take at most 1.5 GB (the contract's provisional figure), on both systems.
+  - 20.19 and 20.20: no office engine runs before a document is opened, one is found with a document open, none after it is closed; the code of five other screens is fetched only after the first picture.
+  - 20.23: the translation model is loaded in a worker of its own, which ends with the job.
+- **Works, measured on this Mac:** Writer 3.2 s, opening the saved file 3.0 s (each once); 221 MB in the translation worker, nothing kept afterwards (-0.5 MB). Chrome fetched the five screens from 1582 ms on, the first picture came at 104 ms. The Mac window reports no such times, and its print step is left out because it would open the Mac's own print window.
+- **Verified on this Mac:** 614 Python tests passed, 117 skipped; the window parts `perf`, `start` and `more` without a failure; the printed page check refuses an empty and a missing page.
+- **1c3ee6f, other results:** the Windows installation, service tests and platform checks on all three systems passed. The long Windows engine tests were still running.
+- **Blocked or NOT RUN:** all new checks on Windows and Ubuntu, because they are not pushed. No row is credited. Not written: battery (20.18), pagination and drawing of long lists (20.26 to 20.29), progress (20.32), 07.13. 20.14 belongs to the AI work that is on hold.
+
 ## 2027-01-01: the Ubuntu window works again (1c3ee6f)
 
 - **Works and verified on hosted Ubuntu without a graphics card:** all seven window parts without a failure (run 53164114091), the dialogs (53164114005), and the installation with its window, whose picture now has to show the first screen (53164114019). Navigation p95 45 ms, typing 73 ms, scrolling 76 ms, ribbon tabs 17 ms; a PDF passed on to recognition; memory grew by 16.6, then 7.9 MB.

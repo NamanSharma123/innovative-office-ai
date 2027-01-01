@@ -136,6 +136,8 @@ def run(root: Path) -> int:
         Image.new("RGB", (120, 80), "#407be2").save(root / "test.png")
         STEPS[:] = (editor_tour.command_steps() if COMMANDS else editor_tour.more_steps() if MORE
                     else editor_tour.live_steps())
+        # It would open the Mac's own print window, and nobody is here to close it.
+        STEPS[:] = [step for step in STEPS if step[0] != "pdf-print"]
         if START:
             JS += editor_tour.SETTINGS
             STEPS[:] = editor_tour.start_steps(True)

@@ -5,19 +5,26 @@ memory includes it. They are not figures of an installed application. macos_perf
 """
 
 import math
+import os
 import re
 import subprocess
 import sys
 import time
 from collections.abc import Callable
+from pathlib import Path
 
+import cold_files
 import psutil
 
 LAUNCHES = 6  # the first fills the file cache and is not counted
 REST_SECONDS = 20
-LIMITS = {"start to dashboard": 3000, "processor at rest": 3.0, "memory growth": 60.0, "memory kept": 20.0}
+COLD = 3  # further launches, with the files read from the disk again
+LIMITS = {"start to dashboard": 3000, "processor at rest": 3.0, "memory growth": 60.0, "memory kept": 20.0,
+          "cold start to dashboard": 6000, "engines at rest": 0, "engines after closing": 0}
 # Only WebView2 can be told to collect the page's garbage, so Windows must report this one.
 OPTIONAL = set() if sys.platform == "win32" else {"memory kept"}
+
+HELPERS = ("ioai-office", "ioai-office-new", "jobs.windows_office", "jobs.linux_office")
 
 
 def family() -> list[psutil.Process]:
@@ -53,6 +60,26 @@ def parts() -> str:
     return ", ".join(found)
 
 
+def engines() -> int:
+    """How many office engines run. None should, until a document is opened."""
+    found = 0
+    for process in family():
+        try:
+            # A program on a Mac; elsewhere a worker of its own that is given the library to load.
+            found += any(Path(word).name in HELPERS for word in process.cmdline())
+        except psutil.Error:
+            continue
+    return found
+
+
+def engines_gone(seconds: float = 15) -> int:
+    """An engine may take a moment to end after its document was closed."""
+    end = time.monotonic() + seconds
+    while engines() and time.monotonic() < end:
+        time.sleep(0.2)
+    return engines()
+
+
 def seconds_used() -> float:
     return total(lambda process: sum(process.cpu_times()[:2]))
 
@@ -80,12 +107,20 @@ class Notes:
 
     def __call__(self, name: str) -> None:
         if name == "dashboard":
-            self.say("start to dashboard", (time.time() - psutil.Process().create_time()) * 1000, "ms")
+            cold = "cold " if "IOAI_COLD" in os.environ else ""
+            self.say(cold + "start to dashboard", (time.time() - psutil.Process().create_time()) * 1000, "ms")
         elif name == "settled":
             used, begun = seconds_used(), time.monotonic()
             time.sleep(REST_SECONDS)
             self.say("processor at rest", (seconds_used() - used) / (time.monotonic() - begun) * 100, "% of one core")
             self.say("memory at rest", megabytes(), f"MB in {len(family())} processes")
+            self.say("engines at rest", engines(), "office engines before a document was opened")
+        elif name == "engine-opened":
+            if not engines():  # then the two counts of none would prove nothing
+                raise RuntimeError("the engine of the open document was not found")
+            print("engines with a document open:", engines(), parts(), flush=True)
+        elif name == "engine-closed":
+            self.say("engines after closing", engines_gone(), "office engines after the document was closed")
         elif name == "round-first":
             self.kept = self.held()
             self.before = megabytes()
@@ -134,6 +169,19 @@ def series(command: list[str], env: dict[str, str]) -> int:
         outputs.append(done.stdout)
         if done.returncode:
             problems.append(f"launch {number + 1} ended with {done.returncode}: {done.stderr[-300:]}")
+    for number in range(COLD):
+        try:
+            cold_files.forget()
+        except OSError as error:
+            print("NOT RUN, cold start:", error, flush=True)
+            problems.append("no cold start was measured")
+            break
+        done = subprocess.run(command, env={**env, "IOAI_COLD": "1"}, capture_output=True, text=True,  # noqa: S603
+                              encoding="utf-8", errors="replace", timeout=240, check=False)
+        print(done.stdout, flush=True)
+        outputs.append(done.stdout)
+        if done.returncode:
+            problems.append(f"cold launch {number + 1} ended with {done.returncode}: {done.stderr[-300:]}")
     problems += summary(outputs)
     print("start: problems:", problems, flush=True)
     return 1 if problems else 0
