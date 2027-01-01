@@ -6,6 +6,16 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](OFFLINE-DESKTOP-PREVIEW.md).
 
+## 2027-01-01: db09477 broke the Ubuntu window; correction (local only)
+
+- **Broken by db09477, which is on `main`:** on an Ubuntu computer without a graphics card the application does not load and closes after 30 seconds. All seven window parts and the dialog check failed (runs 53160540824 and 53160540751). What had been measured was WebKit's environment setting; what was built was another way, a setting changed on a window that exists. The unit tests with a stand-in could not see it.
+- **Corrected:** the measured environment setting, set before WebKit starts, still only without a graphics card. A choice already made by the user stays.
+- **A check that passed wrongly:** "the installed window opens" on Ubuntu looked only for the window's name; its picture was empty (4 colours; 18146 in the good run before). It now also needs more than 1000 colours.
+- **Windows memory, found (run 53160540913):** 80.4 MB in the first 30 rounds, 4.8 MB in the next. 70.6 MB more were still held after these 60 visits, but after 480 more screens 16.7 MB **less** than at the start. The page's own data stayed the same (3.2 and 3.7 MB of script). So in this run memory did not grow without end; the browser gives it back late. The product needs no change for this. The check now counts what is held at the end of about 1100 screens, with the same limit of 20 MB. 20.38 on Windows is **not** credited until a run passes.
+- **Works on hosted Windows (db09477):** installation without a failure, service tests, all window parts except `start`, the long engine tests.
+- **Verified on this Mac:** 612 Python tests passed, 117 skipped; the colour check on both saved pictures.
+- **Blocked or NOT RUN:** the corrected Ubuntu window, and with it navigation and a PDF passed on to recognition, because it is not pushed. The Windows installed-window check still looks only for the window and that it runs.
+
 ## 2027-01-01: Ubuntu navigation (local only)
 
 - **Found:** on a computer without a graphics card WebKit draws every layer with the processor and then joins them. On one hosted computer (run 53155763853) navigation p95 was 242 ms with layers and 61 ms without; typing 138 and 71 ms, scrolling 116 and 76 ms, ribbon tabs 98 and 17 ms. All steps passed both ways. The second pass ran later, so part of the gain may come from a warm file cache.

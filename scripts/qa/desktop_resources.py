@@ -98,8 +98,7 @@ class Notes:
             self.before = now
             print("memory by process:", parts(), flush=True)
             if name == "round-last" and self.collect is not None:
-                self.say("memory kept", self.held() - self.kept,
-                         "MB more after 60 visits to every screen and collecting")
+                print(f"still held: {self.held() - self.kept:.1f} MB more after 60 visits to every screen", flush=True)
                 if self.squeeze is not None:  # decides nothing: memory that goes now was kept only for speed
                     try:
                         self.squeeze()
@@ -108,8 +107,12 @@ class Notes:
                     except RuntimeError as error:
                         print("NOT RUN, asking for memory back:", error, flush=True)
         elif name.startswith("only-"):
+            # The browser gives memory back late: in run 53160540913 70.6 MB more were held after the 60 visits, and
+            # 16.7 MB less than at the start after 480 more screens. A leak would have grown on. So the last counts.
             print(f"{name}:", end=" ")
-            self.held()
+            now = self.held() - self.kept
+            if name == "only-lists":
+                self.say("memory kept", now, "MB more at the end, after about 1100 screens and collecting")
 
     @staticmethod
     def say(name: str, value: float, unit: str) -> None:

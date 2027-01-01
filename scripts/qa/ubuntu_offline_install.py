@@ -9,6 +9,7 @@ screen is added from a separate folder for the last step only. Generated files o
 
 import json
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -132,6 +133,14 @@ def started(computer: Computer, label: str) -> None:
     print("  ", reply.stdout.strip()[:600])
 
 
+def colours(picture: Path) -> int:
+    """How many colours a screen picture of `xwd` holds. A window that never loaded has about four."""
+    data = picture.read_bytes()
+    header = struct.unpack(">25I", data[:100])
+    start = header[0] + header[19] * 12  # the header with the window's name, then the colour table
+    return len({pixel[0] for pixel in struct.iter_unpack("<I", data[start:start + header[12] * header[5]])})
+
+
 def window(computer: Computer, pictures: Path) -> None:
     added = computer.run("sh", "-c", "dpkg -i /screen/*.deb 2>&1 | tail -5; command -v Xvfb xwininfo xwd").stdout
     shell = ("export HOME=/home/person LANG=C.UTF-8 DISPLAY=:7;"
@@ -141,9 +150,12 @@ def window(computer: Computer, pictures: Path) -> None:
              " ps -A -o args | grep -c '[I]nnovativeOfficeAI'")
     reply = computer.run("sh", "-c", shell, user=USER, LIBGL_ALWAYS_SOFTWARE="1")
     log = computer.run("cat", "/home/person/window.log").stdout
-    check("the installed window opens", "Innovative Office AI" in reply.stdout,
-          added + reply.stdout + reply.stderr + log)
     subprocess.run([DOCKER, "cp", f"{computer.name}:/home/person/window.xwd", str(pictures)], check=False)  # noqa: S603
+    picture = pictures / "window.xwd"
+    found = colours(picture) if picture.is_file() else 0
+    check("the installed window opens and shows its first screen",
+          "Innovative Office AI" in reply.stdout and found > 1000,
+          f"{found} colours\n" + added + reply.stdout + reply.stderr + log)
 
 
 def main() -> int:
