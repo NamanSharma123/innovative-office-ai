@@ -27,6 +27,22 @@ from jobs import appcontainer, parser_boundary, windows_office  # noqa: E402
 HEIGHTS = (1230, 720, 540)
 
 
+def stacks(process: int) -> str:
+    """Where every thread of a stuck engine waits, with the names that The Document Foundation publishes."""
+    debugger = Path(os.environ["PROGRAMFILES(X86)"]) / "Windows Kits/10/Debuggers/x64/cdb.exe"
+    if not debugger.is_file():
+        return "no debugger on this computer"
+    symbols = Path(tempfile.gettempdir()) / "symbols"
+    places = ("https://dev-downloads.libreoffice.org/symstore/symbols", "https://msdl.microsoft.com/download/symbols")
+    path = ";".join(f"srv*{symbols}*{place}" for place in places)
+    try:
+        return subprocess.run(  # noqa: S603 - the debugger of the Windows kit, on this script's own process
+            [str(debugger), "-pv", "-p", str(process), "-y", path, "-c", "~*kc 45; qd"], stdin=subprocess.DEVNULL,
+            capture_output=True, text=True, errors="replace", timeout=240, check=False).stdout[-60000:]
+    except (OSError, subprocess.SubprocessError) as error:
+        return f"no stacks: {type(error).__name__}"
+
+
 def attempt(way: str, folder: Path, index: int, pictures: Path | None) -> bool:
     kind = office.KINDS[index]
     helper, engine = windows_bundle.packaged(folder)
@@ -40,17 +56,20 @@ def attempt(way: str, folder: Path, index: int, pictures: Path | None) -> bool:
         arguments = [str(helper), str(engine), str(job), str(server.getsockname()[1]), str(index), "0", "pdf"]
         started, said = time.monotonic(), ""
         try:
-            if way.startswith("open"):
+            if way == "open":
                 arguments[0] = str(folder / "ioai-office-diagnosis.dll")
                 environment = parser_boundary.worker_environment(job)
                 environment[windows_office.VARIABLE] = json.dumps(arguments)
-                if way == "open-threads":
-                    environment["IOAI_THREADS"] = "1"
-                done = subprocess.run(  # noqa: S603 - this project's own worker
-                    parser_boundary.worker_command("jobs.windows_office"), cwd=job, env=environment, timeout=50,
-                    stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", check=False)
+                done = subprocess.Popen(  # noqa: S603 - this project's own worker
+                    parser_boundary.worker_command("jobs.windows_office"), cwd=job, env=environment,
+                    stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                    errors="replace")
+                try:
+                    done.wait(20)
+                except subprocess.TimeoutExpired:
+                    print(stacks(done.pid), flush=True)
+                said = done.communicate(timeout=60)[0][-1500:]
                 code: object = done.returncode
-                said = (done.stdout + done.stderr)[-1500:]
             else:
                 running = windows_office.Engine(arguments, job, restrict_ui=way == "closed")
                 try:
@@ -79,7 +98,7 @@ def main() -> int:
     _, sid = appcontainer.runtime_capability()
     appcontainer.grant(folder, sid, "(RX)")
     passed = {way: [attempt(way, folder, index, pictures) for index in range(3)]
-              for way in ("open", "open-threads", "windows-allowed", "closed")}
+              for way in ("open", "windows-allowed", "closed")}
     print(passed, os.cpu_count(), "processors")
     return 0 if all(passed["closed"]) else 1
 

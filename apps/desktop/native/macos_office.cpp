@@ -80,10 +80,6 @@ int main(int argc, char **argv) {
     wchar_t folder[MAX_PATH];
     if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, resources.c_str(), -1, folder, MAX_PATH)) return 4;
     SetDllDirectoryW(folder);
-#ifdef IOAI_DIAGNOSIS
-    if (!getenv("IOAI_THREADS"))
-#endif
-    setenv("SAL_LOK_OPTIONS", "unipoll", 1);
     stage("load the engine");
     auto lib = LoadLibraryExW((std::wstring(folder) + L"\\mergedlo.dll").c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
     if (!lib) return 4;

@@ -22,7 +22,7 @@ static void alarm(unsigned seconds) {
         }).detach();
     });
 }
-// The engine runs in this thread alone ("unipoll"), so its timers and redraws only happen while messages are handled.
+// The engine has a thread of its own. Messages for this one are still handled, so that nothing waits for it.
 static void usleep(unsigned microseconds) {
     const auto end = GetTickCount64() + (microseconds + 999) / 1000;
     for (;;) {
@@ -102,5 +102,7 @@ static int open_wall(int port) {
         CloseHandle(child.hProcess);
         return 7;
     }
-    return GetLastError() == ERROR_ACCESS_DENIED ? 0 : 8;
+    // Refused by the container, by the rule against child processes, or by the limit of one process in the job.
+    const DWORD error = GetLastError();
+    return error == ERROR_ACCESS_DENIED || error == ERROR_CHILD_PROCESS_BLOCKED || error == ERROR_NOT_ENOUGH_QUOTA ? 0 : 8;
 }
