@@ -14,16 +14,17 @@ from PIL import Image, ImageDraw, ImageFont
 from engine import ocr
 from jobs.registry import JobFailed
 
-if sys.platform == "darwin":
+if sys.platform != "win32":
     from mac_ocr_fixture import recognize_file
 else:
     from engine.ocr import recognize_file
 
 PROGRAM = ocr.find_tesseract()
 needs_tesseract = pytest.mark.skipif(PROGRAM is None, reason="NOT RUN: a protected Tesseract is not installed")
-FONT = Path("/System/Library/Fonts/Supplemental/Arial.ttf") if sys.platform == "darwin" else (
-    Path(os.environ.get("SYSTEMROOT", r"C:\Windows")) / "Fonts" / "arial.ttf"
-)
+FONT = {
+    "darwin": Path("/System/Library/Fonts/Supplemental/Arial.ttf"),
+    "linux": Path("/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf"),
+}.get(sys.platform, Path(os.environ.get("SYSTEMROOT", r"C:\Windows")) / "Fonts" / "arial.ttf")
 LINES = ["Government of India, Department of Records", "Reference number 4821 dated 3 December 2026",
          "The quarterly report is attached for approval."]
 

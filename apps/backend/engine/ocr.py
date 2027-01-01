@@ -66,6 +66,10 @@ def find_tesseract() -> Path | None:
         if bundled is not None and (bundled / "tesseract" / LIBRARY).is_file():
             return bundled / "tesseract"
         return None
+    if sys.platform == "linux":
+        from engine.macos_ocr import find_on_linux
+
+        return find_on_linux(bundled)
     if bundled is not None and (bundled / "tesseract" / "tesseract.exe").is_file():
         return bundled / "tesseract"
     if sys.platform != "win32":
@@ -299,7 +303,7 @@ def _read_page(
     candidate: Path, program: Path, models: Path, choice: str, columns: bool, workdir: Path,
 ) -> tuple[str, str]:
     """(text, word boxes) of one picture."""
-    if sys.platform == "darwin":
+    if sys.platform != "win32":
         from engine.macos_ocr import read
 
         plain_text, boxes = read(program, models, TESSERACT_LANGUAGES[choice], candidate, columns)

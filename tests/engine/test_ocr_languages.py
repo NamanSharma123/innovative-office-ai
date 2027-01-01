@@ -36,12 +36,15 @@ LINES = ("The office is open on Monday.", "Please send the report today.", "Invo
 HINDI = "यह भारत सरकार का पत्र है"
 HINDI_LINES = ("यह भारत सरकार का पत्र है", "कार्यालय सोमवार को बंद रहेगा", "कृपया अपना आवेदन समय पर जमा करें",
                "बैठक सुबह दस बजे शुरू होगी", "सभी कागज इस कमरे में रखे हैं")
-HINDI_FONTS = ("Nirmala.ttc", "Nirmala.ttf", "mangal.ttf")
+LATIN_FONTS = ("arial.ttf", "liberation/LiberationSans-Regular.ttf")
+HINDI_FONTS = ("Nirmala.ttc", "Nirmala.ttf", "mangal.ttf", "lohit-devanagari/Lohit-Devanagari.ttf")
 
 
 def font(names: tuple[str, ...], size: int) -> ImageFont.FreeTypeFont:
+    folder = Path("/usr/share/fonts/truetype") if sys.platform == "linux" else (
+        Path(os.environ.get("SYSTEMROOT", r"C:\Windows")) / "Fonts")
     for name in names:
-        path = Path(os.environ.get("SYSTEMROOT", r"C:\Windows")) / "Fonts" / name
+        path = folder / name
         if path.is_file():
             return ImageFont.truetype(str(path), size)
     raise AssertionError(f"none of these fonts is on this computer: {names}")
@@ -51,7 +54,7 @@ def scan(hindi: str = "") -> Image.Image:
     image = Image.new("L", (1240, 900), 255)
     draw = ImageDraw.Draw(image)
     for row, line in enumerate(LINES):
-        draw.text((90, 90 + row * 80), line, font=font(("arial.ttf",), 44), fill=0)
+        draw.text((90, 90 + row * 80), line, font=font(LATIN_FONTS, 44), fill=0)
     if hindi:
         draw.text((90, 600), hindi, font=font(HINDI_FONTS, 64), fill=0)
     return image

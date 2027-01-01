@@ -29,7 +29,8 @@ _MAX_FILE_BYTES = 600 * 1024 * 1024
 _EXECUTE, _WRITE, _READ, _LIST = 1, 2, 4, 8
 _REMOVE, _MAKE_DIR, _MAKE_FILE, _TRUNCATE = 16 | 32, 128, 256, 1 << 14
 _ALL = (1 << 15) - 1
-_SYSTEM = ("/usr/lib", "/usr/lib64", "/lib", "/lib64", "/etc/ld.so.cache", "/usr/share/zoneinfo", "/dev/urandom")
+_SYSTEM = ("/usr/lib", "/usr/lib64", "/lib", "/lib64", "/etc/ld.so.cache", "/usr/share/zoneinfo", "/dev/urandom",
+           "/usr/share/tesseract-ocr")
 
 _LANDLOCK_CREATE, _LANDLOCK_ADD, _LANDLOCK_RESTRICT, _SECCOMP = 444, 445, 446, 317
 _EPERM, _ENOSYS = 1, 38

@@ -1,17 +1,49 @@
-"""Tesseract's C ABI keeps recognition inside the same no-child parser sandbox."""
+"""Tesseract's C ABI keeps recognition inside the same no-child parser sandbox. Used on macOS and Linux."""
 
 import ctypes as c
+import stat
+import sys
 from pathlib import Path
 
 from jobs.registry import JobFailed
 
 LIBRARY = "libtesseract.5.dylib"
+LINUX_LIBRARY = "libtesseract.so.5"
+# Where the Debian and Ubuntu packages put the library and, below it, `tessdata`.
+LINUX_SYSTEM_LIBRARY = Path("/usr/lib/x86_64-linux-gnu") / LINUX_LIBRARY
+LINUX_SYSTEM_PROGRAM = Path("/usr/share/tesseract-ocr/5")
+
+
+def only_root_can_change(path: Path) -> bool:
+    """The real file and every folder above it belong to root and nobody else may write to them."""
+    try:
+        real = path.resolve(strict=True)
+        return all(
+            info.st_uid == 0 and not info.st_mode & (stat.S_IWGRP | stat.S_IWOTH)
+            for info in (place.stat() for place in (real, *real.parents))
+        )
+    except (OSError, RuntimeError):
+        return False
+
+
+def find_on_linux(bundled: Path | None) -> Path | None:
+    """The folder holding `tessdata`: the copy inside a packaged build, otherwise the system's own package."""
+    if bundled is not None and (bundled / "tesseract" / LINUX_LIBRARY).is_file():
+        return bundled / "tesseract"
+    needed = (LINUX_SYSTEM_LIBRARY, LINUX_SYSTEM_PROGRAM / "tessdata" / "eng.traineddata")
+    return LINUX_SYSTEM_PROGRAM if all(only_root_can_change(path) for path in needed) else None
+
+
+def library(program: Path) -> Path:
+    if sys.platform == "darwin":
+        return program / LIBRARY
+    return LINUX_SYSTEM_LIBRARY if program == LINUX_SYSTEM_PROGRAM else program / LINUX_LIBRARY
 
 
 def read(program: Path, models: Path, language: str, candidate: Path, columns: bool) -> tuple[str, str]:
     from PIL import Image
 
-    lib = c.CDLL(str(program / LIBRARY))
+    lib = c.CDLL(str(library(program)))
     ptr, string, integer = c.c_void_p, c.c_char_p, c.c_int
     for name, result, args in (
         ("TessBaseAPICreate", ptr, []),

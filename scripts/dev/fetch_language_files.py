@@ -1,6 +1,6 @@
 """Developer and test step, needs the internet: gets the Hindi recognition data and the translation models.
 
-    python scripts/dev/fetch_language_files.py <new or earlier output folder>
+    python scripts/dev/fetch_language_files.py <new or earlier output folder> [--recognition-only]
 
 Sources and licences: docs/adr/0007-offline-translation.md and docs/DEVELOPMENT.md. Every download must match its pinned
 SHA-256, and the converted models must match the pins in `engine/translate.py`. The product never runs this and never
@@ -65,7 +65,7 @@ def convert(direction: str, output: Path) -> None:
 
 
 def main() -> int:
-    if len(sys.argv) != 2:
+    if len(sys.argv) not in (2, 3) or sys.argv[2:] not in ([], ["--recognition-only"]):
         raise SystemExit(__doc__)
     output = Path(sys.argv[1]).resolve()
     output.mkdir(parents=True, exist_ok=True)
@@ -73,6 +73,8 @@ def main() -> int:
     if not hindi.is_file() or digest(hindi) != ocr.APP_LANGUAGE_DATA["hin"]:
         download(HINDI, ocr.APP_LANGUAGE_DATA["hin"], hindi)
     print("recognition data: ready")
+    if len(sys.argv) == 3:
+        return 0
     failed = False
     for direction, files in translate.MODELS.items():
         if not translate.verified(output, direction):

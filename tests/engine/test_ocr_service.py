@@ -41,7 +41,7 @@ def table(path: Path) -> Path:
 def run(image: Path, tmp_path: Path, **extra: object) -> dict[str, object]:
     temp = tmp_path / "temp"
     temp.mkdir(exist_ok=True)
-    if sys.platform == "darwin":
+    if sys.platform != "win32":
         from mac_ocr_fixture import recognize_file
 
         return recognize_file(image, "eng", temp, **extra)
@@ -184,7 +184,7 @@ def test_a_running_recognition_can_be_stopped(tmp_path: Path) -> None:
     stop.set()
     temp = tmp_path / "temp"
     temp.mkdir()
-    if sys.platform == "darwin":
+    if sys.platform != "win32":
         from mac_ocr_fixture import recognize_file
 
         with pytest.raises(JobStopped):
@@ -235,8 +235,8 @@ def test_the_whole_flow_over_http(client: Client, where: str) -> None:
     """TEST-OCR-14: an instance turned on by the test, on a picture the test made."""
     service = ocr_views._service
     assert service is not None
-    if where == "plain-worker" and sys.platform == "darwin":
-        # An uncontained test worker is unsupported on macOS. Verify refusal explicitly.
+    if where == "plain-worker" and sys.platform != "win32":
+        # An uncontained test worker is unsupported on macOS and Linux. Verify refusal explicitly.
         service.boundary = UnverifiedBoundary()  # type: ignore[assignment]
         assert not service.enabled
         assert client.call("GET", "/api/v1/ocr/")[1]["enabled"] is False
@@ -244,7 +244,7 @@ def test_the_whole_flow_over_http(client: Client, where: str) -> None:
     if where == "plain-worker":
         # Line coverage cannot be recorded inside the container, so the same flow also runs without it.
         service.boundary = UnverifiedBoundary()  # type: ignore[assignment]
-    if sys.platform != "darwin":
+    if sys.platform == "win32":
         service.enabled = True
     source = table(client.folder / "table.png")
     document_views.set_image_picker(lambda: str(source))

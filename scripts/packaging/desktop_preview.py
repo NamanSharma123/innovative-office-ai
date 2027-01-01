@@ -188,6 +188,7 @@ Priority: optional
 Architecture: amd64
 Maintainer: Innovative Office AI <development@innovative-office-ai.invalid>
 Depends: libgtk-3-0t64, libwebkit2gtk-4.1-0, gir1.2-gtk-3.0, gir1.2-webkit2-4.1, libgirepository-2.0-0
+Recommends: tesseract-ocr, tesseract-ocr-hin
 Description: Innovative Office AI desktop development preview
  Synthetic tests only. Requires Ubuntu 24.04 with desktop dependencies.
 """, encoding="ascii")

@@ -1,4 +1,4 @@
-"""Exercise synthetic scans via the same protected Mac service used by the desktop."""
+"""Exercise synthetic scans via the same protected service the desktop uses on macOS and Linux."""
 import threading
 import uuid
 from pathlib import Path
