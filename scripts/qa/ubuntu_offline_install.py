@@ -170,6 +170,14 @@ def main() -> int:
             print(f"   {time.monotonic() - before:.0f} seconds")
             if reply.returncode:
                 return 1
+            from package_inventory import problems
+
+            copy = Path(raw) / "installed"
+            subprocess.run([DOCKER, "cp", f"{computer.name}:{PROGRAM}", str(copy)], check=True)  # noqa: S603
+            lacking = problems(copy)
+            check("screens, templates, icons, fonts, licences and the list of parts are installed", not lacking,
+                  str(lacking))
+            shutil.rmtree(copy)
             started(computer, "installed")
             tools(computer)
             editors(computer)

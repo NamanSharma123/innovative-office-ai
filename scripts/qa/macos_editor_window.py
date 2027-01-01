@@ -68,9 +68,10 @@ PERF = "--perf" in sys.argv
 NO_FULLSCREEN = "--no-fullscreen" in sys.argv  # macOS refuses it while the screen is locked
 RIBBON = "--ribbon" in sys.argv or PERF
 COMMANDS = "--commands" in sys.argv
+MORE = "--more" in sys.argv
 START = "--start" in sys.argv  # only the steps; macos_performance.py measures the Mac
 GO_ON = "--go-on" in sys.argv  # one run that shows every failing step; the result is still a failure
-LIVE = ("--live" in sys.argv or RIBBON or COMMANDS or START) and not OFFLINE
+LIVE = ("--live" in sys.argv or RIBBON or COMMANDS or START or MORE) and not OFFLINE
 if LIVE:
     JS += editor_tour.LIVE
     STEPS = []
@@ -133,7 +134,8 @@ def run(root: Path) -> int:
         sys._MEIPASS = str(app / "Contents/Frameworks")
         sys.executable = str(app / "Contents/MacOS/Innovative Office AI")
         Image.new("RGB", (120, 80), "#407be2").save(root / "test.png")
-        STEPS[:] = editor_tour.command_steps() if COMMANDS else editor_tour.live_steps()
+        STEPS[:] = (editor_tour.command_steps() if COMMANDS else editor_tour.more_steps() if MORE
+                    else editor_tour.live_steps())
         if START:
             JS += editor_tour.SETTINGS
             STEPS[:] = editor_tour.start_steps(True)
@@ -172,6 +174,9 @@ def run(root: Path) -> int:
             from core import document_views
 
             document_views.set_image_picker(lambda: str(root / "test.png"))
+            if MORE:
+                editor_tour.sample_pdf(root / "in.pdf")
+                document_views.set_file_picker(lambda: str(root / "in.pdf"))
             document_views.set_save_picker(lambda ext, *_: str(root / ("sample" + ext)))
         print("QA load requested", flush=True)
         original(window)
@@ -223,8 +228,8 @@ def run(root: Path) -> int:
                         JS + "const r=(" + check + "); return typeof r==='string'?r:!!r})()", checked)
 
                 def checked(value: Any, error: Any) -> None:
-                    if error or time.monotonic() > deadline:
-                        print("FAIL", name, error, flush=True)
+                    if error or time.monotonic() > deadline or str(value).startswith("error "):
+                        print("FAIL", name, error or value, flush=True)
                         capture()
                     elif not value:
                         AppHelper.callLater(0.2, poll)
@@ -287,7 +292,12 @@ def run(root: Path) -> int:
         print("FAIL saved commands " + "; ".join(lost) if lost else "PASS saved commands", flush=True)
         if lost:
             return 1
-    if LIVE and not COMMANDS and not PERF and (root / "sample.docx").exists():
+    if MORE and not result:
+        lost = editor_tour.more_missing(root)
+        print("FAIL composed word " + "; ".join(lost) if lost else "PASS composed word", flush=True)
+        if lost:
+            return 1
+    if LIVE and not COMMANDS and not MORE and not PERF and (root / "sample.docx").exists():
         import zipfile
 
         with zipfile.ZipFile(root / "sample.docx") as doc:
@@ -301,7 +311,7 @@ def run(root: Path) -> int:
                 print("FAIL saved formatting", missing, flush=True)
                 return 1
             print("PASS saved formatting", flush=True)
-    if LIVE and not RIBBON and not COMMANDS and not START and not result and len(passed) == len(STEPS):
+    if LIVE and not RIBBON and not COMMANDS and not MORE and not START and not result and len(passed) == len(STEPS):
         import zipfile
 
         with zipfile.ZipFile(root / "sample.xlsx") as workbook:
@@ -338,7 +348,7 @@ def run(root: Path) -> int:
         if app_settings.load(root).theme != "system":
             raise AssertionError("Theme was not retained")
         print("PASS local settings and SQLite backup integrity", flush=True)
-    if LIVE and not RIBBON and not COMMANDS and not START and not result and len(passed) == len(STEPS):
+    if LIVE and not RIBBON and not COMMANDS and not MORE and not START and not result and len(passed) == len(STEPS):
         with zipfile.ZipFile(root / "sample.pptx") as slides:
             if "ppt/slides/slide2.xml" not in slides.namelist():
                 return 1

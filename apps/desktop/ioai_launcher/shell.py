@@ -34,6 +34,7 @@ SUPPORTED_PYWEBVIEW = "6.2.1"
 TITLE = "Innovative Office AI"
 GUARD_TIMEOUT_SECONDS = 30.0
 EXIT_OK, EXIT_STARTUP_FAILED, EXIT_SHUTDOWN_FAILED, EXIT_WINDOW_FAILED = 0, 3, 4, 5
+SIZE, MIN_SIZE = (1280, 820), (520, 560)
 
 
 @dataclass
@@ -190,6 +191,27 @@ def _patch_pywebview(session: runtime.Session, state: ShellState) -> None:
     edge_chrome.on_web_resource_response = ignore
 
 
+def fitted(area: tuple[int, int, int, int], dpi: int) -> dict[str, int]:
+    """Size and place for a new window in `area` (left, top, right, bottom in pixels), in units of 1/96 inch. A window
+    larger than the screen would open with its close button outside it."""
+    left, top, right, bottom = (round(value * 96 / dpi) for value in area)
+    width, height = min(SIZE[0], right - left), min(SIZE[1], bottom - top)
+    return {"width": max(MIN_SIZE[0], width), "height": max(MIN_SIZE[1], height),
+            "x": left + max(0, (right - left - width) // 2), "y": top + max(0, (bottom - top - height) // 2)}
+
+
+def opening_place() -> dict[str, int]:
+    import ctypes
+    from ctypes import wintypes
+
+    user32, area = ctypes.WinDLL("user32"), wintypes.RECT()
+    get_work_area = 0x30
+    if (not user32.SystemParametersInfoW(get_work_area, 0, ctypes.byref(area), 0)
+            or area.right <= area.left or area.bottom <= area.top):
+        return {"width": SIZE[0], "height": SIZE[1]}
+    return fitted((area.left, area.top, area.right, area.bottom), user32.GetDpiForSystem() or 96)
+
+
 def dialog_folder() -> str:
     documents = Path.home() / "Documents"
     return str(documents if documents.is_dir() else Path.home())
@@ -249,7 +271,7 @@ def run_desktop(
         _patch_pywebview(session, state)
         # No js_api and nothing exposed: the page gets no native functions.
         window: Any = webview.create_window(
-            TITLE, f"{session.origin}/", width=1280, height=820, min_size=(520, 560), text_select=True
+            TITLE, f"{session.origin}/", **opening_place(), min_size=MIN_SIZE, text_select=True
         )
         state.window = window
         window.events.shown += lambda: state.mark("window_shown")

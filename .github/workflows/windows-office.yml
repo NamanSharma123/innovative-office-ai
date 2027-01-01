@@ -59,7 +59,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [tests, tour, live, commands, settings, perf, start]
+        part: [tests, tour, live, commands, more, settings, perf, start]
     env:
       IOAI_TEST_OFFICE: C:\ioai-office
     steps:

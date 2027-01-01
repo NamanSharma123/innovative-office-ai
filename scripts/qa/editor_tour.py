@@ -469,15 +469,101 @@ def live_steps() -> list[tuple[str, str, str]]:
     return steps
 
 
+def more_steps() -> list[tuple[str, str, str]]:
+    """What the page must not be able to do in this window, and parts of the screens that no other tour touches."""
+    row = "[...document.querySelectorAll('.function-row')].map(t=>t.innerText)"
+    text = "document.body.innerText"
+
+    def find(words: str) -> str:
+        return ("(t=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(t,'" + words
+                + "'); t.dispatchEvent(new Event('input',{bubbles:true}))})(q('main input[type=search]'))")
+
+    return [
+        ("inside-screen", "location.hash='#/home'; window.stays=1",
+         "q('h1') && screenX>=-16 && screenY>=-16 && screenX+outerWidth<=screen.width+16 && "
+         "screenY+outerHeight<=screen.height+40"),
+        # No address here exists; the page's own rules must refuse each before it is looked up.
+        ("outside-content", """window.refused=new Set();
+            document.addEventListener('securitypolicyviolation',e=>refused.add(e.effectiveDirective));
+            new Image().src='https://example.invalid/a.png';
+            fetch('https://example.invalid/b').catch(()=>{});
+            for(const [kind,name] of [['script','src'],['iframe','src'],['link','href']]){
+                const t=document.createElement(kind); if(kind==='link') t.rel='stylesheet';
+                t[name]='https://example.invalid/c'; document.head.append(t); setTimeout(()=>t.remove(),1500);}""",
+         "['img-src','connect-src','script-src-elem','frame-src','style-src-elem'].every(k=>refused.has(k)) && "
+         "'refused: '+[...refused].join(' ')"),
+        ("outside-window", "window.other=window.open('https://example.invalid/'); "
+         "setTimeout(()=>{window.looked=1},1200)",
+         "window.looked && window.stays && (!window.other || window.other.closed) && "
+         "q('h1') && location.hash==='#/home'"),
+        ("outside-page", "window.looked=0; setTimeout(()=>{window.looked=1},1500); "
+         "location.href='https://example.invalid/'", "window.looked && window.stays && q('h1')"),
+        ("no-bridge", "void 0", "!Object.keys(window.pywebview?.api ?? {}).length"),
+        ("function-search", "location.hash='#/formula'; setTimeout(()=>{" + find("aver") + "},400)",
+         f"{row}.length===1 && {row}[0].startsWith('AVERAGE')"),
+        ("function-hindi", find("\u0914\u0938\u0924"),
+         f"{row}.length===1 && {row}[0].startsWith('AVERAGE')"),
+        ("function-none", find("zzz"), f"{text}.includes('No matching functions.')"),
+        ("function-example", find(""), f"{row}.length===7 && {text}.includes('Example:')"),
+        ("categories", "location.hash='#/templates'; setTimeout(()=>{window.every="
+         "document.querySelectorAll('.template-grid')[0].children.length; "
+         "document.querySelectorAll('.template-tabs button')[2].click()},500)",
+         "(n=>n>0 && n<window.every)(document.querySelectorAll('.template-grid')[0]?.children.length)"),
+        ("writer-open", "location.hash='#/writer'", "ready()"),
+        # An input method replaces its text while composing. Only the finished word may reach the document.
+        ("composing", """const t=q('.lok-input'); t.focus();
+            const say=(kind,value)=>{t.value=value; t.dispatchEvent(new InputEvent('input',
+                {bubbles:true,isComposing:true,inputType:'insertCompositionText',data:value}));};
+            t.dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true}));
+            say('input','\u0928'); say('input','\u0928\u092e'); say('input','\u0928\u092e\u0938\u094d\u0924\u0947');
+            t.dispatchEvent(new CompositionEvent('compositionend',{bubbles:true,data:t.value}))""",
+         "ready() && q('.rb-dot')"),
+        ("writer-file", "tab('File').click()", "b('Save as DOCX')"),
+        ("writer-saved", "b('Save as DOCX').click()", "title().includes('sample.docx')"),
+        ("unsaved", "fill('LibreOffice keyboard input',' X')", "ready() && q('.rb-dot')"),
+        ("sheet-open", "location.hash='#/sheets'", "ready() && tab('Formulas')"),
+        ("sheet-larger", "b('Zoom in').click()", "q('.lok-scroll').dataset.zoom==='110' && ready()"),
+        ("sheet-smaller", "b('Zoom out').click()", "q('.lok-scroll').dataset.zoom==='100' && ready()"),
+        ("slides-open", "location.hash='#/slides'", "ready() && b('Duplicate')"),
+        ("second-slide", "b('Duplicate').click()",
+         "ready() && document.querySelectorAll('.lok-slides button').length===2"),
+        # A slide gets its small picture when it is shown.
+        ("slide-pictures", "document.querySelectorAll('.lok-slides button')[0].click()", "ready() && "
+         "[...document.querySelectorAll('.lok-slides img')].filter(t=>t.naturalWidth>50).length===2"),
+        ("pdf-open", "location.hash='#/pdf'; setTimeout(()=>[...document.querySelectorAll('button')].find("
+         "t=>/Choose a PDF file|Add a PDF file/.test(t.innerText))?.click(),800)", "b('Read text with OCR')"),
+        ("pdf-to-ocr", "b('Read text with OCR').click()",
+         f"q('h1').innerText==='Document OCR' && {text}.includes('in.pdf')"),
+    ]
+
+
+def sample_pdf(path: Path) -> None:
+    from pypdf import PdfWriter
+
+    writer = PdfWriter()
+    writer.add_blank_page(300, 200)
+    writer.write(path)
+
+
+def more_missing(folder: Path) -> list[str]:
+    """The composed word must be in the saved document once, without what was typed on the way to it."""
+    words = zipfile.ZipFile(folder / "sample.docx").read("word/document.xml").decode()
+    found = "".join(re.findall(r"<w:t[^>]*>([^<]*)</w:t>", words))
+    word = "\u0928\u092e\u0938\u094d\u0924\u0947"
+    return [] if found.count("\u0928") == found.count(word) == 1 else [f"the composed word: {found!r}"]
+
+
 def perf_tour() -> list[tuple[str, str, str]]:
     """Times that a person would notice, taken in the page: from the action to the frame after the change."""
     rules = """
     window.finish=(name,list,limit)=>{list.sort((a,b)=>a-b);
         const at=p=>Math.round(list[Math.min(list.length,Math.ceil(p*list.length))-1]);
         const how=document.hidden?' (screen locked: until layout, not painted)':'';
-        window.measured=`${name} n=${list.length} p50=${at(.5)} p95=${at(.95)} max=${at(1)} ms${how}`+
-            (at(.95)<=limit ? "" : ` OVER THE LIMIT of ${limit} ms`);
-        window.good=at(.95)<=limit;};
+        // "error" makes the step fail. What the editor says then tells why a document never appeared.
+        window.measured=(at(.95)<=limit ? "" : "error ")+`${name} n=${list.length} p50=${at(.5)} `+
+            `p95=${at(.95)} max=${at(1)} ms${how}`+
+            (at(.95)<=limit ? "" : ` OVER THE LIMIT of ${limit} ms, the editor says: ${
+                document.querySelector('.mac-info [role=status]')?.innerText ?? 'nothing'}`);};
     // With the screen locked nothing is painted. Then the time ends when the page is laid out, and the result says so.
     window.frame=()=>new Promise(r=>{ if(!document.hidden) return requestAnimationFrame(()=>setTimeout(r,0));
         document.body.getBoundingClientRect(); const c=new MessageChannel();

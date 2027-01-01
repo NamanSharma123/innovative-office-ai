@@ -73,6 +73,15 @@ def module_names(folder: Path, package: str) -> list[str]:
     return names
 
 
+def add_runtime(inside: Path) -> None:
+    """Windows only. PyInstaller leaves out the renamed C++ runtime that SentencePiece's loader needs, and translation
+    then fails in the packaged program alone: the folder is copied whole."""
+    libraries = Path(next(iter(find_spec("sentencepiece").submodule_search_locations))).parent / "sentencepiece.libs"
+    if not any(libraries.glob("*.dll")):
+        raise RuntimeError("The C++ runtime of SentencePiece is missing")
+    shutil.copytree(libraries, inside / "sentencepiece.libs", dirs_exist_ok=True)
+
+
 def sha256(path: Path) -> str:
     with path.open("rb") as handle:
         return hashlib.file_digest(handle, "sha256").hexdigest()
@@ -332,9 +341,7 @@ def main() -> int:
     # The CTranslate2 wheel carries NVIDIA's cuDNN loader. The product runs on the CPU only, so it is not shipped.
     for unused in (package / "app" / "_internal").rglob("cudnn*.dll"):
         unused.unlink()
-    # PyInstaller leaves out the renamed C++ runtime that SentencePiece's loader needs: copy its folder whole.
-    libraries = Path(next(iter(find_spec("sentencepiece").submodule_search_locations))).parent / "sentencepiece.libs"
-    shutil.copytree(libraries, package / "app" / "_internal" / "sentencepiece.libs", dirs_exist_ok=True)
+    add_runtime(package / "app" / "_internal")
     for item in ("Install.ps1", "Uninstall.ps1", "Set-EditorProtection.ps1", "README-ALPHA.txt"):
         shutil.copyfile(HERE / "alpha" / item, package / item)
     shutil.copytree(ROOT / "third_party_licenses", package / "third_party_licenses", dirs_exist_ok=True)

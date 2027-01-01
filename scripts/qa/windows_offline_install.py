@@ -308,6 +308,10 @@ def main() -> int:
         listed, version = entry(), (target / "VERSION.txt").read_text(encoding="ascii").strip()
         check("Windows lists the program with its version", listed.get("DisplayVersion") == version
               and Path(str(listed.get("InstallLocation"))) == target, listed)
+        from package_inventory import problems
+
+        lacking = problems(target / "app")
+        check("screens, templates, icons, fonts, licences and the list of parts are installed", not lacking, lacking)
         started(target, work / "data", "installed")
         # One broken part must not hide the result of repair, upgrade and removal.
         for name, part in (("tools", lambda: tools(target, work)),

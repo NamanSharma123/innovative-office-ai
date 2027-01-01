@@ -2,7 +2,7 @@
 
     xvfb-run -a -s "-screen 0 1440x900x24" dbus-run-session -- \\
         python scripts/qa/linux_editor_window.py <folder of fetch_office_engine.py> <folder for pictures> \\
-        [tour|live|commands|settings|perf|start]
+        [tour|live|commands|more|settings|perf|start]
 
 The steps act on the page by script, as the Mac check does; file dialogs are checked by linux_dialogs.py. Ends with 0
 only if every step passed.
@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / folder) for folder in ("apps/backend", "apps/desktop", "scripts/qa")]
 UI = ROOT / "apps/frontend/dist"
 STEP_SECONDS = 20
-MODES = ("tour", "live", "commands", "settings", "perf", "start")
+MODES = ("tour", "live", "commands", "more", "settings", "perf", "start")
 PICTURES = ("home-page", "templates-page", "writer-saved", "sheets-home", "slides-design", "dark-writer")
 
 
@@ -88,6 +88,7 @@ def check(engine: Path, pictures: Path, mode: str) -> int:
         "tour": lambda: editing() + editor_tour.ribbon_tour() + saving(),
         "live": lambda: editor_tour.live_steps() + printing(),
         "commands": editor_tour.command_steps, "settings": editor_tour.settings_steps, "perf": editor_tour.perf_tour,
+        "more": editor_tour.more_steps,
         "start": lambda: editor_tour.start_steps("IOAI_LAST" in os.environ),
     }[mode]()
     stem = "starter" if mode == "settings" else "sample"
@@ -98,6 +99,8 @@ def check(engine: Path, pictures: Path, mode: str) -> int:
         from PIL import Image
 
         Image.new("RGB", (120, 80), "#407be2").save(saved.with_name("test.png"))
+    if mode == "more":
+        editor_tour.sample_pdf(saved.with_name("in.pdf"))
     failed: list[str] = []
     factory = linux_window._guarded_view
 
@@ -111,6 +114,8 @@ def check(engine: Path, pictures: Path, mode: str) -> int:
                     self.started = True
                     document_views.set_save_picker(lambda ext, *_: str(saved.with_name(stem + ext)))
                     document_views.set_image_picker(lambda: str(saved.with_name("test.png")))
+                    if mode == "more":
+                        document_views.set_file_picker(lambda: str(saved.with_name("in.pdf")))
                     threading.Thread(target=self.tour, daemon=True).start()
 
             def on_main(self, begin: Any) -> Any:
@@ -155,7 +160,8 @@ def check(engine: Path, pictures: Path, mode: str) -> int:
                             good = self.js(
                                 f"{helpers}const r=({wanted}); "
                                 f"return typeof r==='string' && r ? r : String(!!r); }})()")
-                            if good not in ("", "false", "no answer") and not good.startswith("error "):
+                            if (good not in ("", "false", "no answer")
+                                    and not good.startswith("error ")) or "OVER THE" in good:
                                 break
                             time.sleep(0.15)
                         passed = good not in ("", "false", "no answer") and not good.startswith("error ")
@@ -226,11 +232,14 @@ def check(engine: Path, pictures: Path, mode: str) -> int:
         failed.append(f"the print dialog did not open once: {printed}")
     if mode == "live":
         failed += blank_print(paper)
+    if mode == "more":
+        failed += editor_tour.more_missing(saved.parent)
     if mode == "commands":
         failed += ["not saved: " + name for name in editor_tour.missing(saved.parent)]
     for ending, part in ((".xlsx", "xl/workbook.xml"), (".pptx", "ppt/presentation.xml")):
         file = saved.with_name(stem + ending)
-        if mode not in ("perf", "start") and (not file.is_file() or part not in zipfile.ZipFile(file).namelist()):
+        if mode not in ("more", "perf", "start") and (
+                not file.is_file() or part not in zipfile.ZipFile(file).namelist()):
             failed.append(f"{file.name} was not written")
     print(f"{mode}: {len(steps)} steps, failed: {failed}, window: {code} {reason}")
     return 1 if failed or code else 0

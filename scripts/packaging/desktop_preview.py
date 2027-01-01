@@ -1,7 +1,9 @@
 """Produce an unsigned offline desktop development archive on a native Windows or Ubuntu runner."""
 
+import json
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -11,7 +13,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "apps" / "backend"))
 
-from build_alpha import EXCLUDED, add_recognition, check_no_developer_code, module_names, sha256  # noqa: E402
+import package_inventory  # noqa: E402
+from build_alpha import EXCLUDED, add_recognition, add_runtime, check_no_developer_code, module_names, sha256  # noqa: E402
 
 NAME = "InnovativeOfficeAI"
 WINDOWS = sys.platform == "win32"
@@ -112,6 +115,11 @@ def freeze(work: Path) -> Path:
     env = dict(os.environ, PYTHONPATH=os.pathsep.join((str(backend), str(desktop))))
     subprocess.run(args, cwd=work, check=True, env=env)  # noqa: S603 - fixed local build entry
     check_no_developer_code(work / "build")
+    if WINDOWS:
+        add_runtime(work / "dist" / NAME / "_internal")
+        # CTranslate2 brings NVIDIA's cuDNN loader. The product uses the processor only.
+        for unused in (work / "dist" / NAME / "_internal").rglob("cudnn*.dll"):
+            unused.unlink()
     if OFFICE:
         from engine import linux_bundle, windows_bundle
 
@@ -156,6 +164,15 @@ def review(folder: Path) -> None:
     shutil.copytree(ROOT / "third_party_licenses", folder / "third_party_licenses")
     if WINDOWS and LANGUAGES:  # Ubuntu takes Tesseract from its own package.
         add_recognition(folder / "_internal", folder, Path(LANGUAGES))
+    from core import __version__
+    from engine.linux_bundle import ENGINE
+
+    office = re.search(r"stable/([0-9.]+)/", (ROOT / "scripts/dev/fetch_office_engine.py").read_text(encoding="utf-8"))
+    if office is None:
+        raise RuntimeError("The version of the office engine is unknown")
+    parts = package_inventory.document(folder, __version__, ENGINE, office[1] if OFFICE else None, TARGET)
+    (folder / package_inventory.NAME).write_text(json.dumps(parts, indent=1) + "\n", encoding="utf-8", newline="\n")
+    print("component list:", len(parts["components"]), "parts, unlisted:", parts["metadata"]["properties"])
     instructions = (
         "Start Start-Office.cmd on Windows x64 with WebView2 installed."
         if WINDOWS

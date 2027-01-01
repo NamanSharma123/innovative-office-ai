@@ -58,7 +58,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [tour, live, commands, settings, perf, start]
+        part: [tour, live, commands, more, settings, perf, start]
     name: window (${{ matrix.part }})
     runs-on: ubuntu-24.04
     timeout-minutes: 25

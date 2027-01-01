@@ -6,6 +6,19 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](OFFLINE-DESKTOP-PREVIEW.md).
 
+## 2027-01-01: translation in the Windows setup, a sheet that never opened, and a new window part (local only)
+
+- **Found, translation:** the Windows setup lacks `sentencepiece.libs`, the C++ runtime that SentencePiece's loader needs. `build_alpha.py` copied it, `desktop_preview.py`, which makes the setup, did not. This fits a failure that happens only in the installed program.
+- **Found, speed check:** a step over its limit was printed as PASS. So run 53147793980 hid that a new sheet did not appear within 8 s on Windows, nor in the 40 s after, and run 53147794047 that navigation took 379 ms on Ubuntu (limit 300). The earlier report "speed passed" was wrong for these two. Why the sheet's engine did not start is not known.
+- **Found, window:** on a screen of 1024 by 768 the Windows window opened partly outside the screen, with its close button (picture of run 53147793989).
+- **Implemented:** the runtime is copied into both Windows packages, and the build stops without it; an engine that ends before its first picture is started once more and its exit code is logged; the Windows window fits the screen; a step over its limit fails and tells what the editor says; a list of parts (CycloneDX) in the Windows and Ubuntu packages, checked after installation with licences, fonts, icons and templates.
+- **Implemented, checks:** a new window part `more`: 23 steps for blocked outside content, windows and pages, the missing bridge, function search in English and Hindi, template categories, an input method, zoom of a sheet, slide pictures, a PDF passed on to recognition, and the window inside the screen.
+- **Works (real Mac window):** `more` without a failure; speed all within its limits (new sheet 2.4 s, navigation p95 35 ms).
+- **Verified:** unit and contract tests, among them new ones for the second start, the window's size, the runtime and the list of parts.
+- **Ledger:** 21 rows more and 2 taken back: 1782 of 2263 (Mac 646, Windows 566, Ubuntu 570).
+- **Failed:** nothing on this Mac. Ubuntu's navigation above 300 ms is not corrected.
+- **Blocked or NOT RUN:** all of this on Windows and Ubuntu, because it is not pushed.
+
 ## 2027-01-01: Undo, Redo and the memory of the Windows window (local only)
 
 - **Found, Undo and Redo:** the steps failed again in b3e24a6 (runs of Windows and Ubuntu), so the correction before this one was not the whole cause. Measured with the real engine on this Mac: after Undo or Redo of text the engine reports the new state about 0.3 s later, with a drawing selected 0.76 to 1.03 s later. The page read it once, 0.65 s after its answer, and kept the old state until the next command.

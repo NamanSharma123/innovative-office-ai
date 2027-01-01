@@ -1,7 +1,7 @@
 """The editors in the real WebView2 window, with the real engine. Sample text only.
 
     python scripts/qa/windows_editor_window.py <folder of fetch_office_engine_windows.py>
-        [tour|live|commands|settings|perf|start]
+        [tour|live|commands|more|settings|perf|start]
 
 The same steps as on Linux. Printing goes to "Microsoft Print to PDF" and a file of this check, without the dialog.
 Ends with 0 only if every step passed.
@@ -34,7 +34,8 @@ def check(engine: Path, folder: Path, mode: str) -> int:
     steps = {
         "tour": lambda: shared.editing() + editor_tour.ribbon_tour() + shared.saving(),
         "live": lambda: editor_tour.live_steps() + shared.printing(),
-        "commands": editor_tour.command_steps, "settings": editor_tour.settings_steps, "perf": editor_tour.perf_tour,
+        "commands": editor_tour.command_steps, "more": editor_tour.more_steps,
+        "settings": editor_tour.settings_steps, "perf": editor_tour.perf_tour,
         "start": lambda: editor_tour.start_steps("IOAI_LAST" in os.environ),
     }[mode]()
     stem = "starter" if mode == "settings" else "sample"
@@ -66,6 +67,9 @@ def check(engine: Path, folder: Path, mode: str) -> int:
     def walk(state: Any, session: Any) -> None:
         document_views.set_save_picker(lambda ext, *_: str(folder / (stem + ext)))
         document_views.set_image_picker(lambda: str(folder / "test.png"))
+        if mode == "more":
+            editor_tour.sample_pdf(folder / "in.pdf")
+            document_views.set_file_picker(lambda: str(folder / "in.pdf"))
 
         def js(body: str) -> str:
             try:
@@ -82,7 +86,7 @@ def check(engine: Path, folder: Path, mode: str) -> int:
                     state.window.resize(*editor_tour.SIZES[name])
                 before, value = time.monotonic(), ""
                 said = editor_tour.act(js, helpers, action)
-                while time.monotonic() - before < seconds and not good(value):
+                while time.monotonic() - before < seconds and not good(value) and "OVER THE" not in value:
                     value = js(f"{helpers}const r=({wanted}); return typeof r==='string' && r ? r : String(!!r); }})()")
                     time.sleep(0.1)
                 print(f"{'PASS' if good(value) else 'FAIL'} {name} {time.monotonic() - before:.1f} s"
@@ -111,13 +115,16 @@ def check(engine: Path, folder: Path, mode: str) -> int:
         for text in ("Office report", "\u092d", *(("Times New Roman", "<w:tbl>") if mode == "live" else ())):
             if text not in words:
                 failed.append(f"the saved document lacks {text}")
+    if mode == "more":
+        failed += editor_tour.more_missing(folder)
     if mode == "commands":
         failed += ["not saved: " + name for name in editor_tour.missing(folder)]
     if mode == "live" and not (paper.is_file() and paper.read_bytes().startswith(b"%PDF-")):
         failed.append("nothing was printed")
     for ending, part in ((".xlsx", "xl/workbook.xml"), (".pptx", "ppt/presentation.xml")):
         file = folder / (stem + ending)
-        if mode not in ("perf", "start") and (not file.is_file() or part not in zipfile.ZipFile(file).namelist()):
+        if mode not in ("more", "perf", "start") and (
+                not file.is_file() or part not in zipfile.ZipFile(file).namelist()):
             failed.append(f"{file.name} was not written")
     print(f"{mode}: {len(steps)} steps, failed: {failed}, asked before closing: {len(asked)}, window: {code} {reason}")
     return 1 if failed or code else 0
@@ -134,7 +141,7 @@ if __name__ == "__main__":
         django.setup()
         sys.exit(check(Path(sys.argv[2]), Path(sys.argv[3]), sys.argv[4]))
     chosen = sys.argv[2] if len(sys.argv) > 2 else "tour"
-    if chosen not in ("tour", "live", "commands", "settings", "perf", "start"):
+    if chosen not in ("tour", "live", "commands", "more", "settings", "perf", "start"):
         raise SystemExit(__doc__)
     with tempfile.TemporaryDirectory(dir=Path.home().resolve(), ignore_cleanup_errors=True) as root:
         command = [sys.executable, "-X", "utf8", __file__, "--child", str(Path(sys.argv[1]).resolve(strict=True)),

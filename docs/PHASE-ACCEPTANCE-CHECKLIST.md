@@ -11,9 +11,9 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | Phase | Development checks | Passed / applicable | Coverage | Unverified |
 |---|---|---:|---:|---:|
 | 01 | Complete Offline Architecture | 75 / 81 | 92.6% | 7.4% |
-| 02 | Desktop UI And Dashboard | 110 / 132 | 83.3% | 16.7% |
-| 03 | Dynamic Ribbon And Toolbar | 154 / 162 | 95.1% | 4.9% |
-| 04 | Writer | 243 / 249 | 97.6% | 2.4% |
+| 02 | Desktop UI And Dashboard | 117 / 132 | 88.6% | 11.4% |
+| 03 | Dynamic Ribbon And Toolbar | 157 / 162 | 96.9% | 3.1% |
+| 04 | Writer | 244 / 249 | 98.0% | 2.0% |
 | 05 | Sheets | 232 / 237 | 97.9% | 2.1% |
 | 06 | Slides | 125 / 129 | 96.9% | 3.1% |
 | 07 | PDF Studio | 69 / 75 | 92.0% | 8.0% |
@@ -22,17 +22,17 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 10 | Secure Locker | 41 / 46 | 89.1% | 10.9% |
 | 11 | Formula Builder | 39 / 45 | 86.7% | 13.3% |
 | 12 | Templates | 115 / 117 | 98.3% | 1.7% |
-| 13 | Autosave And Recovery | 44 / 48 | 91.7% | 8.3% |
+| 13 | Autosave And Recovery | 48 / 48 | 100.0% | 0.0% |
 | 14 | Recent Documents | 55 / 57 | 96.5% | 3.5% |
 | 15 | Offline AI Assistant | 7 / 150 | 4.7% | 95.3% |
 | 16 | External Office File Compatibility | 30 / 105 | 28.6% | 71.4% |
 | 17 | Macro Execution | 3 / 63 | 4.8% | 95.2% |
 | 18 | Multi-User Data Isolation | 34 / 44 | 77.3% | 22.7% |
 | 19 | Security Verification | 56 / 81 | 69.1% | 30.9% |
-| 20 | Performance Optimization | 78 / 114 | 68.4% | 31.6% |
+| 20 | Performance Optimization | 76 / 114 | 66.7% | 33.3% |
 | 21 | Complete Offline Installation | 78 / 103 | 75.7% | 24.3% |
-| 22 | Commercial Distribution | 63 / 111 | 56.8% | 43.2% |
-| All | All applicable target checks | 1763 / 2263 | 77.9% | 22.1% |
+| 22 | Commercial Distribution | 69 / 111 | 62.2% | 37.8% |
+| All | All applicable target checks | 1782 / 2263 | 78.7% | 21.3% |
 
 ## 01 · Complete Offline Architecture
 
@@ -74,19 +74,19 @@ Mac credits added 2026-12-30 are source-level development tests on Apple Silicon
 
 | ID | Operation | Mac | Windows | Ubuntu |
 |---|---|:---:|:---:|:---:|
-| 02.01 | Professional desktop appearance | ✓ | · | · |
-| 02.02 | Modern productivity application layout | ✓ | · | · |
+| 02.01 | Professional desktop appearance | ✓ | · | ✓ |
+| 02.02 | Modern productivity application layout | ✓ | · | ✓ |
 | 02.03 | Crystal White theme | ✓ | ✓ | ✓ |
 | 02.04 | Aurora Midnight theme | ✓ | ✓ | ✓ |
 | 02.05 | System appearance mode | ✓ | ✓ | ✓ |
-| 02.06 | Consistent visual hierarchy | ✓ | · | · |
+| 02.06 | Consistent visual hierarchy | ✓ | · | ✓ |
 | 02.07 | High-quality locally bundled SVG icons | ✓ | ✓ | ✓ |
-| 02.08 | Consistent typography | ✓ | · | · |
-| 02.09 | Professional spacing | ✓ | · | · |
+| 02.08 | Consistent typography | ✓ | · | ✓ |
+| 02.09 | Professional spacing | ✓ | · | ✓ |
 | 02.10 | Smooth animations | ✓ | · | · |
 | 02.11 | Clear hover and selected states | ✓ | · | · |
 | 02.12 | Responsive desktop layout | ✓ | ✓ | ✓ |
-| 02.13 | Keyboard accessibility | ✓ | · | · |
+| 02.13 | Keyboard accessibility | ✓ | ✓ | ✓ |
 | 02.14 | High-DPI and Retina support | ✓ | · | · |
 | 02.15 | Home | ✓ | ✓ | ✓ |
 | 02.16 | Recent Documents | ✓ | ✓ | ✓ |
@@ -125,9 +125,9 @@ Mac credits of 2026-12-31 for phase 02 are UI rule tests, service tests and a to
 
 | ID | Operation | Mac | Windows | Ubuntu |
 |---|---|:---:|:---:|:---:|
-| 03.01 | Application icon | ✓ | · | · |
+| 03.01 | Application icon | ✓ | ✓ | · |
 | 03.02 | Document name | ✓ | ✓ | ✓ |
-| 03.03 | Editable document title | ✓ | · | ✓ |
+| 03.03 | Editable document title | ✓ | ✓ | ✓ |
 | 03.04 | Autosave toggle | ✓ | ✓ | ✓ |
 | 03.05 | Save button | ✓ | ✓ | ✓ |
 | 03.06 | Undo | ✓ | ✓ | ✓ |
@@ -165,7 +165,7 @@ Mac credits of 2026-12-31 for phase 02 are UI rule tests, service tests and a to
 | 03.38 | Tables | ✓ | ✓ | ✓ |
 | 03.39 | Illustrations | ✓ | ✓ | ✓ |
 | 03.40 | Page Setup | ✓ | ✓ | ✓ |
-| 03.41 | Review | ✓ | ✓ | · |
+| 03.41 | Review | ✓ | ✓ | ✓ |
 | 03.42 | Context-sensitive toolbar | ✓ | ✓ | ✓ |
 | 03.43 | Active formatting indicators | ✓ | ✓ | ✓ |
 | 03.44 | Selection-aware controls | ✓ | ✓ | ✓ |
@@ -190,7 +190,7 @@ Mac credits of 2026-12-31 for phase 03: every tab of the three editors was opene
 | 04.02 | Open document | ✓ | ✓ | ✓ |
 | 04.03 | Save | ✓ | ✓ | ✓ |
 | 04.04 | Save As | ✓ | ✓ | ✓ |
-| 04.05 | Print | ✓ | · | ✓ |
+| 04.05 | Print | ✓ | ✓ | ✓ |
 | 04.06 | Print Preview | ✓ | ✓ | ✓ |
 | 04.07 | PDF export | ✓ | ✓ | ✓ |
 | 04.08 | Close | ✓ | ✓ | ✓ |
@@ -473,6 +473,8 @@ Mac credits of 2026-12-31 for phase 08 use clean generated print. They say nothi
 
 Windows credits of 2027-01-01 for phase 08 (GitHub run 53099962849, hosted x64, real Tesseract 5.4.0 and the real models): clean generated print, read inside the parser container; screen behaviour is a browser-DOM test. A page of Hindi was held to 95% similarity. In an earlier run a picture of two Hindi words was read with one wrong vowel sign.
 
+Credits of 2027-01-01 from b3e24a6 (runs 53147793980 Windows, 53147794047 Ubuntu, 53147794052 service tests, 53147793989 Windows installation): 02.13 (moving through the menu with the keyboard), 13.04, 13.05, 22.10 and 22.15 on both; 03.03, 04.05 (to a PDF file through Windows' own printer), 22.34 and 22.35 on Windows, and 03.01 from the picture of the installed window; 03.41 on Ubuntu, and 02.01, 02.02, 02.06, 02.08 and 02.09 there from four pictures of the real window and the same page tests as on the Mac, looked at by the developer only. **Two credits were taken back:** 20.05 on Windows, because in this run a new sheet had not appeared after 8 seconds nor later, and 20.35 on Ubuntu, where navigation took 379 ms (p95) against 300 ms. The check had called both steps passed; it now fails when a limit is crossed.
+
 Credits of 2027-01-01 from c16d3f4 (runs 53144722726 Windows, 53144722489 Ubuntu), all in the real window of the application run from its source on hosted x64 computers: 02.07, 02.33 (only files saved by this editor), 02.36, 02.37, 02.39 and 14.18 from the dashboard steps; phase 03 from one command of each group, found again in the saved files; 20.02, 20.03, 20.15, 20.16, 20.33, 20.34 and 20.37 from five counted launches and 20 seconds of rest; 20.05, 20.06 and 20.08 to 20.10 from timed steps. Not credited: 03.08 (Quick Access) on both, because the toolbar kept an old state; 03.03 on Windows and 03.41 on Ubuntu, whose steps were wrong; 20.38 on Windows, where memory grew by 79.5 MB.
 
 Credits of 2027-01-01 from a6576ba (runs 53133772065 Windows, 53133772097 Ubuntu): 02.21, 02.22, 02.23, 02.25, 02.29, 02.38, 02.44, 22.21, 22.24 and 22.25 from the settings and screens part of the real window check on both systems; 03.06 and 03.07 on Windows; on Ubuntu undo failed there and passed in run 53142859910, after the step waited for its button.
@@ -606,8 +608,8 @@ Mac credits of 2026-12-31 for phase 12: each template was opened and saved by th
 | 13.01 | Automatic saving | ✓ | ✓ | ✓ |
 | 13.02 | Configurable autosave intervals | ✓ | ✓ | ✓ |
 | 13.03 | Manual save | ✓ | ✓ | ✓ |
-| 13.04 | Per-document autosave state | ✓ | · | · |
-| 13.05 | Unsaved changes indicator | ✓ | · | · |
+| 13.04 | Per-document autosave state | ✓ | ✓ | ✓ |
+| 13.05 | Unsaved changes indicator | ✓ | ✓ | ✓ |
 | 13.06 | Recovery snapshots | ✓ | ✓ | ✓ |
 | 13.07 | Crash recovery | ✓ | ✓ | ✓ |
 | 13.08 | Unexpected shutdown recovery | ✓ | ✓ | ✓ |
@@ -856,7 +858,7 @@ Windows and Ubuntu credits of 2027-01-01 in phases 01, 18 and 19 come from tests
 | 20.02 | Warm startup | ✓ | ✓ | ✓ |
 | 20.03 | Time to interactive dashboard | ✓ | ✓ | ✓ |
 | 20.04 | Writer readiness | ✓ | · | · |
-| 20.05 | Sheets readiness | ✓ | ✓ | ✓ |
+| 20.05 | Sheets readiness | ✓ | · | ✓ |
 | 20.06 | Slides readiness | ✓ | ✓ | ✓ |
 | 20.07 | Document opening | ✓ | · | · |
 | 20.08 | Document saving | ✓ | ✓ | ✓ |
@@ -886,7 +888,7 @@ Windows and Ubuntu credits of 2027-01-01 in phases 01, 18 and 19 come from tests
 | 20.32 | Progress indicators | ✓ | · | · |
 | 20.33 | Interactive dashboard within 5 seconds | ✓ | ✓ | ✓ |
 | 20.34 | Warm startup within 3 seconds | ✓ | ✓ | ✓ |
-| 20.35 | Ordinary module navigation within 300 ms | ✓ | ✓ | ✓ |
+| 20.35 | Ordinary module navigation within 300 ms | ✓ | ✓ | · |
 | 20.36 | Responsive typing and scrolling | ✓ | ✓ | ✓ |
 | 20.37 | No persistent unnecessary background CPU usage | ✓ | ✓ | ✓ |
 | 20.38 | No uncontrolled memory growth | ✓ | · | ✓ |
@@ -966,12 +968,12 @@ Windows, 2027-01-01: the setup program installed on a hosted Windows computer wi
 | 22.07 | License status | ✓ | ✓ | ✓ |
 | 22.08 | Organization deployment support | · | · | · |
 | 22.09 | OEM installation support | · | · | · |
-| 22.10 | License renewal through local media | ✓ | · | · |
+| 22.10 | License renewal through local media | ✓ | ✓ | ✓ |
 | 22.11 | Signed offline updates | ✓ | ✓ | ✓ |
 | 22.12 | Version verification | ✓ | ✓ | ✓ |
 | 22.13 | Integrity verification | ✓ | ✓ | ✓ |
 | 22.14 | Update preview | · | · | · |
-| 22.15 | Backup before upgrade | ✓ | · | · |
+| 22.15 | Backup before upgrade | ✓ | ✓ | ✓ |
 | 22.16 | Rollback | · | ✓ | · |
 | 22.17 | Preserve user settings | · | · | · |
 | 22.18 | Preserve documents | · | · | ✓ |
@@ -990,8 +992,8 @@ Windows, 2027-01-01: the setup program installed on a hosted Windows computer wi
 | 22.31 | Open-source obligations | · | · | · |
 | 22.32 | Software bill of materials | ✓ | · | · |
 | 22.33 | User manual | ✓ | ✓ | ✓ |
-| 22.34 | Administrator manual | ✓ | · | ✓ |
-| 22.35 | Installation guide | ✓ | · | ✓ |
+| 22.34 | Administrator manual | ✓ | ✓ | ✓ |
+| 22.35 | Installation guide | ✓ | ✓ | ✓ |
 | 22.36 | Troubleshooting guide | ✓ | ✓ | ✓ |
 | 22.37 | Release notes | ✓ | ✓ | ✓ |
 

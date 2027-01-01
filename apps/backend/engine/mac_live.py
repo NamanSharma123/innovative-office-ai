@@ -17,6 +17,7 @@ import socket
 import subprocess
 import tempfile
 import threading
+import time
 from collections import OrderedDict
 from collections.abc import Callable
 from pathlib import Path
@@ -35,6 +36,7 @@ from core import app_settings, document_views, editions
 from core.atomic import atomic_output
 from core.document_access import AccessError, validate_document_path, validate_output_path
 from core.errors import error_response
+from core.logging_config import log_event
 from engine import mac_checkpoints as checkpoints
 from engine import mac_documents as office
 from engine import mac_rewrite as rewrite
@@ -966,6 +968,30 @@ def _plain(kind: str, ext: str, payload: bytes) -> str:
     return text.rstrip("\n")
 
 
+def begin(kind: str, *source: Any) -> tuple[Session, dict[str, Any]]:
+    """Opens a document and draws it. An engine that ends before its first picture is started once more: nothing was
+    typed yet, so nothing can be lost or done twice. Every start checks the walls anew."""
+    for attempt in (1, 2):
+        session = None
+        try:
+            session = Session(kind, *source)
+            return session, session.send("view")
+        except Exception as error:
+            code = None
+            if session is not None:
+                if isinstance(error, OSError):
+                    time.sleep(0.2)  # its output closes a moment before its exit code can be read
+                    code = session.proc.poll()
+                session.close()
+            if not isinstance(error, OSError):
+                raise
+            log_event(logging.getLogger("ioai.engine"), "editor_start_failed", logging.WARNING, kind=kind,
+                      attempt=attempt, error_code="still_running" if code is None else f"exit_{code & 0xFFFFFFFF}")
+            if attempt == 2:
+                raise
+    raise AssertionError
+
+
 def dispatch(data: dict[str, Any]) -> dict[str, Any]:
     kind, op = data["kind"], data["operation"]
     key = data.get("document", "")
@@ -1013,12 +1039,7 @@ def dispatch(data: dict[str, Any]) -> dict[str, Any]:
         # Other formats are opened only with a receipt: they are byte for byte what this Mac's engine wrote.
         if saved is not None and not ending:
             checkpoints.validate(kind, saved)
-        session = Session(kind, text, data["page"], data["format"], saved, template, ending)
-        try:
-            reply = session.send("view")
-        except Exception:
-            session.close()
-            raise
+        session, reply = begin(kind, text, data["page"], data["format"], saved, template, ending)
         key = secrets.token_hex(16)
         session.dirty = session.dirty or op == "restore"
         _sessions[key] = session
