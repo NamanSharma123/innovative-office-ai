@@ -6,6 +6,14 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](OFFLINE-DESKTOP-PREVIEW.md).
 
+## 2027-01-01: remaining window steps for dashboard, ribbon and speed (local only)
+
+- **Implemented:** a new part `commands` of the shared window check (one command of each ribbon group, the title bar, Quick Access, customising, a narrow window) that afterwards looks for 14 results in the saved DOCX, XLSX and PPTX; 11 more dashboard steps in `settings` (names of controls, local pictures only, favourite and quick action, opening a saved file again); five more times in `perf` (ribbon tab, saving, new sheet and deck, change of document); a new part `start` for Windows and Ubuntu (`scripts/qa/desktop_resources.py`: start to dashboard, processor and memory at rest, memory growth). A time over its limit is now marked in the output. Both parts are in the two GitHub workflows.
+- **Works (real Mac window, installed application of 1 January, sample data):** commands, dashboard, speed, start steps and the earlier editing steps without a failure. Saving 900 lines p95 162 ms, ribbon tab p95 34 ms, change to another open document p95 46 ms, new sheet 2.1 s, new deck 2.0 s (one sample each).
+- **Verified:** lint; 3 tests of the sums in `tests/unit/test_desktop_resources.py`.
+- **Found, not corrected:** a Writer page turned to landscape is saved wide, but without `w:orient="landscape"` in the DOCX. Another program may then show it as portrait in its page settings. The check compares width and height.
+- **Blocked or NOT RUN:** all of this on Windows and Ubuntu; it is not pushed. The `start` measurements have never run in a window, because they are for those two systems. No row of the ledger is credited from this.
+
 ## 2027-01-01: results of a6576ba on Windows and Ubuntu
 
 The owner asked for this push to `main`, and agreed to one more with the corrections below.

@@ -2,7 +2,7 @@ name: Editors on Ubuntu
 on:
   push:
     branches: [main]
-    paths: ['apps/**', 'tests/native/**', 'scripts/qa/linux_editor_window.py', 'scripts/qa/editor_tour.py', 'scripts/dev/fetch_office_engine.py', '.github/workflows/linux-office.yml']
+    paths: ['apps/**', 'tests/native/**', 'scripts/qa/linux_editor_window.py', 'scripts/qa/editor_tour.py', 'scripts/qa/desktop_resources.py', 'scripts/dev/fetch_office_engine.py', '.github/workflows/linux-office.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -58,7 +58,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [tour, live, settings, perf]
+        part: [tour, live, commands, settings, perf, start]
     name: window (${{ matrix.part }})
     runs-on: ubuntu-24.04
     timeout-minutes: 25

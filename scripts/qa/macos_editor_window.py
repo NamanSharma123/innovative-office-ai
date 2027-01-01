@@ -67,8 +67,10 @@ OFFLINE = "--offline" in sys.argv
 PERF = "--perf" in sys.argv
 NO_FULLSCREEN = "--no-fullscreen" in sys.argv  # macOS refuses it while the screen is locked
 RIBBON = "--ribbon" in sys.argv or PERF
+COMMANDS = "--commands" in sys.argv
+START = "--start" in sys.argv  # only the steps; macos_performance.py measures the Mac
 GO_ON = "--go-on" in sys.argv  # one run that shows every failing step; the result is still a failure
-LIVE = ("--live" in sys.argv or RIBBON) and not OFFLINE
+LIVE = ("--live" in sys.argv or RIBBON or COMMANDS or START) and not OFFLINE
 if LIVE:
     JS += editor_tour.LIVE
     STEPS = []
@@ -131,7 +133,10 @@ def run(root: Path) -> int:
         sys._MEIPASS = str(app / "Contents/Frameworks")
         sys.executable = str(app / "Contents/MacOS/Innovative Office AI")
         Image.new("RGB", (120, 80), "#407be2").save(root / "test.png")
-        STEPS[:] = editor_tour.live_steps()
+        STEPS[:] = editor_tour.command_steps() if COMMANDS else editor_tour.live_steps()
+        if START:
+            JS += editor_tour.SETTINGS
+            STEPS[:] = editor_tour.start_steps(True)
         if RIBBON:
             STEPS[:] = editor_tour.perf_tour() if PERF else [
                 step for step in editor_tour.ribbon_tour() if not (NO_FULLSCREEN and "fullscreen" in step[0])]
@@ -144,6 +149,8 @@ def run(root: Path) -> int:
     report = Path("reports/desktop/screens") if LIVE else Path("reports/platform/editor")
     if RIBBON:
         report = Path("reports/desktop/ribbon")
+    if COMMANDS:
+        report = Path("reports/desktop/commands/screens")
     if OFFLINE:
         report = Path("reports/offline/screens")
     report.mkdir(parents=True, exist_ok=True)
@@ -189,11 +196,8 @@ def run(root: Path) -> int:
                     window.destroy()
                     return
                 name, action, check = STEPS[index]
-                if name == "small-drawer":
-                    view.window().setContentSize_((520, 560))
-                elif name == "wide-drawer":
-                    view.window().setContentSize_((1220, 700))
-                if name in ("small-drawer", "wide-drawer"):
+                if name in editor_tour.SIZES:
+                    view.window().setContentSize_(editor_tour.SIZES[name])
                     print(name, view.bounds().size, flush=True)
                 started = time.monotonic()
                 deadline = started + (7 if GO_ON else 20)
@@ -276,7 +280,14 @@ def run(root: Path) -> int:
             sec.SecItemDelete({sec.kSecClass: sec.kSecClassGenericPassword, sec.kSecAttrService: service})
     else:
         result = launcher.main(["--data-dir", str(root)])
-    if LIVE and (root / "sample.docx").exists():
+    if COMMANDS and not result:
+        lost = editor_tour.missing(root)
+        for file in root.glob("sample.*"):
+            (report.parent / file.name).write_bytes(file.read_bytes())
+        print("FAIL saved commands " + "; ".join(lost) if lost else "PASS saved commands", flush=True)
+        if lost:
+            return 1
+    if LIVE and not COMMANDS and not PERF and (root / "sample.docx").exists():
         import zipfile
 
         with zipfile.ZipFile(root / "sample.docx") as doc:
@@ -290,7 +301,7 @@ def run(root: Path) -> int:
                 print("FAIL saved formatting", missing, flush=True)
                 return 1
             print("PASS saved formatting", flush=True)
-    if LIVE and not RIBBON and not result and len(passed) == len(STEPS):
+    if LIVE and not RIBBON and not COMMANDS and not START and not result and len(passed) == len(STEPS):
         import zipfile
 
         with zipfile.ZipFile(root / "sample.xlsx") as workbook:
@@ -327,7 +338,7 @@ def run(root: Path) -> int:
         if app_settings.load(root).theme != "system":
             raise AssertionError("Theme was not retained")
         print("PASS local settings and SQLite backup integrity", flush=True)
-    if LIVE and not RIBBON and not result and len(passed) == len(STEPS):
+    if LIVE and not RIBBON and not COMMANDS and not START and not result and len(passed) == len(STEPS):
         with zipfile.ZipFile(root / "sample.pptx") as slides:
             if "ppt/slides/slide2.xml" not in slides.namelist():
                 return 1

@@ -1,6 +1,7 @@
 """The editors in the real WebView2 window, with the real engine. Sample text only.
 
-    python scripts/qa/windows_editor_window.py <folder of fetch_office_engine_windows.py> [tour|live|settings|perf]
+    python scripts/qa/windows_editor_window.py <folder of fetch_office_engine_windows.py>
+        [tour|live|commands|settings|perf|start]
 
 The same steps as on Linux. Printing goes to "Microsoft Print to PDF" and a file of this check, without the dialog.
 Ends with 0 only if every step passed.
@@ -21,6 +22,7 @@ UI = ROOT / "apps/frontend/dist"
 
 
 def check(engine: Path, folder: Path, mode: str) -> int:
+    import desktop_resources
     import editor_tour
     import linux_editor_window as shared
 
@@ -32,14 +34,16 @@ def check(engine: Path, folder: Path, mode: str) -> int:
     steps = {
         "tour": lambda: shared.editing() + editor_tour.ribbon_tour() + shared.saving(),
         "live": lambda: editor_tour.live_steps() + shared.printing(),
-        "settings": editor_tour.settings_steps, "perf": editor_tour.perf_tour,
+        "commands": editor_tour.command_steps, "settings": editor_tour.settings_steps, "perf": editor_tour.perf_tour,
+        "start": lambda: editor_tour.start_steps("IOAI_LAST" in os.environ),
     }[mode]()
     stem = "starter" if mode == "settings" else "sample"
     saved, paper = folder / "sample.docx", folder / "printed.pdf"
-    helpers = editor_tour.JS + editor_tour.LIVE + (editor_tour.SETTINGS if mode == "settings" else "")
+    helpers = editor_tour.JS + editor_tour.LIVE + (editor_tour.SETTINGS if mode in ("settings", "start") else "")
     seconds = 45 if mode == "perf" else shared.STEP_SECONDS
     failed: list[str] = []
     asked: list[str] = []
+    measure = desktop_resources.Notes()
     if mode == "live":
         from PIL import Image
 
@@ -74,8 +78,8 @@ def check(engine: Path, folder: Path, mode: str) -> int:
 
         try:
             for name, action, wanted in steps:
-                if name in ("small-drawer", "wide-drawer"):
-                    state.window.resize(*((520, 560) if name == "small-drawer" else (1220, 700)))
+                if name in editor_tour.SIZES:
+                    state.window.resize(*editor_tour.SIZES[name])
                 before, value = time.monotonic(), ""
                 said = editor_tour.act(js, helpers, action)
                 while time.monotonic() - before < seconds and not good(value):
@@ -84,6 +88,8 @@ def check(engine: Path, folder: Path, mode: str) -> int:
                 print(f"{'PASS' if good(value) else 'FAIL'} {name} {time.monotonic() - before:.1f} s"
                       + ("" if value == "true" else f" {value}" if good(value) else
                          f" (action: {said}; check: {value})"), flush=True)
+                if good(value) and mode == "start":
+                    measure(name)
                 if not good(value):
                     failed.append(name)
                     print("   ", js("(()=>'window '+[innerWidth,innerHeight]+' screen '+[screen.width,screen.height]+"
@@ -105,11 +111,13 @@ def check(engine: Path, folder: Path, mode: str) -> int:
         for text in ("Office report", "\u092d", *(("Times New Roman", "<w:tbl>") if mode == "live" else ())):
             if text not in words:
                 failed.append(f"the saved document lacks {text}")
+    if mode == "commands":
+        failed += ["not saved: " + name for name in editor_tour.missing(folder)]
     if mode == "live" and not (paper.is_file() and paper.read_bytes().startswith(b"%PDF-")):
         failed.append("nothing was printed")
     for ending, part in ((".xlsx", "xl/workbook.xml"), (".pptx", "ppt/presentation.xml")):
         file = folder / (stem + ending)
-        if mode != "perf" and (not file.is_file() or part not in zipfile.ZipFile(file).namelist()):
+        if mode not in ("perf", "start") and (not file.is_file() or part not in zipfile.ZipFile(file).namelist()):
             failed.append(f"{file.name} was not written")
     print(f"{mode}: {len(steps)} steps, failed: {failed}, asked before closing: {len(asked)}, window: {code} {reason}")
     return 1 if failed or code else 0
@@ -126,10 +134,14 @@ if __name__ == "__main__":
         django.setup()
         sys.exit(check(Path(sys.argv[2]), Path(sys.argv[3]), sys.argv[4]))
     chosen = sys.argv[2] if len(sys.argv) > 2 else "tour"
-    if chosen not in ("tour", "live", "settings", "perf"):
+    if chosen not in ("tour", "live", "commands", "settings", "perf", "start"):
         raise SystemExit(__doc__)
     with tempfile.TemporaryDirectory(dir=Path.home().resolve(), ignore_cleanup_errors=True) as root:
-        done = subprocess.run(  # noqa: S603 - this script again
-            [sys.executable, "-X", "utf8", __file__, "--child", str(Path(sys.argv[1]).resolve(strict=True)), root,
-             chosen], check=False, timeout=480)
+        command = [sys.executable, "-X", "utf8", __file__, "--child", str(Path(sys.argv[1]).resolve(strict=True)),
+                   root, chosen]
+        if chosen == "start":
+            import desktop_resources
+
+            sys.exit(desktop_resources.series(command, dict(os.environ)))
+        done = subprocess.run(command, check=False, timeout=480)  # noqa: S603 - this script again
     sys.exit(done.returncode)

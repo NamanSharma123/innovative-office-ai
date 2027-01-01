@@ -1,0 +1,106 @@
+"""Start time, processor and memory of the real window on Windows and Ubuntu, for their window checks (part `start`).
+
+The application runs from its source in the check's own process, so the times include loading the check, and the
+memory includes it. They are not figures of an installed application. macos_performance.py measures the Mac.
+"""
+
+import math
+import re
+import subprocess
+import time
+from collections.abc import Callable
+
+import psutil
+
+LAUNCHES = 6  # the first fills the file cache and is not counted
+REST_SECONDS = 20
+LIMITS = {"start to dashboard": 3000, "processor at rest": 3.0, "memory growth": 60.0}
+
+
+def family() -> list[psutil.Process]:
+    """This process and the page's processes, which it started."""
+    me = psutil.Process()
+    return [me, *me.children(recursive=True)]
+
+
+def total(read: Callable[[psutil.Process], float]) -> float:
+    found = 0.0
+    for process in family():
+        try:
+            found += read(process)
+        except psutil.Error:
+            continue
+    return found
+
+
+def megabytes() -> float:
+    """Memory that no other process shares."""
+    return total(lambda process: process.memory_full_info().uss / 1024 ** 2)
+
+
+def seconds_used() -> float:
+    return total(lambda process: sum(process.cpu_times()[:2]))
+
+
+class Notes:
+    """Called after each step that passed. Only the steps named here are measured."""
+
+    def __init__(self) -> None:
+        self.first_round = 0.0
+
+    def __call__(self, name: str) -> None:
+        if name == "dashboard":
+            self.say("start to dashboard", (time.time() - psutil.Process().create_time()) * 1000, "ms")
+        elif name == "settled":
+            used, begun = seconds_used(), time.monotonic()
+            time.sleep(REST_SECONDS)
+            self.say("processor at rest", (seconds_used() - used) / (time.monotonic() - begun) * 100, "% of one core")
+            self.say("memory at rest", megabytes(), f"MB in {len(family())} processes")
+        elif name == "round-first":
+            self.first_round = megabytes()
+        elif name == "round-last":
+            self.say("memory growth", megabytes() - self.first_round, "MB over 30 more visits to every screen")
+
+    @staticmethod
+    def say(name: str, value: float, unit: str) -> None:
+        print(f"MEASURED {name}: {value:.1f} {unit}", flush=True)
+
+
+def percentile(values: list[float], share: float) -> float:
+    return sorted(values)[max(0, math.ceil(share * len(values)) - 1)]
+
+
+def series(command: list[str], env: dict[str, str]) -> int:
+    """The same window again and again, each in a new process with the same data folder. 0 only if all is well."""
+    outputs, problems = [], []
+    for number in range(LAUNCHES):
+        last = {"IOAI_LAST": "1"} if number == LAUNCHES - 1 else {}
+        done = subprocess.run(command, env={**env, **last}, capture_output=True, text=True,  # noqa: S603 - the check
+                              encoding="utf-8", errors="replace", timeout=180, check=False)
+        print(done.stdout, flush=True)
+        outputs.append(done.stdout)
+        if done.returncode:
+            problems.append(f"launch {number + 1} ended with {done.returncode}: {done.stderr[-300:]}")
+    problems += summary(outputs)
+    print("start: problems:", problems, flush=True)
+    return 1 if problems else 0
+
+
+def summary(outputs: list[str]) -> list[str]:
+    """Prints what the launches measured. Returns what is missing or over its limit."""
+    found: dict[str, list[float]] = {name: [] for name in LIMITS}
+    for index, output in enumerate(outputs):
+        for name, value in re.findall(r"^MEASURED ([^:]+): (-?[0-9.]+)", output, re.MULTILINE):
+            if name in found and (index or name != "start to dashboard"):
+                found[name].append(float(value))
+    problems = []
+    for name, limit in LIMITS.items():
+        values = found[name]
+        if not values:
+            problems.append(f"{name} was not measured")
+            continue
+        high = percentile(values, 0.95)
+        print(f"{name}: n={len(values)} p50={percentile(values, 0.5):.1f} p95={high:.1f} limit {limit}", flush=True)
+        if high > limit:
+            problems.append(f"{name} {high:.1f} is over {limit}")
+    return problems

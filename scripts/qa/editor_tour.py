@@ -1,7 +1,14 @@
 """The tour of every tab of the three editors, shared by the Mac and Ubuntu window checks: (name, action, check)."""
 
+import re
 import time
+import zipfile
 from collections.abc import Callable
+from pathlib import Path
+
+# The size the window gets before these steps.
+SIZES = {"small-drawer": (520, 560), "wide-drawer": (1220, 700),
+         "small-ribbon": (620, 600), "wide-ribbon": (1220, 700)}
 
 JS = """(()=>{
 const q=s=>document.querySelector(s);
@@ -42,6 +49,23 @@ const choose=(name,v)=>{
     sel.value=v;
     sel.dispatchEvent(new Event('change',{bubbles:true}));
 };
+const op=name=>q('#rb-panel [data-op="'+name+'"]');
+const on=name=>op(name)?.getAttribute('aria-pressed')==='true';
+// Opens a tab, then a menu of it, and chooses an entry. `did` says when that is over; the document may still work.
+const pick=(page,menu,act)=>{
+    window.picked=''; if (page) tab(page).click();
+    setTimeout(()=>{ op(menu).click(); setTimeout(()=>{ act(); window.picked=menu; },250); },300);
+};
+const did=menu=>window.picked===menu && ready();
+const ask=(v,action)=>{
+    const t=q('.rb-ask input');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(t,v);
+    t.dispatchEvent(new Event('input',{bubbles:true}));
+    setTimeout(()=>b(action).click(),100);
+};
+const quick=name=>q('.rb-access [aria-label="'+name+'"]');
+const tick=name=>[...document.querySelectorAll('dialog[open] label')].find(t=>t.innerText.trim()===name)
+    .querySelector('input').click();
 """
 
 
@@ -125,6 +149,10 @@ const field=i=>document.querySelectorAll('label.block select')[i];
 const picked=i=>field(i)?.value;
 const choice=(i,v)=>{const t=field(i); t.value=v; t.dispatchEvent(new Event('change',{bubbles:true}));};
 const theme=t=>document.documentElement.dataset.theme===t && body('This choice is saved.');
+// Controls that a screen reader could not announce.
+const unnamed=()=>[...document.querySelectorAll('a[href],button,input,select,textarea')].filter(t=>t.offsetParent &&
+    !(t.getAttribute('aria-label') || t.innerText?.trim() || t.labels?.length || t.title))
+    .map(t=>t.outerHTML.slice(0,80));
 """
 
 
@@ -181,7 +209,141 @@ def settings_steps() -> list[tuple[str, str, str]]:
     ("screen-jobs", "location.hash='#/jobs'", "heading('Jobs') && body('Back up application data')"),
     ("screen-recent", "location.hash='#/recent'", "heading('Recent') && b('Pin starter.xlsx')"),
     ("recent-search", "fill('Search recent files','pptx')", "b('Pin starter.pptx') && !b('Pin starter.xlsx')"),
+    # The dashboard as a place to start from.
+    ("home-again", "location.hash='#/home'", "heading('Home') && b('Add Lock a file with a password to favourites')"),
+    ("home-names", "void 0", "unnamed().length===0 || 'error without a name: '+unnamed().slice(0,3).join(' ')"),
+    ("home-pictures", "void 0", "document.querySelectorAll('.sidebar a svg').length===16 && "
+     "[...document.images].every(i=>/^(data|blob):/.test(i.src) || new URL(i.src).origin===location.origin) && "
+     "performance.getEntriesByType('resource').every(r=>/^(data|blob):/.test(r.name) || "
+     "new URL(r.name).origin===location.origin)"),
+    ("action-star", "b('Add Lock a file with a password to favourites').click()",
+     "b('Remove Lock a file with a password from favourites') && "
+     "q('.action-line .action-row').innerText.includes('Lock a file')"),
+    ("action-go", "q('.action-line .action-row').click()", "heading('Secure Locker')"),
+    ("action-kept", "location.hash='#/home'", "heading('Home') && b('Open starter.xlsx') && "
+     "q('.action-line .action-row').innerText.includes('Lock a file')"),
+    # Only one document of a kind is open, so the saved one is closed and then opened from the dashboard.
+    ("budget-shown", "location.hash='#/sheets'", "ready() && title().includes('starter.xlsx')"),
+    ("budget-menu", "tab('File').click()", "b('Close document')"),
+    ("budget-closed", "b('Close document').click()", "!title().includes('starter.xlsx')"),
+    ("home-last", "location.hash='#/home'", "heading('Home') && b('Open starter.xlsx')"),
+    ("home-open", "b('Open starter.xlsx').click()", "ready() && tab('Formulas') && title().includes('starter.xlsx')"),
 ]
+
+
+def command_steps() -> list[tuple[str, str, str]]:
+    """Commands of the ribbon and the title bar, one of each group. `missing` then looks for them in the files."""
+    return [
+        ("writer-open", "location.hash='#/writer'", "ready() && tab('Home')"),
+        ("type", "fill('LibreOffice keyboard input','Office report')", "ready()"),
+        ("select", "b('Select all').click()", "ready()"),
+        ("style", "b('Heading 1').click()", "ready() && b('Heading 1').getAttribute('aria-pressed')==='true'"),
+        ("centre", "op('center').click()", "ready() && on('center')"),
+        ("shortcut-italic", "q('.lok-input').dispatchEvent(new KeyboardEvent('keydown',"
+         "{key:'i',ctrlKey:true,bubbles:true,cancelable:true}))", "ready() && on('italic')"),
+        ("colour", "pick('','color',()=>{window.swatches=document.querySelectorAll('.rb-swatches button').length; "
+         "b('Blue').click();})", "did('color') && window.swatches===12"),
+        ("font-previews", "op('font').click()", "new Set([...document.querySelectorAll('.rb-drop .rb-item')]"
+         ".map(t=>t.style.fontFamily)).size>=5"),
+        ("font-previews-closed", "op('font').click()", "!q('.rb-drop')"),
+        ("tooltips", "void 0", "[...document.querySelectorAll('#rb-panel button[data-op]')].every(t=>t.title) && "
+         "/\\(.*B\\)/.test(b('Bold').title)"),
+        ("new-line", "key('End'); key('Enter')", "ready()"),
+        ("second", "fill('LibreOffice keyboard input','Second point')", "ready()"),
+        ("bullets", "op('bullets').click()", "ready() && on('bullets')"),
+        ("search", "b('Find and replace').click()", "b('Replace all')"),
+        ("search-nothing", "fill('Find text','Zebra'); setTimeout(()=>b('Find next').click(),150)",
+         "ready() && q('.lok-search [role=status]')?.innerText==='Not found'"),
+        ("replace", "fill('Find text','Office'); fill('Replacement','Annual'); "
+         "setTimeout(()=>{b('Replace all').click();window.replaced=1},150)", "window.replaced && ready()"),
+        ("search-closed", "b('Close search').click()", "!b('Replace all')"),
+        ("select-again", "b('Select all').click()", "ready() && !op('copy').disabled"),
+        ("copy", "op('copy').click()", "ready()"),
+        ("to-end", "key('End')", "ready()"),
+        ("paste", "op('paste').click()", "ready()"),
+        ("viewing", "choose('Editing mode','view')", "q('#rb-panel fieldset').disabled"),
+        ("suggesting", "choose('Editing mode','suggest')", "ready() && !q('#rb-panel fieldset').disabled && "
+         "q('[aria-label=\"Editing mode\"]').value==='suggest'"),
+        ("editing", "choose('Editing mode','edit')", "ready() && q('[aria-label=\"Editing mode\"]').value==='edit'"),
+        ("comment", "pick('Review','comment',()=>ask('Please check','Add'))", "did('comment')"),
+        ("landscape", "pick('Layout','orientation',()=>b('Landscape').click())", "did('orientation')"),
+        ("shape", "pick('Insert','shapes',()=>b('Rectangle').click())", "did('shapes')"),
+        ("leave-shape", "key('Escape')", "ready()"),
+        ("pen", "tab('Draw').click(); setTimeout(()=>op('pen').click(),300)", "q('.rb-pen')"),
+        # A made-up pointer cannot be captured, so the page's own call is taken away for this one drawing.
+        ("stroke", """const t=q('.rb-pen'), r=t.getBoundingClientRect(); t.setPointerCapture=()=>{};
+            const go=(type,i)=>t.dispatchEvent(new PointerEvent(type,{bubbles:true,button:0,pointerId:1,
+                clientX:r.left+60+i*12,clientY:r.top+60+i*6}));
+            ['pointerdown',...Array(8).fill('pointermove'),'pointerup'].forEach((n,i)=>setTimeout(()=>go(n,i),i*40))""",
+         "!b('Add drawing').disabled"),
+        ("drawing", "b('Add drawing').click()", "ready() && !q('.rb-pen')"),
+        ("name", "fill('Document name','Yearly report'); q('.editor-name').blur()", "title()==='Yearly report'"),
+        ("customise", "tab('View').click(); setTimeout(()=>b('Customise').click(),300)",
+         "q('dialog[open][aria-label=\"Customise the ribbon\"]')"),
+        ("quick-add", "tick('Italic')", "quick('Italic')"),
+        ("tab-hidden", "tick('Draw')", "!tab('Draw')"),
+        ("customise-reset", "b('Reset').click()", "tab('Draw') && !quick('Italic') && quick('Save')"),
+        ("customise-closed", "b('Done').click()", "!q('dialog[open]')"),
+        ("quick-undo", "if (quick('Undo').disabled) return 'busy'; quick('Undo').click()",
+         "ready() && !quick('Redo').disabled"),
+        ("quick-redo", "if (quick('Redo').disabled) return 'busy'; quick('Redo').click()",
+         "ready() && quick('Redo').disabled"),
+        ("small-ribbon", "tab('Home').click()", "sized(620,600) && b('More ribbon commands')"),
+        ("more-commands", "b('More ribbon commands').click()", "b('Earlier ribbon commands')"),
+        ("wide-ribbon", "void 0", "sized(1220,700) && ready()"),
+        ("share", "q('[data-op=share]').click()", "b('Save a copy…') && b('Print…') && "
+         "q('.rb-drop').innerText.includes('Nothing is uploaded')"),
+        ("share-pdf", "b('Save as PDF…').click()", "ready() && document.body.innerText.includes('sample.pdf')"),
+        ("writer-file", "tab('File').click()", "b('Save as DOCX')"),
+        ("writer-saved", "b('Save as DOCX').click()", "title().includes('sample.docx')"),
+        ("sheets-open", "location.hash='#/sheets'", "ready() && tab('Formulas')"),
+        ("entry", "fill('Cell entry','1234.5')", "entry().value==='1234.5'"),
+        ("entry-done", "b('Apply').click()", "ready() && entry().value===''"),
+        ("entry-back", "key('ArrowUp')", "ready() && entry().value.includes('1234.5')"),
+        ("currency", "tab('Home').click(); setTimeout(()=>{op('currency').click();window.money=1},300)",
+         "window.money && ready()"),
+        ("wrap", "op('wrap').click()", "ready()"),
+        ("row-above", "pick('','addrow',()=>b('Row above').click())", "did('addrow') && entry().value===''"),
+        ("row-moved", "key('ArrowDown')", "ready() && entry().value.includes('1234.5')"),
+        ("sheets-file", "tab('File').click()", "b('Save as XLSX')"),
+        ("sheets-saved", "b('Save as XLSX').click()", "title().includes('sample.xlsx')"),
+        ("slides-open", "location.hash='#/slides'", "ready() && tab('Slide Show')"),
+        ("slides-shape", "pick('Insert','shapes',()=>b('Star').click())", "did('shapes')"),
+        ("slides-file", "tab('File').click()", "b('Save as PPTX')"),
+        ("slides-saved", "b('Save as PPTX').click()", "title().includes('sample.pptx')"),
+    ]
+
+
+def missing(folder: Path, stem: str = "sample") -> list[str]:
+    """What `command_steps` did that is not in the three saved files."""
+    def parts(ending: str, pattern: str) -> str:
+        file = folder / (stem + ending)
+        if not file.is_file():
+            return ""
+        with zipfile.ZipFile(file) as archive:
+            return "".join(archive.read(name).decode() for name in archive.namelist() if re.fullmatch(pattern, name))
+
+    text, notes = parts(".docx", r"word/document\.xml"), parts(".docx", r"word/comments\.xml")
+    plain = re.sub(r"<[^>]+>", "", text)
+    sheet, styles = parts(".xlsx", r"xl/worksheets/sheet1\.xml"), parts(".xlsx", r"xl/styles\.xml")
+    wanted = {
+        "the replaced word": "Annual report" in plain and "Office report" not in plain,
+        "the pasted copy": plain.count("Second point") >= 2,
+        "the heading style": 'w:pStyle w:val="Heading1"' in text,
+        "the centred paragraph": 'w:jc w:val="center"' in text,
+        "italic letters": "<w:i/>" in text or '<w:i w:val="true"/>' in text,
+        "the blue letters": 'w:color w:val="2048b0"' in text.lower().replace("2048B0", "2048b0"),
+        "the list": "<w:numPr>" in text,
+        "the comment": "Please check" in re.sub(r"<[^>]+>", "", notes),
+        "the landscape page": any(int(wide) > int(high) for wide, high in re.findall(
+            r'<w:pgSz w:w="(\d+)" w:h="(\d+)"', text)),
+        "the shape and the drawing": len(re.findall(r"<wps:wsp[ >]", text)) >= 2,
+        "the number one row lower": re.search(r'<c r="A2"[^>]*>(?:(?!</c>).)*<v>1234\.5</v>', sheet) is not None,
+        "the currency format": re.search(r'<numFmt [^>]*formatCode="[^"]*(?:₹|\$|€|£|\[\$)', styles) is not None,
+        "the wrapped cell": 'wrapText="true"' in styles or 'wrapText="1"' in styles,
+        "the star": 'prst="star5"' in parts(".pptx", r"ppt/slides/slide1\.xml"),
+    }
+    return [name for name, there in wanted.items() if not there]
 
 
 def live_steps() -> list[tuple[str, str, str]]:
@@ -309,7 +471,8 @@ def perf_tour() -> list[tuple[str, str, str]]:
     window.finish=(name,list,limit)=>{list.sort((a,b)=>a-b);
         const at=p=>Math.round(list[Math.min(list.length,Math.ceil(p*list.length))-1]);
         const how=document.hidden?' (screen locked: until layout, not painted)':'';
-        window.measured=`${name} n=${list.length} p50=${at(.5)} p95=${at(.95)} max=${at(1)} ms${how}`;
+        window.measured=`${name} n=${list.length} p50=${at(.5)} p95=${at(.95)} max=${at(1)} ms${how}`+
+            (at(.95)<=limit ? "" : ` OVER THE LIMIT of ${limit} ms`);
         window.good=at(.95)<=limit;};
     // With the screen locked nothing is painted. Then the time ends when the page is laid out, and the result says so.
     window.frame=()=>new Promise(r=>{ if(!document.hidden) return requestAnimationFrame(()=>setTimeout(r,0));
@@ -344,7 +507,47 @@ def perf_tour() -> list[tuple[str, str, str]]:
          "[...document.querySelectorAll('.mac-info button')][i%2].click()),1500)", "window.measured"),
         ("typing-long", "window.measured=''; again(30,250,'typing in 900 lines',i=>keys('klmnopq'[i%7]))",
          "window.measured"),
+        ("ribbon-tabs", """window.measured=''; (async()=>{const list=[];
+            const names=['Insert','Layout','Review','View','Home'];
+            for(let i=0;i<25;i++){const name=names[i%5],t=performance.now(); tab(name).click();
+                await until(()=>q('#rb-panel')?.getAttribute('aria-label')===name); await frame();
+                list.push(performance.now()-t);} finish('ribbon tab',list,200);})()""", "window.measured"),
+        ("save-first", "tab('File').click(); setTimeout(()=>b('Save as DOCX').click(),300)",
+         "ready() && title().includes('sample.docx') && !q('.rb-dot')"),
+        ("saving", """window.measured=''; (async()=>{const list=[]; for(let i=0;i<5;i++){keys('x');
+                await until(()=>q('.rb-dot')&&ready()); const t=performance.now();
+                q('.rb-access [aria-label=Save]').click();
+                await until(()=>!q('.rb-dot')&&ready()); await frame(); list.push(performance.now()-t);}
+            finish('saving 900 lines',list,3000);})()""", "window.measured"),
+        ("sheets-ready", opening("sheets", "Formulas"), "window.measured"),
+        ("slides-ready", opening("slides", "Transitions"), "window.measured"),
+        ("documents", """window.measured=''; (async()=>{const list=[]; for(let i=0;i<15;i++){
+                const [page,name]=[['writer','References'],['sheets','Formulas'],['slides','Transitions']][i%3];
+                const t=performance.now(); location.hash='#/'+page; await until(()=>tab(name)&&ready()); await frame();
+                list.push(performance.now()-t);} finish('change to another open document',list,1000);})()""",
+         "window.measured"),
     ]
+
+
+def start_steps(last: bool) -> list[tuple[str, str, str]]:
+    """From the launch to a usable dashboard. The last launch also rests, and visits every screen again and again."""
+    steps = [("dashboard", "void 0", "body('Quick actions') && body('Local service ready')")]
+    pages = "['templates','recent','formula','pdf','ocr','translator','jobs','locker','recovery','settings','home']"
+
+    def rounds(name: str, times: int) -> tuple[str, str, str]:
+        return name, f"""window.rounds=''; (async()=>{{for(let i=0;i<{times};i++) for(const page of {pages}){{
+            location.hash='#/'+page; await new Promise(r=>setTimeout(r,50));}} window.rounds='{name}';}})()""", (
+            f"window.rounds==='{name}'")
+
+    return steps + [("settled", "setTimeout(()=>{window.settled=1},8000)", "window.settled"),
+                    rounds("round-first", 10), rounds("round-last", 30)] if last else steps
+
+
+def opening(page: str, name: str) -> str:
+    """One new document: from the click until its first picture is there."""
+    return (f"window.measured=''; (async()=>{{const t=performance.now(); location.hash='#/{page}'; "
+            f"await until(()=>tab('{name}')&&ready()); await frame(); "
+            f"finish('new document in {page}',[performance.now()-t],8000);}})()")
 
 
 def act(js: Callable[[str], str], helpers: str, action: str) -> str:

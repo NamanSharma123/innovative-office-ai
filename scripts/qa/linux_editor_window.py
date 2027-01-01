@@ -2,7 +2,7 @@
 
     xvfb-run -a -s "-screen 0 1440x900x24" dbus-run-session -- \\
         python scripts/qa/linux_editor_window.py <folder of fetch_office_engine.py> <folder for pictures> \\
-        [tour|live|settings|perf]
+        [tour|live|commands|settings|perf|start]
 
 The steps act on the page by script, as the Mac check does; file dialogs are checked by linux_dialogs.py. Ends with 0
 only if every step passed.
@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / folder) for folder in ("apps/backend", "apps/desktop", "scripts/qa")]
 UI = ROOT / "apps/frontend/dist"
 STEP_SECONDS = 20
-MODES = ("tour", "live", "settings", "perf")
+MODES = ("tour", "live", "commands", "settings", "perf", "start")
 PICTURES = ("home-page", "templates-page", "writer-saved", "sheets-home", "slides-design", "dark-writer")
 
 
@@ -75,6 +75,7 @@ def blank_print(paper: Path) -> list[str]:
 
 
 def check(engine: Path, pictures: Path, mode: str) -> int:
+    import desktop_resources
     import editor_tour
 
     from core import document_views
@@ -86,11 +87,13 @@ def check(engine: Path, pictures: Path, mode: str) -> int:
     steps = {
         "tour": lambda: editing() + editor_tour.ribbon_tour() + saving(),
         "live": lambda: editor_tour.live_steps() + printing(),
-        "settings": editor_tour.settings_steps, "perf": editor_tour.perf_tour,
+        "commands": editor_tour.command_steps, "settings": editor_tour.settings_steps, "perf": editor_tour.perf_tour,
+        "start": lambda: editor_tour.start_steps("IOAI_LAST" in os.environ),
     }[mode]()
     stem = "starter" if mode == "settings" else "sample"
     step_seconds = 45 if mode == "perf" else STEP_SECONDS
     printed: list[bool] = []
+    measure = desktop_resources.Notes()
     if mode == "live":
         from PIL import Image
 
@@ -138,12 +141,12 @@ def check(engine: Path, pictures: Path, mode: str) -> int:
 
             def tour(self) -> None:
                 helpers = editor_tour.JS + editor_tour.LIVE
-                if mode == "settings":
+                if mode in ("settings", "start"):
                     helpers += editor_tour.SETTINGS
                 try:
                     for name, action, wanted in steps:
-                        if name in ("small-drawer", "wide-drawer"):
-                            size = (520, 560) if name == "small-drawer" else (1220, 700)
+                        if name in editor_tour.SIZES:
+                            size = editor_tour.SIZES[name]
                             gtk.glib.idle_add(lambda size=size: self.window.resize(*size))
                         before = time.monotonic()
                         said = editor_tour.act(self.js, helpers, action)
@@ -159,6 +162,8 @@ def check(engine: Path, pictures: Path, mode: str) -> int:
                         print(f"{'PASS' if passed else 'FAIL'} {name} {time.monotonic() - before:.1f} s"
                               + ("" if good == "true" else f" {good}" if passed else
                                  f" (action: {said}; check: {good})"), flush=True)
+                        if passed and mode == "start":
+                            measure(name)
                         if not passed:
                             failed.append(name)
                         if (mode == "tour" and name in PICTURES) or not passed:
@@ -221,9 +226,11 @@ def check(engine: Path, pictures: Path, mode: str) -> int:
         failed.append(f"the print dialog did not open once: {printed}")
     if mode == "live":
         failed += blank_print(paper)
+    if mode == "commands":
+        failed += ["not saved: " + name for name in editor_tour.missing(saved.parent)]
     for ending, part in ((".xlsx", "xl/workbook.xml"), (".pptx", "ppt/presentation.xml")):
         file = saved.with_name(stem + ending)
-        if mode != "perf" and (not file.is_file() or part not in zipfile.ZipFile(file).namelist()):
+        if mode not in ("perf", "start") and (not file.is_file() or part not in zipfile.ZipFile(file).namelist()):
             failed.append(f"{file.name} was not written")
     print(f"{mode}: {len(steps)} steps, failed: {failed}, window: {code} {reason}")
     return 1 if failed or code else 0
@@ -247,7 +254,10 @@ if __name__ == "__main__":
     shots.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=Path.home().resolve(), ignore_cleanup_errors=True) as root:
         env = dict(os.environ, HOME=root, XDG_CACHE_HOME=str(Path(root) / "cache"))
-        done = subprocess.run(  # noqa: S603 - this script again
-            [sys.executable, __file__, "--child", str(Path(sys.argv[1]).resolve(strict=True)), str(shots), chosen],
-            env=env, check=False, timeout=420)
+        command = [sys.executable, __file__, "--child", str(Path(sys.argv[1]).resolve(strict=True)), str(shots), chosen]
+        if chosen == "start":
+            import desktop_resources
+
+            sys.exit(desktop_resources.series(command, env))
+        done = subprocess.run(command, env=env, check=False, timeout=420)  # noqa: S603 - this script again
     sys.exit(done.returncode)
