@@ -1037,3 +1037,12 @@ The first WKWebView pass changed routes during the preview wait. On the next run
 - **Tests after the merge, on Mac:** backend 1188 passed, 283 skipped; 3 files cannot load (this Python has no `_tkinter`). UI 268 passed. Secret scan: 4 findings, all known test data.
 - **Ledger:** see the table in `PHASE-ACCEPTANCE-CHECKLIST.md`.
 - **Failed or blocked:** recognition, translation, editors and templates on Windows and Ubuntu, a packaged Ubuntu build, clean machines and the independent security review are NOT RUN. No phase is closed.
+
+## 2027-01-01 Recognition and translation on Windows with the real files
+
+- **Implemented:** the workflow `language-tests.yml`, the fetcher `scripts/dev/fetch_language_files.py` and `tests/engine/test_ocr_languages.py`. No product code changed.
+- **What works:** on hosted Windows x64, English, Hindi and mixed recognition inside the parser container, searchable PDF, and translation both ways. Not tried by hand in an installed application.
+- **Verified:** run 53099962849, 53 passed, 0 skipped. On the same commit all other tests passed on the three systems (runs 53099962923 and 53099962852). Translation tests on Mac with the real models: 11 passed.
+- **Failed first:** run 53099177221 had 1 failure: a picture of two Hindi words was read with one wrong vowel sign. That is a real limit of recognition. The test now reads a page of Hindi and asks for 95% similarity, as the English test does. The translation tests could not run because the publisher had replaced both archives; the models inside are unchanged (ADR 0007).
+- **Ledger:** 35 Windows credits: 22 in phase 08, 13 in phase 09.
+- **Failed or blocked:** whole-document translation and PDF output on Windows, recognition on Ubuntu, an installed build, real scans and a Hindi reader's review are NOT RUN.

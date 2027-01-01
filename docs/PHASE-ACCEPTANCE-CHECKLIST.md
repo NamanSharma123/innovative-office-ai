@@ -17,8 +17,8 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 05 | Sheets | 78 / 237 | 32.9% | 67.1% |
 | 06 | Slides | 43 / 129 | 33.3% | 66.7% |
 | 07 | PDF Studio | 69 / 75 | 92.0% | 8.0% |
-| 08 | Document OCR | 22 / 66 | 33.3% | 66.7% |
-| 09 | Offline Translator | 16 / 48 | 33.3% | 66.7% |
+| 08 | Document OCR | 44 / 66 | 66.7% | 33.3% |
+| 09 | Offline Translator | 29 / 48 | 60.4% | 39.6% |
 | 10 | Secure Locker | 39 / 46 | 84.8% | 15.2% |
 | 11 | Formula Builder | 37 / 45 | 82.2% | 17.8% |
 | 12 | Templates | 39 / 117 | 33.3% | 66.7% |
@@ -32,7 +32,7 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 20 | Performance Optimization | 38 / 114 | 33.3% | 66.7% |
 | 21 | Complete Offline Installation | 43 / 103 | 41.7% | 58.3% |
 | 22 | Commercial Distribution | 0 / 111 | 0.0% | 100.0% |
-| All | All applicable target checks | 824 / 2263 | 36.4% | 63.6% |
+| All | All applicable target checks | 859 / 2263 | 38.0% | 62.0% |
 
 ## 01 · Complete Offline Architecture
 
@@ -440,53 +440,57 @@ Windows and Ubuntu credits of 2027-01-01 (GitHub run 53097800106, hosted x64 run
 
 | ID | Operation | Mac | Windows | Ubuntu |
 |---|---|:---:|:---:|:---:|
-| 08.01 | English OCR | ✓ | · | · |
-| 08.02 | Hindi OCR | ✓ | · | · |
-| 08.03 | Mixed Hindi-English OCR | ✓ | · | · |
-| 08.04 | Image input | ✓ | · | · |
-| 08.05 | Scanned PDF input | ✓ | · | · |
-| 08.06 | Multi-page document processing | ✓ | · | · |
-| 08.07 | Image preprocessing | ✓ | · | · |
-| 08.08 | Rotation correction | ✓ | · | · |
-| 08.09 | Deskew | ✓ | · | · |
-| 08.10 | Noise reduction | ✓ | · | · |
-| 08.11 | Contrast improvement | ✓ | · | · |
-| 08.12 | Region selection | ✓ | · | · |
-| 08.13 | Text recognition | ✓ | · | · |
-| 08.14 | Confidence reporting | ✓ | · | · |
-| 08.15 | Editable recognized text | ✓ | · | · |
-| 08.16 | Restore recognized text | ✓ | · | · |
-| 08.17 | Batch OCR | ✓ | · | · |
-| 08.18 | Copy recognized text | ✓ | · | · |
-| 08.19 | TXT | ✓ | · | · |
-| 08.20 | DOCX | ✓ | · | · |
-| 08.21 | XLSX | ✓ | · | · |
-| 08.22 | Searchable PDF where supported | ✓ | · | · |
+| 08.01 | English OCR | ✓ | ✓ | · |
+| 08.02 | Hindi OCR | ✓ | ✓ | · |
+| 08.03 | Mixed Hindi-English OCR | ✓ | ✓ | · |
+| 08.04 | Image input | ✓ | ✓ | · |
+| 08.05 | Scanned PDF input | ✓ | ✓ | · |
+| 08.06 | Multi-page document processing | ✓ | ✓ | · |
+| 08.07 | Image preprocessing | ✓ | ✓ | · |
+| 08.08 | Rotation correction | ✓ | ✓ | · |
+| 08.09 | Deskew | ✓ | ✓ | · |
+| 08.10 | Noise reduction | ✓ | ✓ | · |
+| 08.11 | Contrast improvement | ✓ | ✓ | · |
+| 08.12 | Region selection | ✓ | ✓ | · |
+| 08.13 | Text recognition | ✓ | ✓ | · |
+| 08.14 | Confidence reporting | ✓ | ✓ | · |
+| 08.15 | Editable recognized text | ✓ | ✓ | · |
+| 08.16 | Restore recognized text | ✓ | ✓ | · |
+| 08.17 | Batch OCR | ✓ | ✓ | · |
+| 08.18 | Copy recognized text | ✓ | ✓ | · |
+| 08.19 | TXT | ✓ | ✓ | · |
+| 08.20 | DOCX | ✓ | ✓ | · |
+| 08.21 | XLSX | ✓ | ✓ | · |
+| 08.22 | Searchable PDF where supported | ✓ | ✓ | · |
 
 Mac credits of 2026-12-31 for phase 08 use clean generated print. They say nothing about accuracy on real scans, photographs or handwriting. The searchable text layer was read back with PDFium; Acrobat and Preview were not tried.
+
+Windows credits of 2027-01-01 for phase 08 (GitHub run 53099962849, hosted x64, real Tesseract 5.4.0 and the real models): clean generated print, read inside the parser container; screen behaviour is a browser-DOM test. A page of Hindi was held to 95% similarity. In an earlier run a picture of two Hindi words was read with one wrong vowel sign.
 
 ## 09 · Offline Translator
 
 | ID | Operation | Mac | Windows | Ubuntu |
 |---|---|:---:|:---:|:---:|
-| 09.01 | English to Hindi | ✓ | · | · |
-| 09.02 | Hindi to English | ✓ | · | · |
-| 09.03 | Language selection | ✓ | · | · |
-| 09.04 | Swap languages | ✓ | · | · |
-| 09.05 | Automatic language identification where supported | ✓ | · | · |
-| 09.06 | Text translation | ✓ | · | · |
-| 09.07 | Paragraph translation | ✓ | · | · |
+| 09.01 | English to Hindi | ✓ | ✓ | · |
+| 09.02 | Hindi to English | ✓ | ✓ | · |
+| 09.03 | Language selection | ✓ | ✓ | · |
+| 09.04 | Swap languages | ✓ | ✓ | · |
+| 09.05 | Automatic language identification where supported | ✓ | ✓ | · |
+| 09.06 | Text translation | ✓ | ✓ | · |
+| 09.07 | Paragraph translation | ✓ | ✓ | · |
 | 09.08 | Document translation | ✓ | · | · |
-| 09.09 | Side-by-side translation | ✓ | · | · |
-| 09.10 | Editable result | ✓ | · | · |
-| 09.11 | Restore translated result | ✓ | · | · |
-| 09.12 | Copy | ✓ | · | · |
-| 09.13 | DOCX export | ✓ | · | · |
-| 09.14 | TXT export | ✓ | · | · |
+| 09.09 | Side-by-side translation | ✓ | ✓ | · |
+| 09.10 | Editable result | ✓ | ✓ | · |
+| 09.11 | Restore translated result | ✓ | ✓ | · |
+| 09.12 | Copy | ✓ | ✓ | · |
+| 09.13 | DOCX export | ✓ | ✓ | · |
+| 09.14 | TXT export | ✓ | ✓ | · |
 | 09.15 | PDF export where supported | ✓ | · | · |
 | 09.16 | Formatting preservation where feasible | ✓ | · | · |
 
 09.05 tells English from Hindi by script and only offers the change; mixed text gets no suggestion. 09.07 and 09.08 were shown with the packaged worker and real models: several paragraphs both ways, and a DOCX and a TXT from English to Hindi. 09.08 takes TXT and DOCX up to 20,000 characters. 09.15 is a PDF written by the bundled engine from the translated text. 09.16 keeps headings, lists, alignment and paragraphs that are wholly bold or italic; tables, pictures and page layout are not kept.
+
+Windows credits of 2027-01-01 for phase 09 (GitHub run 53099962849, hosted x64, real Tesseract 5.4.0 and the real models). 09.08, 09.15 and 09.16 are not credited: whole documents and PDF output are off on Windows. Translation quality was not judged.
 
 ## 10 · Secure Locker
 
