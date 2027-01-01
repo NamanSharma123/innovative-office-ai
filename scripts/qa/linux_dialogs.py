@@ -134,7 +134,7 @@ def work(session: Any, person: Person, folder: Path, done: list[str]) -> None:
     for name in names:
         name.write_text("private", encoding="utf-8")
     person.answer = names
-    if sorted(call("vault/import/", {})["added"]) != ["a.txt", "b.txt"]:
+    if sorted(call("vault/import/", {}, 201)["added"]) != ["a.txt", "b.txt"]:
         raise RuntimeError("two files were not added to the locker")
     done.append("two files added to the locker at once")
 
