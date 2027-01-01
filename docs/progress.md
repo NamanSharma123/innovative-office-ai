@@ -6,6 +6,14 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](OFFLINE-DESKTOP-PREVIEW.md).
 
+## 2027-01-01: results of 025d482
+
+- **Works on hosted Windows and Ubuntu:** both installations without a failure, with every part and licence named; service tests, editors, commands, settings and speed; on Windows a PDF passed on to recognition, and the long engine tests (110 passed, 3 skipped).
+- **Failed, Windows memory:** 111 MB stayed in the page's process after 60 visits and two garbage collections (98 to 207 MB). Growth was 94 MB in the first 30 rounds and 33.5 MB in the next. So the guess of this morning, late collection only, was **wrong** or at least not enough. The cause is open.
+- **Failed, Ubuntu:** a PDF passed on to recognition, though Tesseract is now installed on that runner.
+- **Found, Ubuntu navigation:** p95 242 ms (passed this time). With WebKit's layers switched off on the same computer it was 61 ms, so most of the time is drawing without a graphics card. The product is not changed yet.
+- **Ledger:** 11 rows more: 1826 of 2263 (Mac 646, Windows 590, Ubuntu 590).
+
 ## 2027-01-01: speed of PDF tools, recognition and translation (local only)
 
 - **Implemented:** `tests/engine/test_speed.py`, and a step of its own in `language-tests.yml` on Windows and Ubuntu. It times from the request until the finished result has been fetched, with the real local service, protected worker and models, one warm-up and five counted runs; the slowest decides. Each result is checked too. Only the limit of one printed page to DOCX (6 s) is from the contract; the others are our own and wide.
