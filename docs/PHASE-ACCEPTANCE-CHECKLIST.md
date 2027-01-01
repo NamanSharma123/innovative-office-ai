@@ -29,10 +29,10 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 17 | Macro Execution | 3 / 63 | 4.8% | 95.2% |
 | 18 | Multi-User Data Isolation | 34 / 44 | 77.3% | 22.7% |
 | 19 | Security Verification | 64 / 81 | 79.0% | 21.0% |
-| 20 | Performance Optimization | 77 / 114 | 67.5% | 32.5% |
+| 20 | Performance Optimization | 83 / 114 | 72.8% | 27.2% |
 | 21 | Complete Offline Installation | 88 / 103 | 85.4% | 14.6% |
 | 22 | Commercial Distribution | 73 / 111 | 65.8% | 34.2% |
-| All | All applicable target checks | 1826 / 2263 | 80.7% | 19.3% |
+| All | All applicable target checks | 1832 / 2263 | 81.0% | 19.0% |
 
 ## 01 · Complete Offline Architecture
 
@@ -473,6 +473,8 @@ Mac credits of 2026-12-31 for phase 08 use clean generated print. They say nothi
 
 Windows credits of 2027-01-01 for phase 08 (GitHub run 53099962849, hosted x64, real Tesseract 5.4.0 and the real models): clean generated print, read inside the parser container; screen behaviour is a browser-DOM test. A page of Hindi was held to 95% similarity. In an earlier run a picture of two Hindi words was read with one wrong vowel sign.
 
+Credits of 2027-01-01 from b3f3152 (run 53158329506, hosted x64): 20.11 to 20.13 on both, timed through the real service, worker and models, the slowest of five after a warm-up. One clean generated page to DOCX took 2.31 s on Windows and 2.01 s on Ubuntu (contract: at most 6 s); the limits for PDF and translation are our own. Not measured on a person's computer or on real scans.
+
 Credits of 2027-01-01 from 025d482 (runs 53155763986 Windows installation, 53155763948 Ubuntu installation, 53155764008 Windows): 19.22, 19.23, 21.43, 22.28 and 22.32 on both, because the installed list of parts names every part and its licence (the texts were not read by a lawyer); 07.24 on Windows. **Not** credited: 07.24 on Ubuntu (failed again); 20.35 on Ubuntu, which passed with p95 242 ms but failed in two of the three runs before; 20.38 on Windows, where 111 MB stayed after 60 visits to every screen and garbage collection (limit 20 MB).
 
 Credits of 2027-01-01 from c0eddd1 (runs 53152449946 Windows, 53152449917 Ubuntu, 53152449981 Windows installation, 53152449972 Ubuntu installation), hosted x64: 01.13, 01.14, 04.77 (a composed Hindi word, sent as the browser's own composition events), 05.17, 06.06, 11.01, 11.06, 11.15, 12.34, 19.11 and 19.12 from the window part `more`, and 03.08 from the toolbar steps after the ribbon commands, on both; 20.05 on Windows again (a new sheet in 5.9 s); 21.35 and 21.36 on Windows from both directions of translation in the installed program; 21.39 to 21.41 on both, because the check of the installed files found fonts, templates and icons. That same check failed on one licence name in each package (clr-loader, pygobject), so 19.22, 19.23, 21.43, 22.28 and 22.32 are **not** credited. Also not credited: 07.24 (failed on both), 20.35 on Ubuntu (navigation p95 392 ms, limit 300), and 20.38 on Windows, where the check passed by 0.4 MB with memory still growing evenly (58.7, then 59.6 MB).
@@ -868,9 +870,9 @@ Windows and Ubuntu credits of 2027-01-01 in phases 01, 18 and 19 come from tests
 | 20.08 | Document saving | ✓ | ✓ | ✓ |
 | 20.09 | Tab switching | ✓ | ✓ | ✓ |
 | 20.10 | Large document handling | ✓ | ✓ | ✓ |
-| 20.11 | PDF processing | ✓ | · | · |
-| 20.12 | OCR processing | ✓ | · | · |
-| 20.13 | Translation speed | ✓ | · | · |
+| 20.11 | PDF processing | ✓ | ✓ | ✓ |
+| 20.12 | OCR processing | ✓ | ✓ | ✓ |
+| 20.13 | Translation speed | ✓ | ✓ | ✓ |
 | 20.14 | AI generation speed | ✓ | · | · |
 | 20.15 | Memory usage | ✓ | ✓ | ✓ |
 | 20.16 | CPU usage | ✓ | ✓ | ✓ |

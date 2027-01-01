@@ -64,7 +64,9 @@ class Notes:
         self.before = 0.0
         self.kept = 0.0
         # Makes the page drop what it no longer uses. The browser does so late, which looks like a leak.
-        self.collect: Callable[[], None] | None = None
+        self.collect: Callable[[], object] | None = None
+        self.tell: Callable[[], str] | None = None  # what the page itself holds: script memory, elements, listeners
+        self.squeeze: Callable[[], object] | None = None  # tells the browser that the computer is short of memory
 
     def held(self) -> float:
         """What is left after two collections: a second one frees what the first has released."""
@@ -73,7 +75,7 @@ class Notes:
         for _ in range(2):
             self.collect()
             time.sleep(2)
-        print("after collecting:", parts(), flush=True)
+        print("after collecting:", parts(), "| page:", self.tell() if self.tell else "not known", flush=True)
         return megabytes()
 
     def __call__(self, name: str) -> None:
@@ -98,6 +100,16 @@ class Notes:
             if name == "round-last" and self.collect is not None:
                 self.say("memory kept", self.held() - self.kept,
                          "MB more after 60 visits to every screen and collecting")
+                if self.squeeze is not None:  # decides nothing: memory that goes now was kept only for speed
+                    try:
+                        self.squeeze()
+                        time.sleep(3)
+                        print("after asking for memory back:", parts(), flush=True)
+                    except RuntimeError as error:
+                        print("NOT RUN, asking for memory back:", error, flush=True)
+        elif name.startswith("only-"):
+            print(f"{name}:", end=" ")
+            self.held()
 
     @staticmethod
     def say(name: str, value: float, unit: str) -> None:
@@ -114,7 +126,7 @@ def series(command: list[str], env: dict[str, str]) -> int:
     for number in range(LAUNCHES):
         last = {"IOAI_LAST": "1"} if number == LAUNCHES - 1 else {}
         done = subprocess.run(command, env={**env, **last}, capture_output=True, text=True,  # noqa: S603 - the check
-                              encoding="utf-8", errors="replace", timeout=180, check=False)
+                              encoding="utf-8", errors="replace", timeout=240, check=False)
         print(done.stdout, flush=True)
         outputs.append(done.stdout)
         if done.returncode:

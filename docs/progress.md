@@ -6,6 +6,15 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](OFFLINE-DESKTOP-PREVIEW.md).
 
+## 2027-01-01: speed results, and the two open failures (corrections local only)
+
+- **Works on hosted Windows and Ubuntu (run 53158329506):** all speed tests. Slowest of five, Windows / Ubuntu: PDF page 0.45 / 0.18 s; 100 pages joined 0.37 / 0.21 s; text of 50 pages 0.58 / 0.21 s; one page recognised to DOCX 2.31 / 2.01 s; about a page translated to Hindi 1.20 / 0.87 s, to English 1.16 / 0.83 s.
+- **Found, PDF to recognition on Ubuntu:** the picture of the failed step says that the program is not in a protected folder. The runner lets everybody write to `/usr/share`, so the product refused it, which is right. The workflow now sets the usual 755, and stops early if the product does not accept the program.
+- **Windows memory, cause still open:** in Chrome on this Mac the page holds the same after 70 rounds as after 10 (script memory 3.2 and 3.6 MB, 489 elements both times), with and without a graphics card. So the page's own data is not what grows. The Windows check now waits for the browser's answer to each request (before, a refused collection would have passed unseen), prints what the page holds, asks the browser to give back what it keeps for speed, and then visits groups of screens alone. **The product is not changed**, and the limits are the same.
+- **Verified on this Mac:** unit tests 88 passed, 1 skipped; the start steps in the real window; the new requests in Chrome.
+- **Ledger:** 6 rows more: 1832 of 2263 (Mac 646, Windows 593, Ubuntu 593).
+- **Blocked or NOT RUN:** both corrections on Windows and Ubuntu, because they are not pushed.
+
 ## 2027-01-01: results of 025d482
 
 - **Works on hosted Windows and Ubuntu:** both installations without a failure, with every part and licence named; service tests, editors, commands, settings and speed; on Windows a PDF passed on to recognition, and the long engine tests (110 passed, 3 skipped).

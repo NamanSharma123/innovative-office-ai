@@ -1,6 +1,7 @@
 """The tour of every tab of the three editors, shared by the Mac and Ubuntu window checks: (name, action, check)."""
 
 import re
+import sys
 import time
 import zipfile
 from collections.abc import Callable
@@ -630,13 +631,22 @@ def start_steps(last: bool) -> list[tuple[str, str, str]]:
     steps = [("dashboard", "void 0", "body('Quick actions') && body('Local service ready')")]
     pages = "['templates','recent','formula','pdf','ocr','translator','jobs','locker','recovery','settings','home']"
 
-    def rounds(name: str, times: int) -> tuple[str, str, str]:
+    def rounds(name: str, times: int, pages: str = pages) -> tuple[str, str, str]:
         return name, f"""window.rounds=''; (async()=>{{for(let i=0;i<{times};i++) for(const page of {pages}){{
             location.hash='#/'+page; await new Promise(r=>setTimeout(r,50));}} window.rounds='{name}';}})()""", (
             f"window.rounds==='{name}'")
 
-    return steps + [("settled", "setTimeout(()=>{window.settled=1},8000)", "window.settled"),
-                    rounds("round-first", 10), rounds("round-middle", 30), rounds("round-last", 30)] if last else steps
+    if not last:
+        return steps
+    steps += [("settled", "setTimeout(()=>{window.settled=1},8000)", "window.settled"),
+              rounds("round-first", 10), rounds("round-middle", 30), rounds("round-last", 30)]
+    if sys.platform == "win32":
+        # After the measurement: which part of it makes the page's process grow? Each lasts about as long as 15 rounds.
+        steps += [("only-waiting", "window.waited=''; setTimeout(()=>{window.waited=1},9000)", "window.waited"),
+                  rounds("only-still-screens", 80, "['formula','settings']"),
+                  rounds("only-templates", 80, "['templates','formula']"),
+                  rounds("only-lists", 27, "['recent','jobs','locker','recovery','pdf','ocr']")]
+    return steps
 
 
 def opening(page: str, name: str) -> str:

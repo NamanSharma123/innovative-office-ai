@@ -84,6 +84,12 @@ jobs:
           python -m pip install -q --require-hashes --only-binary=:all: -r requirements/build.lock
           python -m pip install -q --require-hashes --no-build-isolation --only-binary=:all: --no-binary=proxy-tools -r requirements/runtime.lock
           python -m pip install -q --require-hashes -r requirements/gtk-build.lock
+          # This runner image lets everybody write to /usr/share, and the product rightly refuses a recognition
+          # program there. An installed Ubuntu has 755.
+          sudo chmod 755 /usr/share
+      - name: Stop if the product does not accept this Tesseract
+        if: matrix.part == 'more'
+        run: PYTHONPATH=apps/backend:apps/desktop python -c "from engine.ocr import find_tesseract; print(find_tesseract() or exit(1))"
       - name: Look for an engine kept from an earlier run
         id: kept
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830

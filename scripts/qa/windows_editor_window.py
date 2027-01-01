@@ -7,6 +7,7 @@ The same steps as on Linux. Printing goes to "Microsoft Print to PDF" and a file
 Ends with 0 only if every step passed.
 """
 
+import json
 import os
 import subprocess
 import sys
@@ -80,13 +81,29 @@ def check(engine: Path, folder: Path, mode: str) -> int:
         def good(value: str) -> bool:
             return value not in ("", "false", "None") and not value.startswith("error ")
 
-        def collect() -> None:
+        def devtools(method: str, words: str = "{}") -> str:
+            """Asks the browser and waits for its answer, so that a refused request does not pass unseen."""
             from System import Action  # type: ignore[import-not-found]
 
-            state.control.Invoke(Action(lambda: state.control.CoreWebView2.CallDevToolsProtocolMethodAsync(
-                "HeapProfiler.collectGarbage", "{}")))
+            asked: list[Any] = []
+            state.control.Invoke(Action(lambda: asked.append(
+                state.control.CoreWebView2.CallDevToolsProtocolMethodAsync(method, words))))
+            end = time.monotonic() + 15
+            while not asked[0].IsCompleted and time.monotonic() < end:
+                time.sleep(0.05)
+            if not asked[0].IsCompleted or asked[0].IsFaulted:
+                raise RuntimeError(f"the browser did not do {method}")
+            return str(asked[0].Result)
 
-        measure.collect = collect
+        def tell() -> str:
+            devtools("Performance.enable")
+            found = {item["name"]: item["value"] for item in json.loads(devtools("Performance.getMetrics"))["metrics"]}
+            devtools("Performance.disable")
+            return (f"script {found['JSHeapUsedSize'] / 1024 ** 2:.1f} MB, elements {found['Nodes']}, "
+                    f"listeners {found['JSEventListeners']}, documents {found['Documents']}")
+
+        measure.collect, measure.tell = lambda: devtools("HeapProfiler.collectGarbage"), tell
+        measure.squeeze = lambda: devtools("Memory.simulatePressureNotification", '{"level":"critical"}')
         try:
             for name, action, wanted in steps:
                 if name in editor_tour.SIZES:
