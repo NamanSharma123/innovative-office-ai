@@ -29,7 +29,7 @@ _KEEP_ENVIRONMENT = ("SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "NUMBER_OF_PROCESSOR
 # One thread per native math library, so that workers do not oversubscribe the processor.
 _THREAD_LIMITS = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")
 # The only modules a packaged build will run as a worker (ioai_launcher.__main__).
-WORKER_MODULES = ("jobs.worker_main", "engine.validator_worker", "jobs.linux_worker")
+WORKER_MODULES = ("jobs.worker_main", "engine.validator_worker", "jobs.linux_worker", "jobs.linux_office")
 WORKER_FLAG = "--worker"
 
 

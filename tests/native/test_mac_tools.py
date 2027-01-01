@@ -2,17 +2,16 @@
 
 import base64
 import io
-import os
 import re
-import sys
 import unittest
 import wave
 import zipfile
 
+from tests.native import office_engine
 from tests.native.test_mac_ribbon import RibbonBase
 
 
-@unittest.skipUnless(sys.platform == "darwin" and os.getenv("IOAI_TEST_BUNDLE"), "requires local Apple bundle")
+@unittest.skipUnless(office_engine.AVAILABLE, office_engine.NEEDED)
 class ToolTests(RibbonBase):
     def part(self, key, name):
         with self.exported(key) as file:

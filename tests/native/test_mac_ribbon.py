@@ -5,13 +5,14 @@ import io
 import os
 import re
 import secrets
-import sys
 import tempfile
 import time
 import unittest
 import zipfile
 from pathlib import Path
 from unittest.mock import patch
+
+from tests.native import office_engine
 
 
 class RibbonBase(unittest.TestCase):
@@ -27,14 +28,10 @@ class RibbonBase(unittest.TestCase):
         from core import document_views
         from core.private_dirs import ensure_private_directory
         from engine import mac_checkpoints, mac_live
-        from engine.mac_bundle import bundle_paths
         from jobs.database import configure, open_database
 
         self.api = mac_live
-        bundle = Path(os.environ["IOAI_TEST_BUNDLE"]).resolve(strict=True)
-        helper, engine = bundle_paths(bundle)
-        if os.getenv("IOAI_TEST_HELPER"):
-            helper = Path(os.environ["IOAI_TEST_HELPER"]).resolve(strict=True)
+        helper, engine = office_engine.paths()
         self.folder = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
         open_database(ensure_private_directory(self.folder / "db"))
         self.addCleanup(configure, None)
@@ -42,10 +39,7 @@ class RibbonBase(unittest.TestCase):
         self.enterContext(patch.object(mac_live.office, "paths", return_value=(helper, engine)))
         self.enterContext(override_settings(IOAI_DATA_DIR=str(self.folder)))
         self.enterContext(patch.object(mac_checkpoints, "key", return_value=secrets.token_bytes(32)))
-        contents = bundle / "Contents"
-        self.enterContext(patch.object(sys, "executable", str(contents / "MacOS/Innovative Office AI")))
-        self.enterContext(patch.object(sys, "frozen", True, create=True))
-        self.enterContext(patch.object(sys, "_MEIPASS", str(contents / "Frameworks"), create=True))
+        office_engine.act_packaged(self)
         self.pickers = document_views
         self.addCleanup(document_views.set_save_picker, None)
         self.addCleanup(document_views.set_signed_picker, None)
@@ -69,7 +63,7 @@ class RibbonBase(unittest.TestCase):
         return self.api._sessions[key].send("selection")["selection"]
 
 
-@unittest.skipUnless(sys.platform == "darwin" and os.getenv("IOAI_TEST_BUNDLE"), "requires local Apple bundle")
+@unittest.skipUnless(office_engine.AVAILABLE, office_engine.NEEDED)
 class RibbonTests(RibbonBase):
     # ---- Writer ----
 

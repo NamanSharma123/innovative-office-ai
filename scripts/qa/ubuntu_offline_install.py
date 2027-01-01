@@ -23,7 +23,7 @@ from ubuntu_offline_kit import DOCKER, IMAGE, download  # noqa: E402
 SLUG = "innovative-office-ai-preview"
 PROGRAM = f"/opt/{SLUG}"
 EXE = f"{PROGRAM}/InnovativeOfficeAI"
-USER = "1000:1000"
+USER = "1500:1500"
 failures = 0
 
 
@@ -131,7 +131,9 @@ def main() -> int:
             reply = computer.run("sh", "-c", "cat /proc/net/dev | tail -n +3; command -v python3 git node curl wget")
             check("the computer has no network, Python, Git or Node.js", reply.stdout.split(":")[0].strip() == "lo"
                   and "/" not in reply.stdout, reply.stdout)
-            computer.run("useradd", "-m", "-u", "1000", "person")
+            added = computer.run("useradd", "-m", "-u", "1500", "person")
+            if added.returncode:
+                raise SystemExit(added.stderr)
             before = time.monotonic()
             reply = computer.run("sh", "/media/offline kit/Install.sh")
             check("installs from the kit alone", reply.returncode == 0, reply.stdout + reply.stderr)

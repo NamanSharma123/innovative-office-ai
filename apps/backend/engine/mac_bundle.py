@@ -3,8 +3,11 @@
 import hashlib
 import os
 import subprocess
+import sys
 import threading
 from pathlib import Path
+
+from engine import linux_bundle
 
 SIGNER = ('-R=anchor apple generic and identifier "org.libreoffice.script" '
           'and certificate leaf[subject.OU] = "7P5S3ZLCN7" and cdhash H"55485a06e42aafb07bc99329e196c3f8731b0b28"')
@@ -20,6 +23,9 @@ def verify_engine(office: Path) -> None:
     """Retain and verify the original engine's pinned identity, never re-sign it as our own."""
     if office.is_symlink() or not office.is_dir():
         raise ValueError("Missing or linked private LibreOffice engine")
+    if sys.platform == "linux":
+        linux_bundle.verify_engine(office)
+        return
     subprocess.run(  # noqa: S603 - fixed pinned engine
         ["/usr/bin/codesign", "--verify", "--deep", "--strict", SIGNER, str(office)],
         check=True, timeout=30, capture_output=True,

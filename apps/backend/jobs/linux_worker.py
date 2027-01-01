@@ -27,7 +27,7 @@ _MAX_FILE_BYTES = 600 * 1024 * 1024
 
 # Landlock access rights, version 3.
 _EXECUTE, _WRITE, _READ, _LIST = 1, 2, 4, 8
-_REMOVE, _MAKE_DIR, _MAKE_FILE, _TRUNCATE = 16 | 32, 128, 256, 1 << 14
+_REMOVE, _MAKE_DIR, _MAKE_FILE, _MOVE, _TRUNCATE = 16 | 32, 128, 256, 1 << 13, 1 << 14
 _ALL = (1 << 15) - 1
 _SYSTEM = ("/usr/lib", "/usr/lib64", "/lib", "/lib64", "/etc/ld.so.cache", "/usr/share/zoneinfo", "/dev/urandom",
            "/usr/share/tesseract-ocr")
@@ -113,7 +113,7 @@ def _filter(own: int) -> bytes:
     return b"".join(struct.pack("=HBBI", *step) for step in program)
 
 
-def _restrict_files(libc: Any, job: Path) -> None:
+def _restrict_files(libc: Any, job: Path, readable: tuple[Path, ...], moves: bool) -> None:
     if libc.syscall(_LANDLOCK_CREATE, None, ctypes.c_size_t(0), 1) < 3:
         raise OSError("Landlock 3 is needed")
     handled = ctypes.create_string_buffer(struct.pack("=Q", _ALL), 8)
@@ -121,7 +121,9 @@ def _restrict_files(libc: Any, job: Path) -> None:
     if rules < 0:
         raise OSError("Landlock rules")
     read, write = _READ | _LIST, _READ | _LIST | _WRITE | _REMOVE | _MAKE_DIR | _MAKE_FILE | _TRUNCATE
-    wanted = [(path, read) for path in _roots()]
+    if moves:   # only between folders of this job
+        write |= _MOVE
+    wanted = [(path, read) for path in (*_roots(), *readable)]
     wanted += [(Path(name), read) for name in _SYSTEM if Path(name).exists()]
     wanted += [(Path("/dev/null"), _READ | _WRITE), (job, write)]
     for path, rights in wanted:
@@ -151,8 +153,8 @@ def _restrict_calls(libc: Any) -> None:
         raise OSError("seccomp")
 
 
-def restrict(job: Path, memory: int) -> None:
-    """Closes this process in. Raises if any step fails."""
+def restrict(job: Path, memory: int, readable: tuple[Path, ...] = (), moves: bool = False) -> None:
+    """Closes this process in. Raises if any step fails. `readable`: more program files it needs."""
     if sys.platform != "linux" or platform.machine() != "x86_64" or struct.calcsize("P") != 8:
         raise OSError("unsupported processor")
     import resource
@@ -166,7 +168,7 @@ def restrict(job: Path, memory: int) -> None:
     # End with the application; never gain rights from a program file.
     if libc.prctl(1, 9, 0, 0, 0) != 0 or libc.prctl(38, 1, 0, 0, 0) != 0:
         raise OSError("prctl")
-    _restrict_files(libc, job)
+    _restrict_files(libc, job, readable, moves)
     _restrict_calls(libc)
 
 

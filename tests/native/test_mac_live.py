@@ -8,9 +8,10 @@ from pathlib import Path
 from unittest.mock import patch
 
 from PIL import Image
+from tests.native import office_engine
 
 
-@unittest.skipUnless(sys.platform == "darwin" and os.getenv("IOAI_TEST_BUNDLE"), "requires local Apple bundle")
+@unittest.skipUnless(office_engine.AVAILABLE, office_engine.NEEDED)
 class LiveTests(unittest.TestCase):
     def setUp(self):
         import django
@@ -18,12 +19,9 @@ class LiveTests(unittest.TestCase):
         os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.desktop")
         django.setup()
         from engine import mac_live
-        from engine.mac_bundle import bundle_paths
 
         self.api = mac_live
-        helper, engine = bundle_paths(Path(os.environ["IOAI_TEST_BUNDLE"]).resolve(strict=True))
-        if os.getenv("IOAI_TEST_HELPER"):
-            helper = Path(os.environ["IOAI_TEST_HELPER"]).resolve(strict=True)
+        helper, engine = office_engine.paths()
         self.enterContext(patch.object(mac_live.office, "paths", return_value=(helper, engine)))
 
     def test_rejected(self):
@@ -66,16 +64,13 @@ class LiveTests(unittest.TestCase):
         from jobs.database import configure, open_database
         from jobs.models import RecentFile
 
-        contents = Path(os.environ["IOAI_TEST_BUNDLE"]).resolve() / "Contents"
         folder = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
         open_database(ensure_private_directory(folder / "db"))
         self.addCleanup(configure, None)
         self.addCleanup(self.api.shutdown)
         self.enterContext(override_settings(IOAI_DATA_DIR=str(folder)))
         self.enterContext(patch.object(copies, "key", return_value=secrets.token_bytes(32)))
-        self.enterContext(patch.object(sys, "executable", str(contents / "MacOS/Innovative Office AI")))
-        self.enterContext(patch.object(sys, "frozen", True, create=True))
-        self.enterContext(patch.object(sys, "_MEIPASS", str(contents / "Frameworks"), create=True))
+        office_engine.act_packaged(self)
         target = folder / "report.docx"
         document_views.set_save_picker(lambda _suffix: str(target))
         self.addCleanup(document_views.set_save_picker, None)
@@ -137,16 +132,13 @@ class LiveTests(unittest.TestCase):
         from engine import mac_checkpoints as copies
         from jobs.database import configure, open_database
 
-        contents = Path(os.environ["IOAI_TEST_BUNDLE"]).resolve() / "Contents"
         open_database(ensure_private_directory(folder / "db"))
         self.addCleanup(configure, None)
         self.addCleanup(self.api.shutdown)
         self.enterContext(override_settings(IOAI_DATA_DIR=str(folder)))
         secret = secrets.token_bytes(32)
         self.enterContext(patch.object(copies, "key", return_value=secret))
-        self.enterContext(patch.object(sys, "executable", str(contents / "MacOS/Innovative Office AI")))
-        self.enterContext(patch.object(sys, "frozen", True, create=True))
-        self.enterContext(patch.object(sys, "_MEIPASS", str(contents / "Frameworks"), create=True))
+        office_engine.act_packaged(self)
 
         def call(kind, operation, **more):
             form = self.api.LiveInput(data={"kind": kind, "operation": operation, **more})
@@ -595,10 +587,7 @@ with override_settings(IOAI_DATA_DIR=sys.argv[1]), patch.object(mac_checkpoints,
         """An autosave of a document made with these tools must be one that recovery accepts."""
         from engine import mac_checkpoints
 
-        contents = Path(os.environ["IOAI_TEST_BUNDLE"]).resolve() / "Contents"
-        self.enterContext(patch.object(sys, "executable", str(contents / "MacOS/Innovative Office AI")))
-        self.enterContext(patch.object(sys, "frozen", True, create=True))
-        self.enterContext(patch.object(sys, "_MEIPASS", str(contents / "Frameworks"), create=True))
+        office_engine.act_packaged(self)
         steps = {
             "writer": [("table", "", [2, 2, 0, 0]), ("deletetable",), ("rectangle",), ("key", "Escape"), ("footer",),
                        ("tofooter",), ("pagenumber",), ("watermark", "DRAFT"), ("comment", "note"), ("key", "Escape"),

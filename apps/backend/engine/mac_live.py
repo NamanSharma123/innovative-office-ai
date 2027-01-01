@@ -492,40 +492,17 @@ class Session:
             else:
                 (self.job / ("saved" + (ending or office.EXT[kind]))).write_bytes(saved)
             with socket.create_server(("127.0.0.1", 0)) as server:
-                command = [
-                    "/usr/bin/sandbox-exec",
-                    "-D",
-                    f"PROGRAM={helper}",
-                    "-D",
-                    f"BIN={helper.parent}",
-                    "-D",
-                    f"JOB={self.job}",
-                    "-D",
-                    f"LO={engine}",
-                    "-p",
-                    office._PROFILE,
-                    str(helper),
-                    str(engine / "Contents"),
-                    self.job.as_uri(),
-                    str(server.getsockname()[1]),
-                    str(office.KINDS.index(kind)),
-                    str(page),
+                command, environment = office.launch(
+                    helper, engine, self.job, server.getsockname()[1], office.KINDS.index(kind), page,
                     {"": "resume-live", ".rtf": "resume-rtf"}.get(ending, "resume-open") if saved else "live",
-                ]
+                )
                 self.proc = subprocess.Popen(  # noqa: S603 - fixed sandbox and pinned engine
                     command,
                     cwd=self.job,
                     stdin=subprocess.PIPE,
                     stdout=subprocess.PIPE,
                     stderr=subprocess.DEVNULL,
-                    env={
-                        "HOME": str(self.job),
-                        "TMPDIR": str(self.job) + "/",
-                        "XDG_CACHE_HOME": str(self.job),
-                        "PATH": "/usr/bin:/bin",
-                        "USER": "office",
-                        "LANG": "en_US.UTF-8",
-                    },
+                    env=environment,
                 )
         except Exception:
             self.folder.cleanup()

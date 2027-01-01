@@ -31,7 +31,7 @@ jobs:
       - name: Install the locked build tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -qq --no-install-recommends -y libgirepository-2.0-dev libcairo2-dev gir1.2-gtk-3.0 gir1.2-webkit2-4.1 fonts-liberation dpkg-dev
+          sudo apt-get install -qq --no-install-recommends -y libgirepository-2.0-dev libcairo2-dev gir1.2-gtk-3.0 gir1.2-webkit2-4.1 gir1.2-girepository-3.0 fonts-liberation dpkg-dev
           python -m pip install -q --require-hashes --only-binary=:all: -r requirements/build.lock
           python -m pip install -q --require-hashes --no-build-isolation --only-binary=:all: --no-binary=proxy-tools -r requirements/runtime.lock
           python -m pip install -q --require-hashes -r requirements/gtk-build.lock

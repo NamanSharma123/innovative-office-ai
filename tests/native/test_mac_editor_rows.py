@@ -2,15 +2,14 @@
 
 import base64
 import io
-import os
 import re
-import sys
 import unittest
 
+from tests.native import office_engine
 from tests.native.test_mac_tools import ToolTests
 
 
-@unittest.skipUnless(sys.platform == "darwin" and os.getenv("IOAI_TEST_BUNDLE"), "requires local Apple bundle")
+@unittest.skipUnless(office_engine.AVAILABLE, office_engine.NEEDED)
 class EditorRowTests(ToolTests):
     def runs(self, xml):
         return re.sub("<[^>]+>", "", xml)

@@ -56,7 +56,6 @@ class Person:
 
 def work(session: Any, person: Person, folder: Path, done: list[str]) -> None:
     from docx import Document
-    from PIL import Image, ImageDraw, ImageFont
     from pypdf import PdfReader, PdfWriter
 
     def call(path: str, body: Any = None, expected: int = 200) -> Any:
@@ -102,10 +101,6 @@ def work(session: Any, person: Person, folder: Path, done: list[str]) -> None:
     done.append("PDF picked, one page saved")
 
     if call("ocr/")["languages"]:
-        scan = Image.new("L", (1200, 300), 255)
-        font = ImageFont.truetype("/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf", 48)
-        ImageDraw.Draw(scan).text((60, 110), "The office is open on Monday.", font=font, fill=0)
-        scan.save(folder / "scan.png")
         person.answer = [folder / "scan.png"]
         picked = call("ocr/pick/", {"kind": "image"})["document"]["id"]
         job = call("ocr/run/", {"document": picked, "language": "eng"}, 202)["job_id"]
@@ -141,11 +136,20 @@ def work(session: Any, person: Person, folder: Path, done: list[str]) -> None:
         done.append("document picked and translated")
 
 
+def make_picture(folder: Path) -> None:
+    """Made before the window's process starts: GTK's own font library and Pillow's do not work in one process."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    scan = Image.new("L", (1200, 300), 255)
+    font = ImageFont.truetype("/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf", 48)
+    ImageDraw.Draw(scan).text((60, 110), "The office is open on Monday.", font=font, fill=0)
+    scan.save(folder / "scan.png")
+
+
 def check() -> None:
     from ioai_launcher import linux_window
 
     folder = Path.home() / "Documents"
-    folder.mkdir()
     profile = Path.home() / ".ioai-gtk-preview"
     models = os.environ.get("IOAI_TRANSLATION_MODELS")
     if models:
@@ -209,5 +213,8 @@ if __name__ == "__main__":
     else:
         with tempfile.TemporaryDirectory(dir=Path.home().resolve(), ignore_cleanup_errors=True) as root:
             cache = os.environ.get("XDG_CACHE_HOME") or str(Path.home() / ".cache")
+            documents = Path(root) / "Documents"
+            documents.mkdir()
+            make_picture(documents)
             env = dict(os.environ, HOME=root, XDG_CACHE_HOME=cache, MESA_SHADER_CACHE_DISABLE="true")
             subprocess.run([sys.executable, __file__, "--child", *sys.argv[1:]], env=env, check=True, timeout=150)  # noqa: S603

@@ -9,6 +9,8 @@ import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
+from tests.native import office_engine
+
 from engine import mac_checkpoints as copies
 
 
@@ -160,15 +162,12 @@ with patch.object(mac_checkpoints, "key", return_value=sys.stdin.buffer.read(32)
                 self.store.receipt(kind, data, issue=False)
 
 
-@unittest.skipUnless(sys.platform == "darwin" and os.getenv("IOAI_TEST_BUNDLE"), "requires packaged worker")
+@unittest.skipUnless(office_engine.AVAILABLE, office_engine.NEEDED)
 class NativeChecks(unittest.TestCase):
     def test_worker(self):
         from docx import Document
 
-        contents = Path(os.environ["IOAI_TEST_BUNDLE"]).resolve() / "Contents"
-        self.enterContext(patch.object(sys, "executable", str(contents / "MacOS/Innovative Office AI")))
-        self.enterContext(patch.object(sys, "frozen", True, create=True))
-        self.enterContext(patch.object(sys, "_MEIPASS", str(contents / "Frameworks"), create=True))
+        office_engine.act_packaged(self)
         with tempfile.TemporaryDirectory() as folder:
             source = Path(folder) / "synthetic.docx"
             doc = Document()
@@ -217,10 +216,7 @@ os._exit(42)
                 self.assertEqual(process.returncode, 42)
                 payload = copies.Store(root).read("writer", uid)
                 self.assertEqual(payload, original.read_bytes())
-                contents = Path(os.environ["IOAI_TEST_BUNDLE"]).resolve() / "Contents"
-                self.enterContext(patch.object(sys, "executable", str(contents / "MacOS/Innovative Office AI")))
-                self.enterContext(patch.object(sys, "frozen", True, create=True))
-                self.enterContext(patch.object(sys, "_MEIPASS", str(contents / "Frameworks"), create=True))
+                office_engine.act_packaged(self)
                 copies.validate("writer", payload)
             finally:
                 sec.SecItemDelete({sec.kSecClass: sec.kSecClassGenericPassword, sec.kSecAttrService: service})

@@ -2,7 +2,6 @@
 
 import io
 import os
-import sys
 import tempfile
 import unittest
 import zipfile
@@ -11,9 +10,9 @@ from unittest.mock import patch
 
 from docx import Document
 from pypdf import PdfReader
+from tests.native import office_engine
 
 from engine import mac_documents as office
-from engine.mac_bundle import bundle_paths
 
 
 class DraftTests(unittest.TestCase):
@@ -45,10 +44,9 @@ class DraftTests(unittest.TestCase):
             recovery(root, "remove", key, "writer", "", 0, "plain")
             self.assertFalse(path.exists())
 
-    @unittest.skipUnless(sys.platform == "darwin" and os.getenv("IOAI_TEST_BUNDLE"), "requires paired Apple bundle")
+    @unittest.skipUnless(office_engine.AVAILABLE, office_engine.NEEDED)
     def test_engine_roundtrips(self):
-        app = Path(os.environ["IOAI_TEST_BUNDLE"]).resolve(strict=True)
-        paths = bundle_paths(app)
+        paths = office_engine.paths()
         with patch.object(office, "paths", return_value=paths):
             text = "Report\nहिन्दी परीक्षण"
             data, png = office.render("writer", text, style="heading")

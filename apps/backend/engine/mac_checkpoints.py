@@ -1,8 +1,10 @@
 """Mac live recovery. Only authenticated, validated, locally generated Office bytes may be restored."""
 
+import contextlib
 import hashlib
 import re
 import secrets
+import sys
 import tempfile
 import threading
 import time
@@ -16,7 +18,7 @@ from core.atomic import atomic_output
 from core.private_dirs import ensure_private_directory
 from engine import mac_documents as office
 from engine.validator import Result
-from jobs import macos_worker
+from jobs import linux_worker, macos_worker
 from jobs.parser_boundary import _environment, sandbox_verified
 from jobs.process_runner import python_command
 from jobs.registry import JobStopped
@@ -32,7 +34,27 @@ def key(create: bool) -> bytes:
     return keychain_key(_SERVICE, create)
 
 
+def _key_file(service: str, create: bool) -> bytes:
+    """Linux has no key store that is always there, so the key lies beside the copies, for this account only. It shows
+    that a copy is ours and unchanged. It does not hide the copies from another program of the same person."""
+    from django.conf import settings
+
+    target = ensure_private_directory(Path(settings.IOAI_DATA_DIR) / "keys", check_contents=True) / f"{service}.key"
+    if create and not target.exists():
+        with contextlib.suppress(FileExistsError), atomic_output(target) as temp:
+            temp.write_bytes(secrets.token_bytes(32))
+    try:
+        found = office.read(target, 32)
+    except OSError as error:
+        raise ValueError("key unavailable") from error
+    if len(found) != 32:
+        raise ValueError("key unavailable")
+    return found
+
+
 def keychain_key(service: str, create: bool) -> bytes:
+    if sys.platform == "linux":
+        return _key_file(service, create)
     import Security as sec
     from Foundation import NSData
 
@@ -50,6 +72,11 @@ def keychain_key(service: str, create: bool) -> bytes:
 
 
 def forget_keychain_key(service: str) -> None:
+    if sys.platform == "linux":
+        from django.conf import settings
+
+        (Path(settings.IOAI_DATA_DIR) / "keys" / f"{service}.key").unlink(missing_ok=True)
+        return
     import Security as sec
 
     sec.SecItemDelete({sec.kSecClass: sec.kSecClassGenericPassword, sec.kSecAttrService: service,
@@ -65,7 +92,7 @@ def validate(kind: str, payload: bytes) -> None:
         source = root / ("input" + office.EXT[kind])
         source.write_bytes(payload)
         try:
-            answer = macos_worker.run(
+            answer = (linux_worker if sys.platform == "linux" else macos_worker).run(
                 python_command("engine.validator_worker"), _environment(root), root,
                 {"path": str(source), "allow_macros": False}, 512 * 1024**2,
                 threading.Event(), time.monotonic() + 20, lambda _: None,

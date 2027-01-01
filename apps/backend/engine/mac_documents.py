@@ -1,9 +1,12 @@
-"""Typed macOS drafts only. Never send a picked file, URL or command to LibreOfficeKit."""
+"""Typed drafts only, on the Mac and on Linux. Never send a picked file, URL or command to LibreOfficeKit.
+
+The names `mac_*` are history: the Mac was first. What differs on Linux is in `linux_bundle` and `jobs.linux_office`."""
 
 import base64
 import gc
 import io
 import os
+import platform
 import re
 import socket
 import stat
@@ -16,6 +19,7 @@ from xml.sax.saxutils import escape
 
 from PIL import Image
 
+from engine import linux_bundle
 from engine.mac_bundle import bundle_paths, ensure_engine
 from engine.text_documents import clean
 
@@ -51,6 +55,10 @@ _HEADER = """<office:document-content xmlns:office="urn:oasis:names:tc:opendocum
 
 
 def paths() -> tuple[Path, Path]:
+    if sys.platform == "linux":
+        return linux_bundle.packaged(
+            Path(getattr(sys, "_MEIPASS", "")) if getattr(sys, "frozen", False)
+            else Path(__file__).resolve().parents[3] / "build" / "linux-office")
     if getattr(sys, "frozen", False):
         contents = Path(sys.executable).resolve().parents[1]
         return bundle_paths(contents.parent)
@@ -60,8 +68,25 @@ def paths() -> tuple[Path, Path]:
 
 def available() -> bool:
     helper, office = paths()
+    if sys.platform == "linux":
+        return platform.machine() == "x86_64" and helper.is_file() and not office.is_symlink() and office.is_dir()
     return (sys.platform == "darwin" and helper.is_file() and not office.is_symlink() and office.is_dir()
             and Path("/usr/bin/sandbox-exec").is_file())
+
+
+def launch(helper: Path, engine: Path, job: Path, port: int, kind: int, page: int,
+           mode: str) -> tuple[list[str], dict[str, str]]:
+    """The command and environment of one closed-in engine. `port` is ours: reaching it would mean an open network."""
+    if sys.platform == "linux":
+        from jobs import linux_office
+
+        return linux_office.command(helper, engine, job, str(port), str(kind), str(page), mode)
+    return [
+        "/usr/bin/sandbox-exec", "-D", f"PROGRAM={helper}", "-D", f"BIN={helper.parent}",
+        "-D", f"JOB={job}", "-D", f"LO={engine}", "-p", _PROFILE, str(helper),
+        str(engine / "Contents"), job.as_uri(), str(port), str(kind), str(page), mode,
+    ], {"HOME": str(job), "TMPDIR": str(job) + "/", "XDG_CACHE_HOME": str(job),
+        "PATH": "/usr/bin:/bin", "USER": "office", "LANG": "en_US.UTF-8"}
 
 
 def validate(kind: str, text: str, page: int, style: str) -> None:
@@ -178,17 +203,12 @@ def render(kind: str, text: str, page: int = 0, style: str = "plain", pdf: bool 
         else:
             (job / "input.docx").write_bytes(document)
         index = KINDS.index(kind)
-        command = [
-            "/usr/bin/sandbox-exec", "-D", f"PROGRAM={helper}", "-D", f"BIN={helper.parent}",
-            "-D", f"JOB={job}", "-D", f"LO={office}", "-p", _PROFILE, str(helper),
-            str(office / "Contents"), job.as_uri(), str(server.getsockname()[1]), str(index), str(page),
-            "pdf" if pdf else "office",
-        ]
+        command, environment = launch(helper, office, job, server.getsockname()[1], index, page,
+                                      "pdf" if pdf else "office")
         subprocess.run(  # noqa: S603 - fixed helper, no user command
             command, check=True, timeout=45, cwd=job, stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            env={"HOME": str(job), "TMPDIR": str(job) + "/", "XDG_CACHE_HOME": str(job),
-                 "PATH": "/usr/bin:/bin", "USER": "office", "LANG": "en_US.UTF-8"},
+            env=environment,
         )
         height = (1230, 720, 540)[index]
         tile = Image.frombytes("RGBA", (960, height), read(job / "page.raw"), "raw", "BGRA")

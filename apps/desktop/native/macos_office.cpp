@@ -1,3 +1,4 @@
+// The Mac's program and, built as a library, the Linux editor (jobs/linux_office.py).
 // One app-generated document per invocation. No arbitrary paths, commands or macros from the view.
 #define LOK_USE_UNSTABLE_API
 #include <LibreOfficeKit/LibreOfficeKit.h>
@@ -12,6 +13,12 @@
 #include <unistd.h>
 #include <vector>
 #include "macos_live.hpp"
+
+#ifdef __APPLE__
+static const char PROGRAMS[] = "/Resources", MERGED[] = "/Frameworks/libmergedlo.dylib";
+#else
+static const char PROGRAMS[] = "/program", MERGED[] = "/program/libmergedlo.so";
+#endif
 
 static bool refused(int result) {
     return result == -1 && (errno == EPERM || errno == EACCES);
@@ -41,11 +48,11 @@ int main(int argc, char **argv) {
     if (kind < 0 || kind > 2 || page < 0 || page >= 30) return 3;
     const char* inputs[] = {"input.docx", "input.ods", "input.odp"};
     const char* formats[] = {"docx", "xlsx", "pptx"};
-    const std::string bundle(argv[1]), base(argv[2]), resources = bundle + "/Resources";
+    const std::string bundle(argv[1]), base(argv[2]), resources = bundle + PROGRAMS;
     setenv("URE_BOOTSTRAP", ("vnd.sun.star.pathname:" + resources + "/fundamentalrc").c_str(), 1);
     setenv("SAL_USE_VCLPLUGIN", "svp", 1);
     setenv("SAL_DISABLE_OPENCL", "1", 1);
-    auto lib = dlopen((bundle + "/Frameworks/libmergedlo.dylib").c_str(), RTLD_NOW | RTLD_LOCAL);
+    auto lib = dlopen((bundle + MERGED).c_str(), RTLD_NOW | RTLD_LOCAL);
     if (!lib) return 4;
     using Hook = LibreOfficeKit* (*)(const char*, const char*);
     auto hook = reinterpret_cast<Hook>(dlsym(lib, "libreofficekit_hook_2"));
