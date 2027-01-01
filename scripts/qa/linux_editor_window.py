@@ -54,7 +54,8 @@ def printing() -> list[tuple[str, str, str]]:
     return [
         ("print-open", "location.hash='#/writer'", "q('.rb-side[data-module=writer]') && ready() && tab('File')"),
         ("print-file", "tab('File').click()", "b('Print')"),
-        ("print", "b('Print').click(); setTimeout(()=>{window.seen=1},3000)", "window.seen && ready()"),
+        ("print", "b('Print').click(); setTimeout(()=>{window.seen=1},3000)",
+         "window.seen && ready() && 'status: '+q('.mac-info [role=status]').innerText"),
     ]
 
 
@@ -166,6 +167,8 @@ def check(engine: Path, pictures: Path, mode: str) -> int:
         """A person looks at the system's print dialog and cancels it. Nothing is printed."""
         from gi.repository import GLib
 
+        print("print dialog asked for", len(payload), "bytes", flush=True)
+
         def answer() -> bool:
             for dialog in gtk.Window.list_toplevels():
                 if isinstance(dialog, gtk.PrintUnixDialog) and dialog.get_visible():
@@ -176,6 +179,7 @@ def check(engine: Path, pictures: Path, mode: str) -> int:
 
         GLib.timeout_add(300, answer)
         show_print_dialog(gtk, payload)
+        print("print dialog closed", flush=True)
 
     linux_window._show_print_dialog = watched
     code, reason = linux_window.run_desktop(Path.home() / ".ioai-gtk-preview", UI)

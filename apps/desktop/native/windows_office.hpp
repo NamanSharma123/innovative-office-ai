@@ -135,7 +135,8 @@ static int open_wall(int port) {
         addr.sin_port = htons(static_cast<u_short>(port));
         addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
         // The container either refuses at once or drops the attempt without a word. The parent listens on this port,
-        // so a connection, or any other answer such as "nobody listens", means that the network can be reached.
+        // so an open network connects at once, without waiting for it to accept. A dropped attempt is reported by
+        // Windows as refused or timed out after about two seconds; waiting that long made this check a matter of luck.
         u_long waiting = 1;
         ioctlsocket(fd, FIONBIO, &waiting);
         bool blocked = false;
@@ -148,7 +149,7 @@ static int open_wall(int port) {
                 FD_ZERO(&failed);
                 FD_SET(fd, &done);
                 FD_SET(fd, &failed);
-                timeval limit{2, 0};
+                timeval limit{1, 0};
                 const int ready = select(0, nullptr, &done, &failed, &limit);
                 int found = 0, size = sizeof(found);
                 if (ready > 0) getsockopt(fd, SOL_SOCKET, SO_ERROR, reinterpret_cast<char*>(&found), &size);
