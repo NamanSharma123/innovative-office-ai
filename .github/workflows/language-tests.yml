@@ -79,8 +79,13 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -qq -y --no-install-recommends tesseract-ocr fonts-liberation fonts-lohit-deva fonts-dejavu-core
           dpkg-query -W tesseract-ocr libtesseract5 tesseract-ocr-eng
+          # This runner image lets everybody write to /usr/share, and the product rightly refuses a program there.
+          # An installed Ubuntu has 755.
+          sudo chmod 755 /usr/share
           namei -l /usr/lib/x86_64-linux-gnu/libtesseract.so.5 /usr/share/tesseract-ocr/5/tessdata/eng.traineddata
           ls /usr/share/fonts/truetype/liberation /usr/share/fonts/truetype/lohit-devanagari
+      - name: Stop if the product does not accept this Tesseract
+        run: PYTHONPATH=apps/backend:apps/desktop python -c "from engine.ocr import find_tesseract; print(find_tesseract() or exit(1))"
       - name: Get the pinned recognition data
         run: python scripts/dev/fetch_language_files.py "$IOAI_LANGUAGE_DATA" --recognition-only
       - name: Run the tests
