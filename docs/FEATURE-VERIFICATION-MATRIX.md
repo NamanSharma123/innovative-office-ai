@@ -6,6 +6,10 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **2027-01-01 Recognition and translation on Windows.** Implemented: PASS for text; whole-document translation is off on Windows. Working: NOT RUN in an installed application for this change. Verified: automated tests with the real Tesseract and models on a hosted runner, run 53099962849, 53 passed.
 
+**2027-01-01 Live Writer, Sheets and Slides on Ubuntu.** Implemented: PASS for the operations credited in the ledger. Working: PARTIAL, the tour and performance parts passed in the real GTK window on a hosted runner; the live and settings parts failed there on clicks the checks made while the editor was busy, and the corrected checks are NOT RUN on Ubuntu. Verified: automated engine tests (95 passed, 3 skipped) and the offline installation (16 of 16) on hosted runners. The window of the installed package, a physical computer and a Hindi keyboard are NOT RUN.
+
+**2027-01-01 Live Writer, Sheets and Slides on Windows.** Implemented: PARTIAL, engine, window, print, spelling and packaging code exists (ADR 0014). Working: NOT RUN in the application window. Verified: FAIL. On a hosted runner Writer opened, saved and exported inside the closed container in 7.4 s, but Sheets and Slides deadlocked while opening. A correction exists in 94fd0df and is NOT RUN on Windows. The earlier embedded editor (ADR 0009) stays in use when this engine is not packaged.
+
 **2027-01-01 Recognition on Ubuntu.** Implemented: PASS from source. Working: NOT RUN in an installed application. Verified: automated tests with Ubuntu's Tesseract on a hosted runner, run 53102864903, 54 passed.
 
 **2026-12-31 Performance on ARM64.** Implemented: PASS for all 38 listed operations. Working: PARTIAL, start, module changes, typing and page changes were timed in the packaged application or the real window; wheel scrolling was checked by DOM and engine tests only. Verified: development measurements on one Apple M1, see `docs/benchmarks/baseline.md`; no restart of the Mac, battery run-down, Intel or 4 GB machine.
@@ -205,7 +209,7 @@ Working is `PARTIAL` at most here: the runs were in the real window in developme
 |---|---|---|---|---|---|
 | Windows installer | PARTIAL | PARTIAL | PARTIAL | VA3, IA | Unsigned internal alpha (verify 24/24, build machine only). Native licences of Tesseract libraries NOT verified: not distributable. Clean VM NOT RUN |
 | OEM deployment (silent, preconfigured) | PARTIAL | PARTIAL | PARTIAL | VA3 (silent install, upgrade, log, default settings), `test_offline_import.py` | Build machine only; script installer, no MSI; no licence or key provisioning; clean VM NOT RUN |
-| Linux | FAIL | NOT TESTED | NOT TESTED | - | No native build or machine |
+| Linux | PARTIAL | PARTIAL | PARTIAL | - | Since 2027-01-01 an unsigned offline DEB kit was installed, upgraded and removed on a hosted Ubuntu runner; no physical machine, no signed package |
 | macOS ARM64 | PARTIAL | PARTIAL | PARTIAL | ADR 0011 and [ARM64 verification](macos-final-native.md#self-contained-development-build-on-apple-silicon) | Self-contained app startup and parser probes passed. Instrumented WebKit passed 28 steps including AVERAGE insertion. Synthetic worker tests covered DOCX, all six XLSX aggregates, PPTX, PDF, English and Hindi OCR and both translation directions. Full editor hosting, production isolation and clean-machine distribution remain open. |
 | Memory admission for process jobs (PDF, OCR, translation, assistant) | PASS | NOT TESTED | PARTIAL | `tests/integration/test_jobs.py` TEST-JOB-20 (waits below the reserve, fails with `not_enough_memory`, thread jobs unaffected) | Caps are the job-object limits, not measurements of real peaks; real-workload multitasking on 8 GB and the 4/16 GB tiers NOT RUN
 

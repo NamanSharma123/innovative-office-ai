@@ -117,7 +117,7 @@ class ExternalContentTests(unittest.TestCase):
             return subprocess.Popen(["/usr/bin/sandbox-exec", "-p", LOOPBACK_OPEN, str(control), *arguments], **options)
 
         fake = types.SimpleNamespace(**{**vars(subprocess), "Popen": start})
-        with patch.object(self.live, "subprocess", fake):
+        with patch.object(self.live.office, "subprocess", fake):
             for name in WITH_CONTROL:
                 with self.subTest(name):
                     self.assertEqual(self.show(name), ["ok", "ok"])

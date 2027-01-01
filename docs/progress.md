@@ -6,6 +6,15 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](OFFLINE-DESKTOP-PREVIEW.md).
 
+## 2027-01-01: new Mac application from the current source, local only
+
+- **Implemented:** rebuilt the ARM64 application from the current source with python.org Python 3.14.2, as the previous build was. A build with Homebrew's Python 3.14.8 stopped correctly: it adds `libmpdec` and `libsqlite3`, which are not in the license inventory. The notices now hold 195 files by the same count that gave 174 for the 31 December application.
+- **Works (real window, test data only):** editors 94 steps, settings and backup 31, performance 10, no failure. Typing to picture p95 81 ms, in 900 lines 84 ms; page change p95 85 ms. Full screen was not exercised in this run (`--no-fullscreen`).
+- **Verified on the new application:** self-check with parser isolation; native editor tests 26 + 19 + 26 passed; package tests 10 passed; packaged recognition, translation and locker tests 58 passed, 1 skipped (Keychain); external content 3 passed.
+- **Failed and corrected:** the control of the external content test had stopped being a control. Starting the engine had moved to `mac_documents.start`, but the test still replaced `mac_live.subprocess`, so the control ran inside the real sandbox and made no request. The test now replaces the right module; the control makes the request and the product makes none. The product was not affected.
+- **Installed:** in the user's Applications folder after a copy of the database. The 31 December application was kept next to it under another name.
+- **Blocked or NOT RUN:** the application has an ad hoc signature and is not notarised. The Windows engine correction and the corrected Ubuntu window checks are NOT RUN on those systems. The ledger does not change.
+
 ## 2027-01-01: First Windows runs of the live editor, Ubuntu window parts
 
 The owner allowed a few pushes to the feature branch and then asked to push nothing again. Later work is local only.
