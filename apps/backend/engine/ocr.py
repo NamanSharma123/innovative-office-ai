@@ -312,7 +312,7 @@ def _read_page(
     command += ["--psm", "6"] if columns else []
     try:
         done = subprocess.run(  # noqa: S603 - protected program, fixed arguments, our own file names
-            command, capture_output=True, timeout=TIMEOUT_SECONDS, check=False, stdin=subprocess.DEVNULL,
+            command, capture_output=True, timeout=TIMEOUT_SECONDS, check=False, input=b"",
             cwd=workdir, env={**os.environ, "OMP_THREAD_LIMIT": "1"},
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )

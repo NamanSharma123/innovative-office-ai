@@ -36,7 +36,12 @@ def main() -> int:
     request = json.loads(sys.stdin.readline())
     # Keep a private handle for the protocol so that library output cannot corrupt it.
     channel: IO[str] = os.fdopen(os.dup(sys.stdout.fileno()), "w", encoding="utf-8", newline="\n")
-    null = os.open(os.devnull, os.O_WRONLY)
+    try:
+        null = os.open(os.devnull, os.O_WRONLY)
+    except PermissionError:
+        # Some Windows versions do not let a container open the null device (seen on Windows Server, 2027-01-01).
+        # Every launcher gives the worker that same device as its error output.
+        null = os.dup(sys.stderr.fileno())
     _keep_open(sys.stdout.fileno())
     os.dup2(null, sys.stdout.fileno())
 
