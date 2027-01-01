@@ -1001,3 +1001,12 @@ The first WKWebView pass changed routes during the preview wait. On the next run
 - **Tests:** new test 3 passed (42 subtests). Validator and opening tests 160 passed, 24 skipped (they need an installed LibreOffice). Run in a copy outside the Desktop folder, because the test guard refuses personal folders.
 - **Failed or blocked:** no phase 16 check is credited: 0/35 on Mac. G2 and G4 to G8 are open. By the owner's decision phase 15 (AI Assistant) is not being worked on. Nothing committed: the GitHub repository is public and the owner has not yet decided on that.
 - **Note:** macOS moves project files to iCloud, which makes git and tests hang. The project should leave the Desktop folder.
+
+## 2027-01-01 Windows and Ubuntu: shared checks on GitHub
+
+- **Implemented:** the Mac work was pushed to `feature/cross-platform-office` by the owner's decision (the repository is public). Two fixes: the Mac templates route is no longer in the shared API file, and the restart test prepares its data folder as the entry point does.
+- **What works:** on hosted Windows and Ubuntu x64 the preview builds, starts twice, opens Home, Formula Builder and Settings in the real window, and closes cleanly.
+- **Verified:** run 53088650279, all three systems passed. Shared tests: Windows 200 passed, 3 skipped; Ubuntu 198 passed, 5 skipped; Mac 199 passed, 4 skipped. UI 268 passed on each.
+- **Failed first, then fixed:** run 53087784456 failed on Windows (2 tests) and Ubuntu (1 test) for the two reasons above.
+- **Ledger:** 50 credits added for the shared service: 25 Windows, 25 Ubuntu.
+- **Failed or blocked:** editors, PDF, OCR, translation, Locker and templates on Windows and Ubuntu are NOT RUN in this workflow. No phase is closed.

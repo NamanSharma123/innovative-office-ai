@@ -10,7 +10,7 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 
 | Phase | Development checks | Passed / applicable | Coverage | Unverified |
 |---|---|---:|---:|---:|
-| 01 | Complete Offline Architecture | 39 / 81 | 48.1% | 51.9% |
+| 01 | Complete Offline Architecture | 71 / 81 | 87.7% | 12.3% |
 | 02 | Desktop UI And Dashboard | 48 / 132 | 36.4% | 63.6% |
 | 03 | Dynamic Ribbon And Toolbar | 54 / 162 | 33.3% | 66.7% |
 | 04 | Writer | 82 / 249 | 32.9% | 67.1% |
@@ -27,12 +27,12 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 15 | Offline AI Assistant | 7 / 150 | 4.7% | 95.3% |
 | 16 | External Office File Compatibility | 0 / 105 | 0.0% | 100.0% |
 | 17 | Macro Execution | 0 / 63 | 0.0% | 100.0% |
-| 18 | Multi-User Data Isolation | 19 / 44 | 43.2% | 56.8% |
-| 19 | Security Verification | 24 / 81 | 29.6% | 70.4% |
+| 18 | Multi-User Data Isolation | 21 / 44 | 47.7% | 52.3% |
+| 19 | Security Verification | 40 / 81 | 49.4% | 50.6% |
 | 20 | Performance Optimization | 38 / 114 | 33.3% | 66.7% |
 | 21 | Complete Offline Installation | 43 / 103 | 41.7% | 58.3% |
 | 22 | Commercial Distribution | 0 / 111 | 0.0% | 100.0% |
-| All | All applicable target checks | 645 / 2263 | 28.5% | 71.5% |
+| All | All applicable target checks | 695 / 2263 | 30.7% | 69.3% |
 
 ## 01 · Complete Offline Architecture
 
@@ -41,29 +41,29 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 01.01 | Fully local application startup | ✓ | ✓ | ✓ |
 | 01.02 | Automatic backend initialization | ✓ | ✓ | ✓ |
 | 01.03 | Automatic worker initialization | ✓ | · | · |
-| 01.04 | Secure ephemeral loopback communication | ✓ | · | · |
-| 01.05 | Authentication bootstrap | ✓ | · | · |
-| 01.06 | Single-use bootstrap credentials | ✓ | · | · |
-| 01.07 | HttpOnly SameSite=Strict cookies where applicable | ✓ | · | · |
+| 01.04 | Secure ephemeral loopback communication | ✓ | ✓ | ✓ |
+| 01.05 | Authentication bootstrap | ✓ | ✓ | ✓ |
+| 01.06 | Single-use bootstrap credentials | ✓ | ✓ | ✓ |
+| 01.07 | HttpOnly SameSite=Strict cookies where applicable | ✓ | ✓ | ✓ |
 | 01.08 | Native secure transport where applicable | ✓ | · | · |
-| 01.09 | Host validation | ✓ | · | · |
-| 01.10 | Origin validation | ✓ | · | · |
-| 01.11 | CSRF protection | ✓ | · | · |
-| 01.12 | Content Security Policy | ✓ | · | · |
+| 01.09 | Host validation | ✓ | ✓ | ✓ |
+| 01.10 | Origin validation | ✓ | ✓ | ✓ |
+| 01.11 | CSRF protection | ✓ | ✓ | ✓ |
+| 01.12 | Content Security Policy | ✓ | ✓ | ✓ |
 | 01.13 | External navigation restrictions | ✓ | · | · |
 | 01.14 | External resource restrictions | ✓ | · | · |
-| 01.15 | DNS prefetch restrictions | ✓ | · | · |
+| 01.15 | DNS prefetch restrictions | ✓ | ✓ | ✓ |
 | 01.16 | Local asset verification | ✓ | · | · |
-| 01.17 | Private application storage | ✓ | · | · |
+| 01.17 | Private application storage | ✓ | ✓ | ✓ |
 | 01.18 | Local SQLite database | ✓ | ✓ | ✓ |
-| 01.19 | Database WAL mode where supported | ✓ | · | · |
+| 01.19 | Database WAL mode where supported | ✓ | ✓ | ✓ |
 | 01.20 | Database migrations | ✓ | ✓ | ✓ |
-| 01.21 | Database backups | ✓ | · | · |
-| 01.22 | Database integrity verification | ✓ | · | · |
-| 01.23 | Local logging | ✓ | · | · |
-| 01.24 | Temporary file cleanup | ✓ | · | · |
+| 01.21 | Database backups | ✓ | ✓ | ✓ |
+| 01.22 | Database integrity verification | ✓ | ✓ | ✓ |
+| 01.23 | Local logging | ✓ | ✓ | ✓ |
+| 01.24 | Temporary file cleanup | ✓ | ✓ | ✓ |
 | 01.25 | Safe process shutdown | ✓ | ✓ | ✓ |
-| 01.26 | Crash-safe startup | ✓ | · | · |
+| 01.26 | Crash-safe startup | ✓ | ✓ | ✓ |
 | 01.27 | Persistent application settings | ✓ | ✓ | ✓ |
 
 Mac credits added 2026-12-30 are source-level development tests on Apple Silicon (429 passed, 107 skipped; 10 native shell tests), not packaged-app or clean-machine acceptance. 01.03 covers the job threads only; native process workers are Windows-only. 01.15 covers the response header, not observed DNS traffic. Windows and Ubuntu receive no credit until the extended hosted checks have run.
@@ -756,14 +756,14 @@ Mac credits are development tests, not native-window acceptance. 14.06 shows the
 | 18.03 | Recent files | ✓ | · | · |
 | 18.04 | Recovery files | ✓ | · | · |
 | 18.05 | Temporary files | ✓ | · | · |
-| 18.06 | Logs | ✓ | · | · |
+| 18.06 | Logs | ✓ | · | ✓ |
 | 18.07 | AI history | ✓ | · | · |
 | 18.08 | Private vault | ✓ | · | · |
 | 18.09 | User templates | ✓ | · | · |
 | 18.10 | Preferences | ✓ | · | · |
 | 18.11 | Credential storage | ✓ | · | · |
 | 18.12 | LocalAppData | n/a | · | n/a |
-| 18.13 | Restricted Windows permissions | n/a | · | n/a |
+| 18.13 | Restricted Windows permissions | n/a | ✓ | n/a |
 | 18.14 | Library/Application Support | ✓ | n/a | n/a |
 | 18.15 | Library/Caches | ✓ | n/a | n/a |
 | 18.16 | Library/Logs | ✓ | n/a | n/a |
@@ -782,14 +782,14 @@ Mac credits of 2026-12-31 for phase 18 use two separate home folders and keys un
 |---|---|:---:|:---:|:---:|
 | 19.01 | Threat modeling | · | · | · |
 | 19.02 | Secure local transport | ✓ | · | · |
-| 19.03 | Authentication | ✓ | · | · |
+| 19.03 | Authentication | ✓ | ✓ | ✓ |
 | 19.04 | Credential protection | ✓ | · | · |
-| 19.05 | Session expiration | ✓ | · | · |
-| 19.06 | Input validation | ✓ | · | · |
+| 19.05 | Session expiration | ✓ | ✓ | ✓ |
+| 19.06 | Input validation | ✓ | ✓ | ✓ |
 | 19.07 | Document validation | ✓ | · | · |
-| 19.08 | Private storage | ✓ | · | · |
-| 19.09 | Security headers | ✓ | · | · |
-| 19.10 | Content Security Policy | ✓ | · | · |
+| 19.08 | Private storage | ✓ | ✓ | ✓ |
+| 19.09 | Security headers | ✓ | ✓ | ✓ |
+| 19.10 | Content Security Policy | ✓ | ✓ | ✓ |
 | 19.11 | External navigation denial | ✓ | · | · |
 | 19.12 | Restricted native bridge | ✓ | · | · |
 | 19.13 | Parser isolation | ✓ | · | · |
@@ -797,8 +797,8 @@ Mac credits of 2026-12-31 for phase 18 use two separate home folders and keys un
 | 19.15 | Worker isolation | ✓ | · | · |
 | 19.16 | Network isolation | ✓ | · | · |
 | 19.17 | Macro isolation | · | · | · |
-| 19.18 | Secure logging | ✓ | · | · |
-| 19.19 | Sensitive data redaction | ✓ | · | · |
+| 19.18 | Secure logging | ✓ | ✓ | ✓ |
+| 19.19 | Sensitive data redaction | ✓ | ✓ | ✓ |
 | 19.20 | Signed update verification | ✓ | · | · |
 | 19.21 | Offline license verification | ✓ | · | · |
 | 19.22 | Dependency inventory | ✓ | · | · |
@@ -811,6 +811,8 @@ Mac credits of 2026-12-31 for phase 18 use two separate home folders and keys un
 | 19.29 | Operating system sandbox protections | ✓ | · | · |
 
 Mac credits in Phase 19 are development tests, not an independent security review. 19.13 was checked in the packaged app for PDF and OCR workers only. 19.20 and 19.21 cover the verification code with test keys; the product trusts no release key yet. 19.12, 19.14, 19.16, 19.22, 19.23, 19.26, 19.28 and 19.29 are covered by `tests/native/test_mac_package.py` and `tests/native/test_macos_shell.py`. Open on Mac: 19.01 (the model is written; owner approval and independent review are pending, see `security/threat-model/MAC-APPROVAL-SHEET.md`), 19.17 (macros stay off; running them needs a separate test machine), 19.24 (needs a legal review, prepared in `docs/legal/MAC-LICENSE-REVIEW.md`) and 19.25 (needs a Developer ID).
+
+Windows and Ubuntu credits of 2027-01-01 in phases 01, 18 and 19 come from tests of the shared service on hosted x64 runners (GitHub run 53088650279). They do not cover the native window, the editor or isolation on those systems.
 
 ## 20 · Performance Optimization
 
