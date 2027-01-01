@@ -8,7 +8,7 @@ HELPER = "libioai-office.so"
 ENGINE = "office-engine"
 # Every file of LibreOffice 26.8.3 as The Document Foundation published it for 64-bit Linux, as `identity` reads it.
 # Made by scripts/dev/fetch_office_engine.py from the archive whose checksum is pinned there.
-IDENTITY = "PENDING"
+IDENTITY = "ed38d5d0f6675f27eb0e5987169eceea6e5d68ed7502d373476ebdfabd93b2c9"
 
 
 def packaged(folder: Path) -> tuple[Path, Path]:
