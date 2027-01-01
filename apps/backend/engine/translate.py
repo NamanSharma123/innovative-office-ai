@@ -110,7 +110,7 @@ def numbers(text: str) -> list[str]:
 
 def _lines(folder: Path, direction: str, lines: list[str], workdir: Path, report: Callable[[int], None]) -> list[str]:
     """Translates line by line, so paragraphs and empty lines stay where they were."""
-    # The macOS worker gets only a staged copy of this direction. Rebuild the expected
+    # A contained worker gets only a staged copy of this direction. Rebuild the expected
     # layout inside the private job directory and recheck all five digests there.
     if folder == workdir / "folder-models" and direction in MODELS:
         root = workdir / "models"

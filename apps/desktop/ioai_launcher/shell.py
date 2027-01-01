@@ -20,16 +20,11 @@ from importlib.metadata import version
 from pathlib import Path
 from typing import Any
 
-from core import document_views, runtime
-from core.document_access import ALLOWED_SUFFIXES, GRANTS
-from core.locker import SUFFIX as LOCKED_SUFFIX
-from core.locker_views import LOCKABLE
+from core import runtime
 from core.logging_config import log_event
 from engine.embed import registry as embed_registry
 from engine.embed.views import reset_manager
-from engine.extract import SUFFIXES as TEXT_SUFFIXES
-from engine.pdf import IMAGE_SUFFIXES
-from ioai_launcher import webview_policy, window_failure
+from ioai_launcher import file_dialogs, webview_policy, window_failure
 from ioai_launcher.profile_dirs import ProfileDirectory, remove_stale_profiles
 from ioai_launcher.server import LocalServer, StartupError
 
@@ -247,49 +242,6 @@ def run_desktop(
         state.window = window
         window.events.shown += lambda: state.mark("window_shown")
 
-        def pick_document() -> str | None:
-            patterns = ";".join(f"*{suffix}" for suffix in ALLOWED_SUFFIXES)
-            chosen = window.create_file_dialog(
-                webview.FileDialog.OPEN, directory=dialog_folder(), file_types=(f"Documents ({patterns})",)
-            )
-            return str(chosen[0]) if chosen else None
-
-        def pick_image() -> str | None:
-            patterns = ";".join(f"*{suffix}" for suffix in IMAGE_SUFFIXES)
-            chosen = window.create_file_dialog(
-                webview.FileDialog.OPEN, directory=dialog_folder(), file_types=(f"Pictures ({patterns})",)
-            )
-            return str(chosen[0]) if chosen else None
-
-        def pick_any() -> str | None:
-            patterns = ";".join(f"*{suffix}" for suffix in (*LOCKABLE, LOCKED_SUFFIX))
-            chosen = window.create_file_dialog(
-                webview.FileDialog.OPEN, directory=dialog_folder(), file_types=(f"Files ({patterns})",)
-            )
-            return str(chosen[0]) if chosen else None
-
-        def pick_text() -> str | None:
-            patterns = ";".join(f"*{suffix}" for suffix in TEXT_SUFFIXES)
-            chosen = window.create_file_dialog(
-                webview.FileDialog.OPEN, directory=dialog_folder(), file_types=(f"Documents ({patterns})",)
-            )
-            return str(chosen[0]) if chosen else None
-
-        def pick_signed(suffix: str) -> str | None:
-            chosen = window.create_file_dialog(
-                webview.FileDialog.OPEN, directory=dialog_folder(), file_types=(f"Signed file (*{suffix})",)
-            )
-            return str(chosen[0]) if chosen else None
-
-        def pick_destination(suffix: str) -> str | None:
-            chosen = window.create_file_dialog(
-                webview.FileDialog.SAVE, directory=dialog_folder(), save_filename="Untitled" + suffix,
-                file_types=(f"Document (*{suffix})",),
-            )
-            if not chosen:
-                return None
-            return str(chosen) if isinstance(chosen, str) else str(chosen[0])
-
         known_handle: list[int] = []
 
         def shell_handle() -> int | None:
@@ -302,12 +254,7 @@ def run_desktop(
             return known_handle[0] if known_handle else None
 
         embed_registry.set_shell_window(shell_handle)
-        document_views.set_file_picker(pick_document)
-        document_views.set_save_picker(pick_destination)
-        document_views.set_image_picker(pick_image)
-        document_views.set_any_picker(pick_any)
-        document_views.set_signed_picker(pick_signed)
-        document_views.set_text_picker(pick_text)
+        file_dialogs.connect(window, webview.FileDialog, lambda: dialog_folder())
         threading.Thread(target=_watch_guards, args=(state, guard_timeout), daemon=True).start()
         if inspector is not None:
             window.events.loaded += lambda: _run_once(state, inspector, session)
@@ -324,13 +271,7 @@ def run_desktop(
     finally:
         reset_manager()  # closes a document that is still open, with its editor
         embed_registry.set_shell_window(None)
-        document_views.set_file_picker(None)
-        document_views.set_save_picker(None)
-        document_views.set_signed_picker(None)
-        document_views.set_image_picker(None)
-        document_views.set_any_picker(None)
-        document_views.set_text_picker(None)
-        GRANTS.clear()
+        file_dialogs.disconnect()
         if failure:
             log_event(logger, "startup_failed", logging.ERROR, error_code=failure)
         clean = server.stop()

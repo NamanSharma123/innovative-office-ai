@@ -37,7 +37,7 @@ class TranslateService:
     def __init__(self, temp_root: Path, models: Path) -> None:
         self.temp_root = temp_root
         self.models = models
-        self._boundary = ParserBoundary(temp_root) if sys.platform == "darwin" else None
+        self._boundary = ParserBoundary(temp_root)
         # The user's words and the translation are document content: never in the database or a log.
         self._pending: OrderedDict[str, str | Path] = OrderedDict()
         self._results: OrderedDict[str, dict[str, Any]] = OrderedDict()
@@ -49,7 +49,8 @@ class TranslateService:
     @property
     def documents(self) -> bool:
         """A picked file is untrusted, so it is read only where the worker boundary can be verified."""
-        return self._boundary is not None
+        # The Mac is asked when the job starts. Elsewhere a computer may lack the boundary, so nothing is offered there.
+        return sys.platform == "darwin" or (bool(self.directions()) and self._boundary.verified(no_children=True))
 
     def submit(self, manager: JobManager, direction: str, text: str | Path) -> Job:
         """Raises QueueFull. The job record holds only a random reference to the text or the picked file."""
@@ -77,9 +78,8 @@ class TranslateService:
                 params = {"models": str(self.models), "direction": context.params["direction"],
                           "staging": str(staging), ("source" if isinstance(text, Path) else "text"): str(text)}
                 deadline = time.monotonic() + TIMEOUT_SECONDS
-                if self._boundary is None:
-                    if isinstance(text, Path):
-                        raise JobFailed("translation_unavailable")
+                if sys.platform == "win32" and not isinstance(text, Path):
+                    # Typed text and pinned files only (ADR 0007): a limited process, not the container.
                     summary = run_process_job(_WORKER, context.job_id, params, self.temp_root, context.stop,
                                               deadline, context.progress)
                 else:

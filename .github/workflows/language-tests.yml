@@ -1,5 +1,5 @@
 name: Recognition and translation tests
-# Real Tesseract on throwaway Windows and Ubuntu machines, and the real translation models on Windows. Everything downloaded is a published file
+# Real Tesseract on throwaway Windows and Ubuntu machines, with the real translation models. Everything downloaded is a published file
 # with a pinned SHA-256. The product itself downloads nothing.
 on:
   push:
@@ -48,7 +48,6 @@ jobs:
           path: D:\language-files
           key: language-files-${{ runner.os }}-${{ hashFiles('scripts/dev/fetch_language_files.py', 'apps/backend/engine/translate.py') }}
       - name: Get the pinned language files
-        continue-on-error: true
         run: python -X utf8 scripts/dev/fetch_language_files.py D:\language-files
       - name: Let the parser container read the program files
         run: python scripts/dev/grant_parser_runtime.py
@@ -61,6 +60,7 @@ jobs:
     timeout-minutes: 20
     env:
       IOAI_LANGUAGE_DATA: /home/runner/language-files
+      IOAI_TRANSLATION_MODELS: /home/runner/language-files
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -86,7 +86,29 @@ jobs:
           ls /usr/share/fonts/truetype/liberation /usr/share/fonts/truetype/lohit-devanagari
       - name: Stop if the product does not accept this Tesseract
         run: PYTHONPATH=apps/backend:apps/desktop python -c "from engine.ocr import find_tesseract; print(find_tesseract() or exit(1))"
-      - name: Get the pinned recognition data
-        run: python scripts/dev/fetch_language_files.py "$IOAI_LANGUAGE_DATA" --recognition-only
+      - name: Keep the converted language files between runs
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: /home/runner/language-files
+          key: language-files-${{ runner.os }}-${{ hashFiles('scripts/dev/fetch_language_files.py', 'apps/backend/engine/translate.py') }}
+      - name: Get the pinned language files
+        run: python scripts/dev/fetch_language_files.py "$IOAI_LANGUAGE_DATA"
       - name: Run the tests
-        run: python -m pytest -q -rA --tb=short --show-capture=no -p no:cacheprovider --durations=10 tests/engine/test_ocr.py tests/engine/test_ocr_pages.py tests/engine/test_ocr_service.py tests/engine/test_ocr_languages.py tests/security/test_linux_worker.py tests/security/test_linux_recognition.py
+        run: python -m pytest -q -rA --tb=short --show-capture=no -p no:cacheprovider --durations=10 tests/engine/test_ocr.py tests/engine/test_ocr_pages.py tests/engine/test_ocr_service.py tests/engine/test_ocr_languages.py tests/engine/test_translate.py tests/security/test_linux_worker.py tests/security/test_linux_recognition.py
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Build shared UI
+        working-directory: apps/frontend
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+      - name: Set up native GTK and WebKit
+        run: |
+          sudo apt-get install -qq --no-install-recommends -y libgirepository-2.0-dev libcairo2-dev gir1.2-gtk-3.0 gir1.2-webkit2-4.1 xvfb xauth dbus-x11
+          python -m pip install -q --require-hashes -r requirements/gtk-build.lock
+      - name: Pick, work and save in the real window
+        timeout-minutes: 4
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: xvfb-run -a dbus-run-session -- python scripts/qa/linux_dialogs.py PDF picture locker document

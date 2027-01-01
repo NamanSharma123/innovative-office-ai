@@ -5,6 +5,7 @@ import shutil
 import sys
 import threading
 from pathlib import Path
+from typing import Any
 
 import pytest
 from test_pdf import Client, client
@@ -129,6 +130,52 @@ def test_hindi_to_english_and_cancel(client: Client) -> None:
     assert client.finish(started["job_id"]).state == "cancelled"
     assert client.call("GET", f"/api/v1/translate/result/{started['job_id']}/")[0] == 404
     assert threading.active_count() < 50
+
+
+@needs_models
+def test_a_whole_document_is_translated_in_the_container(client: Client) -> None:
+    """TEST-TRN-13: a picked DOCX and TXT with the real models; formats are kept and the original is not touched."""
+    from docx import Document
+
+    service, url = translate_views._service, "/api/v1/translate/document/"
+    assert service is not None
+    service.models = MODELS
+    assert service.documents, "the parser boundary is not verified on this computer"
+    source, plain, broken = (client.folder / name for name in ("notice.docx", "notice.txt", "broken.docx"))
+    document = Document()
+    document.add_heading("Holiday notice", 1)
+    document.add_paragraph("The office will be closed on 26 January.")
+    document.add_paragraph("")
+    document.add_paragraph("Bring your card.", style="List Bullet")
+    document.save(str(source))
+    plain.write_text("This is a book.\n\nThis is a school.", encoding="utf-8")
+    broken.write_bytes(b"not a document")
+    before = source.read_bytes()
+
+    def run(path: Path) -> tuple[Job, dict[str, Any]]:
+        document_views.set_translation_picker(lambda: str(path))
+        status, started = client.call("POST", url, {"direction": "en-hi"})
+        assert status == 202, started
+        job = client.finish(started["job_id"])
+        return job, client.call("GET", f"/api/v1/translate/result/{started['job_id']}/")[1]
+
+    try:
+        job, found = run(source)
+        assert job.state == "succeeded", job.error_code
+        lines = found["text"].split("\n")
+        assert [bool(line) for line in lines] == [True, True, False, True]
+        assert all(max(line) >= "\u0900" for line in lines if line) and not found["numbers_differ"]
+        assert source.read_bytes() == before
+        target = client.folder / "translated.docx"
+        document_views.set_save_picker(lambda _suffix: str(target))
+        body = {"format": "docx", "text": found["text"], "job_id": job.pk}
+        assert client.call("POST", "/api/v1/translate/save/", body)[0] == 200
+        styles = [item.style.name for item in Document(str(target)).paragraphs]
+        assert styles == ["Heading 1", "Normal", "Normal", "List Bullet"]
+        assert len(run(plain)[1]["text"].split("\n")) == 3
+        assert run(broken)[0].error_code == "unreadable_document"
+    finally:
+        document_views.set_translation_picker(None)
 
 
 def test_a_translation_is_saved_as_text_or_word_and_never_replaces_a_file(client: Client) -> None:

@@ -1,4 +1,4 @@
-"""Opt-in GTK development window. No external file, editor or parser grants."""
+"""Opt-in GTK development window. No Office editor. Picked files go only to the services and their parser sandbox."""
 from __future__ import annotations
 
 import os
@@ -9,6 +9,11 @@ from typing import Any
 
 from core import runtime
 from ioai_launcher.webview_policy import is_app_document
+
+
+def dialog_folder() -> str:
+    documents = Path.home() / "Documents"
+    return str(documents if documents.is_dir() else Path.home())
 
 AGENT = "InnovativeOfficeAI-GTK/1.0"
 
@@ -144,6 +149,7 @@ def preview_profile(directory: Path) -> bool:
 
 
 def run_desktop(data_directory: Path, ui_directory: Path) -> tuple[int, str | None]:
+    from ioai_launcher import file_dialogs
     from ioai_launcher.server import LocalServer, StartupError
 
     if not sys.platform.startswith("linux") or not (os.getenv("DISPLAY") or os.getenv("WAYLAND_DISPLAY")):
@@ -173,12 +179,14 @@ def run_desktop(data_directory: Path, ui_directory: Path) -> tuple[int, str | No
         gtk.BrowserView = _guarded_view(gtk, Soup, session, state)
         webview.settings.update(ALLOW_DOWNLOADS=False, OPEN_EXTERNAL_LINKS_IN_BROWSER=False,
                                 OPEN_DEVTOOLS_IN_DEBUG=False, REMOTE_DEBUGGING_PORT=None)
-        webview.create_window("Innovative Office AI · Linux development", html="<html></html>",
-                              width=1220, height=700, min_size=(520, 560), text_select=True)
+        window = webview.create_window("Innovative Office AI · Linux development", html="<html></html>",
+                                       width=1220, height=700, min_size=(520, 560), text_select=True)
+        file_dialogs.connect(window, webview.FileDialog, dialog_folder, both_cases=True)
         webview.start(gui="gtk", private_mode=True, debug=False, http_server=False)
     except Exception:
         state["failed"] = True
     finally:
+        file_dialogs.disconnect()
         gtk.BrowserView = original
         clean = server.stop()
     if not clean:
