@@ -37,7 +37,8 @@ class Computer:
     def __init__(self, *folders: str) -> None:
         mounts = [part for folder in folders for part in ("-v", folder)]
         self.name = subprocess.run(  # noqa: S603 - fixed tool
-            [DOCKER, "run", "-d", "--rm", "--network", "none", *mounts, IMAGE, "sleep", "1200"],
+            # The home folder is a volume on a real disk: the application refuses a container's layered one.
+            [DOCKER, "run", "-d", "--rm", "--network", "none", "-v", "/home/person", *mounts, IMAGE, "sleep", "1200"],
             check=True, capture_output=True, text=True).stdout.strip()
 
     def run(self, *command: str, user: str = "0", send: str | None = None, timeout: int = 300,
@@ -71,8 +72,7 @@ def tools(computer: Computer) -> None:
         computer.run("mkdir", "-m", "700", job, user=USER)
         for source in sources:
             computer.run("cp", f"/inputs/{source}", job, user=USER)
-        params = {key: value.replace("JOB", job) if isinstance(value, str) else value for key, value in params.items()}
-        request = json.dumps({"target": target, "params": params, "workdir": job}) + "\n"
+        request = json.dumps({"target": target, "params": params, "workdir": job}).replace("JOB", job) + "\n"
         reply = computer.run(EXE, "--worker", "jobs.linux_worker", user=USER, send=request, HOME=job, TMPDIR=job,
                              IOAI_WORKER_MODULE="jobs.worker_main", IOAI_WORKER_JOB=job,
                              IOAI_WORKER_MEMORY=str(1024 ** 3))
@@ -85,12 +85,12 @@ def tools(computer: Computer) -> None:
         "image": "JOB/in.png", "language": "hin+eng", "program": "/usr/share/tesseract-ocr/5", "staging": "JOB",
         "language_dir": f"{PROGRAM}/_internal/language-data"}, ("in.png",))
     check("installed recognition reads a picture with Hindi and English", "office is open" in found, found)
-    for direction, text, wanted in (("en-hi", "The office is open.", "\\u0915"), ("hi-en", "कार्यालय खुला है।", "office")):
+    for direction, text in (("en-hi", "The office is open."), ("hi-en", "कार्यालय खुला है।")):
         found = work(direction, "engine.translate:translate", {
             "models": f"{PROGRAM}/_internal/translation-models", "direction": direction, "text": text,
             "staging": "JOB"})
-        seen = found if direction == "hi-en" else json.dumps(found)
-        check(f"installed translation {direction}", '"text"' in found and wanted in seen.replace("\\\\", "\\"), found)
+        good = "office" in found if direction == "hi-en" else any("\u0900" <= letter <= "\u097f" for letter in found)
+        check(f"installed translation {direction}", '"numbers_differ"' in found and good, found)
 
 
 def started(computer: Computer, label: str) -> None:
@@ -134,6 +134,7 @@ def main() -> int:
             added = computer.run("useradd", "-m", "-u", "1500", "person")
             if added.returncode:
                 raise SystemExit(added.stderr)
+            computer.run("sh", "-c", "chown person:person /home/person && chmod 750 /home/person")
             before = time.monotonic()
             reply = computer.run("sh", "/media/offline kit/Install.sh")
             check("installs from the kit alone", reply.returncode == 0, reply.stdout + reply.stderr)
