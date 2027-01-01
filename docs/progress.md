@@ -1027,3 +1027,13 @@ The first WKWebView pass changed routes during the preview wait. On the next run
   - The loopback-only network guard (`core/local_network.py`) did not stop the installed application from starting or any of these workflows.
 - **Not run on this build:** PDF operations check, recovery/kill check, performance check, 4 documents, a full regression after the 93c7836 pull. Settings/Diagnostics build identity not viewed in the window (build_info.json only).
 - **Shortcuts:** Desktop "Innovative Office AI" and Start Menu "Innovative Office AI (alpha)" both point to the 24596fe executable.
+
+## 2027-01-01 PDF, Recent files, Locker and backup tests on Windows and Ubuntu
+
+- **Implemented:** a parser sandbox for Linux (`jobs/linux_worker.py`); PDF and recognition workers that start where Windows closes `NUL` to a container; on Linux a picked file that was replaced is noticed even when its file number is reused; the workflow `service-tests.yml`, which runs every backend test on both systems.
+- **What works:** PDF tools run in a verified container on hosted Windows and Ubuntu x64. This was not tried by hand in an installed application.
+- **Verified:** run 53097800106. Windows 1315 passed, 278 skipped; Ubuntu 1175 passed, 299 skipped; 0 failed. The first full run (53090690612) had 14 failures on Windows and 20 failures and 1 error on Ubuntu.
+- **Merged:** `main` into the feature branch. `main` had already decided that the installer refuses an unrecognised previous copy, so the opposite change made here today was taken back.
+- **Tests after the merge, on Mac:** backend 1188 passed, 283 skipped; 3 files cannot load (this Python has no `_tkinter`). UI 268 passed. Secret scan: 4 findings, all known test data.
+- **Ledger:** see the table in `PHASE-ACCEPTANCE-CHECKLIST.md`.
+- **Failed or blocked:** recognition, translation, editors and templates on Windows and Ubuntu, a packaged Ubuntu build, clean machines and the independent security review are NOT RUN. No phase is closed.

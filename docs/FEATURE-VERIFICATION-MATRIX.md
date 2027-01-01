@@ -2,6 +2,8 @@
 
 See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 app, Windows per-user setup, Ubuntu DEB, phase checklist and remaining release gates. Use synthetic documents only.
 
+**2027-01-01 PDF, Recent files, Locker and Formula Builder on Windows and Ubuntu.** Implemented: PASS for the operations credited in the ledger, and a parser sandbox for Linux. Working: NOT RUN in an installed application on either system for this change. Verified: automated tests on hosted x64 runners, run 53097800106, 0 failed. Independent review NOT DONE.
+
 **2026-12-31 Performance on ARM64.** Implemented: PASS for all 38 listed operations. Working: PARTIAL, start, module changes, typing and page changes were timed in the packaged application or the real window; wheel scrolling was checked by DOM and engine tests only. Verified: development measurements on one Apple M1, see `docs/benchmarks/baseline.md`; no restart of the Mac, battery run-down, Intel or 4 GB machine.
 
 **2026-12-31 Writer, Sheets and Slides on ARM64.** Implemented: PASS for every listed operation except legacy formats (04.83, 05.79), which stay blocked by ADR 0003. Working: PARTIAL, tabs, panels, dialogs, presenter view, audio and full screen were opened in the real Mac window (58 of 58 steps); most commands were not clicked there. Verified: PARTIAL, by files the packaged engine saved (see `docs/progress.md`). Windows, Ubuntu, clean machine, video in the window, paper printing and independent review were NOT RUN.

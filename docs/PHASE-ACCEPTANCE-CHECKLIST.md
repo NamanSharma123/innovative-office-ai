@@ -16,7 +16,7 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 04 | Writer | 82 / 249 | 32.9% | 67.1% |
 | 05 | Sheets | 78 / 237 | 32.9% | 67.1% |
 | 06 | Slides | 43 / 129 | 33.3% | 66.7% |
-| 07 | PDF Studio | 47 / 75 | 62.7% | 37.3% |
+| 07 | PDF Studio | 69 / 75 | 92.0% | 8.0% |
 | 08 | Document OCR | 22 / 66 | 33.3% | 66.7% |
 | 09 | Offline Translator | 16 / 48 | 33.3% | 66.7% |
 | 10 | Secure Locker | 39 / 46 | 84.8% | 15.2% |
@@ -28,11 +28,11 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 16 | External Office File Compatibility | 0 / 105 | 0.0% | 100.0% |
 | 17 | Macro Execution | 0 / 63 | 0.0% | 100.0% |
 | 18 | Multi-User Data Isolation | 21 / 44 | 47.7% | 52.3% |
-| 19 | Security Verification | 47 / 81 | 58.0% | 42.0% |
+| 19 | Security Verification | 48 / 81 | 59.3% | 40.7% |
 | 20 | Performance Optimization | 38 / 114 | 33.3% | 66.7% |
 | 21 | Complete Offline Installation | 43 / 103 | 41.7% | 58.3% |
 | 22 | Commercial Distribution | 0 / 111 | 0.0% | 100.0% |
-| All | All applicable target checks | 801 / 2263 | 35.4% | 64.6% |
+| All | All applicable target checks | 824 / 2263 | 36.4% | 63.6% |
 
 ## 01 · Complete Offline Architecture
 
@@ -406,33 +406,35 @@ Mac credits added 2026-12-31 in Phases 03 to 06 come from ribbon tests in a brow
 
 | ID | Operation | Mac | Windows | Ubuntu |
 |---|---|:---:|:---:|:---:|
-| 07.01 | Open PDF | ✓ | · | ✓ |
-| 07.02 | Native PDF preview | ✓ | · | ✓ |
-| 07.03 | Page thumbnails | ✓ | · | ✓ |
-| 07.04 | Merge PDFs | ✓ | · | ✓ |
-| 07.05 | Split PDF | ✓ | · | ✓ |
-| 07.06 | Extract pages | ✓ | · | ✓ |
-| 07.07 | Delete pages | ✓ | · | ✓ |
-| 07.08 | Rotate pages | ✓ | · | ✓ |
-| 07.09 | Rearrange pages | ✓ | · | ✓ |
-| 07.10 | Compress PDF | ✓ | · | ✓ |
-| 07.11 | Image to PDF | ✓ | · | ✓ |
-| 07.12 | PDF to image | ✓ | · | ✓ |
+| 07.01 | Open PDF | ✓ | ✓ | ✓ |
+| 07.02 | Native PDF preview | ✓ | ✓ | ✓ |
+| 07.03 | Page thumbnails | ✓ | ✓ | ✓ |
+| 07.04 | Merge PDFs | ✓ | ✓ | ✓ |
+| 07.05 | Split PDF | ✓ | ✓ | ✓ |
+| 07.06 | Extract pages | ✓ | ✓ | ✓ |
+| 07.07 | Delete pages | ✓ | ✓ | ✓ |
+| 07.08 | Rotate pages | ✓ | ✓ | ✓ |
+| 07.09 | Rearrange pages | ✓ | ✓ | ✓ |
+| 07.10 | Compress PDF | ✓ | ✓ | ✓ |
+| 07.11 | Image to PDF | ✓ | ✓ | ✓ |
+| 07.12 | PDF to image | ✓ | ✓ | ✓ |
 | 07.13 | Office to PDF | ✓ | · | · |
-| 07.14 | PDF text extraction | ✓ | · | ✓ |
-| 07.15 | Search | ✓ | · | ✓ |
-| 07.16 | Zoom | ✓ | · | ✓ |
-| 07.17 | Watermark | ✓ | · | ✓ |
-| 07.18 | Page numbering | ✓ | · | ✓ |
-| 07.19 | Password protection | ✓ | · | ✓ |
-| 07.20 | Authorized password removal | ✓ | · | ✓ |
-| 07.21 | Annotations | ✓ | · | ✓ |
-| 07.22 | Highlighting | ✓ | · | ✓ |
+| 07.14 | PDF text extraction | ✓ | ✓ | ✓ |
+| 07.15 | Search | ✓ | ✓ | ✓ |
+| 07.16 | Zoom | ✓ | ✓ | ✓ |
+| 07.17 | Watermark | ✓ | ✓ | ✓ |
+| 07.18 | Page numbering | ✓ | ✓ | ✓ |
+| 07.19 | Password protection | ✓ | ✓ | ✓ |
+| 07.20 | Authorized password removal | ✓ | ✓ | ✓ |
+| 07.21 | Annotations | ✓ | ✓ | ✓ |
+| 07.22 | Highlighting | ✓ | ✓ | ✓ |
 | 07.23 | Printing | ✓ | · | · |
 | 07.24 | OCR integration | ✓ | · | · |
-| 07.25 | Batch operations | ✓ | · | ✓ |
+| 07.25 | Batch operations | ✓ | ✓ | ✓ |
 
 Mac credits of 2026-12-31 for phase 07 are generated files and the packaged worker, not a review of the native window. 07.13 converts only files this Mac's editor saved and nobody changed since; Office files from elsewhere stay closed (ADR 0003). 07.20 needs the owner password, or one that opens the file with nothing forbidden. 07.23 was shown up to the system print operation; nothing was printed on paper.
+
+Windows and Ubuntu credits of 2027-01-01 (GitHub run 53097800106, hosted x64 runners): merge, pages, rotate, split, compress, text, preview, zoom and search ran inside the parser container; the other operations ran the same code directly. Files were generated and dialogs were test stand-ins. A watermark in Hindi is drawn on Mac only, and 07.13, 07.23 and 07.24 are not credited.
 
 ## 08 · Document OCR
 
@@ -509,6 +511,8 @@ Mac credits of 2026-12-31 for phase 08 use clean generated print. They say nothi
 
 Mac credits for 10.05 to 10.12 are development tests of the vault and its screen. 10.06 is advice only; the ten-character minimum is still the rule. 10.10: temporary files are readable only by the user and removed after success or failure; a computer that stops during "Save a copy" can leave a readable partial file in the chosen folder. 10.13 is several files added to the vault at once. 10.15 is opt-in opening of the vault, shown with a real Keychain item under a disposable name. On Mac 10.14 and 10.16 name other systems' key stores, so they became n/a on 2026-12-31 and the total fell by two.
 
+Windows and Ubuntu credits of 2027-01-01 (GitHub run 53097800106, hosted x64 runners) are tests of the shared service and, for the screen, browser-DOM tests. 10.10 is credited on Ubuntu only. 10.14 and 10.16 are not done.
+
 ## 11 · Formula Builder
 
 | ID | Operation | Mac | Windows | Ubuntu |
@@ -530,6 +534,8 @@ Mac credits for 10.05 to 10.12 are development tests of the vault and its screen
 | 11.15 | English and Hindi descriptions | ✓ | · | · |
 
 11.04, 11.05, 11.08 and 11.11 on Mac are browser-DOM development tests of 2026-12-30, not native-window or packaged-app acceptance. 11.04 is a typed single-column range, not selection by dragging on a sheet. 11.08 reports a malformed range; formulas themselves are assembled by fixed rules.
+
+Windows and Ubuntu credits of 2027-01-01 are the same engine and browser-DOM tests (GitHub run 53097800106, hosted x64 runners). 11.01, 11.06, 11.12 and 11.15 are not credited there.
 
 ## 12 · Templates
 
@@ -600,6 +606,8 @@ Mac credits of 2026-12-31 for phase 12: each template was opened and saved by th
 
 13.06 covers encrypted recovery copies on Mac: write, replace, reopen and tamper refusal. 13.07: the service was killed while two documents were being edited in the real engine, and a new one restored both. 13.09 is a simulation: the process was stopped at each step of a write and a whole copy remained, and writes now ask the drive to empty its memory. No real power cut was made. 13.15 covers closing a document and closing or quitting the application; the native question was built and read, not clicked by a person.
 
+13.14 on Windows and Ubuntu: `test_maintenance.py` (GitHub run 53097800106, hosted x64 runners). The other rows need an editor there and have no credit.
+
 ## 14 · Recent Documents
 
 | ID | Operation | Mac | Windows | Ubuntu |
@@ -625,6 +633,8 @@ Mac credits of 2026-12-31 for phase 12: each template was opened and saved by th
 | 14.19 | Duplicate document | ✓ | ✓ | ✓ |
 
 Mac credits are development tests, not native-window acceptance. 14.06 shows the name of the containing folder only; the full path is deliberately not shown. 14.17 was shown with the real Finder. 14.18 was shown with the real engine and works only for files this Mac's editor saved and nobody changed since; other files stay closed (ADR 0003). 14.10 is separate from pins.
+
+Windows and Ubuntu credits of 2027-01-01 (GitHub run 53097800106, hosted x64 runners) are service tests with stand-in dialogs and browser-DOM tests. 14.03, 14.17 and 14.18 are not credited there.
 
 ## 15 · Offline AI Assistant
 
@@ -792,7 +802,7 @@ Mac credits of 2026-12-31 for phase 18 use two separate home folders and keys un
 | 19.10 | Content Security Policy | ✓ | ✓ | ✓ |
 | 19.11 | External navigation denial | ✓ | · | · |
 | 19.12 | Restricted native bridge | ✓ | · | · |
-| 19.13 | Parser isolation | ✓ | · | ✓ |
+| 19.13 | Parser isolation | ✓ | ✓ | ✓ |
 | 19.14 | Editor isolation | ✓ | · | · |
 | 19.15 | Worker isolation | ✓ | · | · |
 | 19.16 | Network isolation | ✓ | · | · |
@@ -813,6 +823,8 @@ Mac credits of 2026-12-31 for phase 18 use two separate home folders and keys un
 Mac credits in Phase 19 are development tests, not an independent security review. 19.13 was checked in the packaged app for PDF and OCR workers only. 19.20 and 19.21 cover the verification code with test keys; the product trusts no release key yet. 19.12, 19.14, 19.16, 19.22, 19.23, 19.26, 19.28 and 19.29 are covered by `tests/native/test_mac_package.py` and `tests/native/test_macos_shell.py`. Open on Mac: 19.01 (the model is written; owner approval and independent review are pending, see `security/threat-model/MAC-APPROVAL-SHEET.md`), 19.17 (macros stay off; running them needs a separate test machine), 19.24 (needs a legal review, prepared in `docs/legal/MAC-LICENSE-REVIEW.md`) and 19.25 (needs a Developer ID).
 
 Windows and Ubuntu credits of 2027-01-01 in phases 01, 18 and 19 come from tests of the shared service on hosted x64 runners (GitHub run 53088650279). They do not cover the native window, the editor or isolation on those systems.
+
+19.13 on Windows and Ubuntu: a hostile test worker was refused what it tried in the AppContainer and in the Linux sandbox (GitHub run 53097800106, hosted x64 runners). 19.07, 19.20 and 19.21 are service tests with test keys; no production key exists.
 
 ## 20 · Performance Optimization
 
