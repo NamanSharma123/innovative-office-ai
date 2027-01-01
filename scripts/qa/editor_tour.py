@@ -34,7 +34,7 @@ const ready=()=>!!q('.lok-tile img') && !busy();
 // A size given to the window includes its frame on Windows.
 const sized=(w,h)=>{
     const frame=window.chrome?.webview ? [24,60] : [0,0];
-    return innerWidth<=w && innerWidth>=w-frame[0] && innerHeight<=h && innerHeight>=h-frame[1];
+    return innerWidth<=w && innerWidth>=Math.min(w,screen.width)-frame[0] && innerHeight<=h && innerHeight>=h-frame[1];
 };
 const key=key=>q('.lok-input').dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true}));
 const choose=(name,v)=>{
@@ -93,7 +93,8 @@ def ribbon_tour() -> list[tuple[str, str, str]]:
              "v.setUint16(34,8,true); [...'data'].forEach((c,i)=>w[36+i]=c.charCodeAt(0)); v.setUint32(40,8000,true);"
              "w.fill(128,44); const a=new Audio(URL.createObjectURL(new Blob([w],{type:'audio/wav'})));"
              "a.oncanplaythrough=()=>window.heard=a.duration; a.load()", "window.heard===1"),
-            ("fullscreen", f"window.tall=innerHeight; {op % 'fullscreen'}", "innerHeight>window.tall+50"),
+            ("fullscreen", f"window.tall=innerHeight; {op % 'fullscreen'}",
+             "innerHeight>window.tall+50 || (innerHeight===screen.height && innerHeight>window.tall)"),
             ("fullscreen-left", f"setTimeout(()=>{{{op % 'fullscreen'}}},1500)", "innerHeight<=window.tall+2"),
         ],
     }

@@ -126,46 +126,10 @@ def _guarded_view(gtk: Any, soup: Any, session: runtime.Session, state: dict[str
     return Guarded
 
 
-def _show_print_dialog(gtk: Any, payload: bytes) -> None:
-    """The desktop's own print dialog. The finished PDF goes to the chosen printer, or to a file, as it is."""
-    import tempfile
-
-    dialog = gtk.PrintUnixDialog.new("Print", None)
-    dialog.set_manual_capabilities(gtk.PrintCapabilities.GENERATE_PDF)
-    try:
-        if dialog.run() != gtk.ResponseType.OK:
-            return
-        printer = dialog.get_selected_printer()
-        if printer is None or not printer.accepts_pdf():
-            return
-        descriptor, name = tempfile.mkstemp(prefix="print-", suffix=".pdf")  # the application's private folder
-        with os.fdopen(descriptor, "wb") as handle:
-            handle.write(payload)
-        job = gtk.PrintJob.new("Innovative Office AI", printer, dialog.get_settings(), dialog.get_page_setup())
-        job.set_source_file(name)
-        job.send(lambda *_: Path(name).unlink(missing_ok=True))
-    finally:
-        dialog.destroy()
-
-
 def connect_editor(window: Any, gtk: Any) -> None:
     """Printing, full screen, and the question before unsaved documents are closed."""
-    from core import document_views
     from engine import mac_live, pdf_views
-
-    def queue_print(payload: bytes) -> bool:
-        if not document_views.dialog_lock.acquire(blocking=False):
-            return False
-
-        def show() -> bool:
-            try:
-                _show_print_dialog(gtk.gtk, payload)
-            finally:
-                document_views.dialog_lock.release()
-            return False
-
-        gtk.glib.idle_add(show)
-        return True
+    from ioai_launcher import linux_print, printing
 
     def may_close() -> bool:
         count = mac_live.unsaved()
@@ -184,7 +148,8 @@ def connect_editor(window: Any, gtk: Any) -> None:
         finally:
             dialog.destroy()
 
-    mac_live.print_pdf = pdf_views.print_pdf = queue_print
+    mac_live.print_pdf = pdf_views.print_pdf = printing.queue(
+        lambda service, source: linux_print.print_file(gtk.gtk, gtk.glib, lambda: window.native, service, source))
     mac_live.toggle_fullscreen = window.toggle_fullscreen
     window.events.closing += may_close
 

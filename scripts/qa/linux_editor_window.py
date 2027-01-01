@@ -60,12 +60,26 @@ def printing() -> list[tuple[str, str, str]]:
     ]
 
 
+def blank_print(paper: Path) -> list[str]:
+    """What is wrong with the printed file: it must hold a page that is not empty."""
+    import pypdfium2
+
+    if not paper.is_file():
+        return ["nothing was printed"]
+    document = pypdfium2.PdfDocument(paper.read_bytes())
+    try:
+        darkest = document[0].render(scale=1).to_pil().convert("L").getextrema()[0]
+        return [] if darkest < 100 else ["the printed page is empty"]
+    finally:
+        document.close()
+
+
 def check(engine: Path, pictures: Path, mode: str) -> int:
     import editor_tour
 
     from core import document_views
     from engine import linux_bundle, mac_documents
-    from ioai_launcher import linux_window
+    from ioai_launcher import linux_print, linux_window
 
     mac_documents.paths = lambda: linux_bundle.packaged(engine)
     saved = Path.home() / "sample.docx"
@@ -155,38 +169,45 @@ def check(engine: Path, pictures: Path, mode: str) -> int:
                     failed.append(f"{type(error).__name__}: {error}")
                 finally:
                     limit = time.monotonic() + 15
-                    while mode == "live" and not printed and time.monotonic() < limit:
+                    while (mode == "live" and time.monotonic() < limit
+                           and (not paper.exists() or document_views.dialog_lock.locked())):
                         time.sleep(0.2)  # the dialog opens after the page has its answer
                     gtk.glib.idle_add(self.window.destroy)
 
         return Checked
 
     linux_window._guarded_view = observed
-    show_print_dialog = linux_window._show_print_dialog
+    show_dialog, make_job = linux_print.run, linux_print.operation
+    paper = saved.with_name("paper.pdf")
 
-    def watched(gtk: Any, payload: bytes) -> None:
-        """A person looks at the system's print dialog and cancels it. Nothing is printed."""
+    def made(*given: Any) -> Any:
+        linux_print.run = lambda gtk, job, parent: watched(gtk, job, parent, given)
+        return make_job(*given)
+
+    def watched(gtk: Any, job: Any, parent: Any, given: tuple[Any, ...]) -> None:
+        """A person looks at the system's print dialog and cancels it. Then the same pages go to a file."""
         from gi.repository import GLib
-
-        print("print dialog asked for", len(payload), "bytes", flush=True)
 
         def answer() -> bool:
             for dialog in gtk.Window.list_toplevels():
-                if isinstance(dialog, gtk.PrintUnixDialog) and dialog.get_visible():
-                    printed.append(payload.startswith(b"%PDF-"))
+                if dialog.__gtype__.name == "GtkPrintUnixDialog" and dialog.get_visible():
+                    printed.append(True)
                     dialog.response(gtk.ResponseType.CANCEL)
                     return False
-            return True
+            return not paper.exists()
 
         GLib.timeout_add(300, answer)
         try:
-            show_print_dialog(gtk, payload)
-            print("print dialog closed", flush=True)
+            show_dialog(gtk, job, parent)
+            copy = make_job(*given)
+            copy.set_export_filename(str(paper))
+            copy.run(gtk.PrintOperationAction.EXPORT, parent)
+            print("printed to a file:", paper.stat().st_size, "bytes", copy.failed, flush=True)
         except BaseException:
             traceback.print_exc(file=sys.stdout)
             raise
 
-    linux_window._show_print_dialog = watched
+    linux_print.operation = made
     code, reason = linux_window.run_desktop(Path.home() / ".ioai-gtk-preview", UI)
     if mode in ("tour", "live"):
         words = ""
@@ -197,7 +218,9 @@ def check(engine: Path, pictures: Path, mode: str) -> int:
             if text not in words:
                 failed.append(f"the saved document lacks {text}")
     if mode == "live" and printed != [True]:
-        failed.append(f"the print dialog did not open once with a PDF: {printed}")
+        failed.append(f"the print dialog did not open once: {printed}")
+    if mode == "live":
+        failed += blank_print(paper)
     for ending, part in ((".xlsx", "xl/workbook.xml"), (".pptx", "ppt/presentation.xml")):
         file = saved.with_name(stem + ending)
         if mode != "perf" and (not file.is_file() or part not in zipfile.ZipFile(file).namelist()):

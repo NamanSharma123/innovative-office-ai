@@ -184,14 +184,16 @@ with override_settings(IOAI_DATA_DIR=sys.argv[1]), patch.object(mac_checkpoints,
     print("ready", flush=True)
     time.sleep(120)
 """
+        said = self.enterContext((folder / "said.txt").open("wb"))
         process = subprocess.Popen(  # noqa: S603 - fixed test source and synthetic documents
             [python, "-c", child, str(folder), str(helper), str(engine)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            stderr=said,
         )
         self.addCleanup(process.stdout.close)
         try:
             process.stdin.write(secret)
             process.stdin.close()
-            self.assertEqual(process.stdout.readline(), b"ready\n")
+            self.assertEqual(process.stdout.readline().strip(), b"ready", (folder / "said.txt").read_bytes()[-900:])
             editors = psutil.Process(process.pid).children(recursive=True)
             self.assertGreaterEqual(len(editors), 2)
         finally:

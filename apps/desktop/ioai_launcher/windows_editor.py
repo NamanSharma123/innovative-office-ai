@@ -1,27 +1,17 @@
-"""What the live editor needs from the Windows window: printing, full screen, and the question before closing.
-
-A PDF is never read in this process. The parser's container turns one page at a time into plain pixels, and only those
-reach the printer.
-"""
+"""What the live editor needs from the Windows window: printing, full screen, and the question before closing."""
 
 from __future__ import annotations
 
 import ctypes
-import logging
 import sys
-import tempfile
-import threading
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from core.logging_config import log_event
-
-logger = logging.getLogger("ioai.print")
+from ioai_launcher import printing
 
 AGENT = "InnovativeOfficeAI-WebView2/1.0"
 _WARNING, _OK_CANCEL, _CANCEL_FIRST, _OK = 0x30, 0x1, 0x100, 1
-MAX_PAGES = 100
 
 
 def available() -> bool:
@@ -72,13 +62,6 @@ def wanted_pages(settings: Any, pages: int) -> list[int]:
     return list(range(max(1, settings.FromPage), min(pages, settings.ToPage) + 1))
 
 
-def fit(width: int, height: int, across: int, down: int) -> tuple[int, int, int, int]:
-    """The whole page, as large as the paper allows, in its middle."""
-    scale = min(across / width, down / height)
-    wide, high = round(width * scale), round(height * scale)
-    return (across - wide) // 2, (down - high) // 2, wide, high
-
-
 def draw(graphics: Any, paper: Any, page: dict[str, Any]) -> None:
     from System import IntPtr
     from System.Drawing import Bitmap, Rectangle
@@ -88,7 +71,7 @@ def draw(graphics: Any, paper: Any, page: dict[str, Any]) -> None:
     bitmap = Bitmap(page["width"], page["height"], page["stride"], PixelFormat.Format24bppRgb,
                     IntPtr(ctypes.addressof(pixels)))
     try:
-        graphics.DrawImage(bitmap, Rectangle(*fit(page["width"], page["height"], paper.Width, paper.Height)))
+        graphics.DrawImage(bitmap, Rectangle(*printing.fit(page["width"], page["height"], paper.Width, paper.Height)))
     finally:
         bitmap.Dispose()  # before the memory it looks at goes
 
@@ -96,9 +79,7 @@ def draw(graphics: Any, paper: Any, page: dict[str, Any]) -> None:
 def print_file(window: Any, service: Any, source: Path) -> None:
     from System.Drawing.Printing import PrintDocument, StandardPrintController
 
-    count = int(service.look(source)["pages"])
-    if not 1 <= count <= MAX_PAGES:
-        raise ValueError("too many pages to print")
+    count = printing.page_count(service, source)
     document = PrintDocument()
     try:
         document.DocumentName = "Innovative Office AI"
@@ -137,40 +118,13 @@ def _on_window(window: Any, work: Callable[[], bool]) -> bool:
 
 
 def connect(window: Any) -> None:
-    from core import document_views
     from engine import mac_live, pdf_views
-
-    def show(source: Path) -> None:
-        try:
-            print_file(window, pdf_views._service, source)
-        except Exception:
-            log_event(logger, "print_failed", logging.ERROR, exc_info=True)
-        finally:
-            source.unlink(missing_ok=True)
-            document_views.dialog_lock.release()
-
-    def queue_print(payload: bytes) -> bool:
-        service = pdf_views._service
-        if service is None or not service.enabled or not document_views.dialog_lock.acquire(blocking=False):
-            return False
-        source: Path | None = None
-        try:
-            # The application's private folder, set for this process when its storage opened.
-            with tempfile.NamedTemporaryFile(prefix="print-", suffix=".pdf", delete=False) as handle:
-                source = Path(handle.name)
-                handle.write(payload)
-            threading.Thread(target=show, args=(source,), daemon=True).start()
-        except (OSError, RuntimeError):
-            if source is not None:
-                source.unlink(missing_ok=True)
-            document_views.dialog_lock.release()
-            return False
-        return True
 
     def closing() -> bool:
         native = window.native
         return may_close(int(native.Handle.ToInt64()) if native is not None else 0, ask)
 
-    mac_live.print_pdf = pdf_views.print_pdf = queue_print
+    mac_live.print_pdf = pdf_views.print_pdf = printing.queue(
+        lambda service, source: print_file(window, service, source))
     mac_live.toggle_fullscreen = window.toggle_fullscreen
     window.events.closing += closing

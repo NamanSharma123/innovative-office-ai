@@ -102,7 +102,9 @@ class RibbonTests(RibbonBase):
             if self.state(key)["context"] == "Table":
                 break
             time.sleep(0.1)
-        self.assertEqual(self.state(key)["context"], "Table")
+        with self.exported(key) as file:
+            tables = file.read("word/document.xml").decode().count("<w:tbl>")
+        self.assertEqual((self.state(key)["context"], tables), ("Table", 1))
         with self.exported(key) as file:
             xml = file.read("word/document.xml").decode()
         # Word files hold a freehand line as a shape with a path and its own colour.

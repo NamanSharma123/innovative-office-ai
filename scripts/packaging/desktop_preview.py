@@ -83,7 +83,8 @@ def freeze(work: Path) -> Path:
         for file in ("uno_worker.py", "editor_agent.py"):
             args.extend(["--add-data", f"{backend / 'engine' / file}{os.pathsep}engine"])
     else:
-        modules.extend(["webview.platforms.gtk", "gi.repository.Gtk", "gi.repository.WebKit2", "gi.repository.Soup"])
+        modules.extend(["webview.platforms.gtk", "gi.repository.Gtk", "gi.repository.WebKit2", "gi.repository.Soup",
+                        "cairo", "gi._gi_cairo"])
     for name in ("pypdfium2", "pypdfium2_raw", "ctranslate2", "sentencepiece"):
         args.extend(["--collect-all", name])
     if LANGUAGES:

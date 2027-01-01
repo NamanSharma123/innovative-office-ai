@@ -13,7 +13,10 @@ import stat
 import subprocess
 import sys
 import tempfile
+import time
 import zipfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 from xml.sax.saxutils import escape
@@ -108,6 +111,19 @@ def start(helper: Path, engine: Path, job: Path, port: int, kind: int, page: int
         command, cwd=job, env=environment,
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
     )
+
+
+def discard(folder: tempfile.TemporaryDirectory[str]) -> None:
+    """Removes a document's private folder. Windows lets go of the files of an ended process a moment later."""
+    end = time.monotonic() + 5
+    while True:
+        try:
+            folder.cleanup()
+            return
+        except PermissionError:
+            if sys.platform != "win32" or time.monotonic() > end:
+                raise
+            time.sleep(0.1)
 
 
 def validate(kind: str, text: str, page: int, style: str) -> None:
@@ -215,13 +231,21 @@ def docx_pdf(document: bytes) -> bytes:
     return render("writer", "document", pdf=True, document=document)[0]
 
 
+@contextmanager
+def _private_folder() -> Iterator[Path]:
+    folder = tempfile.TemporaryDirectory(prefix="office-")
+    try:
+        yield Path(folder.name).resolve()
+    finally:
+        discard(folder)
+
+
 def render(kind: str, text: str, page: int = 0, style: str = "plain", pdf: bool = False,
            document: bytes | None = None) -> tuple[bytes, str]:
     validate(kind, text, page, style)
     helper, office = paths()
     ensure_engine(office)
-    with tempfile.TemporaryDirectory(prefix="office-") as directory, socket.create_server(("127.0.0.1", 0)) as server:
-        root = Path(directory).resolve()
+    with _private_folder() as root, socket.create_server(("127.0.0.1", 0)) as server:
         (root / "canary").write_bytes(b"private")
         job = root / "job"
         job.mkdir(mode=0o700)

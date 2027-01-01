@@ -13,7 +13,7 @@ import pytest
 from core import document_views
 from engine import mac_live, mac_spelling, pdf, pdf_views, windows_shell
 from engine.pdf_service import PdfService
-from ioai_launcher import file_dialogs, windows_editor
+from ioai_launcher import file_dialogs, linux_print, printing, windows_editor
 from jobs.registry import JobFailed
 
 windows = pytest.mark.skipif(sys.platform != "win32", reason="NOT RUN: Windows only")
@@ -43,8 +43,8 @@ def test_closing_asks_only_about_unsaved_documents(monkeypatch: pytest.MonkeyPat
 
 
 def test_the_page_keeps_its_shape_on_any_paper() -> None:
-    assert windows_editor.fit(1000, 2000, 800, 1000) == (150, 0, 500, 1000)
-    assert windows_editor.fit(2000, 1000, 800, 1000) == (0, 300, 800, 400)
+    assert printing.fit(1000, 2000, 800, 1000) == (150, 0, 500, 1000)
+    assert printing.fit(2000, 1000, 800, 1000) == (0, 300, 800, 400)
 
 
 def test_a_print_copy_is_removed_and_the_next_dialog_can_open(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -57,7 +57,7 @@ def test_a_print_copy_is_removed_and_the_next_dialog_can_open(monkeypatch: pytes
 
     monkeypatch.setattr(pdf_views, "_service", SimpleNamespace(enabled=True))
     monkeypatch.setattr(windows_editor, "print_file", fails)
-    monkeypatch.setattr(windows_editor.threading, "Thread", lambda target, args, daemon: SimpleNamespace(
+    monkeypatch.setattr(printing.threading, "Thread", lambda target, args, daemon: SimpleNamespace(
         start=lambda: target(*args)))
     windows_editor.connect(frame)
     try:
@@ -72,6 +72,31 @@ def test_a_print_copy_is_removed_and_the_next_dialog_can_open(monkeypatch: pytes
     finally:
         file_dialogs.disconnect()
     assert mac_live.print_pdf is None
+
+
+@pytest.mark.parametrize(("size", "turned"), [((10, 20), 0), ((20, 10), 1)])
+def test_ubuntu_turns_wide_pages_and_stops_at_a_page_that_cannot_be_read(size: tuple[int, int], turned: int) -> None:
+    job, setup, handlers = Mock(), Mock(), {}
+    job.connect = handlers.__setitem__
+    service = Mock()
+    service.pixels.return_value = {"width": size[0], "height": size[1]}
+    assert linux_print.operation(SimpleNamespace(PrintOperation=lambda: job, PageOrientation=Mock()), service,
+                                 Path("a.pdf"), 3) is job
+    handlers["request-page-setup"](job, None, 1, setup)
+    service.pixels.assert_called_once_with(Path("a.pdf"), 2)
+    assert setup.set_orientation.call_count == turned and not job.failed and not job.cancel.called
+    service.pixels.side_effect = JobFailed("damaged_pdf")
+    handlers["draw-page"](job, Mock(), 2)
+    job.cancel.assert_called_once()
+    assert len(job.failed) == 1
+
+
+def test_too_many_pages_are_not_printed() -> None:
+    service = Mock()
+    for pages in (0, printing.MAX_PAGES + 1):
+        service.look.return_value = {"pages": pages}
+        with pytest.raises(ValueError, match="too many"):
+            printing.page_count(service, Path("a.pdf"))
 
 
 def test_a_page_becomes_plain_pixels(tmp_path: Path) -> None:

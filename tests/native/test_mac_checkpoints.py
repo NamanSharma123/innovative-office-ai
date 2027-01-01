@@ -86,13 +86,17 @@ with patch.object(mac_checkpoints, "key", return_value=sys.stdin.buffer.read(32)
                 self.store.path("writer", self.uid).unlink()
                 self.store.write("writer", self.uid, b"committed")
                 child = """
-import fcntl, os, sys
+import os, sys
 from pathlib import Path
 from unittest.mock import patch
 from engine import mac_checkpoints
 step = sys.argv[3]
 stop = lambda *ignored: os._exit(42)
-target = patch.object(fcntl, "fcntl", stop) if step.endswith("fcntl_step") else patch(step, stop)
+if step.endswith("fcntl_step"):
+    import fcntl
+    target = patch.object(fcntl, "fcntl", stop)
+else:
+    target = patch(step, stop)
 with patch.object(mac_checkpoints, "key", return_value=sys.stdin.buffer.read(32)):
     store = mac_checkpoints.Store(Path(sys.argv[1]))
     with patch.object(store, "_keep_version"), target:

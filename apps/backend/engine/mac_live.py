@@ -497,7 +497,7 @@ class Session:
                     {"": "resume-live", ".rtf": "resume-rtf"}.get(ending, "resume-open") if saved else "live",
                 )
         except Exception:
-            self.folder.cleanup()
+            office.discard(self.folder)
             raise
 
     @property
@@ -539,7 +539,7 @@ class Session:
             self.proc.wait()
         if self.proc.stdout:
             self.proc.stdout.close()
-        self.folder.cleanup()
+        office.discard(self.folder)
         gc.collect()  # what templates and rewrites of the file left behind
 
     def send(self, op: str, text: str = "", box: list[int] | None = None, image: bytes = b"") -> dict[str, Any]:
@@ -652,9 +652,13 @@ class Session:
 
 
 def shutdown() -> None:
+    """Ends every engine and removes its folder. A document that cannot be removed does not keep the others open."""
     with guard:
         while _sessions:
-            _sessions.popitem()[1].close()
+            try:
+                _sessions.popitem()[1].close()
+            except OSError:
+                logging.getLogger("ioai.editor").warning("editor_folder_kept")
         _saved.clear()
 
 

@@ -2,7 +2,6 @@
 
 import logging
 import os
-import sys
 import tempfile
 from pathlib import Path
 from typing import IO
@@ -129,10 +128,9 @@ class Storage:
     def close(self, timeout: float = 10.0) -> bool:
         """Idempotent. False if a job did not stop in time."""
         clean = True
-        if sys.platform in ("darwin", "linux"):
-            from engine.mac_live import shutdown
+        from engine.mac_live import shutdown
 
-            shutdown()
+        shutdown()
         views.set_manager(None)
         engine_views.set_service(None)
         pdf_views.set_pdf_service(None)
