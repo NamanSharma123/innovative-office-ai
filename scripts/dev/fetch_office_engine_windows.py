@@ -13,7 +13,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "apps" / "backend"), str(ROOT / "scripts" / "dev")]
@@ -24,6 +24,35 @@ from engine import linux_bundle, windows_bundle  # noqa: E402
 
 PACKAGE = ("https://download.documentfoundation.org/libreoffice/stable/26.8.3/win/x86_64/"
            "LibreOffice_26.8.3_Win_x86-64.msi", "0e6918c273eabbdbbd800ee0dacbbf130a14c13c2e4cec861b06dd59e015bf94")
+
+
+# The package for Windows holds over a hundred languages, those for macOS and Linux only English. The editor never shows
+# the engine's own menus, and it checks spelling with Windows itself. English, Spanish and French word lists are also in
+# the other two packages; the rest are languages of India and Nepal.
+WORD_LISTS = frozenset({"dict-en", "dict-es", "dict-fr", "dict-bn", "dict-gu", "dict-hi", "dict-ne", "dict-te"})
+
+
+def other_language(name: str) -> bool:
+    """Whether this entry, named from the engine's folder, is only for a language that the editor does not use."""
+    match PurePosixPath(name).parts:
+        case ("share", "extensions", folder, *_):
+            return folder.startswith("dict-") and folder not in WORD_LISTS
+        case ("program", "resource", folder, *_):
+            return folder != "common"
+        case ("share", "registry", "res", file):
+            return "en-US" not in file
+        case ("share", "registry", file):
+            return file.startswith("Langpack-") and file != "Langpack-en-US.xcd"
+    return False
+
+
+def copy_smaller(engine: Path, target: Path) -> None:
+    """The engine without the other languages. Nothing else is left out or changed."""
+    def unneeded(folder: str, names: list[str]) -> list[str]:
+        place = Path(folder).relative_to(engine)
+        return [name for name in names if other_language((place / name).as_posix())]
+
+    shutil.copytree(engine, target, ignore=unneeded)
 
 
 def unpack(package: Path, target: Path) -> None:

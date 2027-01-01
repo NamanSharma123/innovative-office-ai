@@ -6,7 +6,20 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](OFFLINE-DESKTOP-PREVIEW.md).
 
-## 2027-01-01: opening documents on Windows, first corrections (local only)
+## 2027-01-01: the size of the Windows application, and where opening spends its time (local only)
+
+- **Found, size:** LibreOffice's package for Windows holds 120 languages, 1514 MB unpacked; the packages used for macOS and Linux hold English only. 739 MB in 5181 files are word lists (385 MB), menu texts (262 MB) and settings (91 MB) for languages that this application does not use: it never shows the engine's menus, and checks spelling with Windows itself.
+- **Implemented, build step only:** `other_language` and `copy_smaller` in `scripts/dev/fetch_office_engine_windows.py`. Word lists for English, Spanish, French, Hindi, Bengali, Gujarati, Nepali and Telugu stay. Counted on the real file list: 1993 MB become about 1254 MB (limit 1536 MB).
+- **Not switched on yet:** the product accepts only an engine with the pinned checksum. The checksum of the smaller engine has to come from a Windows run; working it out on this Mac failed (every file's contents agree with the package's own list, but the checksum of the whole folder did not match the pinned one). `diagnose_windows_office.py` now makes the smaller copy, prints its checksum and size, and draws and exports all three kinds with it.
+- **Found, opening (run 53170835791, job `editors`):** nearly all the time is the engine's own start: 3.8 to 4.5 s from loading the library to ready. Container 0.04 s, worker 0.1 s, names and times of files 0.1 s. A profile from an earlier start made it 1.2 to 1.5 s faster (one pair each). Whether the many languages slow the start is a guess; the new step measures it.
+- **Found, first document:** reading every engine file takes 3.7 s there. This now happens ahead.
+- **Works on hosted Ubuntu (e88eb20, 53170835702):** all window parts; Office to PDF; 5 of 50 rows drawn; p95 24 ms for one row further; 5 requests for 200 letters; the bar showed 0, 13, 25, 37, 48, 60, 71, 83.
+- **Works on hosted Windows:** the long engine tests of e916bea; documents of all kinds with the network check on its own thread (job `editors`).
+- **Verified on this Mac:** 634 Python tests passed, 117 skipped, 17 of them new.
+- **Ledger:** 6 rows more, all Ubuntu: 1852 of 2263 (Mac 646, Windows 596, Ubuntu 610).
+- **NOT RUN:** the smaller engine; it is not pushed. The Windows window parts and installation of e88eb20 were still running.
+
+## 2027-01-01: opening documents on Windows, first corrections (pushed as e88eb20)
 
 - **Found (run 53167410950):**
   - Of the 6 to 7 s for each document the office engine itself needs about 2.7 s before it can open anything (2.6, 2.9 and 4.6 s, the first one with files not read yet; job `editors`). Where the rest goes is only partly known.

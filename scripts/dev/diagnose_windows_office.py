@@ -19,11 +19,12 @@ from collections.abc import Callable
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(ROOT / "apps" / "backend"), str(ROOT / "apps" / "desktop")]
+sys.path[:0] = [str(ROOT / "apps" / "backend"), str(ROOT / "apps" / "desktop"), str(ROOT / "scripts" / "dev")]
 
+import fetch_office_engine_windows  # noqa: E402
 from PIL import Image  # noqa: E402
 
-from engine import mac_bundle, windows_bundle  # noqa: E402
+from engine import linux_bundle, mac_bundle, windows_bundle  # noqa: E402
 from engine import mac_documents as office  # noqa: E402
 from jobs import appcontainer, parser_boundary, windows_office  # noqa: E402
 
@@ -138,6 +139,23 @@ def costs(folder: Path) -> None:
             attempt(way, folder, 0, None, profile=kept)
 
 
+def smaller(folder: Path, pictures: Path | None) -> bool:
+    """The engine without other languages: its size and checksum, and whether it still draws and exports all kinds."""
+    target = folder / "smaller"
+    if pictures:
+        pictures.mkdir(parents=True, exist_ok=True)
+    full, less = folder / windows_bundle.ENGINE, target / windows_bundle.ENGINE
+    fetch_office_engine_windows.copy_smaller(full, less)
+    for name in (windows_bundle.HELPER, "ioai-office-diagnosis.dll"):
+        shutil.copy2(folder / name, target / name)
+    for engine in (full, less):
+        size = sum(path.stat().st_size for path in engine.rglob("*") if path.is_file()) // 1024 ** 2
+        print(f"SMALLER {engine}: {size} MB, {linux_bundle.identity(engine)}", flush=True)
+    good = [attempt(way, target, index, pictures) for way in ("open", "closed") for index in range(3)]
+    print("SMALLER draws and exports:", good, flush=True)
+    return all(good[3:])
+
+
 def main() -> int:
     folder = Path(sys.argv[1]).resolve(strict=True)
     pictures = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else None
@@ -149,7 +167,8 @@ def main() -> int:
               for way in ("open", "windows-allowed", "closed")}
     print(passed, os.cpu_count(), "processors")
     costs(folder)
-    return 0 if all(passed["closed"]) else 1
+    works = smaller(folder, pictures / "smaller" if pictures else None)
+    return 0 if all(passed["closed"]) and works else 1
 
 
 if __name__ == "__main__":
