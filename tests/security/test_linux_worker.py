@@ -156,6 +156,9 @@ def test_a_hostile_worker_reaches_nothing_outside_its_job(
     assert set(json.loads(control.stdout).values()) == {"done"}, control.stdout
     assert not {"HOME", "USER", "DISPLAY", "DBUS_SESSION_BUS_ADDRESS"} & set(found.pop("names"))
     assert {key for key, value in found.items() if value == "done"} == ALLOWED, found
+    # Landlock answers a link or move between folders with "other device" (18).
+    for key in ("hardlink", "move_in"):
+        assert found.pop(key) in ("refused", "errno 18")
     assert {value for key, value in found.items() if key not in ALLOWED} == {"refused"}, found
     assert (other / "canary.txt").read_bytes() == b"canary" and len(list(other.iterdir())) == 1
 

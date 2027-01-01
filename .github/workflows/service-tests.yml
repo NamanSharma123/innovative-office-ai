@@ -44,6 +44,10 @@ jobs:
       - name: Let the parser container read the program files
         if: runner.os == 'Windows'
         run: python scripts/dev/grant_parser_runtime.py
+      - name: Say whether the parser container works here
+        if: runner.os == 'Windows' && matrix.part.name == 'engine'
+        continue-on-error: true
+        run: python -X utf8 scripts/dev/diagnose_parser_container.py
       - name: Font used by the picture tests
         if: runner.os == 'Linux'
         run: sudo apt-get install -qq -y --no-install-recommends fonts-dejavu-core

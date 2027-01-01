@@ -3,6 +3,7 @@
 import os
 import subprocess
 import sys
+import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -221,3 +222,17 @@ def test_special_ancestor_refused_before_any_descendant_lookup(
 def test_missing_output_directory_is_still_not_found(tmp_path: Path) -> None:
     with pytest.raises(AccessError, match="not_found"):
         document_access.validate_output_path(str(tmp_path / "missing" / "report.docx"), ".docx")
+
+
+def test_a_reused_file_number_is_still_another_file(tmp_path: Path) -> None:
+    """TEST-NAT-02: Linux may give a new file the number of the one just deleted."""
+    store = GrantStore()
+    for _ in range(20):
+        path = make(tmp_path)
+        grant = store.grant(str(path))
+        time.sleep(0.02)
+        path.unlink()
+        make(tmp_path)
+        with pytest.raises(AccessError, match="file_changed"):
+            store.resolve(grant.document_id)
+        path.unlink()

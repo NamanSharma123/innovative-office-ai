@@ -1,6 +1,7 @@
 """Which model answers (TEST-ROUTE): the task, what is installed and the memory free now decide; nothing is forced."""
 
 import hashlib
+import os
 from pathlib import Path
 
 import pytest
@@ -100,6 +101,8 @@ def test_a_folder_is_ready_only_when_every_pinned_file_matches(tmp_path: Path) -
     (runtime / "extra.dll").unlink()
     assert assistant.installed(tmp_path, pins) == "ready"
     (tmp_path / "m.gguf").write_bytes(b"MODEL")
+    # A same-size change within one tick of the file system's clock would leave the time as it was.
+    os.utime(tmp_path / "m.gguf", (1, 1))
     assert assistant.installed(tmp_path, pins) == "changed"
     assert assistant.installed(tmp_path / "none", pins) == "missing"
     # The same folder judged against the other model's pins is not ready.

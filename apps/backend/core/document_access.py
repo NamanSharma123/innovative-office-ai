@@ -4,6 +4,7 @@ Paths enter only from the operating system's picker. The UI receives an opaque I
 never a path, and every later use validates the path again and checks it is still the same file.
 """
 
+import os
 import re
 import secrets
 import stat
@@ -158,6 +159,13 @@ def validate_output_path(raw: str, suffix: str, suffixes: tuple[str, ...] = ALLO
     return resolved
 
 
+def _identity(info: os.stat_result) -> tuple[int, ...]:
+    """Which file this is. Linux gives a deleted file's number to the next new file, so there the time of the last
+    change counts too: a file changed in place since it was chosen must then be chosen again."""
+    number = (info.st_dev, info.st_ino)
+    return (*number, info.st_ctime_ns) if sys.platform == "linux" else number
+
+
 @dataclass(frozen=True)
 class Grant:
     document_id: str
@@ -170,7 +178,7 @@ class GrantStore:
     def __init__(self, capacity: int = MAX_GRANTS) -> None:
         self._capacity = capacity
         self._lock = threading.Lock()
-        self._grants: OrderedDict[str, tuple[Path, tuple[int, int], tuple[str, ...]]] = OrderedDict()
+        self._grants: OrderedDict[str, tuple[Path, tuple[int, ...], tuple[str, ...]]] = OrderedDict()
 
     def grant(self, raw_path: str, suffixes: tuple[str, ...] = ALLOWED_SUFFIXES) -> Grant:
         path = validate_document_path(raw_path, suffixes)
@@ -179,7 +187,7 @@ class GrantStore:
         with self._lock:
             while len(self._grants) >= self._capacity:
                 self._grants.popitem(last=False)
-            self._grants[document_id] = (path, (info.st_dev, info.st_ino), suffixes)
+            self._grants[document_id] = (path, _identity(info), suffixes)
         return Grant(document_id, path.name)
 
     def resolve(self, document_id: str) -> Path:
@@ -195,7 +203,7 @@ class GrantStore:
         path, identity, suffixes = entry
         current = validate_document_path(str(path), suffixes)
         info = current.stat()
-        if (info.st_dev, info.st_ino) != identity:
+        if _identity(info) != identity:
             raise AccessError("file_changed")
         return current
 
