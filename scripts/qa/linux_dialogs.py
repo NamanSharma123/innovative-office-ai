@@ -53,8 +53,11 @@ class Person:
                 if {str(path) for path in self.answer} <= held:
                     dialog.response(gtk.ResponseType.OK)
                 elif self.ticks > 130:
-                    print("gave up on a dialog; it holds", sorted(held), flush=True)
+                    print("gave up on a dialog; it holds", sorted(held), "of several:",
+                          dialog.get_select_multiple(), flush=True)
                     dialog.response(gtk.ResponseType.CANCEL)
+                elif self.ticks % 7 == 0 and len(self.answer) > 1:
+                    dialog.select_all()
                 elif self.ticks % 7 == 0:
                     for path in self.answer:
                         if str(path) not in held:
@@ -125,7 +128,9 @@ def work(session: Any, person: Person, folder: Path, done: list[str]) -> None:
         done.append("picture picked, read and saved")
 
     call("vault/create/", {"password": "a long enough password"}, 201)
-    names = [folder / "a.txt", folder / "b.txt"]
+    both = folder / "both"
+    both.mkdir()
+    names = [both / "a.txt", both / "b.txt"]
     for name in names:
         name.write_text("private", encoding="utf-8")
     person.answer = names

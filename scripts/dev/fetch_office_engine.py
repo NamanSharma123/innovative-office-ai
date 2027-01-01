@@ -26,6 +26,10 @@ from engine import linux_bundle  # noqa: E402
 ARCHIVE = ("https://download.documentfoundation.org/libreoffice/stable/26.8.3/deb/x86_64/"
            "LibreOffice_26.8.3_Linux_x86-64_deb.tar.gz",
            "e7cd3538e85818ff9dd9bb65386769fde927011242aace5a144989f4000dcabf")
+_PUBLISHER = "https://download.documentfoundation.org/libreoffice/"
+# Mirrors that the publisher itself sends downloads to. It refuses some of GitHub's computers now and then.
+MIRRORS = ("https://ftp.osuosl.org/pub/tdf/libreoffice/", "https://ftp.gwdg.de/pub/tdf/libreoffice/",
+           "https://ftp.halifax.rwth-aachen.de/tdf/libreoffice/")
 _CORE = "https://raw.githubusercontent.com/LibreOffice/core/082986e0cae7a351ff1aec9515dba3c453aec5c0/include/"
 HEADERS = {
     "LibreOfficeKit/LibreOfficeKit.h": "b64561b8b1a19c7d06d91d52c821c68cf2fcbf0206d1cf0b742b4b0889c8cae4",
@@ -34,16 +38,17 @@ HEADERS = {
 
 
 def download(url: str, expected: str, target: Path) -> None:
-    for wait in (15, 45, 90, 0):
+    places = [url, *(url.replace(_PUBLISHER, mirror) for mirror in MIRRORS if url.startswith(_PUBLISHER)), url]
+    for number, place in enumerate(places):
         try:
-            with urllib.request.urlopen(url, timeout=60) as reply, target.open("wb") as handle:  # noqa: S310 - fixed https
+            with urllib.request.urlopen(place, timeout=60) as reply, target.open("wb") as handle:  # noqa: S310 - https
                 shutil.copyfileobj(reply, handle, 1024 * 1024)
             break
-        except OSError as error:  # A mirror sometimes refuses; the SHA-256 below decides what is accepted.
-            if not wait:
+        except OSError as error:  # The SHA-256 below decides what is accepted, wherever it came from.
+            if number == len(places) - 1:
                 raise
-            print(f"download refused ({error}); again in {wait} seconds", flush=True)
-            time.sleep(wait)
+            print(f"refused by {place.split('/')[2]} ({error}); trying the next one", flush=True)
+            time.sleep(5)
     with target.open("rb") as handle:
         if hashlib.file_digest(handle, "sha256").hexdigest() != expected:
             raise SystemExit(f"the download is not the published file: {url}")

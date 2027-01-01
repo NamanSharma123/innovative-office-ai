@@ -282,7 +282,8 @@ def test_temporary_files_are_private_and_removed(tmp_path: Path, monkeypatch: py
         store.export(item, tmp_path / "out.xlsx")
         assert seen[-1][1] == 0o600 and (tmp_path / "out.xlsx").stat().st_mode & 0o777 == 0o600
         stored = tmp_path / "vault" / ITEMS / f"{item}.ioaiitem"
-        stored.write_bytes(stored.read_bytes()[:-1] + b"x")
+        kept = stored.read_bytes()
+        stored.write_bytes(kept[:-1] + bytes([kept[-1] ^ 1]))
         with pytest.raises(LockerError):
             store.export(item, tmp_path / "bad.xlsx")
         with pytest.raises(LockerError):
@@ -317,7 +318,8 @@ def test_a_device_key_opens_the_vault_only_after_the_user_turned_it_on(tmp_path:
     again.unlock_with(key)
     assert [row["name"] for row in again.listing()] == ["a.docx"]
     device = tmp_path / "vault" / "device.ioaivault"
-    device.write_bytes(device.read_bytes()[:-1] + b"x")
+    kept = device.read_bytes()
+    device.write_bytes(kept[:-1] + bytes([kept[-1] ^ 1]))
     again.lock()
     with pytest.raises(LockerError):
         again.unlock_with(key)

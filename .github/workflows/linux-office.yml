@@ -31,15 +31,23 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -qq -y --no-install-recommends fontconfig fonts-liberation fonts-lohit-deva fonts-dejavu-core libxinerama1 libcups2t64 libnss3 libgl1 libenchant-2-2 hunspell-en-us hunspell-en-gb hunspell-hi
-      - name: Keep the office engine between runs
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+      - name: Look for an engine kept from an earlier run
+        id: kept
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
           path: /home/runner/linux-office/office-engine
-          key: office-engine-${{ hashFiles('scripts/dev/fetch_office_engine.py', 'apps/backend/engine/linux_bundle.py') }}
+          key: linux-office-engine-26.8.3
       - name: Get the pinned office engine and build the editor's library
         run: |
           python scripts/dev/fetch_office_engine.py "$IOAI_TEST_OFFICE"
           ldd "$IOAI_TEST_OFFICE/office-engine/program/libmergedlo.so" | grep 'not found' && exit 1 || true
+      - name: Keep the engine, also when a later step fails
+        if: steps.kept.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: /home/runner/linux-office/office-engine
+          key: linux-office-engine-26.8.3
       - name: One document, with the engine's own messages
         run: python scripts/dev/diagnose_linux_office.py "$IOAI_TEST_OFFICE"
       - name: Run the editor tests
@@ -71,13 +79,21 @@ jobs:
           python -m pip install -q --require-hashes --only-binary=:all: -r requirements/build.lock
           python -m pip install -q --require-hashes --no-build-isolation --only-binary=:all: --no-binary=proxy-tools -r requirements/runtime.lock
           python -m pip install -q --require-hashes -r requirements/gtk-build.lock
-      - name: Keep the office engine between runs
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+      - name: Look for an engine kept from an earlier run
+        id: kept
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
           path: /home/runner/linux-office/office-engine
-          key: office-engine-${{ hashFiles('scripts/dev/fetch_office_engine.py', 'apps/backend/engine/linux_bundle.py') }}
+          key: linux-office-engine-26.8.3
       - name: Get the pinned office engine and build the editor's library
         run: python scripts/dev/fetch_office_engine.py /home/runner/linux-office
+      - name: Keep the engine, also when a later step fails
+        if: steps.kept.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: /home/runner/linux-office/office-engine
+          key: linux-office-engine-26.8.3
       - name: Open every tab of the three editors in the real window
         timeout-minutes: 8
         env:

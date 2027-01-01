@@ -37,6 +37,7 @@ jobs:
         run: python -X utf8 scripts/dev/fetch_office_engine_windows.py $env:IOAI_TEST_OFFICE
       - name: Keep the engine, also when a later step fails
         if: steps.kept.outputs.cache-hit != 'true'
+        continue-on-error: true
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
           path: C:\ioai-office\office-engine

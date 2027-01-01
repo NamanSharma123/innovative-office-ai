@@ -43,13 +43,21 @@ jobs:
           key: language-files-${{ runner.os }}-${{ hashFiles('scripts/dev/fetch_language_files.py', 'apps/backend/engine/translate.py') }}
       - name: Get the pinned language files
         run: python scripts/dev/fetch_language_files.py /home/runner/language-files
-      - name: Keep the office engine between runs
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+      - name: Look for an engine kept from an earlier run
+        id: kept
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
           path: /home/runner/linux-office/office-engine
-          key: office-engine-${{ hashFiles('scripts/dev/fetch_office_engine.py', 'apps/backend/engine/linux_bundle.py') }}
+          key: linux-office-engine-26.8.3
       - name: Get the pinned office engine and build the editor's library
         run: python scripts/dev/fetch_office_engine.py /home/runner/linux-office
+      - name: Keep the engine, also when a later step fails
+        if: steps.kept.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: /home/runner/linux-office/office-engine
+          key: linux-office-engine-26.8.3
       - name: Build the package with the language files and the office engine
         env:
           IOAI_PACKAGE_LANGUAGES: /home/runner/language-files
