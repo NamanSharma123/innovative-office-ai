@@ -69,6 +69,46 @@ const tick=name=>[...document.querySelectorAll('dialog[open] label')].find(t=>t.
     .querySelector('input').click();
 """
 
+# One second of two plain colours, 160 x 120, H.264 in MP4: made for this check with macOS's own encoder.
+CLIP = (
+    "AAAAHGZ0eXBtcDQyAAAAAWlzb21tcDQxbXA0MgAAAAFtZGF0AAAAAAAAAnsAAAA2BgUtR1ZK3FxMQz+U78URPNFDqAEAAAMAAQMAAAMAAQIA"
+    "AE4gCwAAAwAAAwAAAwBGDAORRwGAAAAAiiW4IAEv//+CKKA+OAAejgD4f/4Iop8cAAQEY4AAgHXu++++++/w//wRAgFfHAANxwABAVvqCFU7"
+    "rrrrrrrrpggrqCGnrrrrrrrrpggrqCGnrrrrrrrrpggrqCGnrrrrrrrrpggrqCGnrrrrrrrrpggrqCGnrrrrrrrrpggrqCGnrrrrrrrrpggr"
+    "wAAAADsh4QQEPiwOmJ4iJ1/qs/EH+b/6rPxB/m8/6rPxB/m8/6rPxB/m8/6rPxB/m8/6rPxB/m8/6rPxB/m8/AAAAC8h4ggO6jeI4ibz/qs/"
+    "n4n/VZ/PxP+qz+fif9Vn8/E/6rP5+J/1Wfz8T/qs/n4n4AAAAC8h4wwM7jeI4j/VUfz8R/qqP5+I/1VH8/Ef6qj+fiP9VR/PxH+qo/n4j/VU"
+    "fz8R8AAAAC0h5BAbkjeI5/9VZ/Pz/6qz+fn/1Vn8/P/qrP5+f/VWfz8/+qs/n5/9VZ/Pz/AAAAAlIeUUeYRzf6qU/N/qpT83+qlPzf6qU/N/"
+    "qpT83+qlPzf6qU/N8AAAACUh5hh5xHL/qpj8v+qmPy/6qY/L/qpj8v+qmPy/6qY/L/qpj8vwAAAAJSHnHHiBHJ/qpz8n+qnPyf6qc/J/qpz8"
+    "n+qnPyf6qc/J/qpz8nwAAAAlIeggeJEd/6qIP3/qog/f+qiD9/6qIP3/qog/f+qiD9/6qIP38AAAACUh6SR4oR1/qok/X+qiT9f6qJP1/qok"
+    "/X+qiT9f6qJP1/qok/XwAAAC5m1vb3YAAABsbXZoZAAAAADnXkBk515AZAAAAlgAAAJYAAEAAAEAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAA"
+    "AAAAAQAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAJydHJhawAAAFx0a2hkAAAAAedeQGTnXkBkAAAA"
+    "AQAAAAAAAAJYAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAQAAAAACgAAAAeAAAAAAAJGVkdHMAAAAc"
+    "ZWxzdAAAAAAAAAABAAACWAAAAAAAAQAAAAAB6m1kaWEAAAAgbWRoZAAAAADnXkBk515AZAAAAlgAAAJYVcQAAAAAADFoZGxyAAAAAAAAAAB2"
+    "aWRlAAAAAAAAAAAAAAAAQ29yZSBNZWRpYSBWaWRlbwAAAAGRbWluZgAAABR2bWhkAAAAAQAAAAAAAAAAAAAAJGRpbmYAAAAcZHJlZgAAAAAA"
+    "AAABAAAADHVybCAAAAABAAABUXN0YmwAAACbc3RzZAAAAAAAAAABAAAAi2F2YzEAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAoAB4AEgAAABI"
+    "AAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAY//8AAAAhYXZjQwFCAAv/4QAKJ0IAC6tBgjwjKgEABCjOPIAAAAAK"
+    "ZmllbAEAAAAACmNocm0AAAAAABhzdHRzAAAAAAAAAAEAAAAKAAAAPAAAABRzdHNzAAAAAAAAAAEAAAABAAAAFnNkdHAAAAAAIBAQEBAQEBAQ"
+    "EAAAABxzdHNjAAAAAAAAAAEAAAABAAAACgAAAAEAAAA8c3RzegAAAAAAAAAAAAAACgAAAMgAAAA/AAAAMwAAADMAAAAxAAAAKQAAACkAAAAp"
+    "AAAAKQAAACkAAAAUc3RjbwAAAAAAAAABAAAALA==")
+# Played to the end, silent and in a video element because nobody pressed a button: a browser asks for both.
+PLAYED = [
+    ("sound-played", "window.ended=0; const w=new Uint8Array(4044), v=new DataView(w.buffer);"
+     "[...'RIFF'].forEach((c,i)=>w[i]=c.charCodeAt(0)); v.setUint32(4,4036,true);"
+     "[...'WAVEfmt '].forEach((c,i)=>w[8+i]=c.charCodeAt(0)); v.setUint32(16,16,true); v.setUint16(20,1,true);"
+     "v.setUint16(22,1,true); v.setUint32(24,8000,true); v.setUint32(28,8000,true); v.setUint16(32,1,true);"
+     "v.setUint16(34,8,true); [...'data'].forEach((c,i)=>w[36+i]=c.charCodeAt(0)); v.setUint32(40,4000,true);"
+     "w.fill(128,44); const a=document.createElement('video');"
+     "a.src=URL.createObjectURL(new Blob([w],{type:'audio/wav'}));"
+     "a.muted=true; a.onended=()=>window.ended=a.currentTime; a.play()", "window.ended>=0.45"),
+    ("video-played", "window.seen=''; const v=document.createElement('video'); v.muted=true;"
+     f"v.src=URL.createObjectURL(new Blob([Uint8Array.from(atob('{CLIP}'),c=>c.charCodeAt(0))],{{type:'video/mp4'}}));"
+     "const c=document.createElement('canvas'), x=c.getContext('2d',{willReadFrequently:true}); let blue=false;"
+     "const look=()=>{if(!v.videoWidth) return; c.width=v.videoWidth; c.height=v.videoHeight; x.drawImage(v,0,0);"
+     "const p=x.getImageData(40,60,1,1).data; blue=blue||p[2]>p[0]+60}; document.body.append(v);"
+     "const often=setInterval(look,40); v.onended=()=>{look(); clearInterval(often); v.remove();"
+     "window.seen=[c.width,c.height,blue].join(' ')}; v.play()", "window.seen==='160 120 true'"),
+]
+
+
 
 def ribbon_tour() -> list[tuple[str, str, str]]:
     """Every ribbon tab of the three editors, the template gallery and the dark theme, each with a picture."""
@@ -118,6 +158,7 @@ def ribbon_tour() -> list[tuple[str, str, str]]:
              "v.setUint16(34,8,true); [...'data'].forEach((c,i)=>w[36+i]=c.charCodeAt(0)); v.setUint32(40,8000,true);"
              "w.fill(128,44); const a=new Audio(URL.createObjectURL(new Blob([w],{type:'audio/wav'})));"
              "a.oncanplaythrough=()=>window.heard=a.duration; a.load()", "window.heard===1"),
+            *([] if sys.platform == "linux" else PLAYED),  # Ubuntu's own packages have no decoder for H.264
             ("fullscreen", f"window.tall=innerHeight; {op % 'fullscreen'}",
              "innerHeight>window.tall+50 || (innerHeight===screen.height && innerHeight>window.tall)"),
             ("fullscreen-left", f"setTimeout(()=>{{{op % 'fullscreen'}}},1500)", "innerHeight<=window.tall+2"),

@@ -37,6 +37,16 @@ def data_directory(platform: str = sys.platform, environment: dict[str, str] | N
     return root / LINUX_NAME
 
 
+def settings_directory(platform: str = sys.platform, environment: dict[str, str] | None = None) -> Path | None:
+    """Where Linux keeps a person's settings. None elsewhere: there they lie in the application's data folder."""
+    if platform in ("win32", "darwin"):
+        return None
+    env = dict(os.environ) if environment is None else environment
+    xdg = env.get("XDG_CONFIG_HOME", "")
+    root = Path(xdg) if xdg.startswith("/") else Path.home() / ".config"
+    return root / LINUX_NAME
+
+
 def cache_directory(platform: str = sys.platform, environment: dict[str, str] | None = None) -> Path:
     """Per-user cache root, separate from durable settings and documents."""
     env = dict(os.environ) if environment is None else environment

@@ -7,6 +7,7 @@ from pathlib import Path
 
 from core.atomic import atomic_output
 from core.offline import application_folder
+from core.private_dirs import ensure_private_directory
 
 FILE_NAME = "settings.json"
 # Defaults placed in the application folder by the installer (OEM provisioning); the user's own choice wins.
@@ -21,6 +22,15 @@ RECOVERY_DAYS = (0, 365)
 # Lists the screen fills: names only, bounded, and nothing in them is ever run or opened by the service.
 LISTS = {"quick_access": 8, "ribbon_hidden": 12, "favorite_actions": 8, "favorite_templates": 60}
 _ITEM = re.compile(r"[A-Za-z0-9][A-Za-z0-9 -]{0,39}")
+
+
+_own_folder: Path | None = None
+
+
+def keep_in(folder: Path | None) -> None:
+    """A folder only for the settings, as Linux wants it. Without one they lie in the data folder."""
+    global _own_folder
+    _own_folder = folder
 
 
 @dataclass(frozen=True)
@@ -57,6 +67,8 @@ def _number(value: object, bounds: tuple[int, int], default: int) -> int:
 
 def load(data_directory: Path, application: Path | None = None) -> AppSettings:
     source = data_directory / FILE_NAME
+    if _own_folder is not None and (_own_folder / FILE_NAME).exists():
+        source = _own_folder / FILE_NAME  # else those of an earlier version, until the next change
     application = application or application_folder()
     if not source.exists() and application is not None:
         source = application / PROVISIONING
@@ -85,5 +97,6 @@ def load(data_directory: Path, application: Path | None = None) -> AppSettings:
 
 
 def save(data_directory: Path, settings: AppSettings) -> None:
-    with atomic_output(data_directory / FILE_NAME, overwrite=True) as temporary:
+    folder = ensure_private_directory(_own_folder) if _own_folder is not None else data_directory
+    with atomic_output(folder / FILE_NAME, overwrite=True) as temporary:
         temporary.write_text(json.dumps(asdict(settings)), encoding="utf-8")

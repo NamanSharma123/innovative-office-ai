@@ -226,7 +226,9 @@ def preview_profile(directory: Path) -> bool:
 
 
 def run_desktop(data_directory: Path, ui_directory: Path) -> tuple[int, str | None]:
+    from core import app_settings
     from ioai_launcher import file_dialogs
+    from ioai_launcher.app_dirs import settings_directory
     from ioai_launcher.server import LocalServer, StartupError
 
     if not sys.platform.startswith("linux") or not (os.getenv("DISPLAY") or os.getenv("WAYLAND_DISPLAY")):
@@ -249,6 +251,8 @@ def run_desktop(data_directory: Path, ui_directory: Path) -> tuple[int, str | No
         temporary = own_temporary_folder()
     except OSError:
         return 3, "private_storage_unavailable"
+    # Another profile, as in the checks, keeps its settings to itself.
+    app_settings.keep_in(settings_directory() if data_directory == Path.home() / ".ioai-gtk-preview" else None)
     server = LocalServer(data_directory, ui_directory=ui_directory)
     try:
         session = server.start()

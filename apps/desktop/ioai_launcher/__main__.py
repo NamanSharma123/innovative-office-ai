@@ -156,7 +156,7 @@ def main(argv: list[str] | None = None) -> int:
     from django.conf import settings
 
     from core.logging_config import silence_unconfigured_logging
-    from ioai_launcher.app_dirs import configured_directory, data_directory
+    from ioai_launcher.app_dirs import OVERRIDE_VARIABLE, configured_directory, data_directory
 
     silence_unconfigured_logging()
     django.setup()
@@ -188,6 +188,11 @@ def main(argv: list[str] | None = None) -> int:
         if failure:
             show_error(failure)
         return code
+    if not options.data_dir and not os.environ.get(OVERRIDE_VARIABLE):
+        from core import app_settings
+        from ioai_launcher.app_dirs import settings_directory
+
+        app_settings.keep_in(settings_directory())
     server = LocalServer(data, ui_directory=options.ui_dir)
     try:
         session = server.start()

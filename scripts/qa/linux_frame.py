@@ -243,6 +243,14 @@ class Visit:
             time.sleep(1)
             self.density()
             self.picture(f"frame-{self.scale}")
+            self.js("location.hash='#/settings'; return 1")
+            self.until("return document.querySelectorAll('input[name=theme]').length===3?1:''")
+            self.js("document.querySelectorAll('input[name=theme]')[2].click(); return 1")
+            self.check(f"scale {self.scale}: the theme changes at once", self.until(
+                "return document.documentElement.dataset.theme==='dark' && document.body.innerText.includes("
+                "'This choice is saved.')?1:''") != "")
+            self.js("location.hash='#/home'; return 1")
+            time.sleep(1)
             if self.scale == 1:
                 self.icon()
                 self.hover()
@@ -275,7 +283,7 @@ def visit(scale: int, pictures: Path) -> int:
         return Watched
 
     linux_window._guarded_view = observed
-    data = Path.home() / "data"
+    data = Path.home() / ".ioai-gtk-preview"  # the folder of the installed window; this home is only for the check
     data.mkdir(mode=0o700)
     code = linux_window.run_desktop(data, UI)
     for thread in threads:
@@ -286,8 +294,13 @@ def visit(scale: int, pictures: Path) -> int:
     left = sorted(path.name for path in (cache / "tmp").glob("*")) if cache.is_dir() else ["no cache folder"]
     verdict = "FAIL" if left else "PASS"
     print(f"{verdict} scale {scale}: XDG_CACHE_HOME was used and holds no temporary files: {left}")
+    chosen = Path(os.environ["XDG_CONFIG_HOME"]) / "innovative-office-ai" / "settings.json"
+    theme = json.loads(chosen.read_text())["theme"] if chosen.is_file() else "no file"
+    kept = theme == "dark" and chosen.stat().st_mode & 0o077 == 0 and not (data / "settings.json").exists()
+    verdict = "PASS" if kept else "FAIL"
+    print(f"{verdict} scale {scale}: a changed setting is in XDG_CONFIG_HOME, closed to others: {theme}")
     print(f"scale {scale}: window ended with {code}", flush=True)
-    return 0 if code == (0, None) and visits and not visits[0].failed and not left else 1
+    return 0 if code == (0, None) and visits and not visits[0].failed and not left and kept else 1
 
 
 def main() -> int:
@@ -310,7 +323,7 @@ def main() -> int:
             failed += subprocess.run(  # noqa: S603 - this script
                 [sys.executable, __file__, "--visit", str(scale), str(pictures)], check=False, timeout=150,
                 env={**os.environ, "HOME": home, "GDK_SCALE": str(scale), "GDK_BACKEND": "x11",
-                     "XDG_CACHE_HOME": f"{home}/own-cache"}).returncode != 0
+                     "XDG_CACHE_HOME": f"{home}/own-cache", "XDG_CONFIG_HOME": f"{home}/own-config"}).returncode != 0
     print("starts that failed:", failed)
     return 1 if failed else 0
 

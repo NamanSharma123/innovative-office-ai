@@ -6,7 +6,15 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](OFFLINE-DESKTOP-PREVIEW.md).
 
-## 2027-01-02: worksheets are drawn on Windows; results of f88341f (local only)
+## 2027-01-02: settings in XDG_CONFIG_HOME, and more Windows checks (local only)
+
+- **Results of 89998fc so far:** the three title bar buttons work on hosted Windows (03.12). Two other parts of that check **failed** through the check itself: a Windows server has animations switched off, and one button lay below the small window. Both corrected, NOT RUN.
+- **Cold starts on Windows:** 14.7, 5.5 and 6.0 s; without reading ahead 6.7, 6.0 and 6.3 s. Reading later helps a little (0.3 to 0.5 s); the first start stays far over the limit of 6 s, and 20.01 stays open.
+- **Implemented for Ubuntu:** the settings lie in `XDG_CONFIG_HOME/innovative-office-ai`, closed to others. Settings of an earlier version are read until the next change; their file is left alone.
+- **Written, NOT RUN:** on Windows, an open editor is in its container, has no connection and no child process, and refuses to work without its walls (19.14); the installed program carries the application's icon in every size (22.22); a sound and a short video are played to the end, not on Ubuntu, whose own packages have no decoder for H.264 (06.40). On Ubuntu, a changed setting is in the new folder (18.19).
+- **Verified on this Mac:** Python tests. **Ledger:** 1 row more (03.12 on Windows): 1902 of 2259.
+
+## 2027-01-02: worksheets are drawn on Windows; results of f88341f (pushed as 89998fc)
 
 - **Works on hosted Windows:** the grid, its words and its lines are drawn, and a Writer page has no dark line round it any more, in the light and the dark theme. Seen in the pictures of the real window; the picture test passes for all three kinds (114 passed, 4 skipped).
 - **Works:** all other parts of the seven runs, among them the title bar buttons on Ubuntu, both installations and every speed limit except the next line.

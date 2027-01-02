@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / folder) for folder in ("apps/backend", "apps/desktop", "scripts/qa")]
 UI = ROOT / "apps/frontend/dist"
 RESTORE, FRAME, BUTTONS, PRESS, RELEASE = 9, 9, 5, 2, 4
+ASK_ANIMATIONS, SET_ANIMATIONS = 0x1042, 0x1043
 
 
 class Visit:
@@ -83,7 +84,7 @@ class Visit:
         where = self.places()
         ratio = float(self.js("return String(devicePixelRatio)"))
         for name, chosen in (("a screen in the menu", self.shared.LINKS),
-                             ("a button", ".button-quiet:not(:disabled)"),
+                             ("a button", ".button-quiet:not(:disabled),.document-tile .button"),
                              ("an action", ".action-row,.document-tile")):
             find = (f"const e=[...document.querySelectorAll('{chosen}')].find(e=>{{const r=e.getBoundingClientRect();"
                     "return r.width&&r.top>0&&r.bottom<innerHeight}); if(!e) return '';")
@@ -161,8 +162,16 @@ def main() -> int:
         visits.append(Visit(state, pictures))
         visits[0].run()
 
-    with tempfile.TemporaryDirectory(dir=Path.home().resolve(), ignore_cleanup_errors=True) as folder:
-        ended = shell.run_desktop(Path(folder) / "profile", UI, inspector=look)
+    # A Windows server has animations switched off, and the page follows that. Switched on for this check only.
+    system, before = ctypes.windll.user32, ctypes.c_int(1)  # type: ignore[attr-defined,unused-ignore]
+    system.SystemParametersInfoW(ASK_ANIMATIONS, 0, ctypes.byref(before), 0)
+    system.SystemParametersInfoW(SET_ANIMATIONS, 0, ctypes.c_void_p(1), 2)
+    try:
+        with tempfile.TemporaryDirectory(dir=Path.home().resolve(), ignore_cleanup_errors=True) as folder:
+            ended = shell.run_desktop(Path(folder) / "profile", UI, inspector=look)
+    finally:
+        system.SystemParametersInfoW(SET_ANIMATIONS, 0, ctypes.c_void_p(before.value), 2)
+    print("animations were on before this check:", bool(before.value), flush=True)
     if not visits:
         print("FAIL the page did not load:", ended, flush=True)
         return 1

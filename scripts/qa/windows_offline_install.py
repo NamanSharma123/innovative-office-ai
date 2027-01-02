@@ -13,6 +13,7 @@ import json
 import os
 import platform
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -226,6 +227,22 @@ def tools(target: Path, work: Path) -> None:
         del vars(sys)["frozen"], vars(sys)["_MEIPASS"]
 
 
+def icon(program: Path, work: Path) -> None:
+    """The program file carries the application's own icon in every size. A shortcut shows its program's icon."""
+    import make_icon
+
+    own = work / "expected.ico"
+    make_icon.write(own)
+    content, pictures = own.read_bytes(), []
+    for number in range(int.from_bytes(content[4:6], "little")):
+        size, start = struct.unpack_from("<II", content, 6 + 16 * number + 8)
+        pictures.append(content[start:start + size])
+    held = program.read_bytes()
+    check("the program carries the application's icon in every size",
+          len(pictures) == len(make_icon.SIZES) and all(picture in held for picture in pictures),
+          [picture in held for picture in pictures])
+
+
 def window(link: tuple[str, str], pictures: Path) -> None:
     """Opens the program exactly as its Start menu entry does, and closes it as a person does."""
     from PIL import ImageGrab
@@ -318,7 +335,7 @@ def main() -> int:
         check(f"the installed program takes {size} MB of the disk, at most 1536", size <= 1536, size)
         started(target, work / "data", "installed")
         # One broken part must not hide the result of repair, upgrade and removal.
-        for name, part in (("tools", lambda: tools(target, work)),
+        for name, part in (("icon", lambda: icon(exe, work)), ("tools", lambda: tools(target, work)),
                            ("window", lambda: window(places["Programs"], pictures))):
             try:
                 part()

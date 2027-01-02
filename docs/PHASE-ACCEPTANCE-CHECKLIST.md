@@ -12,7 +12,7 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 |---|---|---:|---:|---:|
 | 01 | Complete Offline Architecture | 79 / 81 | 97.5% | 2.5% |
 | 02 | Desktop UI And Dashboard | 125 / 132 | 94.7% | 5.3% |
-| 03 | Dynamic Ribbon And Toolbar | 161 / 162 | 99.4% | 0.6% |
+| 03 | Dynamic Ribbon And Toolbar | 162 / 162 | 100.0% | 0.0% |
 | 04 | Writer | 246 / 249 | 98.8% | 1.2% |
 | 05 | Sheets | 234 / 237 | 98.7% | 1.3% |
 | 06 | Slides | 127 / 129 | 98.4% | 1.6% |
@@ -32,7 +32,7 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 20 | Performance Optimization | 109 / 114 | 95.6% | 4.4% |
 | 21 | Complete Offline Installation | 90 / 103 | 87.4% | 12.6% |
 | 22 | Commercial Distribution | 83 / 111 | 74.8% | 25.2% |
-| All | All applicable target checks | 1901 / 2259 | 84.2% | 15.8% |
+| All | All applicable target checks | 1902 / 2259 | 84.2% | 15.8% |
 
 ## 01 · Complete Offline Architecture
 
@@ -136,7 +136,7 @@ Mac credits of 2026-12-31 for phase 02 are UI rule tests, service tests and a to
 | 03.09 | Document search | ✓ | ✓ | ✓ |
 | 03.10 | Editing mode | ✓ | ✓ | ✓ |
 | 03.11 | Local export and sharing options | ✓ | ✓ | ✓ |
-| 03.12 | Window controls | ✓ | · | ✓ |
+| 03.12 | Window controls | ✓ | ✓ | ✓ |
 | 03.13 | File | ✓ | ✓ | ✓ |
 | 03.14 | Home | ✓ | ✓ | ✓ |
 | 03.15 | Insert | ✓ | ✓ | ✓ |
@@ -906,6 +906,8 @@ Windows and Ubuntu credits of 2027-01-01 in phases 01, 18 and 19 come from tests
 Mac credits of 2026-12-31 for phase 20 were measured on one Apple M1 with 8 GB (numbers in `docs/benchmarks/baseline.md`). 20.01 is a start with the application's files dropped from the file cache, not a restart of the Mac; the very first start of a new copy took about 9 seconds while macOS checked it. 20.18 is the power figure of `top` at rest, not a battery run-down. 20.27: a worksheet draws only what is in view and long lists skip rows out of view. 20.30 to 20.32 are the job queue, its cancel and its progress; jobs in a separate process are Windows only. 20.36 was timed in the real window by script, not judged by a person.
 
 Credits of 2027-01-02 from b0f66e9 on Ubuntu: 10.16, 18.11 and 18.22 (run 53237953790: the locker's key was kept in a real GNOME Keyring, found again, and removed, and was in no file of the application; the keyring was already open, so its own question was not seen), 19.14 (run 53237953854: an open editor is under a system-call filter, holds no socket, and the same editor refuses to work without its walls), 22.16 (run 53237953947: going back to the earlier package, settings and files kept). The recovery copies' key on Ubuntu is still a private file, not in the keyring.
+
+Credit of 2027-01-02 from 89998fc (run 53255188040): 03.12 on Windows, its three title bar buttons pressed with the system's own mouse events.
 
 Credits of 2027-01-02 from f88341f (run 53251848893, hosted Windows x64): 05.01 to 05.03, 05.15 to 05.31 and 05.66 to 05.75 are given back. They were taken back because every worksheet was black; its cause is corrected, the picture test now passes for a worksheet, and the picture of the real window shows the grid. Each row's own test passed again. No picture of a **chart** on Windows was looked at; those rows rest on the saved files. 02.01, 02.02, 02.06, 02.08 and 02.09 from six pictures of the real window in both themes. 20.38: within its limits in two runs one after the other, after an earlier failure. 19.28 from run 53251848953: Windows' firewall on for all networks, and the installed program works. 03.12 on Ubuntu from run 53251848904: its three title bar buttons. From 3663676 on Ubuntu (run 53249964650): 02.10, 02.11, 02.14, 03.01, 18.20 and 19.28.
 
