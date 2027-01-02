@@ -46,11 +46,6 @@ jobs:
         run: python scripts/dev/grant_parser_runtime.py
       - name: One document of each kind, open and closed in
         run: python -X utf8 scripts/dev/diagnose_windows_office.py $env:IOAI_TEST_OFFICE ${{ runner.temp }}\pictures
-      - name: Follow the engine while it draws a worksheet
-        if: always()
-        continue-on-error: true
-        timeout-minutes: 8
-        run: python -X utf8 scripts/dev/trace_windows_sheet.py $env:IOAI_TEST_OFFICE
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:

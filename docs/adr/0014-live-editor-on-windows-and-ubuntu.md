@@ -21,6 +21,9 @@ LibreOffice keeps its windows on a thread of its own. While that thread waits fo
 
 The mode meant for a single thread (`unipoll`) was tried and crashes on Windows.
 
+## Windows: one function of the engine is replaced in memory
+LibreOffice 26.8.3 draws every worksheet on a surface of one pixel on Windows, because the function that should set the size exists only for Linux. The editor sends calls of it to the engine's own working function, in its own process, before the engine starts and while the walls are already up. No file of the engine changes. The place is found by its exported name and must begin with the expected bytes; if not, Sheets does not open. The memory is never writable and executable at once. NOT RUN on Windows yet. A later LibreOffice needs this looked at again.
+
 ## Windows: services used outside the container
 - **Printing.** The application does not read a PDF. The parser's container (ADR 0006) turns one page at a time into plain pixels, and the size it reports must match the bytes it gives. NOT RUN with a real printer.
 - **Spelling.** Windows' own checker gets the words of the document, in the application's process. Nothing is added to its dictionary.

@@ -5,6 +5,7 @@
 #include <fcntl.h>
 #include <io.h>
 #include <atomic>
+#include <cstring>
 #include <functional>
 #include <future>
 #include <thread>
@@ -89,14 +90,50 @@ static void usleep(unsigned microseconds) {
         engine_thread::wait();
     }
 }
-// The engine leaves the surroundings of a Writer page unpainted, and its Windows drawing gives those as black. The page
-// shows its own colour there. Cleared from each side of a line up to the first pixel that is not pure black.
+// Asked for a picture, LibreOffice 26.8.3 gives its drawing surface a size with a function that only its Linux drawing
+// has: on Windows SalVirtualDevice::SetSizeUsingBuffer does nothing and returns false. Writer and Impress then set the
+// size once more themselves. Calc does not, so every worksheet was drawn on a surface of one pixel and came out black.
+// This sends the engine's three calls of that function to the one Writer and Impress use. Only this process's memory
+// changes, before the engine starts, and only if the function begins exactly as in the pinned engine.
+namespace drawing_size {
+using Plain = bool (*)(void* device, const void* size, bool erase, bool transparent);
+static Plain plain = nullptr;
+static bool set(void* device, const void* size, double, const void*, unsigned char*) {
+    return plain(device, size, false, false);
+}
+static bool correct(HMODULE engine) {
+    plain = reinterpret_cast<Plain>(GetProcAddress(engine, "?SetOutputSizePixel@VirtualDevice@@QEAA_NAEBVSize@@_N1@Z"));
+    auto* at = reinterpret_cast<unsigned char*>(GetProcAddress(
+        engine, "?SetOutputSizePixelScaleOffsetAndLOKBuffer@VirtualDevice@@QEAA_NAEBVSize@@NAEBVPoint@@PEAE@Z"));
+    const unsigned char known[] = {0x48, 0x89, 0x5c, 0x24, 0x10, 0x48, 0x89, 0x74, 0x24, 0x18, 0x57, 0xb8, 0x40, 0, 0, 0};
+    if (!plain || !at || memcmp(at, known, sizeof(known))) return false;
+    unsigned char jump[12] = {0x48, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xe0};  // mov rax, set; jmp rax
+    const auto target = reinterpret_cast<unsigned long long>(&set);
+    memcpy(jump + 2, &target, sizeof(target));
+    // Never writable and executable at once, and no new places for indirect calls.
+    DWORD before = 0, ignored = 0;
+    if (!VirtualProtect(at, sizeof(jump), PAGE_READWRITE, &before)) return false;
+    memcpy(at, jump, sizeof(jump));
+    if (!VirtualProtect(at, sizeof(jump), before | PAGE_TARGETS_NO_UPDATE, &ignored)) return false;
+    return FlushInstructionCache(GetCurrentProcess(), at, sizeof(jump)) != 0;
+}
+}
+// The engine leaves the surroundings of a Writer page unpainted, and its Windows drawing gives those as black, with the
+// page's shadow (a see-through middle grey, at most a third of it) already mixed into that black. The page shows its
+// own colour there. From each side of a line that begins in pure black, up to the page's edge: black becomes
+// transparent, and the shadow is given back as the see-through grey it was.
 static void clear_surroundings(std::vector<unsigned char>& pixels, int width) {
-    const auto black = [](const unsigned char* at) { return !at[0] && !at[1] && !at[2] && at[3] == 255; };
+    const auto outside = [](const unsigned char* at) {
+        return at[0] == at[1] && at[1] == at[2] && at[0] <= 48 && at[3] == 255;
+    };
+    const auto restore = [](unsigned char* at) {
+        at[3] = static_cast<unsigned char>(at[0] * 2);
+        at[0] = at[1] = at[2] = at[0] ? 128 : 0;
+    };
     for (size_t line = 0; line + size_t(width) * 4 <= pixels.size(); line += size_t(width) * 4) {
         unsigned char *from = pixels.data() + line, *to = from + (size_t(width) - 1) * 4;
-        for (; from <= to && black(from); from += 4) from[3] = 0;
-        for (; to > from && black(to); to -= 4) to[3] = 0;
+        if (!from[0]) for (; from <= to && outside(from); from += 4) restore(from);
+        if (to > from && !to[0]) for (; to > from && outside(to); to -= 4) restore(to);
     }
 }
 #ifdef IOAI_DIAGNOSIS

@@ -24,7 +24,7 @@ sys.path[:0] = [str(ROOT / folder) for folder in ("apps/backend", "apps/desktop"
 UI = ROOT / "apps/frontend/dist"
 SLOWEST_FRAME_MS = 50
 LINKS = ".sidebar a:not([aria-current=page])"
-LOOK = "const s=getComputedStyle(e); return [s.backgroundColor,s.borderTopColor].join(' ')"
+LOOK = "const s=getComputedStyle(e); return [s.backgroundColor,s.borderTopColor,s.borderLeftColor].join(' ')"
 # Opens the command palette by its key and notes, frame by frame, where its entrance animation has got to.
 ENTRANCE = """
 window.frames_seen = null;
@@ -261,6 +261,7 @@ def visit(scale: int, pictures: Path) -> int:
     from ioai_launcher import linux_window
 
     visits: list[Visit] = []
+    threads: list[threading.Thread] = []
     factory = linux_window._guarded_view
 
     def observed(gtk: Any, soup: Any, session: Any, state: Any) -> Any:
@@ -269,13 +270,18 @@ def visit(scale: int, pictures: Path) -> int:
                 super().on_load_finish(view, status)
                 if state["loaded"] and not visits:
                     visits.append(Visit(gtk, self, scale, pictures))
-                    threading.Thread(target=visits[0].run, daemon=True).start()
+                    threads.append(threading.Thread(target=visits[0].run, daemon=True))
+                    threads[0].start()
         return Watched
 
     linux_window._guarded_view = observed
     data = Path.home() / "data"
     data.mkdir(mode=0o700)
     code = linux_window.run_desktop(data, UI)
+    for thread in threads:
+        thread.join(20)  # the last check says its result after the window has closed
+        if thread.is_alive():
+            visits[0].check("the checks came to their end", False, "still waiting")
     cache = Path(os.environ["XDG_CACHE_HOME"]) / "innovative-office-ai"
     left = sorted(path.name for path in (cache / "tmp").glob("*")) if cache.is_dir() else ["no cache folder"]
     verdict = "FAIL" if left else "PASS"

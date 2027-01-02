@@ -11,8 +11,8 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | Phase | Development checks | Passed / applicable | Coverage | Unverified |
 |---|---|---:|---:|---:|
 | 01 | Complete Offline Architecture | 79 / 81 | 97.5% | 2.5% |
-| 02 | Desktop UI And Dashboard | 117 / 132 | 88.6% | 11.4% |
-| 03 | Dynamic Ribbon And Toolbar | 159 / 162 | 98.1% | 1.9% |
+| 02 | Desktop UI And Dashboard | 120 / 132 | 90.9% | 9.1% |
+| 03 | Dynamic Ribbon And Toolbar | 160 / 162 | 98.8% | 1.2% |
 | 04 | Writer | 246 / 249 | 98.8% | 1.2% |
 | 05 | Sheets | 204 / 237 | 86.1% | 13.9% |
 | 06 | Slides | 127 / 129 | 98.4% | 1.6% |
@@ -27,12 +27,12 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 15 | Offline AI Assistant | 7 / 150 | 4.7% | 95.3% |
 | 16 | External Office File Compatibility | 30 / 105 | 28.6% | 71.4% |
 | 17 | Macro Execution | 3 / 63 | 4.8% | 95.2% |
-| 18 | Multi-User Data Isolation | 41 / 44 | 93.2% | 6.8% |
-| 19 | Security Verification | 65 / 81 | 80.2% | 19.8% |
+| 18 | Multi-User Data Isolation | 42 / 44 | 95.5% | 4.5% |
+| 19 | Security Verification | 66 / 81 | 81.5% | 18.5% |
 | 20 | Performance Optimization | 108 / 114 | 94.7% | 5.3% |
 | 21 | Complete Offline Installation | 90 / 103 | 87.4% | 12.6% |
 | 22 | Commercial Distribution | 83 / 111 | 74.8% | 25.2% |
-| All | All applicable target checks | 1857 / 2259 | 82.2% | 17.8% |
+| All | All applicable target checks | 1863 / 2259 | 82.5% | 17.5% |
 
 ## 01 · Complete Offline Architecture
 
@@ -83,11 +83,11 @@ Mac credits added 2026-12-30 are source-level development tests on Apple Silicon
 | 02.07 | High-quality locally bundled SVG icons | ✓ | ✓ | ✓ |
 | 02.08 | Consistent typography | ✓ | · | ✓ |
 | 02.09 | Professional spacing | ✓ | · | ✓ |
-| 02.10 | Smooth animations | ✓ | · | · |
-| 02.11 | Clear hover and selected states | ✓ | · | · |
+| 02.10 | Smooth animations | ✓ | · | ✓ |
+| 02.11 | Clear hover and selected states | ✓ | · | ✓ |
 | 02.12 | Responsive desktop layout | ✓ | ✓ | ✓ |
 | 02.13 | Keyboard accessibility | ✓ | ✓ | ✓ |
-| 02.14 | High-DPI and Retina support | ✓ | · | · |
+| 02.14 | High-DPI and Retina support | ✓ | · | ✓ |
 | 02.15 | Home | ✓ | ✓ | ✓ |
 | 02.16 | Recent Documents | ✓ | ✓ | ✓ |
 | 02.17 | Writer | ✓ | ✓ | ✓ |
@@ -125,7 +125,7 @@ Mac credits of 2026-12-31 for phase 02 are UI rule tests, service tests and a to
 
 | ID | Operation | Mac | Windows | Ubuntu |
 |---|---|:---:|:---:|:---:|
-| 03.01 | Application icon | ✓ | ✓ | · |
+| 03.01 | Application icon | ✓ | ✓ | ✓ |
 | 03.02 | Document name | ✓ | ✓ | ✓ |
 | 03.03 | Editable document title | ✓ | ✓ | ✓ |
 | 03.04 | Autosave toggle | ✓ | ✓ | ✓ |
@@ -814,7 +814,7 @@ Credits of 2027-01-01 for phase 16 (16.24 to 16.30, 16.32, 16.34, 16.35) are for
 | 18.17 | Keychain | ✓ | n/a | n/a |
 | 18.18 | XDG_DATA_HOME | n/a | n/a | ✓ |
 | 18.19 | XDG_CONFIG_HOME | n/a | n/a | · |
-| 18.20 | XDG_CACHE_HOME | n/a | n/a | · |
+| 18.20 | XDG_CACHE_HOME | n/a | n/a | ✓ |
 | 18.21 | Private application directories | n/a | n/a | ✓ |
 | 18.22 | Secret Service where appropriate | n/a | n/a | ✓ |
 
@@ -851,7 +851,7 @@ Mac credits of 2026-12-31 for phase 18 use two separate home folders and keys un
 | 19.25 | Gatekeeper | · | n/a | n/a |
 | 19.26 | System Integrity Protection | ✓ | n/a | n/a |
 | 19.27 | Windows Defender | n/a | · | n/a |
-| 19.28 | System firewall | ✓ | · | · |
+| 19.28 | System firewall | ✓ | · | ✓ |
 | 19.29 | Operating system sandbox protections | ✓ | ✓ | ✓ |
 
 Mac credits in Phase 19 are development tests, not an independent security review. 19.13 was checked in the packaged app for PDF and OCR workers only. 19.20 and 19.21 cover the verification code with test keys; the product trusts no release key yet. 19.12, 19.14, 19.16, 19.22, 19.23, 19.26, 19.28 and 19.29 are covered by `tests/native/test_mac_package.py` and `tests/native/test_macos_shell.py`. Open on Mac: 19.01 (the model is written; owner approval and independent review are pending, see `security/threat-model/MAC-APPROVAL-SHEET.md`), 19.17 (macros stay off; running them needs a separate test machine), 19.24 (needs a legal review, prepared in `docs/legal/MAC-LICENSE-REVIEW.md`) and 19.25 (needs a Developer ID).

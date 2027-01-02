@@ -6,6 +6,18 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](OFFLINE-DESKTOP-PREVIEW.md).
 
+## 2027-01-02: why a worksheet is black on Windows, and results of 3663676 (local only)
+
+- **Cause found:** LibreOffice 26.8.3 sets the size of a drawing with a function that does nothing on Windows (`SalVirtualDevice::SetSizeUsingBuffer`). Writer and Impress set it again themselves, Calc does not, so a worksheet was drawn on one pixel. Read in the public source, and seen in the pinned `mergedlo.dll` itself: the function there only returns false.
+- **Implemented, NOT RUN on Windows:** before the engine starts, the editor sends the engine's three calls of that function to the one Writer and Impress use (`drawing_size` in `windows_office.hpp`). It changes this process's memory only, no file, and only if the function begins exactly as in the pinned engine; otherwise Sheets refuses to open instead of showing black. The exported names and first bytes were compared with the real library here. It is a change to how the engine runs and belongs in the independent review (ADR 0014).
+- **Implemented, NOT RUN on Windows:** the dark line that stayed round a Writer page was the page's shadow mixed into black. It is given back as transparent; tried here on the picture from the Windows run.
+- **Removed:** the debugger trace. It had stopped before it showed anything, and is no longer needed.
+- **Works on hosted Ubuntu:** the window's icon, hover, selection, animation, twice the scale, `XDG_CACHE_HOME`, all with the firewall on; pictures looked at. Every editor window part, both service tests and the installation passed.
+- **FAILED, my check:** it compared only the top border of a tile, which does not change; the picture shows the other borders do. It also ended before it could say whether the title bar buttons work, so 03.12 stays open. Both corrected, NOT RUN.
+- **FAILED, Windows speed:** a first Writer document took 8.03 s, limit 8. Cold starts 9.3, 5.7 and 5.6 s, without reading ahead 6.1, 5.6 and 5.6 s: 20.01 stays open. Memory no longer grows at the end (14 MB less).
+- **Still running when this was written:** the long Windows tests and the Windows installation.
+- **Ledger:** 6 rows more on Ubuntu: 1863 of 2259 (Mac 650, Windows 583, Ubuntu 630).
+
 ## 2027-01-02: a start that fails explains itself (local only)
 
 - **Implemented:** when the application cannot start, a system window says why in plain words and what to do, on the Mac, Windows and Ubuntu. Before, the Mac and Ubuntu said nothing.
