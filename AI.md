@@ -1,6 +1,6 @@
 # AI.md: start here
 
-Handover of Innovative Office AI for the next developer, or the next AI coding assistant. State of **2 January 2027**, branch `main`, code at `51e207b`.
+Handover of Innovative Office AI for the next developer, or the next AI coding assistant. State of **2 January 2027**, branch `main`.
 
 It says what the product is, what works, what is left, and what to do first. Where this page and the [acceptance ledger](docs/PHASE-ACCEPTANCE-CHECKLIST.md) differ, the ledger wins. Update both after every milestone.
 
@@ -72,7 +72,7 @@ export PYTHONPATH=apps/backend:apps/desktop
 (cd apps/frontend && npx tsc --noEmit && npx eslint . --max-warnings 0 && npx vitest run)
 ```
 
-Last result on the Mac, at `51e207b`: 267, 324 and 63 Python tests passed. The skipped ones need Windows or Linux. Keep the clone outside Desktop, Documents and similar folders: the tests refuse to run there, to protect personal files.
+Last result on the Mac, on 2 January 2027: 270, 324 and 63 Python tests passed. The skipped ones need Windows or Linux. Keep the clone outside Desktop, Documents and similar folders: the tests refuse to run there, to protect personal files.
 
 **Build the Mac app.** Use a Python from python.org. With Homebrew's Python the build stops, because two extra libraries are not in the license list. This build also needs the packages of `requirements/packaging.lock`, Tesseract 5.5.3, the language files, the LibreOffice headers in `build/lo-test/include`, and an unused output folder:
 
@@ -112,7 +112,7 @@ A new push stops most runs that are still going, so wait for them before pushing
 
 | Check | System | State and next step |
 |---|---|---|
-| 02.11 Hover | Windows | `windows_frame.py` was corrected in `51e207b`. Read the next "Editors on Windows" run and credit it if it passes |
+| 20.11 PDF processing | Windows | A lost result is corrected in `process_runner.py`. Read the next "Service tests" run; credit it if all 40 PDF text jobs pass |
 | 20.01 Cold start | Windows | Limit 6 s. The first start after the files leave memory often takes 9 to 15 s (worst seen: 23 s), later ones mostly 5 to 6 s. The time goes into loading WebView2. Reading its files ahead did not help and was removed |
 | 02.14 High-DPI | Windows | Needs a check at 150% or 200% display scaling |
 | 06.40 Video in slides | Ubuntu | The test machine has no H.264 decoder. Choose a format or a system package that is legally safe to rely on |
@@ -132,7 +132,7 @@ A new push stops most runs that are still going, so wait for them before pushing
 
 ## 6. Known problems
 
-- **A PDF worker crashed once on Windows** (2 January, text from a PDF). The next 46 jobs were fine. The cause is not known. Since `8ac3aaf` the log shows `worker_crashed` with the exit code, and whether the result had already arrived.
+- **Corrected, not yet run on Windows:** now and then a finished job was reported as `worker_crashed`, because the service stopped reading too early. The Mac application built on 2 January still has this fault.
 - **A landscape Writer document** is saved without the `landscape` mark in DOCX. The page size itself is right.
 - **Charts on Windows** pass their tests, but nobody has looked at one in a picture.
 - **Undone tests on real machines:** printers, several monitors, screen readers, Hindi typing with a real keyboard, Windows 10 and 11 on a person's computer.
@@ -144,7 +144,7 @@ A new push stops most runs that are still going, so wait for them before pushing
 2. Set up the project and run the tests of section 4. They should match the numbers there.
 3. Read the top three entries of [progress.md](docs/progress.md).
 4. Open the last runs on GitHub Actions and note what failed.
-5. Take **02.11**: it is small and shows the whole cycle of change, run, evidence and ledger.
+5. Take **20.11**: it is small and shows the whole cycle of run, evidence and ledger.
 6. Ask the owner about the decisions in section 5, the security review first.
 
 **After every task:** run the tests, credit or take back checks in the ledger, add an entry to `docs/progress.md` (what was built, what works, what was verified, what failed), commit to `main` locally, and ask the owner before pushing.

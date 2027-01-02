@@ -6,6 +6,15 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](platform/OFFLINE-DESKTOP-PREVIEW.md).
 
+## 2027-01-02: why a PDF job "crashed", and results of 51e207b (local only)
+
+- **Cause found:** the worker had not crashed. One of 40 PDF text jobs failed on hosted Windows with exit code 0 and no result received (run of 51e207b). The service stopped reading a worker's messages two seconds after it had ended, also when messages were still waiting. On a slow computer, which writes each step of progress to the database, the result at the end was thrown away. All three systems share this code.
+- **Corrected:** the two seconds now count only while nothing arrives. `tests/unit/test_supervise.py` failed before the correction and passes after it. NOT RUN on Windows yet.
+- **Working on hosted Windows:** buttons, menu entries and actions change under the pointer (02.11).
+- **FAILED:** cold starts on Windows, 13.7, 6.0 and 6.2 s, limit 6 (20.01). The Windows part of "Office platform checks" ended because Windows still held the files of the program that had just run; the step is now tried again for ten seconds. NOT RUN.
+- **Ledger:** 02.11 on Windows given; 20.11 on Windows taken back until the correction has run there. Total unchanged, 1907 of 2259.
+- **The installed Mac application** was built before this correction.
+
 ## 2027-01-02: files and documents sorted (local only)
 
 - **Implemented:** a README in `apps`, `tests`, `scripts`, `docs` and `docs/archive` says what each part is for; the main README describes the present state. Twelve documents moved into the folder of their subject, old plans into `docs/archive`, and every link follows them.

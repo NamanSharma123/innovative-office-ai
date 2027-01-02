@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -211,7 +212,14 @@ def windows_preview(package: Path, work: Path) -> Path:
     """Exercise current-user setup, an in-place reinstall and removal in a disposable folder."""
     folder = work / "kit" / "InnovativeOfficeAI-Preview"
     folder.mkdir(parents=True)
-    package.rename(folder / "app")
+    for attempt in range(10):
+        try:
+            package.rename(folder / "app")
+            break
+        except PermissionError:  # the program has just run, and Windows may still be looking at its files
+            if attempt == 9:
+                raise
+            time.sleep(1)
     for script in ("Install.ps1", "Uninstall.ps1"):
         shutil.copy2(ROOT / "scripts/packaging/alpha" / script, folder)
     (folder / "VERSION.txt").write_text(f"0.1.0-dev{revision()}\n", encoding="ascii")

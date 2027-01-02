@@ -208,14 +208,15 @@ def _supervise(
     while True:
         if stop.is_set() or time.monotonic() >= deadline:
             raise JobStopped
-        if process.poll() is not None:
-            exited_at = exited_at or time.monotonic()
-            # A grandchild can keep the pipe open after the worker has ended.
-            if time.monotonic() - exited_at > EXIT_GRACE_SECONDS:
-                break
         try:
             line = lines.get(timeout=0.05)
         except queue.Empty:
+            if process.poll() is not None:
+                exited_at = exited_at or time.monotonic()
+                # A grandchild can keep the pipe open after the worker has ended. Only silence counts: what has already
+                # arrived is still read, or a slow computer would throw the result away.
+                if time.monotonic() - exited_at > EXIT_GRACE_SECONDS:
+                    break
             continue
         if line is None:
             break
