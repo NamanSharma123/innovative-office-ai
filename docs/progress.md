@@ -1523,3 +1523,13 @@ The first WKWebView pass changed routes during the preview wait. On the next run
 - **Failed first:** the hosted machine lets everybody write to `/usr/share`, so the product refused Tesseract there; the workflow now sets the usual 755. Then 2 tests failed on one letter ("Starts" for "starts"). Those tests now ask for every line and 98% likeness instead of an exact match.
 - **Ledger:** 22 Ubuntu credits in phase 08.
 - **Failed or blocked:** translation on Ubuntu, a DEB carrying its own Tesseract for computers without internet, real scans and an independent review are NOT RUN.
+
+## 2027-01-02 - Collaborator's 101 commits merged; installed build 74ebe82 checked
+
+- **Merged:** fast-forward of `origin/main` (5c4b3e2 to 74ebe82, 101 commits by Nishant Giri, 383 files). Reviewed first: no binaries other than template preview PNGs, no new Python or npm dependency, no new external URL in product code (XML namespaces only); `secret_service.py` is the Linux keyring only; the dev-tool `tools/serena` lock file was removed by the collaborator.
+- **Test collection problem on main:** `tests/native/test_mac_tools.py` and `tests/contract/test_mac_tools.py` share a basename, so `pytest tests` stops at collection (1911 collected, 1 error). The collaborator's CI names files, so it does not see this. Not changed by me; a full regression therefore was NOT RUN on 74ebe82. By folder: unit 126 passed; security 388 passed; contract 135 passed; native 55 passed, 7 failed (Mac bundle and checkpoint tests that assume POSIX); frontend 275 passed, lint and tsc clean. Ruff: 4 errors (3 earlier collaborator ones plus a 128-character line in `core/platform_support.py`).
+- **Build/install:** clean tree, `build_info.json` commit 74ebe82 dirty:false; installed to `D:\InnovativeOfficeAI_Data\installed-20270102-74ebe82` (64 firewall rules present). Desktop and Start Menu shortcuts point to it.
+- **Installed-window checks (synthetic data, owner's laptop):**
+  - PDF operations: first run 8 PASS, 1 FAIL (timed out waiting for the Compress task; the failure screenshot showed the Writer page, and the application log shows an `editor/warm` request about 13 s after the last PDF job, so the application was no longer on PDF Studio; cause NOT established). Second run on a fresh folder: 16 PASS, 0 FAIL, and `pdf_ops_verify.py` 10 of 10 (compress 767,283 to 568,035 bytes). One failure in two runs stays open as an intermittent defect until explained.
+  - Recovery: kill and restore 7 PASS, 0 FAIL; tampered snapshot not offered 6 PASS, 0 FAIL.
+- **Not run on this build:** multi-document, modules, performance checks; a full regression; the collaborator's own Windows checks were not repeated.
