@@ -30,7 +30,7 @@ def check(engine: Path, folder: Path, mode: str) -> int:
 
     from core import document_views
     from engine import mac_documents, windows_bundle
-    from ioai_launcher import shell, windows_editor
+    from ioai_launcher import ahead, shell, windows_editor
 
     mac_documents.paths = lambda: windows_bundle.packaged(engine)
     steps = {
@@ -102,6 +102,25 @@ def check(engine: Path, folder: Path, mode: str) -> int:
             return (f"script {found['JSHeapUsedSize'] / 1024 ** 2:.1f} MB, elements {found['Nodes']}, "
                     f"listeners {found['JSEventListeners']}, documents {found['Documents']}")
 
+        def picture(name: str) -> None:
+            """The window as it is on the screen, with the frame that Windows draws around it."""
+            if "IOAI_PICTURES" not in os.environ:
+                return
+            import ctypes
+            from ctypes import wintypes
+
+            from PIL import ImageGrab
+
+            place, handle = wintypes.RECT(), wintypes.HWND(state.window.native.Handle.ToInt64())
+            ctypes.windll.user32.SetForegroundWindow(handle)  # type: ignore[attr-defined,unused-ignore]
+            # 9: the frame that is seen, without the invisible border that GetWindowRect counts too.
+            ctypes.windll.dwmapi.DwmGetWindowAttribute(  # type: ignore[attr-defined,unused-ignore]
+                handle, 9, ctypes.byref(place), ctypes.sizeof(place))
+            time.sleep(0.4)
+            target = Path(os.environ["IOAI_PICTURES"])
+            target.mkdir(parents=True, exist_ok=True)
+            ImageGrab.grab((place.left, place.top, place.right, place.bottom)).save(target / f"{name}.png")
+
         measure.collect, measure.tell = lambda: devtools("HeapProfiler.collectGarbage"), tell
         measure.squeeze = lambda: devtools("Memory.simulatePressureNotification", '{"level":"critical"}')
         try:
@@ -123,12 +142,21 @@ def check(engine: Path, folder: Path, mode: str) -> int:
                     ran = (time.perf_counter_ns() - state.started_ns) / 1e6
                     begun = (time.time() - psutil.Process().create_time()) * 1000 - ran
                     print(f"stages: Python and imports {begun:.0f} ms, then "
-                          + ", ".join(f"{key} {spent:.0f}" for key, spent in state.timings_ms.items()), flush=True)
+                          + ", ".join(f"{key} {spent:.0f}" for key, spent in state.timings_ms.items())
+                          + (f"; read ahead {ahead.done[0] // 1024 ** 2} MB in {ahead.done[1]:.0f} ms" if ahead.done
+                             else "; nothing read ahead"), flush=True)
+                if (mode == "tour" and name in shared.PICTURES) or not good(value):
+                    try:
+                        picture(f"{mode}-{name}")
+                    except Exception as error:  # a picture never decides whether a step passed
+                        print("NOT RUN, picture:", type(error).__name__, error, flush=True)
                 if not good(value):
                     failed.append(name)
                     print("   ", js("(()=>'window '+[innerWidth,innerHeight]+' screen '+[screen.width,screen.height]+"
                                     "' status: '+(document.querySelector('.mac-info [role=status]')?.innerText"
                                     " ?? 'none'))()"), flush=True)
+                    print("    the page says:", js("(()=>(document.querySelector('main')?.innerText ?? '')"
+                                                   ".replace(/\\s+/g,' ').slice(0,900))()"), flush=True)
                 if len(failed) > 8:
                     break
             end = time.monotonic() + 60
@@ -165,6 +193,10 @@ if __name__ == "__main__":
         from core.local_network import install
 
         install()
+        if "IOAI_PLAIN" not in os.environ:
+            from ioai_launcher import ahead
+
+            ahead.begin()  # as ioai_launcher.__main__ does
         os.environ["DJANGO_SETTINGS_MODULE"] = "config.settings.desktop"
         import django
 

@@ -114,4 +114,13 @@ jobs:
           npm run build
       - name: The editors in the real window
         if: matrix.part != 'tests'
+        env:
+          IOAI_PICTURES: ${{ runner.temp }}\pictures
         run: python -X utf8 scripts/qa/windows_editor_window.py $env:IOAI_TEST_OFFICE ${{ matrix.part }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always() && matrix.part != 'tests'
+        with:
+          name: windows-window-pictures-${{ matrix.part }}
+          path: ${{ runner.temp }}\pictures
+          if-no-files-found: ignore
+          retention-days: 7

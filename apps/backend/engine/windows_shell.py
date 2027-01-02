@@ -6,10 +6,12 @@ Both are COM interfaces with fixed layouts (shobjidl_core.h, spellcheck.h). Noth
 from __future__ import annotations
 
 import ctypes
+import threading
+import time
 import uuid
 from collections.abc import Callable, Iterable, Iterator
-from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
+from concurrent.futures import Future
+from contextlib import contextmanager, suppress
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +20,7 @@ _FACTORY_INTERFACE = uuid.UUID("8e018a9d-2415-4677-bf08-794ea61f94bb")
 _IN_PROCESS, _MULTITHREADED, _ONE_THREAD, _OTHER_MODE = 1, 0, 2, -2147417850  # the last: already set up another way
 _ADDRESS = ctypes.c_void_p
 _GUESSES = 6
+AGAIN_SECONDS = 2.0
 
 
 @contextmanager
@@ -56,27 +59,40 @@ def _made(thing: Any, slot: int, types: tuple[Any, ...] = (), values: tuple[Any,
 def show_in_folder(path: Path) -> None:
     """File Explorer with the file selected. The name is never part of a command line.
 
-    On a thread of its own, set up the way the shell's functions expect: on a thread for many, Windows opened the folder
-    but did not select the file.
+    Seen on Windows: a request that has to open the window shows the folder but may not select the file, and the same
+    request selects it once the window is there. So it is repeated once, without keeping the caller waiting.
     """
-    with ThreadPoolExecutor(1) as alone:
-        alone.submit(_show, path).result()
+    answer: Future[None] = Future()
+    threading.Thread(target=_show, args=(path, answer), name="ioai-show-in-folder", daemon=True).start()
+    answer.result()
 
 
-def _show(path: Path) -> None:
-    with _com(_ONE_THREAD):
-        shell = ctypes.WinDLL("shell32")  # type: ignore[attr-defined,unused-ignore]
-        shell.ILCreateFromPathW.argtypes, shell.ILCreateFromPathW.restype = [ctypes.c_wchar_p], _ADDRESS
-        shell.ILFree.argtypes, shell.ILFree.restype = [_ADDRESS], None
-        shell.SHOpenFolderAndSelectItems.argtypes = [_ADDRESS, ctypes.c_uint, _ADDRESS, ctypes.c_uint32]
-        item = shell.ILCreateFromPathW(str(path))
-        if not item:
+def _show(path: Path, answer: Future[None]) -> None:
+    try:
+        with _com(_ONE_THREAD):
+            _select(path)
+            answer.set_result(None)
+            time.sleep(AGAIN_SECONDS)
+            with suppress(OSError):  # the file may be gone by now
+                _select(path)
+    except Exception as error:
+        if not answer.done():
+            answer.set_exception(error)
+
+
+def _select(path: Path) -> None:
+    shell = ctypes.WinDLL("shell32")  # type: ignore[attr-defined,unused-ignore]
+    shell.ILCreateFromPathW.argtypes, shell.ILCreateFromPathW.restype = [ctypes.c_wchar_p], _ADDRESS
+    shell.ILFree.argtypes, shell.ILFree.restype = [_ADDRESS], None
+    shell.SHOpenFolderAndSelectItems.argtypes = [_ADDRESS, ctypes.c_uint, _ADDRESS, ctypes.c_uint32]
+    item = shell.ILCreateFromPathW(str(path))
+    if not item:
+        raise OSError("the folder cannot be shown")
+    try:
+        if shell.SHOpenFolderAndSelectItems(item, 0, None, 0) != 0:
             raise OSError("the folder cannot be shown")
-        try:
-            if shell.SHOpenFolderAndSelectItems(item, 0, None, 0) != 0:
-                raise OSError("the folder cannot be shown")
-        finally:
-            shell.ILFree(item)
+    finally:
+        shell.ILFree(item)
 
 
 def spelling(words: Iterable[Any], languages: tuple[str, ...], limit: int) -> list[dict[str, Any]]:

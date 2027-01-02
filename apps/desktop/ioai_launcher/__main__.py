@@ -87,6 +87,10 @@ def main(argv: list[str] | None = None) -> int:
         print(platform_support.refusal_text(), file=sys.stderr)
         return EXIT_USAGE
 
+    if not options.check:
+        from ioai_launcher import ahead
+
+        ahead.begin()
     # Forced, not defaulted: an inherited variable must not select a debug profile.
     os.environ["DJANGO_SETTINGS_MODULE"] = "config.settings.desktop"
     import django

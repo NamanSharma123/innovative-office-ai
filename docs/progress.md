@@ -6,7 +6,18 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](OFFLINE-DESKTOP-PREVIEW.md).
 
-## 2027-01-02: results of 57780b5, and a file that waits for the one being closed (local only)
+## 2027-01-02: results of 5411347, File Explorer, and the cold start on Windows (local only)
+
+- **Works on hosted computers:** a file opened at once after closing another, on both systems; all parts of the editor window on Ubuntu, with cold starts of 2.3, 2.2 and 2.3 s; both installation checks; service, shared, recognition and translation tests.
+- **Found, File Explorer (14.17):** a request that opens the window shows the folder without selecting the file; the same request selects it once the window is there. **Changed:** the application repeats the request once after 2 s, without keeping the page waiting.
+- **Found, cold start on Windows (20.01):** 10.8, 6.8 and 6.9 s. The window is there after about 1 s (Python and imports 0.7 s, 4.1 s the first time); the page then needs about 5 s, against 0.4 s when its files were used before. So nearly all of it is Windows reading the WebView2 runtime from the disk. **Changed:** `ioai_launcher/ahead.py` reads those files once, from start to end, while the application itself starts; not with less than 1.5 GB of free memory. The check starts cold with and without it, in turns. What it is worth is not known yet.
+- **Failed, Windows:** the progress bar of a compression was not finished after 20 s in the part `more` (4 to 7 s in earlier runs); cause not known, the check now prints what the page says and keeps a picture. Memory over 30 visits 88.6 MB (limit 60), and nothing kept at the end; 20.38 is taken back.
+- **Written for phase 02:** the Windows check takes pictures of the real window with its frame, as on Ubuntu. They still have to be looked at.
+- **Not possible on hosted computers:** battery (20.18); it needs a real laptop.
+- **Verified on this Mac:** the Python tests. **NOT RUN:** all changes of this entry on Windows, because they are not pushed.
+- **Ledger:** 3 rows more and 1 taken back: 1880 of 2263 (Mac 650, Windows 612, Ubuntu 618).
+
+## 2027-01-02: results of 57780b5, and a file that waits for the one being closed (pushed as 5411347)
 
 - **Works on hosted computers:** both installation checks without a failure (Windows 53231080405, Ubuntu 53231080414), the service tests, the shared checks on all three systems, and every window part on Windows except the start. The new update panel passed its page tests on all three.
 - **Found in the application (Ubuntu, 53231080460, step `home-open`):** whoever closes a document and at once opens a file of the same kind from the dashboard was told to close the document first, although it was already closing. **Corrected:** the file now waits until the editor is free and then opens. The same for the file dialog and for templates. If closing fails, the editor is shown and nothing else is opened.
