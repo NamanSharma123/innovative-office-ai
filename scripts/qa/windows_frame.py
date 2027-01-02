@@ -86,6 +86,7 @@ class Visit:
         for name, chosen in (("a screen in the menu", self.shared.LINKS),
                              ("a button", ".button-quiet:not(:disabled),.document-tile .button"),
                              ("an action", ".action-row,.document-tile")):
+            self.js(f"document.querySelector('{chosen}')?.scrollIntoView({{block:'center'}})")
             find = (f"const e=[...document.querySelectorAll('{chosen}')].find(e=>{{const r=e.getBoundingClientRect();"
                     "return r.width&&r.top>0&&r.bottom<innerHeight}); if(!e) return '';")
             spot = self.js(find + "const r=e.getBoundingClientRect(); return [r.x+r.width/2,r.y+r.height/2].join(' ')")

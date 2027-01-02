@@ -11,11 +11,11 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | Phase | Development checks | Passed / applicable | Coverage | Unverified |
 |---|---|---:|---:|---:|
 | 01 | Complete Offline Architecture | 79 / 81 | 97.5% | 2.5% |
-| 02 | Desktop UI And Dashboard | 125 / 132 | 94.7% | 5.3% |
+| 02 | Desktop UI And Dashboard | 126 / 132 | 95.5% | 4.5% |
 | 03 | Dynamic Ribbon And Toolbar | 162 / 162 | 100.0% | 0.0% |
 | 04 | Writer | 246 / 249 | 98.8% | 1.2% |
 | 05 | Sheets | 234 / 237 | 98.7% | 1.3% |
-| 06 | Slides | 127 / 129 | 98.4% | 1.6% |
+| 06 | Slides | 128 / 129 | 99.2% | 0.8% |
 | 07 | PDF Studio | 75 / 75 | 100.0% | 0.0% |
 | 08 | Document OCR | 66 / 66 | 100.0% | 0.0% |
 | 09 | Offline Translator | 48 / 48 | 100.0% | 0.0% |
@@ -27,12 +27,12 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 15 | Offline AI Assistant | 7 / 150 | 4.7% | 95.3% |
 | 16 | External Office File Compatibility | 30 / 105 | 28.6% | 71.4% |
 | 17 | Macro Execution | 3 / 63 | 4.8% | 95.2% |
-| 18 | Multi-User Data Isolation | 42 / 44 | 95.5% | 4.5% |
-| 19 | Security Verification | 67 / 81 | 82.7% | 17.3% |
-| 20 | Performance Optimization | 109 / 114 | 95.6% | 4.4% |
+| 18 | Multi-User Data Isolation | 43 / 44 | 97.7% | 2.3% |
+| 19 | Security Verification | 68 / 81 | 84.0% | 16.0% |
+| 20 | Performance Optimization | 107 / 114 | 93.9% | 6.1% |
 | 21 | Complete Offline Installation | 90 / 103 | 87.4% | 12.6% |
-| 22 | Commercial Distribution | 83 / 111 | 74.8% | 25.2% |
-| All | All applicable target checks | 1902 / 2259 | 84.2% | 15.8% |
+| 22 | Commercial Distribution | 84 / 111 | 75.7% | 24.3% |
+| All | All applicable target checks | 1905 / 2259 | 84.3% | 15.7% |
 
 ## 01 · Complete Offline Architecture
 
@@ -83,7 +83,7 @@ Mac credits added 2026-12-30 are source-level development tests on Apple Silicon
 | 02.07 | High-quality locally bundled SVG icons | ✓ | ✓ | ✓ |
 | 02.08 | Consistent typography | ✓ | ✓ | ✓ |
 | 02.09 | Professional spacing | ✓ | ✓ | ✓ |
-| 02.10 | Smooth animations | ✓ | · | ✓ |
+| 02.10 | Smooth animations | ✓ | ✓ | ✓ |
 | 02.11 | Clear hover and selected states | ✓ | · | ✓ |
 | 02.12 | Responsive desktop layout | ✓ | ✓ | ✓ |
 | 02.13 | Keyboard accessibility | ✓ | ✓ | ✓ |
@@ -401,7 +401,7 @@ Windows credits for 02.12 and 06.35 are from run 53128230654: the window at 520 
 | 06.37 | Speaker notes | ✓ | ✓ | ✓ |
 | 06.38 | Slide timings | ✓ | ✓ | ✓ |
 | 06.39 | Keyboard navigation | ✓ | ✓ | ✓ |
-| 06.40 | Supported offline audio and video playback | ✓ | · | · |
+| 06.40 | Supported offline audio and video playback | ✓ | ✓ | · |
 | 06.41 | PPTX | ✓ | ✓ | ✓ |
 | 06.42 | ODP | ✓ | ✓ | ✓ |
 | 06.43 | PDF export | ✓ | ✓ | ✓ |
@@ -813,7 +813,7 @@ Credits of 2027-01-01 for phase 16 (16.24 to 16.30, 16.32, 16.34, 16.35) are for
 | 18.16 | Library/Logs | ✓ | n/a | n/a |
 | 18.17 | Keychain | ✓ | n/a | n/a |
 | 18.18 | XDG_DATA_HOME | n/a | n/a | ✓ |
-| 18.19 | XDG_CONFIG_HOME | n/a | n/a | · |
+| 18.19 | XDG_CONFIG_HOME | n/a | n/a | ✓ |
 | 18.20 | XDG_CACHE_HOME | n/a | n/a | ✓ |
 | 18.21 | Private application directories | n/a | n/a | ✓ |
 | 18.22 | Secret Service where appropriate | n/a | n/a | ✓ |
@@ -837,7 +837,7 @@ Mac credits of 2026-12-31 for phase 18 use two separate home folders and keys un
 | 19.11 | External navigation denial | ✓ | ✓ | ✓ |
 | 19.12 | Restricted native bridge | ✓ | ✓ | ✓ |
 | 19.13 | Parser isolation | ✓ | ✓ | ✓ |
-| 19.14 | Editor isolation | ✓ | · | ✓ |
+| 19.14 | Editor isolation | ✓ | ✓ | ✓ |
 | 19.15 | Worker isolation | ✓ | ✓ | ✓ |
 | 19.16 | Network isolation | ✓ | ✓ | ✓ |
 | 19.17 | Macro isolation | · | · | · |
@@ -874,8 +874,8 @@ Windows and Ubuntu credits of 2027-01-01 in phases 01, 18 and 19 come from tests
 | 20.08 | Document saving | ✓ | ✓ | ✓ |
 | 20.09 | Tab switching | ✓ | ✓ | ✓ |
 | 20.10 | Large document handling | ✓ | ✓ | ✓ |
-| 20.11 | PDF processing | ✓ | ✓ | ✓ |
-| 20.12 | OCR processing | ✓ | ✓ | ✓ |
+| 20.11 | PDF processing | ✓ | · | ✓ |
+| 20.12 | OCR processing | ✓ | · | ✓ |
 | 20.13 | Translation speed | ✓ | ✓ | ✓ |
 | 20.14 | AI generation speed | ✓ | · | · |
 | 20.15 | Memory usage | ✓ | ✓ | ✓ |
@@ -1000,7 +1000,7 @@ Windows, 2027-01-01: the setup program installed on a hosted Windows computer wi
 | 22.19 | Database migration checks | ✓ | ✓ | ✓ |
 | 22.20 | Original branding | · | · | · |
 | 22.21 | Product logo | ✓ | ✓ | ✓ |
-| 22.22 | Application icons | ✓ | · | ✓ |
+| 22.22 | Application icons | ✓ | ✓ | ✓ |
 | 22.23 | Installer branding | · | · | · |
 | 22.24 | About screen | ✓ | ✓ | ✓ |
 | 22.25 | Version information | ✓ | ✓ | ✓ |
@@ -1018,3 +1018,5 @@ Windows, 2027-01-01: the setup program installed on a hosted Windows computer wi
 | 22.37 | Release notes | ✓ | ✓ | ✓ |
 
 Credits of 2027-01-01 for phase 22 are development evidence with **test keys made and thrown away by the tests**: licences, editions, updates and database checks (this Mac; run 53128230560 on Windows and Ubuntu). The product trusts no key, so it accepts no real licence or update. 22.10 and 22.15 have new tests that ran on this Mac only. 22.16 is the Windows installer putting the old copy back. 22.18 is the Ubuntu upgrade and removal. 22.21, 22.24 and 22.25 were seen in the real Mac window; 22.22, 22.28 and 22.32 in the Mac package, 22.22 also in the Ubuntu package. 22.33 to 22.37 are written in `docs/guides`, with names checked against the product but not yet read by a second person; 22.34 and 22.35 are open for Windows, where the setup was never run. 22.14, 22.16, 22.17 and 22.18 on the Mac (2027-01-02): `scripts/qa/macos_update_cycle.py` updated the real build of 31 December to that of 1 January, sealed again as 0.2.0, and went back, in a disposable folder with a throwaway key; the panel was seen by its page tests only, not in the packaged window. 22.20, 22.23, 22.26, 22.27, 22.29 to 22.31, and 22.08 and 22.09 stay open.
+
+Credits of 2027-01-02 from 6a97fcf: on Windows 02.10, 06.40 and 19.14 (run 53256960350) and 22.22 (run 53256960351, also seen in its picture); on Ubuntu 18.19 (run 53256960392). Not credited: 02.11 on Windows, because no button was on the visible part of the screen. Taken back on Windows: 20.12, because one of five recognised pages took 6.16 s, limit 6; and 20.11, because one PDF text job crashed (run 53256960392).

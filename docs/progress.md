@@ -6,7 +6,14 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](OFFLINE-DESKTOP-PREVIEW.md).
 
-## 2027-01-02: settings in XDG_CONFIG_HOME, and more Windows checks (local only)
+## 2027-01-02: results of 6a97fcf, and a worker crash made visible (local only)
+
+- **Working on hosted Windows:** the editor keeps its walls (19.14), sound and video play in slides (06.40), entrance animations are drawn (02.10), and the program and its window carry the application's icon (22.22, seen in a picture). **On Ubuntu:** settings are kept in XDG_CONFIG_HOME (18.19).
+- **FAILED, Windows:** one PDF text job ended with `worker_crashed`; the cause is **not known**, because the exit code was not kept. One recognised page took 6.16 s, limit 6 (median 3.95). Cold starts took 13.7, 21.4 and 6.1 s, without reading ahead 6.5, 8.1 and 6.8 s, limit 6: 20.01 stays open. The hover check found no button on the visible part of Home, so 02.11 stays open.
+- **Implemented:** a crashed worker's exit code is logged, with whether its result had arrived. A new test runs 40 PDF text jobs and reports how each failure ended. The hover check scrolls to its button. Cold starts with and without reading ahead take turns in going first, because the first one is slower anyway.
+- **NOT RUN on Windows:** all four changes.
+
+## 2027-01-02: settings in XDG_CONFIG_HOME, and more Windows checks (pushed as 6a97fcf)
 
 - **Results of 89998fc so far:** the three title bar buttons work on hosted Windows (03.12). Two other parts of that check **failed** through the check itself: a Windows server has animations switched off, and one button lay below the small window. Both corrected, NOT RUN.
 - **Cold starts on Windows:** 14.7, 5.5 and 6.0 s; without reading ahead 6.7, 6.0 and 6.3 s. Reading later helps a little (0.3 to 0.5 s); the first start stays far over the limit of 6 s, and 20.01 stays open.

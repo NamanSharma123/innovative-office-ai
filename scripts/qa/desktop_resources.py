@@ -178,9 +178,11 @@ def series(command: list[str], env: dict[str, str]) -> int:
         outputs.append(done.stdout)
         if done.returncode:
             problems.append(f"launch {number + 1} ended with {done.returncode}: {done.stderr[-300:]}")
-    # On Windows each cold start is followed by one without the read-ahead, to see what it is worth.
-    ways: list[dict[str, str]] = [{}, {"IOAI_PLAIN": "1"}] if sys.platform == "win32" else [{}]
-    for number, way in enumerate(ways * COLD):
+    # On Windows each cold start has a partner without the read-ahead, to see what it is worth. The very first one is
+    # slow for other reasons too, so the two take turns in going first.
+    pair: list[dict[str, str]] = [{}, {"IOAI_PLAIN": "1"}] if sys.platform == "win32" else [{}]
+    ways = [way for turn in range(COLD) for way in (pair[::-1] if turn % 2 == 0 else pair)]
+    for number, way in enumerate(ways):
         try:
             cold_files.forget()
         except OSError as error:

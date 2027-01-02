@@ -25,12 +25,14 @@ from test_pdf import Client, client, make_pdf
 from test_translate import MODELS, needs_models
 
 from core import document_views
+from core.logging_config import EXTRA_KEY
 from engine import ocr, ocr_views, pdf_views, translate_views
 from jobs.models import Job, JobState
 
 __all__ = ["client"]
 
 RUNS = 5
+REPEATS = 40
 PAGES = 50
 PROGRAM = ocr.find_tesseract()
 FONT = {"darwin": "/System/Library/Fonts/Supplemental/Arial.ttf",
@@ -107,6 +109,25 @@ def test_pdf_tools(client: Client, capsys: pytest.CaptureFixture[str]) -> None:
             joined.close()
         found = (client.folder / f"text-{number}.txt").read_text(encoding="utf-8-sig")
         assert found.count("Synthetic line one") >= PAGES
+
+
+def test_the_pdf_worker_ends_well_every_time(client: Client, caplog: pytest.LogCaptureFixture) -> None:
+    """One text job of many ended with a crash on hosted Windows on 2027-01-02. The report says how each one ended."""
+    service = pdf_views.current_pdf_service()
+    assert service is not None
+    service.enabled = True
+    picked = client.pick(make_pdf(client.folder / "many.pdf", [400] * PAGES, "Synthetic line"))
+    ended = []
+    for number in range(REPEATS):
+        target = client.folder / f"many-{number}.txt"
+        document_views.set_save_picker(lambda _suffix, target=target: str(target))
+        status, started = client.call("POST", "/api/v1/pdf/run/", {"operation": "text", "documents": [picked]})
+        assert status == 202, started
+        job = client.finish(started["job_id"])
+        if job.state != "succeeded":
+            ended.append((number, job.error_code))
+    how = [getattr(record, EXTRA_KEY) for record in caplog.records if record.msg == "worker_crashed"]
+    assert not ended, f"{len(ended)} of {REPEATS} failed: {ended}, {how}"
 
 
 @pytest.mark.skipif(PROGRAM is None, reason="NOT RUN: a protected Tesseract is not installed")

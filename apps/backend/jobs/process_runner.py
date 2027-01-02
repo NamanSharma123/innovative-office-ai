@@ -240,5 +240,8 @@ def _supervise(
     if error is not None:
         raise JobFailed(error)
     if result is None or process.returncode != 0:
+        # How it ended, and whether its result had already arrived: enough to tell a crash at work from one at the end.
+        log_event(logger, "worker_crashed", logging.ERROR, error_code=f"exit_{process.returncode & 0xFFFFFFFF:08x}",
+                  count=int(result is not None))
         raise JobFailed("worker_crashed")
     return result
