@@ -83,3 +83,13 @@ def test_an_engine_is_known_by_what_it_was_started_with(monkeypatch: pytest.Monk
 def test_this_process_has_memory_and_processor_time() -> None:
     assert resources.megabytes() > 1
     assert resources.seconds_used() > 0
+
+def test_a_cold_start_has_a_wider_limit_only_on_windows(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(resources, "OPTIONAL", {"memory kept"})
+    assert (15000 if sys.platform == "win32" else 6000) == resources.COLD_LIMIT
+    slow = REST.replace("cold start to dashboard: 4000.0", "cold start to dashboard: 9500.0")
+    expected: list[str] = [] if sys.platform == "win32" else ["cold start to dashboard 9500.0 is over 6000"]
+    assert resources.summary([launch(1000), launch(1000), launch(1000, slow)]) == expected
+    worse = REST.replace("cold start to dashboard: 4000.0", "cold start to dashboard: 16000.0")
+    assert resources.summary([launch(1000), launch(1000), launch(1000, worse)]) == [
+        f"cold start to dashboard 16000.0 is over {resources.COLD_LIMIT}"]
