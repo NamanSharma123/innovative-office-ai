@@ -6,6 +6,13 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](OFFLINE-DESKTOP-PREVIEW.md).
 
+## 2027-01-02: new Mac application built and installed (local only)
+
+- **Implemented:** nothing new in the code. The ARM64 application was built from 8ac3aaf and replaced the one of 1 January in the user's Applications folder, at the user's request. The old one is kept under the name "Innovative Office AI (1 January)", and the database was copied first.
+- **Working:** the installed application opened its window; it listens on 127.0.0.1 only.
+- **Verified before installing, on the built application:** start, parser isolation (PDF and OCR) and clean shutdown; the native Mac tests, 145 passed, 2 skipped.
+- **NOT RUN:** the window tours on the installed application. It has a local ad-hoc signature only: no Developer ID, not notarised.
+
 ## 2027-01-02: results of 6a97fcf, and a worker crash made visible (local only)
 
 - **Working on hosted Windows:** the editor keeps its walls (19.14), sound and video play in slides (06.40), entrance animations are drawn (02.10), and the program and its window carry the application's icon (22.22, seen in a picture). **On Ubuntu:** settings are kept in XDG_CONFIG_HOME (18.19).
