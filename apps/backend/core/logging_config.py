@@ -104,6 +104,14 @@ def log_event(
     logger.log(level, event, exc_info=exc_info, extra={EXTRA_KEY: fields})
 
 
+def show_problems() -> None:
+    """For checks: prints warnings and errors, redacted like the log file, to the error output."""
+    handler = logging.StreamHandler()
+    handler.setLevel(logging.WARNING)
+    handler.setFormatter(SafeJsonFormatter())
+    logging.getLogger().addHandler(handler)
+
+
 def _log_uncaught(kind: type[BaseException], value: BaseException, trace: TracebackType | None) -> None:
     logging.getLogger("ioai.crash").critical("uncaught_exception", exc_info=(kind, value, trace), extra={EXTRA_KEY: {}})
 

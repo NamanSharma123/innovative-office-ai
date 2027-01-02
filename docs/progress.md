@@ -6,7 +6,15 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](platform/OFFLINE-DESKTOP-PREVIEW.md).
 
-## 2027-01-02: why a PDF job "crashed", and results of 51e207b (local only)
+## 2027-01-02: results of 53332ea, and a window that did not open (local only)
+
+- **Working on hosted Windows:** the lost result is corrected. Two runs of 40 PDF text jobs each ended well, and the PDF tools are within their limits (20.11).
+- **FAILED, cause not known:** twice the window did not open on hosted Windows. Once WebView2 reported a failure (`webview_guard_failed`, Office platform checks), once it gave no answer within 30 seconds (the third cold start). The code of the window had not changed in this push. Five of the seven runs passed.
+- **FAILED:** cold starts on Windows, 14.8 and 5.4 s, limit 6, the third did not open (20.01).
+- **Implemented, NOT RUN on Windows:** the log keeps Windows' own number when WebView2 does not start, and these two checks print warnings and errors.
+- **Ledger:** 20.11 on Windows given back: 1908 of 2259.
+
+## 2027-01-02: why a PDF job "crashed", and results of 51e207b (pushed as 53332ea)
 
 - **Cause found:** the worker had not crashed. One of 40 PDF text jobs failed on hosted Windows with exit code 0 and no result received (run of 51e207b). The service stopped reading a worker's messages two seconds after it had ended, also when messages were still waiting. On a slow computer, which writes each step of progress to the database, the result at the end was thrown away. All three systems share this code.
 - **Corrected:** the two seconds now count only while nothing arrives. `tests/unit/test_supervise.py` failed before the correction and passes after it. NOT RUN on Windows yet.
@@ -15,13 +23,13 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 - **Ledger:** 02.11 on Windows given; 20.11 on Windows taken back until the correction has run there. Total unchanged, 1907 of 2259.
 - **The installed Mac application** was built before this correction.
 
-## 2027-01-02: files and documents sorted (local only)
+## 2027-01-02: files and documents sorted (pushed as d746ddd)
 
 - **Implemented:** a README in `apps`, `tests`, `scripts`, `docs` and `docs/archive` says what each part is for; the main README describes the present state. Twelve documents moved into the folder of their subject, old plans into `docs/archive`, and every link follows them.
 - **Removed, still in Git's history:** `scripts/diagnostics/runtime_check.py` and `uno_probe.py`, `scripts/experiments/translation_trial.py` (probes nothing refers to), `tools/serena` (never installed), and two prompts for the first sessions.
 - **Not changed:** the product's code. Every module and page file is used, and the contract sets the layout.
 
-## 2027-01-02: handover page for the next developer (local only)
+## 2027-01-02: handover page for the next developer (pushed as 3b11c93)
 
 - **Implemented:** `AI.md` in the project's root: what the product is, its rules, its parts, how to set it up and test it, what is open and who each part waits for. `docs/archive/HANDOFF.md` points to it. Its links and its numbers were checked against the project and the ledger.
 - **Results of 9a65e70:** every other part of the seven runs passed; only the Windows hover check failed.

@@ -189,8 +189,10 @@ def check(engine: Path, folder: Path, mode: str) -> int:
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--child"]:
         from core.local_network import install
+        from core.logging_config import show_problems
 
         install()
+        show_problems()
         os.environ["DJANGO_SETTINGS_MODULE"] = "config.settings.desktop"
         import django
 

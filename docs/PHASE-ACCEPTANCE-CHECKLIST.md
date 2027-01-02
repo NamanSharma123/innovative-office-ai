@@ -29,10 +29,10 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 17 | Macro Execution | 3 / 63 | 4.8% | 95.2% |
 | 18 | Multi-User Data Isolation | 43 / 44 | 97.7% | 2.3% |
 | 19 | Security Verification | 68 / 81 | 84.0% | 16.0% |
-| 20 | Performance Optimization | 108 / 114 | 94.7% | 5.3% |
+| 20 | Performance Optimization | 109 / 114 | 95.6% | 4.4% |
 | 21 | Complete Offline Installation | 90 / 103 | 87.4% | 12.6% |
 | 22 | Commercial Distribution | 84 / 111 | 75.7% | 24.3% |
-| All | All applicable target checks | 1907 / 2259 | 84.4% | 15.6% |
+| All | All applicable target checks | 1908 / 2259 | 84.5% | 15.5% |
 
 ## 01 · Complete Offline Architecture
 
@@ -874,7 +874,7 @@ Windows and Ubuntu credits of 2027-01-01 in phases 01, 18 and 19 come from tests
 | 20.08 | Document saving | ✓ | ✓ | ✓ |
 | 20.09 | Tab switching | ✓ | ✓ | ✓ |
 | 20.10 | Large document handling | ✓ | ✓ | ✓ |
-| 20.11 | PDF processing | ✓ | · | ✓ |
+| 20.11 | PDF processing | ✓ | ✓ | ✓ |
 | 20.12 | OCR processing | ✓ | ✓ | ✓ |
 | 20.13 | Translation speed | ✓ | ✓ | ✓ |
 | 20.14 | AI generation speed | ✓ | · | · |
@@ -1024,3 +1024,5 @@ Credits of 2027-01-02 from 6a97fcf: on Windows 02.10, 06.40 and 19.14 (run 53256
 Given back on 2027-01-02 from 9a65e70 (run 53260456737): 20.11 and 20.12 on Windows, all runs within their limits and 46 PDF text jobs without a crash. 20.01 on Windows stays open although run 53260456780 reported no problem: its first cold start (9.3 s) was not held to the limit.
 
 From 51e207b: 02.11 on Windows credited (run 53262693424). 20.11 on Windows taken back: one of 40 PDF text jobs lost its result (Service tests, run 53262693408); corrected afterwards, not yet run there.
+
+From 53332ea: 20.11 on Windows given back (runs 53264282237 and 53264282320, 80 PDF text jobs, no lost result).

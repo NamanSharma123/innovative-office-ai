@@ -158,6 +158,9 @@ def _patch_pywebview(session: runtime.Session, state: ShellState) -> None:
         try:
             original_ready(self, sender, args)
             if not args.IsSuccess:
+                # Windows' own number for the reason. Without it a failed start cannot be explained afterwards.
+                number = int(getattr(args.InitializationException, "HResult", 0)) & 0xFFFFFFFF
+                log_event(logger, "webview_not_started", logging.ERROR, error_code=f"hresult_{number:08x}")
                 raise RuntimeError("WebView2 did not initialise")
             _install_guards(self, session, state)
         except Exception:

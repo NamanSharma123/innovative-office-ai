@@ -7,14 +7,14 @@ It says what the product is, what works, what is left, and what to do first. Whe
 ## 1. In one minute
 
 - **What it is:** an office suite for Mac, Windows and Ubuntu that works without internet. Writer, Sheets, Slides, PDF Studio, document OCR, a Hindi–English translator, an encrypted Secure Locker, a formula builder, templates, recovery and recent files.
-- **How far it is:** 1907 of 2259 checks have passed (84.4%). 352 are open (15.6%). Only about 15 of those are ordinary programming; the rest wait for a decision, an outside expert or a purchase (section 5).
+- **How far it is:** 1908 of 2259 checks have passed (84.5%). 351 are open (15.5%). Only about 14 of those are ordinary programming; the rest wait for a decision, an outside expert or a purchase (section 5).
 - **What is switched off on purpose:** opening Office files that the application did not make, running macros, and the AI Assistant.
 - **What it is not:** ready for release. No phase is closed, no outside security review has been done, and nothing is signed for distribution.
 
 | System | Passed | Open |
 |---|---|---|
 | Mac (Apple Silicon) | 650 / 756 | 106 (14.0%) |
-| Windows x64 | 625 / 751 | 126 (16.8%) |
+| Windows x64 | 626 / 751 | 125 (16.6%) |
 | Ubuntu 24.04 x64 | 632 / 752 | 120 (16.0%) |
 
 A check counts each requirement once per system. It measures evidence, not effort, and it is not a safety statement. Windows and Ubuntu were tested on GitHub's hosted machines only, never on a person's own computer.
@@ -95,7 +95,7 @@ IOAI_TEST_BUNDLE="$IOAI_MAC_DIST/Innovative Office AI.app" \
 
 A new push stops most runs that are still going, so wait for them before pushing again.
 
-## 5. What is left: 352 checks
+## 5. What is left: 351 checks
 
 | Group | Open | Waits for |
 |---|---:|---|
@@ -103,7 +103,7 @@ A new push stops most runs that are still going, so wait for them before pushing
 | Opening outside Office files | 81 | Independent security review |
 | Macros | 65 | Independent security review |
 | Licenses, legal papers, branding, organisation and OEM delivery | 30 | Legal expert, owner |
-| Programming and testing | 15 | The next developer |
+| Programming and testing | 14 | The next developer |
 | Apple signing, notarization, Gatekeeper | 4 | Apple Developer account |
 | Approval of the threat model | 3 | Owner and a security expert |
 | Battery use | 2 | A real Windows and a real Ubuntu laptop |
@@ -112,7 +112,6 @@ A new push stops most runs that are still going, so wait for them before pushing
 
 | Check | System | State and next step |
 |---|---|---|
-| 20.11 PDF processing | Windows | A lost result is corrected in `process_runner.py`. Read the next "Service tests" run; credit it if all 40 PDF text jobs pass |
 | 20.01 Cold start | Windows | Limit 6 s. The first start after the files leave memory often takes 9 to 15 s (worst seen: 23 s), later ones mostly 5 to 6 s. The time goes into loading WebView2. Reading its files ahead did not help and was removed |
 | 02.14 High-DPI | Windows | Needs a check at 150% or 200% display scaling |
 | 06.40 Video in slides | Ubuntu | The test machine has no H.264 decoder. Choose a format or a system package that is legally safe to rely on |
@@ -132,7 +131,8 @@ A new push stops most runs that are still going, so wait for them before pushing
 
 ## 6. Known problems
 
-- **Corrected, not yet run on Windows:** now and then a finished job was reported as `worker_crashed`, because the service stopped reading too early. The Mac application built on 2 January still has this fault.
+- **The window sometimes does not open on hosted Windows** (twice on 2 January: `webview_guard_failed` and `webview_timeout`). The cause is not known. The log now keeps Windows' number as `webview_not_started`; look for it in the next failed run.
+- **The Mac application built on 2 January** can report a finished job as `worker_crashed` now and then. This is corrected in the code since `53332ea`; build the application again.
 - **A landscape Writer document** is saved without the `landscape` mark in DOCX. The page size itself is right.
 - **Charts on Windows** pass their tests, but nobody has looked at one in a picture.
 - **Undone tests on real machines:** printers, several monitors, screen readers, Hindi typing with a real keyboard, Windows 10 and 11 on a person's computer.
@@ -144,7 +144,7 @@ A new push stops most runs that are still going, so wait for them before pushing
 2. Set up the project and run the tests of section 4. They should match the numbers there.
 3. Read the top three entries of [progress.md](docs/progress.md).
 4. Open the last runs on GitHub Actions and note what failed.
-5. Take **20.11**: it is small and shows the whole cycle of run, evidence and ledger.
+5. Take the window that sometimes does not open (section 6): read the last runs, find Windows' number, then look for the cause.
 6. Ask the owner about the decisions in section 5, the security review first.
 
 **After every task:** run the tests, credit or take back checks in the ledger, add an entry to `docs/progress.md` (what was built, what works, what was verified, what failed), commit to `main` locally, and ask the owner before pushing.

@@ -189,7 +189,7 @@ def series(command: list[str], env: dict[str, str]) -> int:
         print(done.stdout, flush=True)
         outputs.append(done.stdout)
         if done.returncode:
-            problems.append(f"cold launch {number + 1} ended with {done.returncode}: {done.stderr[-300:]}")
+            problems.append(f"cold launch {number + 1} ended with {done.returncode}: {done.stderr[-900:]}")
     problems += summary(outputs)
     print("start: problems:", problems, flush=True)
     return 1 if problems else 0

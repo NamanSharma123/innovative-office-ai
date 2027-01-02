@@ -91,8 +91,10 @@ def check(directory: Path) -> None:
 
 if __name__ == "__main__":
     from core.local_network import install
+    from core.logging_config import show_problems
 
     install()
+    show_problems()
     os.environ["DJANGO_SETTINGS_MODULE"] = "config.settings.desktop"
     import django
 
