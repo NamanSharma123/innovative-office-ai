@@ -19,7 +19,7 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 07 | PDF Studio | 75 / 75 | 100.0% | 0.0% |
 | 08 | Document OCR | 66 / 66 | 100.0% | 0.0% |
 | 09 | Offline Translator | 48 / 48 | 100.0% | 0.0% |
-| 10 | Secure Locker | 42 / 46 | 91.3% | 8.7% |
+| 10 | Secure Locker | 42 / 42 | 100.0% | 0.0% |
 | 11 | Formula Builder | 45 / 45 | 100.0% | 0.0% |
 | 12 | Templates | 117 / 117 | 100.0% | 0.0% |
 | 13 | Autosave And Recovery | 48 / 48 | 100.0% | 0.0% |
@@ -32,7 +32,7 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 20 | Performance Optimization | 108 / 114 | 94.7% | 5.3% |
 | 21 | Complete Offline Installation | 90 / 103 | 87.4% | 12.6% |
 | 22 | Commercial Distribution | 83 / 111 | 74.8% | 25.2% |
-| All | All applicable target checks | 1857 / 2263 | 82.1% | 17.9% |
+| All | All applicable target checks | 1857 / 2259 | 82.2% | 17.8% |
 
 ## 01 · Complete Offline Architecture
 
@@ -533,11 +533,11 @@ Windows credits of 2027-01-01 for phase 09 (GitHub run 53099962849, hosted x64, 
 | 10.11 | Integrity verification | ✓ | ✓ | ✓ |
 | 10.12 | Tamper detection | ✓ | ✓ | ✓ |
 | 10.13 | Batch protection where supported | ✓ | ✓ | ✓ |
-| 10.14 | DPAPI or approved alternative | n/a | ✓ | · |
-| 10.15 | Keychain | ✓ | · | · |
-| 10.16 | Secret Service or approved alternative | n/a | · | ✓ |
+| 10.14 | DPAPI or approved alternative | n/a | ✓ | n/a |
+| 10.15 | Keychain | ✓ | n/a | n/a |
+| 10.16 | Secret Service or approved alternative | n/a | n/a | ✓ |
 
-Mac credits for 10.05 to 10.12 are development tests of the vault and its screen. 10.06 is advice only; the ten-character minimum is still the rule. 10.10: temporary files are readable only by the user and removed after success or failure; a computer that stops during "Save a copy" can leave a readable partial file in the chosen folder. 10.13 is several files added to the vault at once. 10.15 is opt-in opening of the vault, shown with a real Keychain item under a disposable name. On Mac 10.14 and 10.16 name other systems' key stores, so they became n/a on 2026-12-31 and the total fell by two.
+Mac credits for 10.05 to 10.12 are development tests of the vault and its screen. 10.06 is advice only; the ten-character minimum is still the rule. 10.10: temporary files are readable only by the user and removed after success or failure; a computer that stops during "Save a copy" can leave a readable partial file in the chosen folder. 10.13 is several files added to the vault at once. 10.15 is opt-in opening of the vault, shown with a real Keychain item under a disposable name. On Mac 10.14 and 10.16 name other systems' key stores, so they became n/a on 2026-12-31 and the total fell by two. For the same reason 10.15 and 10.16 on Windows and 10.14 and 10.15 on Ubuntu became n/a on 2027-01-02, and the total fell by four, to 2259. No credit was added by this.
 
 Windows and Ubuntu credits of 2027-01-01 (GitHub run 53097800106, hosted x64 runners) are tests of the shared service and, for the screen, browser-DOM tests. 10.10 is credited on Ubuntu only. 10.14 and 10.16 are not done.
 
