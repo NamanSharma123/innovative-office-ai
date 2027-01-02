@@ -49,6 +49,26 @@ class LiveTests(unittest.TestCase):
             reopened.close()
         return zipfile.ZipFile(io.BytesIO(data))
 
+    def test_a_person_sees_the_document(self):
+        """The picture of each kind: words on a light page. On Windows a worksheet was once drawn black."""
+        import base64
+
+        from PIL import Image
+
+        for kind in ("writer", "sheets", "slides"):
+            with self.subTest(kind):
+                session = self.api.Session(kind, "Title\nReport\nTotal", 0, "plain")
+                try:
+                    seen = Image.open(io.BytesIO(base64.b64decode(session.send("view")["png"]))).convert("RGBA")
+                finally:
+                    session.close()
+                page = Image.new("RGBA", seen.size, "white")
+                page.alpha_composite(seen)
+                shades = page.convert("L").histogram()
+                dark, size = sum(shades[:64]), seen.width * seen.height
+                self.assertGreater(dark, 50, "no words are drawn")
+                self.assertLess(dark / size, 0.03, "too much of the picture is black")
+
     def test_reopen_and_duplicate_from_the_recent_list(self):
         """The real engine opens a listed file only while it is the file this Mac's editor saved."""
         import secrets

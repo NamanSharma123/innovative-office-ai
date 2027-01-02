@@ -14,7 +14,7 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 02 | Desktop UI And Dashboard | 117 / 132 | 88.6% | 11.4% |
 | 03 | Dynamic Ribbon And Toolbar | 159 / 162 | 98.1% | 1.9% |
 | 04 | Writer | 246 / 249 | 98.8% | 1.2% |
-| 05 | Sheets | 234 / 237 | 98.7% | 1.3% |
+| 05 | Sheets | 204 / 237 | 86.1% | 13.9% |
 | 06 | Slides | 127 / 129 | 98.4% | 1.6% |
 | 07 | PDF Studio | 75 / 75 | 100.0% | 0.0% |
 | 08 | Document OCR | 66 / 66 | 100.0% | 0.0% |
@@ -23,16 +23,16 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 11 | Formula Builder | 45 / 45 | 100.0% | 0.0% |
 | 12 | Templates | 117 / 117 | 100.0% | 0.0% |
 | 13 | Autosave And Recovery | 48 / 48 | 100.0% | 0.0% |
-| 14 | Recent Documents | 56 / 57 | 98.2% | 1.8% |
+| 14 | Recent Documents | 57 / 57 | 100.0% | 0.0% |
 | 15 | Offline AI Assistant | 7 / 150 | 4.7% | 95.3% |
 | 16 | External Office File Compatibility | 30 / 105 | 28.6% | 71.4% |
 | 17 | Macro Execution | 3 / 63 | 4.8% | 95.2% |
 | 18 | Multi-User Data Isolation | 39 / 44 | 88.6% | 11.4% |
 | 19 | Security Verification | 64 / 81 | 79.0% | 21.0% |
 | 20 | Performance Optimization | 108 / 114 | 94.7% | 5.3% |
-| 21 | Complete Offline Installation | 89 / 103 | 86.4% | 13.6% |
+| 21 | Complete Offline Installation | 90 / 103 | 87.4% | 12.6% |
 | 22 | Commercial Distribution | 82 / 111 | 73.9% | 26.1% |
-| All | All applicable target checks | 1880 / 2263 | 83.1% | 16.9% |
+| All | All applicable target checks | 1852 / 2263 | 81.8% | 18.2% |
 
 ## 01 · Complete Offline Architecture
 
@@ -278,9 +278,9 @@ Windows credits for 02.12 and 06.35 are from run 53128230654: the window at 520 
 
 | ID | Operation | Mac | Windows | Ubuntu |
 |---|---|:---:|:---:|:---:|
-| 05.01 | Cell selection | ✓ | ✓ | ✓ |
-| 05.02 | Multi-cell selection | ✓ | ✓ | ✓ |
-| 05.03 | Cell editing | ✓ | ✓ | ✓ |
+| 05.01 | Cell selection | ✓ | · | ✓ |
+| 05.02 | Multi-cell selection | ✓ | · | ✓ |
+| 05.03 | Cell editing | ✓ | · | ✓ |
 | 05.04 | Formula bar | ✓ | ✓ | ✓ |
 | 05.05 | Name box | ✓ | ✓ | ✓ |
 | 05.06 | Row numbers | ✓ | ✓ | ✓ |
@@ -292,23 +292,23 @@ Windows credits for 02.12 and 06.35 are from run 53128230654: the window at 520 
 | 05.12 | Duplicate worksheet | ✓ | ✓ | ✓ |
 | 05.13 | Delete worksheet | ✓ | ✓ | ✓ |
 | 05.14 | Move worksheet | ✓ | ✓ | ✓ |
-| 05.15 | Freeze panes | ✓ | ✓ | ✓ |
-| 05.16 | Split view | ✓ | ✓ | ✓ |
-| 05.17 | Zoom | ✓ | ✓ | ✓ |
-| 05.18 | Font formatting | ✓ | ✓ | ✓ |
-| 05.19 | Cell background | ✓ | ✓ | ✓ |
-| 05.20 | Borders | ✓ | ✓ | ✓ |
-| 05.21 | Alignment | ✓ | ✓ | ✓ |
-| 05.22 | Wrap text | ✓ | ✓ | ✓ |
-| 05.23 | Merge and center | ✓ | ✓ | ✓ |
-| 05.24 | Row height | ✓ | ✓ | ✓ |
-| 05.25 | Column width | ✓ | ✓ | ✓ |
-| 05.26 | AutoFit | ✓ | ✓ | ✓ |
-| 05.27 | Number formats | ✓ | ✓ | ✓ |
-| 05.28 | Currency | ✓ | ✓ | ✓ |
-| 05.29 | Percentage | ✓ | ✓ | ✓ |
-| 05.30 | Date and time | ✓ | ✓ | ✓ |
-| 05.31 | Conditional formatting | ✓ | ✓ | ✓ |
+| 05.15 | Freeze panes | ✓ | · | ✓ |
+| 05.16 | Split view | ✓ | · | ✓ |
+| 05.17 | Zoom | ✓ | · | ✓ |
+| 05.18 | Font formatting | ✓ | · | ✓ |
+| 05.19 | Cell background | ✓ | · | ✓ |
+| 05.20 | Borders | ✓ | · | ✓ |
+| 05.21 | Alignment | ✓ | · | ✓ |
+| 05.22 | Wrap text | ✓ | · | ✓ |
+| 05.23 | Merge and center | ✓ | · | ✓ |
+| 05.24 | Row height | ✓ | · | ✓ |
+| 05.25 | Column width | ✓ | · | ✓ |
+| 05.26 | AutoFit | ✓ | · | ✓ |
+| 05.27 | Number formats | ✓ | · | ✓ |
+| 05.28 | Currency | ✓ | · | ✓ |
+| 05.29 | Percentage | ✓ | · | ✓ |
+| 05.30 | Date and time | ✓ | · | ✓ |
+| 05.31 | Conditional formatting | ✓ | · | ✓ |
 | 05.32 | SUM | ✓ | ✓ | ✓ |
 | 05.33 | AVERAGE | ✓ | ✓ | ✓ |
 | 05.34 | COUNT | ✓ | ✓ | ✓ |
@@ -343,16 +343,16 @@ Windows credits for 02.12 and 06.35 are from run 53128230654: the window at 520 
 | 05.63 | Pivot tables | ✓ | ✓ | ✓ |
 | 05.64 | Named ranges | ✓ | ✓ | ✓ |
 | 05.65 | Sheet protection | ✓ | ✓ | ✓ |
-| 05.66 | Bar chart | ✓ | ✓ | ✓ |
-| 05.67 | Column chart | ✓ | ✓ | ✓ |
-| 05.68 | Line chart | ✓ | ✓ | ✓ |
-| 05.69 | Pie chart | ✓ | ✓ | ✓ |
-| 05.70 | Area chart | ✓ | ✓ | ✓ |
-| 05.71 | Scatter chart | ✓ | ✓ | ✓ |
-| 05.72 | Chart titles | ✓ | ✓ | ✓ |
-| 05.73 | Legends | ✓ | ✓ | ✓ |
-| 05.74 | Data labels | ✓ | ✓ | ✓ |
-| 05.75 | Chart styling | ✓ | ✓ | ✓ |
+| 05.66 | Bar chart | ✓ | · | ✓ |
+| 05.67 | Column chart | ✓ | · | ✓ |
+| 05.68 | Line chart | ✓ | · | ✓ |
+| 05.69 | Pie chart | ✓ | · | ✓ |
+| 05.70 | Area chart | ✓ | · | ✓ |
+| 05.71 | Scatter chart | ✓ | · | ✓ |
+| 05.72 | Chart titles | ✓ | · | ✓ |
+| 05.73 | Legends | ✓ | · | ✓ |
+| 05.74 | Data labels | ✓ | · | ✓ |
+| 05.75 | Chart styling | ✓ | · | ✓ |
 | 05.76 | XLSX | ✓ | ✓ | ✓ |
 | 05.77 | ODS | ✓ | ✓ | ✓ |
 | 05.78 | CSV | ✓ | ✓ | ✓ |
@@ -658,7 +658,7 @@ Windows credits for 13.07 to 13.09, 13.16 and 10.10 are from run 53128230654: th
 | 14.14 | Remove from recent list | ✓ | ✓ | ✓ |
 | 14.15 | Clear history | ✓ | ✓ | ✓ |
 | 14.16 | Locate missing file | ✓ | ✓ | ✓ |
-| 14.17 | Open containing folder | ✓ | · | ✓ |
+| 14.17 | Open containing folder | ✓ | ✓ | ✓ |
 | 14.18 | Reopen document | ✓ | ✓ | ✓ |
 | 14.19 | Duplicate document | ✓ | ✓ | ✓ |
 
@@ -905,6 +905,8 @@ Windows and Ubuntu credits of 2027-01-01 in phases 01, 18 and 19 come from tests
 
 Mac credits of 2026-12-31 for phase 20 were measured on one Apple M1 with 8 GB (numbers in `docs/benchmarks/baseline.md`). 20.01 is a start with the application's files dropped from the file cache, not a restart of the Mac; the very first start of a new copy took about 9 seconds while macOS checked it. 20.18 is the power figure of `top` at rest, not a battery run-down. 20.27: a worksheet draws only what is in view and long lists skip rows out of view. 20.30 to 20.32 are the job queue, its cancel and its progress; jobs in a separate process are Windows only. 20.36 was timed in the real window by script, not judged by a person.
 
+Credits of 2027-01-02 from ee87010: 14.17 on Windows (run 53235726214, File Explorer shows the folder with the file selected) and 21.51 on Ubuntu (run 53235726182: one script installs the program and everything it needs on a bare computer without a network, and the tools, editors and window then work with no setting made). **Taken back on Windows:** 05.01 to 05.03, 05.15 to 05.31 and 05.66 to 05.75, because the first pictures of the real Windows window show the worksheet area completely black. Those rows had been ticked from saved files and the state of buttons; nobody can see the cells they are about. Formulas and saved files are not affected. A Writer page has a black border there as well, so 02.01, 02.02, 02.06, 02.08 and 02.09 are not credited on Windows. 20.01 on Windows stays open (14.2, 5.8 and 5.4 s; reading the files ahead made no clear difference).
+
 Credits of 2027-01-01 from e916bea: 07.23 and 20.23 on Windows and Ubuntu (runs 53167410950, 53167411105, 53167411154), and 20.01, 20.04, 20.07, 20.19, 20.20 and 20.24 on Ubuntu (53167411105), all on hosted computers. On Windows 20.04 and 20.07 **failed** their limits (8.0 s and 6.7 s; limits 8 s and 4 s). 20.17 on Ubuntu: 1291 MB installed (53167411006); on Windows it **failed** with 1993 MB (53167411012; limit 1536 MB). From e88eb20 on Ubuntu (53170835702): 07.13, 20.26, 20.27, 20.28, 20.29 and 20.32. The same on Windows, with 20.07 (3.2 s), 20.19 and 20.20 (53170835791); there 20.01 and 20.04 **failed** again. From 4aaa2f9: 18.12, 22.17, 22.18 on Windows (53174591713); 18.18 (the program, not the preview window, which has its own folder), 18.21, 21.49, 22.17 on Ubuntu (53174591735); 09.15 and 18.09 on both and 14.17 on Ubuntu, with a program in place of the file manager (53174592110, 53174591708). 20.01 on Ubuntu is **taken back**: one of three cold starts took 7.1 s there (limit 6 s), after 2.6 s in an earlier run. From 6ffdc3a: 20.17 on Windows, 1253 MB installed (53223706963). Its three cold starts on Ubuntu took at most 2.9 s, but 20.01 stays open there after the 7.1 s before. From ca78b48: 20.04 on Windows, 4.9 s with the smaller engine and 6.8 s in the run before (53228876372); its cold starts took 9.0, 5.7 and 5.3 s, so 20.01 **failed** again. From 5411347 (2027-01-02): 22.14 on Windows and Ubuntu, by the tests of the kept update and of the panel on both (53233494661, 53233494562), not seen in the packaged window; 20.01 on Ubuntu, whose last nine cold starts in three runs took at most 2.9 s (53223707020, 53231080460, 53233494711), the cause of the 7.1 s once before is not known. 20.38 on Windows is **taken back**: the memory of the page grew by 60.4 and 88.6 MB over 30 visits in two runs (limit 60).
 
 ## 21 · Complete Offline Installation
@@ -961,7 +963,7 @@ Credits of 2027-01-01 from e916bea: 07.23 and 20.23 on Windows and Ubuntu (runs 
 | 21.48 | Terminal commands | ✓ | · | · |
 | 21.49 | Developer tools | ✓ | · | ✓ |
 | 21.50 | Internet access | ✓ | ✓ | ✓ |
-| 21.51 | Manual dependency configuration | ✓ | · | · |
+| 21.51 | Manual dependency configuration | ✓ | · | ✓ |
 
 Mac credits of 2026-12-31 for phase 21: 21.44 to 21.51 were checked by running the packaged app in an outer sandbox that denies developer tools and the internet, with an empty environment. This is not a clean machine; that check is NOT RUN. 21.39 means the fonts inside LibreOffice; the interface uses system fonts. 21.15 to 21.17 need the owner's Apple Developer ID. The app needs macOS 27.2 or later because of its recognition libraries.
 

@@ -1732,8 +1732,8 @@ paths:
     post:
       operationId: vault_keychain_create
       description: |-
-        Turns opening with this Mac's Keychain on or off. On needs the open vault. Off removes the wrapped key and the
-        Keychain entry.
+        Turns opening with this Mac's Keychain, or a Linux desktop's login keyring, on or off. On needs the open vault.
+        Off removes the wrapped key and the entry in the key store.
       tags:
       - vault
       requestBody:

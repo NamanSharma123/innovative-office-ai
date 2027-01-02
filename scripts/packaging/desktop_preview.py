@@ -277,6 +277,7 @@ Type=Application
 Name=Innovative Office AI (Development)
 Exec=/{destination}/start.sh
 Icon={slug}
+StartupWMClass={slug}
 Terminal=false
 Categories=Office;
 """, encoding="ascii")

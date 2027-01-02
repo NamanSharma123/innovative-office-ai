@@ -267,3 +267,11 @@ Working is `PARTIAL` at most here: the runs were in the real window in developme
 |---|---|---|---|
 | Opening Office files from elsewhere | Behind the gate, off | Off | No, ADR 0003 gate is closed |
 | Linked video stopped by the editor sandbox | Yes | Yes, in a test that bypasses the validator | Development test only |
+
+## Ubuntu locker, window and packages; Windows worksheet (2027-01-02)
+
+| Scope | Implemented | Working in the real window or package | Verified |
+|---|---|---|---|
+| Locker opened with the login keyring (Ubuntu) | Yes | NOT RUN | No, tested with a stand-in only |
+| Icon, cache folder, going back to an earlier package (Ubuntu) | Yes | NOT RUN | No |
+| Worksheet area of Sheets (Windows) | Yes | No, drawn black | No, failed |

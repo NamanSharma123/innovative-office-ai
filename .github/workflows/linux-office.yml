@@ -53,7 +53,7 @@ jobs:
       - name: Run the editor tests
         env:
           PYTHONPATH: ${{ github.workspace }}/apps/backend:${{ github.workspace }}/apps/desktop
-        run: python -m pytest -q -rA --tb=short --show-capture=no -p no:cacheprovider --durations=10 tests/native/test_mac_live.py tests/native/test_mac_ribbon.py tests/native/test_mac_tools.py tests/native/test_mac_editor_rows.py tests/native/test_mac_workspace.py tests/native/test_mac_checkpoints.py tests/native/test_system_services.py
+        run: python -m pytest -q -rA --tb=short --show-capture=no -p no:cacheprovider --durations=10 tests/native/test_mac_live.py tests/native/test_mac_ribbon.py tests/native/test_mac_tools.py tests/native/test_mac_editor_rows.py tests/native/test_mac_workspace.py tests/native/test_mac_checkpoints.py tests/native/test_system_services.py tests/native/test_linux_editor_isolation.py
   window:
     strategy:
       fail-fast: false

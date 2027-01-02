@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import os
+import shutil
 import sys
+import tempfile
 from importlib.metadata import version
 from pathlib import Path
 from typing import Any
@@ -16,6 +18,7 @@ def dialog_folder() -> str:
     return str(documents if documents.is_dir() else Path.home())
 
 AGENT = "InnovativeOfficeAI-GTK/1.0"
+DESKTOP_ENTRY = "innovative-office-ai-preview"  # the name of the menu entry in the package
 
 
 def cookie_for_session(session: runtime.Session, soup: Any) -> Any:
@@ -171,6 +174,35 @@ def connect_editor(window: Any, gtk: Any) -> None:
     window.events.closing += may_close
 
 
+def logo(ui_directory: Path) -> str | None:
+    """The picture in the title bar and the task list, for a desktop that does not take it from the menu entry."""
+    found = sorted((ui_directory / "assets").glob("logo-*.png"))
+    return str(found[0]) if found else None
+
+
+def own_temporary_folder() -> Path:
+    """Temporary files of this run lie in the person's own cache folder (XDG_CACHE_HOME), not in the shared /tmp. What
+    a run that stopped halfway left there is removed."""
+    from core.private_dirs import ensure_private_directory
+    from ioai_launcher.app_dirs import cache_directory, temporary_directory
+    from ioai_launcher.run_temp import open_run_folder, remove_leftovers
+
+    cache = cache_directory()
+    cache.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    ensure_private_directory(cache)
+    parent = ensure_private_directory(temporary_directory())
+    remove_leftovers(parent)
+    folder = open_run_folder(parent)
+    tempfile.tempdir = os.environ["TMPDIR"] = str(folder)
+    return folder
+
+
+def give_back(folder: Path) -> None:
+    tempfile.tempdir = None
+    os.environ.pop("TMPDIR", None)
+    shutil.rmtree(folder, ignore_errors=True)
+
+
 def preview_profile(directory: Path) -> bool:
     """Permit reuse only for our dedicated, private synthetic GTK profile."""
     from core.private_dirs import verify_contents, verify_private_directory
@@ -213,12 +245,18 @@ def run_desktop(data_directory: Path, ui_directory: Path) -> tuple[int, str | No
         return 5, "webview_unavailable"
     if not preview_profile(data_directory):
         return 3, "data_directory_unavailable"
+    try:
+        temporary = own_temporary_folder()
+    except OSError:
+        return 3, "private_storage_unavailable"
     server = LocalServer(data_directory, ui_directory=ui_directory)
     try:
         session = server.start()
     except StartupError as error:
+        give_back(temporary)
         return 3, error.code
     draw_without_layers()
+    gtk.glib.set_prgname(DESKTOP_ENTRY)  # the desktop finds the menu entry, and so the icon, by this name
     original = gtk.BrowserView
     state = {"ready": False, "loaded": False, "failed": False}
     try:
@@ -229,13 +267,14 @@ def run_desktop(data_directory: Path, ui_directory: Path) -> tuple[int, str | No
                                        width=1220, height=700, min_size=(520, 560), text_select=True)
         file_dialogs.connect(window, webview.FileDialog, dialog_folder, both_cases=True)
         connect_editor(window, gtk)
-        webview.start(gui="gtk", private_mode=True, debug=False, http_server=False)
+        webview.start(gui="gtk", private_mode=True, debug=False, http_server=False, icon=logo(ui_directory))
     except Exception:
         state["failed"] = True
     finally:
         file_dialogs.disconnect()
         gtk.BrowserView = original
         clean = server.stop()
+        give_back(temporary)
     if not clean:
         return 4, "shutdown_failed"
     if state["failed"] or not state["loaded"]:

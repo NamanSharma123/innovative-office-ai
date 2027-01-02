@@ -1,6 +1,7 @@
 """Secure Locker vault API. Files come from and go to the operating system's dialogs; the page never sees a path. The
 password is used once, never stored or logged; the unlocked state lives only in this process and locks by itself."""
 
+import contextlib
 import logging
 import sys
 import threading
@@ -13,7 +14,7 @@ from rest_framework.generics import GenericAPIView
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from core import document_views, editions
+from core import document_views, editions, secret_service
 from core.document_access import GRANTS, AccessError, validate_output_path
 from core.errors import error_response, reason_response
 from core.locker import LockerError
@@ -104,22 +105,40 @@ def _status(vault: Vault) -> dict[str, Any]:
         "exists": vault.exists(), "unlocked": unlocked, "count": vault.count() if unlocked else 0,
         "idle_minutes": vault.idle_seconds // 60, "seconds_left": vault.seconds_left(),
         "retry_after": vault.retry_after(),
-        "keychain": "unavailable" if sys.platform != "darwin" else "on" if vault.remembered() else "off",
+        "keychain": "unavailable" if not _key_store() else "on" if vault.remembered() else "off",
     }
 
 
 KEYCHAIN_SERVICE = "com.innovativeofficeai.locker.v1"
 
 
-def _device_key(create: bool) -> bytes:
-    if sys.platform != "darwin":
-        raise LockerError("keychain_unavailable")
-    from engine.mac_checkpoints import keychain_key
+def _key_store() -> bool:
+    """The Keychain of a Mac, or the login keyring of a Linux desktop that has one."""
+    return sys.platform == "darwin" or (sys.platform.startswith("linux") and secret_service.available())
 
+
+def _device_key(create: bool) -> bytes:
     try:
+        if sys.platform.startswith("linux"):
+            return secret_service.key(KEYCHAIN_SERVICE, create)
+        if sys.platform != "darwin":
+            raise LockerError("keychain_unavailable")
+        from engine.mac_checkpoints import keychain_key
+
         return keychain_key(KEYCHAIN_SERVICE, create)
     except (ImportError, ValueError) as error:
         raise LockerError("keychain_unavailable") from error
+
+
+def _forget_device_key() -> None:
+    if sys.platform == "darwin":
+        from engine.mac_checkpoints import forget_keychain_key
+
+        forget_keychain_key(KEYCHAIN_SERVICE)
+    elif sys.platform.startswith("linux"):
+        # The wrapped key is already gone, so a key left in a keyring that will not open unlocks nothing.
+        with contextlib.suppress(ValueError):
+            secret_service.forget(KEYCHAIN_SERVICE)
 
 
 class VaultStatusView(GenericAPIView[Any]):
@@ -168,8 +187,8 @@ class VaultUnlockView(GenericAPIView[Any]):
 
 
 class VaultKeychainView(GenericAPIView[Any]):
-    """Turns opening with this Mac's Keychain on or off. On needs the open vault. Off removes the wrapped key and the
-    Keychain entry."""
+    """Turns opening with this Mac's Keychain, or a Linux desktop's login keyring, on or off. On needs the open vault.
+    Off removes the wrapped key and the entry in the key store."""
 
     serializer_class = VaultStatusSerializer
 
@@ -185,10 +204,7 @@ class VaultKeychainView(GenericAPIView[Any]):
                 vault.remember(_device_key(True))
             else:
                 vault.stop_remembering()
-                if sys.platform == "darwin":
-                    from engine.mac_checkpoints import forget_keychain_key
-
-                    forget_keychain_key(KEYCHAIN_SERVICE)
+                _forget_device_key()
         except LockerError as error:
             return _refuse(request, error)
         except OSError:

@@ -164,6 +164,29 @@ int main(int argc, char **argv) {
     std::vector<unsigned char> pixels(960 * height * 4);
     api->paintTile(doc, pixels.data(), 960, height, 0, 0, kind == 2 ? w : 12808,
                    kind == 2 ? h : kind == 1 ? 9606 : 16408);
+#if defined(_WIN32) && defined(IOAI_DIAGNOSIS)
+    // On Windows a worksheet is drawn black. Which request draws it? Counted: pixels that are not black.
+    if (kind == 1) {
+        auto count = [&](const char* name, int width, int lines, const std::function<void(unsigned char*)>& paint) {
+            std::vector<unsigned char> found(size_t(width) * lines * 4);
+            paint(found.data());
+            size_t lit = 0;
+            for (size_t i = 0; i < found.size(); i += 4) lit += found[i] || found[i + 1] || found[i + 2];
+            printf("%s: %zu of %d pixels are not black\n", name, lit, width * lines);
+            fflush(stdout);
+        };
+        printf("document %ld x %ld twips\n", w, h);
+        count("again", 960, 720, [&](auto* to) { api->paintTile(doc, to, 960, 720, 0, 0, 12808, 9606); });
+        count("15 twips to a pixel", 960, 720, [&](auto* to) { api->paintTile(doc, to, 960, 720, 0, 0, 14400, 10800); });
+        count("square tile", 256, 256, [&](auto* to) { api->paintTile(doc, to, 256, 256, 0, 0, 3840, 3840); });
+        count("four times the pixels", 1920, 1440, [&](auto* to) { api->paintTile(doc, to, 1920, 1440, 0, 0, 12808, 9606); });
+        count("by part", 960, 720, [&](auto* to) { api->paintPartTile(doc, to, 0, 0, 960, 720, 0, 0, 12808, 9606); });
+        api->setClientVisibleArea(doc, 0, 0, 12808, 9606);
+        count("with a visible area", 960, 720, [&](auto* to) { api->paintTile(doc, to, 960, 720, 0, 0, 12808, 9606); });
+        api->setClientZoom(doc, 960, 720, 12808, 9606);
+        count("with a zoom", 960, 720, [&](auto* to) { api->paintTile(doc, to, 960, 720, 0, 0, 12808, 9606); });
+    }
+#endif
     auto file = fopen("page.raw", "wbx");
     if (!file || fwrite(pixels.data(), 1, pixels.size(), file) != pixels.size() || fclose(file)) return 12;
 #ifdef _WIN32

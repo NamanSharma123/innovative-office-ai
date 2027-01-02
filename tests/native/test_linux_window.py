@@ -1,7 +1,11 @@
 """Portable GTK policy and callback tests. Does not simulate native acceptance."""
+import os
+import sys
+import tempfile
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from core import runtime
 from ioai_launcher import linux_window as shell
@@ -19,6 +23,29 @@ class LinuxWindowPolicy(unittest.TestCase):
         for uri in (origin, origin + "/api/v1/health/", origin + "/?query", "file:///tmp/foo",
                     "http://127.0.0.1:48124/", "https://example.invalid/", origin + "@example.invalid/"):
             self.assertFalse(shell.allow_document(uri, self.session))
+
+    def test_temporary_files_lie_in_the_cache_folder_and_go(self):
+        """Linux only: XDG_CACHE_HOME is a rule of its desktops."""
+        if not sys.platform.startswith("linux"):
+            self.skipTest("NOT RUN: Linux only")
+        home = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        with patch.dict(os.environ, {"XDG_CACHE_HOME": str(home / "cache")}):
+            folder = shell.own_temporary_folder()
+            try:
+                self.assertEqual(folder.parent, home / "cache/innovative-office-ai/tmp")
+                self.assertEqual(tempfile.gettempdir(), str(folder))
+                self.assertEqual(folder.stat().st_mode & 0o077, 0)
+            finally:
+                shell.give_back(folder)
+            self.assertFalse(folder.exists())
+        self.assertNotEqual(tempfile.gettempdir(), str(folder))
+
+    def test_the_logo_of_the_built_pages(self):
+        home = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.assertIsNone(shell.logo(home))
+        (home / "assets").mkdir()
+        (home / "assets/logo-abc.png").write_bytes(b"")
+        self.assertEqual(shell.logo(home), str(home / "assets/logo-abc.png"))
 
     def test_ephemeral_cookie_is_native_and_bound_to_launch(self):
         soup = Mock()

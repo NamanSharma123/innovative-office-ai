@@ -6,6 +6,7 @@ import os
 import sys
 from collections.abc import Iterator
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from test_pdf import Client, client  # noqa: F401 - the fixture is used by name
@@ -328,11 +329,16 @@ def test_a_device_key_opens_the_vault_only_after_the_user_turned_it_on(tmp_path:
     again.unlock(PASSWORD)
 
 
-@pytest.mark.skipif(sys.platform != "darwin" or os.getenv("IOAI_TEST_KEYCHAIN") != "1",
-                    reason="NOT RUN: writes a disposable item to the real Keychain; set IOAI_TEST_KEYCHAIN=1")
-def test_the_real_keychain_over_http(api: Client, monkeypatch: pytest.MonkeyPatch) -> None:
-    """TEST-VLT-11"""
-    from engine.mac_checkpoints import forget_keychain_key, keychain_key
+@pytest.mark.skipif(sys.platform == "win32" or os.getenv("IOAI_TEST_KEYCHAIN") != "1",
+                    reason="NOT RUN: writes a disposable item to the real key store; set IOAI_TEST_KEYCHAIN=1")
+def test_the_real_keychain_over_http(api: Client, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """TEST-VLT-11. The Keychain on a Mac, the login keyring (Secret Service) on Linux."""
+    if sys.platform == "darwin":
+        from engine.mac_checkpoints import forget_keychain_key as forget
+        from engine.mac_checkpoints import keychain_key as stored
+    else:
+        from core.secret_service import forget
+        from core.secret_service import key as stored
 
     service = "com.innovativeofficeai.test." + os.urandom(16).hex()
     monkeypatch.setattr(vault_views, "KEYCHAIN_SERVICE", service)
@@ -341,6 +347,9 @@ def test_the_real_keychain_over_http(api: Client, monkeypatch: pytest.MonkeyPatc
         assert call("POST", base + "create/", {"password": PASSWORD})[1]["keychain"] == "off"
         assert call("POST", base + "keychain/unlock/", {})[0] == 409
         assert call("POST", base + "keychain/", {"enabled": True})[1]["keychain"] == "on"
+        kept = stored(service, False)
+        assert len(kept) == 32 and stored(service, True) == kept    # one key, not a new one each time
+        assert not [file for file in tmp_path.rglob("*") if file.is_file() and kept in file.read_bytes()]
         call("POST", base + "lock/", {})
         assert call("GET", base + "items/")[0] == 409
         vault_views.set_vault(None)                                # as after a restart
@@ -350,7 +359,48 @@ def test_the_real_keychain_over_http(api: Client, monkeypatch: pytest.MonkeyPatc
         assert call("POST", base + "keychain/", {"enabled": False})[1]["keychain"] == "off"
         assert call("POST", base + "keychain/unlock/", {})[0] == 409
         with pytest.raises(ValueError, match="key unavailable"):
-            keychain_key(service, False)                           # the item is gone from the Keychain
+            stored(service, False)                           # the item is gone from the Keychain
         assert call("POST", base + "unlock/", {"password": PASSWORD})[0] == 200
     finally:
-        forget_keychain_key(service)
+        forget(service)
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="NOT RUN: Linux only")
+def test_a_desktop_without_a_keyring_keeps_the_password(api: Client, monkeypatch: pytest.MonkeyPatch) -> None:
+    """TEST-VLT-12"""
+    monkeypatch.setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent/bus")
+    call, base = api.call, "/api/v1/vault/"
+    assert call("POST", base + "create/", {"password": PASSWORD})[1]["keychain"] == "unavailable"
+    status, said = call("POST", base + "keychain/", {"enabled": True})
+    assert status >= 400 and "keychain_unavailable" in str(said)
+    call("POST", base + "lock/", {})
+    assert call("POST", base + "unlock/", {"password": PASSWORD})[0] == 200
+
+
+def test_the_login_keyring_is_used_on_linux(api: Client, monkeypatch: pytest.MonkeyPatch) -> None:
+    """TEST-VLT-13. The choice of the key store and what happens when it declines, with a stand-in for the keyring."""
+    held: dict[str, bytes] = {}
+
+    def key(service: str, create: bool) -> bytes:
+        if create:
+            held.setdefault(service, os.urandom(32))
+        if service not in held:
+            raise ValueError("key unavailable")
+        return held[service]
+
+    def forget(service: str) -> None:
+        held.clear()
+        raise ValueError("key unavailable")                         # closed again in the meantime
+
+    monkeypatch.setattr(vault_views, "sys", SimpleNamespace(platform="linux"))
+    monkeypatch.setattr(vault_views, "secret_service", SimpleNamespace(available=lambda: True, key=key, forget=forget))
+    call, base = api.call, "/api/v1/vault/"
+    assert call("POST", base + "create/", {"password": PASSWORD})[1]["keychain"] == "off"
+    assert call("POST", base + "keychain/", {"enabled": True})[1]["keychain"] == "on"
+    call("POST", base + "lock/", {})
+    kept = held.copy()
+    held.clear()
+    assert call("POST", base + "keychain/unlock/", {})[0] >= 400
+    held.update(kept)
+    assert call("POST", base + "keychain/unlock/", {})[1]["unlocked"] is True
+    assert call("POST", base + "keychain/", {"enabled": False})[1]["keychain"] == "off"

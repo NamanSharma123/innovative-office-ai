@@ -6,6 +6,17 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](OFFLINE-DESKTOP-PREVIEW.md).
 
+## 2027-01-02: the remaining small Ubuntu checks, and a black worksheet on Windows (local only)
+
+- **Implemented for Ubuntu:** the locker can be opened with the person's login keyring (`core/secret_service.py`, freedesktop.org Secret Service over the session bus with GLib, no new dependency; off until turned on; without a keyring the password stays the only way). Temporary files lie in `XDG_CACHE_HOME`, not in `/tmp`. The window carries the application's icon and the name of its menu entry. `Install.sh --go-back` puts an earlier version back; without it an older kit does not replace a newer one.
+- **Checks written, NOT RUN:** `scripts/qa/linux_frame.py` (title bar buttons pressed by the X server, icon, hover and selection, an animation frame by frame, twice the scale, all with the firewall on), the locker against a real GNOME keyring, the editor's walls and its refusal without them, going back to the earlier package. They need Ubuntu, and nothing is pushed.
+- **Verified on this Mac:** Python tests, 275 page tests, type and style checks.
+- **Results of ee87010:** 14.17 passes on Windows. Ubuntu passed everything, with cold starts within the limit. Cold starts on Windows 14.2, 5.8 and 5.4 s, without reading ahead 23.4, 5.5 and 5.2 s: no clear gain, 20.01 stays open. Memory growth 33.4 MB this time.
+- **FAILED, found by looking at the first pictures of the real Windows window:** the worksheet area of Sheets is completely black, and a Writer page has a black border. The engine's own picture is black too, closed in or not, so neither the page nor the walls cause it. No check looked at the pixels before. The cause is not known.
+- **Written for that:** `test_a_person_sees_the_document` looks at the picture of every kind on every system (passes on this Mac); the developer-only Windows build tries seven ways to ask for the worksheet and counts the pixels that are not black.
+- **Ledger:** 2 rows more, 30 taken back on Windows: 1852 of 2263 (Mac 650, Windows 583, Ubuntu 619).
+- **Not possible here:** battery (20.18, a real laptop), the AI rows, approvals and signatures. 21.48 stays open: the Ubuntu kit is installed with one terminal command.
+
 ## 2027-01-02: results of 5411347, File Explorer, and the cold start on Windows (local only)
 
 - **Works on hosted computers:** a file opened at once after closing another, on both systems; all parts of the editor window on Ubuntu, with cold starts of 2.3, 2.2 and 2.3 s; both installation checks; service, shared, recognition and translation tests.

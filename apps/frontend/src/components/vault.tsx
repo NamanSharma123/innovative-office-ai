@@ -8,6 +8,12 @@ import {
 import { formatSize } from '../lib/format';
 import { PasswordStrength } from './passwordStrength';
 
+// The key store of this system, by the name its own settings use. Only the Linux window calls itself GTK.
+const LINUX = navigator.userAgent.includes('InnovativeOfficeAI-GTK');
+const KEYS = LINUX ? 'login keyring' : 'Keychain';
+const COMPUTER = LINUX ? 'computer' : 'Mac';
+const KEYS_MS = 120_000; // the system may first ask the person for a password
+
 export const VAULT_ERRORS: Record<string, string> = {
   password_too_short: 'Use at least 10 characters.',
   wrong_password: 'The password is wrong.',
@@ -25,9 +31,9 @@ export const VAULT_ERRORS: Record<string, string> = {
   network_or_device_path: 'Choose a file on this computer, not on a network.',
   too_many_files: 'Choose at most 100 files at a time.',
   not_found: 'The file is no longer there.',
-  keychain_off: 'Opening with the Keychain is off. Use your password.',
-  keychain_refused: 'The Keychain key does not fit this locker. Use your password.',
-  keychain_unavailable: 'The Keychain could not be used. Use your password.',
+  keychain_off: `Opening with the ${KEYS} is off. Use your password.`,
+  keychain_refused: `The ${KEYS} key does not fit this locker. Use your password.`,
+  keychain_unavailable: `The ${KEYS} could not be used. Use your password.`,
   save_failed: 'The file could not be saved.',
 };
 
@@ -95,12 +101,12 @@ export function Vault() {
     await refresh();
   });
   const keychain = (enabled: boolean) => act(async () => {
-    const { data } = await apiPost('/api/v1/vault/keychain/', isVaultState, { body: { enabled } });
+    const { data } = await apiPost('/api/v1/vault/keychain/', isVaultState, { body: { enabled }, timeoutMs: KEYS_MS });
     setState(data);
-    setMessage(enabled ? 'This Mac can now open the locker without the password.' : 'The password is needed again.');
+    setMessage(enabled ? `This ${COMPUTER} can now open the locker without the password.` : 'The password is needed again.');
   });
   const unlockWithKeychain = () => act(async () => {
-    await apiPost('/api/v1/vault/keychain/unlock/', isVaultState, { body: {} });
+    await apiPost('/api/v1/vault/keychain/unlock/', isVaultState, { body: {}, timeoutMs: KEYS_MS });
     await refresh();
   });
   const lock = () => act(async () => {
@@ -177,7 +183,7 @@ export function Vault() {
         <button type="button" className="button" onClick={() => void unlock()}
           disabled={busy || password === '' || state.retry_after > 0}>Unlock</button>
         {state.keychain === 'on' && <button type="button" className="button-quiet ml-2" disabled={busy}
-          onClick={() => void unlockWithKeychain()}>Open with this Mac&apos;s Keychain</button>}
+          onClick={() => void unlockWithKeychain()}>Open with this {COMPUTER}&apos;s {KEYS}</button>}
         {state.retry_after > 0 && <p className="status-note">Wait {state.retry_after} seconds before the next try.</p>}
         <p role="status" className="status-note">{busy ? 'Working' : message}</p>
       </div>
@@ -229,10 +235,10 @@ export function Vault() {
           <label className="flex items-center gap-2 font-semibold">
             <input type="checkbox" checked={state.keychain === 'on'} disabled={busy}
               onChange={(event) => void keychain(event.target.checked)} />
-            Open the locker with this Mac&apos;s Keychain
+            Open the locker with this {COMPUTER}&apos;s {KEYS}
           </label>
           <p className="status-note">
-            With this on, anyone using your signed-in Mac account can open the locker without its password. Your password keeps working.
+            With this on, anyone using your signed-in {COMPUTER} account can open the locker without its password. Your password keeps working.
           </p>
         </div>
       )}

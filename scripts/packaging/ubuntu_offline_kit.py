@@ -19,10 +19,14 @@ IMAGE = "ubuntu:24.04"
 DOCKER = "/usr/bin/docker"
 INSTALL = """#!/bin/sh
 # Installs or upgrades Innovative Office AI from this folder. No internet is used.
+# With --go-back it also replaces a newer version by the one in this folder.
 set -eu
+name=innovative-office-ai-preview
+case "${1-}" in ""|--go-back) ;; *) echo "Use: sudo sh Install.sh [--go-back]" >&2; exit 2;; esac
 if [ "$(id -u)" != 0 ]; then echo "Run: sudo sh Install.sh" >&2; exit 1; fi
 here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
 cd "$here"
+back=${1-}
 sha256sum --check --quiet SHA256SUMS.txt
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -33,14 +37,25 @@ mkdir "$work/lists"
 set -- -o Dir::Etc::sourcelist="$work/kit.list" -o Dir::Etc::sourceparts=- -o Dir::State::lists="$work/lists" \\
   -o Dir::Cache::pkgcache= -o Dir::Cache::srcpkgcache=
 apt-get "$@" -qq update
-DEBIAN_FRONTEND=noninteractive apt-get "$@" install -y --no-install-recommends innovative-office-ai-preview
+offered=$(sed -n "/^Package: $name\\$/,/^\\$/s/^Version: //p" packages/Packages)
+present=$(dpkg-query -W -f '${Version}' "$name" 2>/dev/null || true)
+if [ -n "$present" ] && dpkg --compare-versions "$present" gt "$offered"; then
+  if [ "$back" != --go-back ]; then
+    echo "A newer version is installed ($present). To go back to $offered: sudo sh Install.sh --go-back" >&2
+    exit 3
+  fi
+  set -- "$@" --allow-downgrades
+fi
+DEBIAN_FRONTEND=noninteractive apt-get "$@" install -y --no-install-recommends "$name=$offered"
 echo "Installed. Open Innovative Office AI from the applications menu."
 """
 README = """Innovative Office AI: offline development kit for Ubuntu 24.04 (x64)
 
 Install or upgrade:  sudo sh Install.sh
+Go back to this one: sudo sh Install.sh --go-back
 Remove:              sudo apt-get remove innovative-office-ai-preview
-Your documents and settings stay in your home folder in both cases.
+Your documents and settings stay in your home folder in all cases. If a newer version converted its database, this one
+says so when it starts and changes nothing; install the newer one again to go on.
 
 Internal unsigned preview. Synthetic data only.
 """

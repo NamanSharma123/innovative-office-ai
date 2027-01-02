@@ -123,6 +123,24 @@ def editors(computer: Computer) -> None:
                   f"{reply.returncode} {files} {reply.stderr}")
 
 
+def going_back(computer: Computer, old: str, new: str) -> None:
+    """After an upgrade, the older kit keeps its hands off unless it is told to go back."""
+    def version() -> str:
+        return computer.run("dpkg-query", "-W", "-f", "${Version}", SLUG).stdout
+
+    reply = computer.run("sh", "/media/offline kit/Install.sh")
+    check("the older kit does not replace a newer version by itself", reply.returncode == 3 and version() == new
+          and "--go-back" in reply.stderr, f"{reply.returncode} {version()} {reply.stdout}{reply.stderr}")
+    reply = computer.run("sh", "/media/offline kit/Install.sh", "--go-back")
+    check("with --go-back the earlier version is installed again", reply.returncode == 0 and version() == old,
+          f"{reply.returncode} {version()} {reply.stdout}{reply.stderr}")
+    started(computer, "gone back")
+    kept = json.loads(computer.run("cat", "/home/person/data/settings.json").stdout or "{}")
+    mine = computer.run("cat", "/home/person/data/mine.txt").stdout
+    check("the person's settings and files stay after going back", kept | CHOICES == kept and mine == "mine\n",
+          f"{kept} {mine}")
+
+
 def folders(computer: Computer) -> None:
     """Started without a folder of its own, the program follows the XDG rules and keeps its files from other people."""
     computer.run("useradd", "-m", "-u", "1600", "neighbour")
@@ -245,6 +263,7 @@ def main() -> int:
             kept = json.loads(computer.run("cat", "/home/person/data/settings.json").stdout or "{}")
             check("the person's settings stay after an upgrade", kept | CHOICES == kept, str(kept))
 
+            going_back(computer, old, new)
             reply = computer.run("apt-get", "remove", "-y", SLUG)
             left = computer.run("sh", "-c", f"ls -A {PROGRAM} /usr/share/applications/{SLUG}.desktop 2>/dev/null"
                                 ).stdout

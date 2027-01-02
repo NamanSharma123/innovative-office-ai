@@ -152,3 +152,16 @@ test('several files are reported together, and the Keychain is used only after i
   await user.click(await screen.findByRole('button', { name: /Keychain/ }));
   expect(await screen.findByText('Your locker is open')).toBeTruthy();
 });
+
+test('the Ubuntu window names the login keyring, not a Mac', async () => {
+  vi.stubGlobal('navigator', { ...window.navigator, userAgent: 'InnovativeOfficeAI-GTK/1.0' });
+  vi.resetModules();
+  const { Vault: Fresh, VAULT_ERRORS: errors } = await import('./vault');
+  vi.unstubAllGlobals();
+  vi.stubGlobal('fetch', vi.fn(async (path: string) => new Response(JSON.stringify(path.endsWith('/items/') ? { items: [] } : {
+    exists: true, unlocked: true, count: 0, idle_minutes: 5, seconds_left: 1, retry_after: 0, keychain: 'off' }), { status: 200 })));
+  render(<Fresh />);
+  expect(await screen.findByRole('checkbox', { name: "Open the locker with this computer's login keyring" })).toBeTruthy();
+  expect(document.body.textContent).not.toMatch(/Mac|Keychain/);
+  expect(Object.values(errors).join(' ')).not.toMatch(/Mac|Keychain/);
+});
