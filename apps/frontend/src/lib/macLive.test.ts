@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { LiveDocument, openTemplate, useLive } from './macLive';
+import { leaveLive, LiveDocument, openLive, openTemplate, useLive, whenFree } from './macLive';
 import { renderHook } from '@testing-library/react';
 import type { Tab } from './macDrafts';
 
@@ -205,4 +205,35 @@ test('a long paste reaches Writer in parts, whole and in order, and Sheets says 
   const grid = await sheet();
   grid.send('text',text);
   expect(grid.status).toContain('8,000 characters');
+});
+
+test('a file waits for the document that is being closed, and is refused while one stays open',async()=>{
+  vi.useFakeTimers();
+  const tab={kind:'writer',text:'',format:'plain',page:0} as Tab;
+  const opened=()=>renderHook(()=>useLive('writer')).result.current.doc;
+  const start=vi.fn();
+  post.mockResolvedValue({data:{document:'b'.repeat(32),result:'ok'}});
+  expect(whenFree('writer',()=>openLive(tab))).toBe(true);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(whenFree('writer',start)).toBe(false);
+
+  // The service cannot close it: nothing else is opened, and the editor is shown.
+  const doc=opened() as LiveDocument;
+  post.mockRejectedValueOnce(new Error('offline'));
+  leaveLive(doc);
+  expect(whenFree('writer',start)).toBe(true);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(opened()).toBe(doc);
+  expect(start).not.toHaveBeenCalled();
+  expect(window.location.hash).toBe('#/writer');
+
+  let answer=(value:unknown)=>{void value;};
+  post.mockReturnValueOnce(new Promise(resolve=>{answer=resolve;}));
+  leaveLive(doc);
+  expect(whenFree('writer',start)).toBe(true);
+  expect(start).not.toHaveBeenCalled();
+  answer({data:{result:'closed'}});
+  await vi.advanceTimersByTimeAsync(0);
+  expect(start).toHaveBeenCalledTimes(1);
+  expect(opened()).toBeUndefined();
 });

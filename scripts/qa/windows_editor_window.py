@@ -26,6 +26,7 @@ def check(engine: Path, folder: Path, mode: str) -> int:
     import desktop_resources
     import editor_tour
     import linux_editor_window as shared
+    import psutil
 
     from core import document_views
     from engine import mac_documents, windows_bundle
@@ -117,6 +118,12 @@ def check(engine: Path, folder: Path, mode: str) -> int:
                          f" (action: {said}; check: {value})"), flush=True)
                 if good(value) and mode == "start":
                     measure(name)
+                if name == "dashboard" and mode == "start":
+                    # Where a slow start spends its time: before the application's own first line, and after it.
+                    ran = (time.perf_counter_ns() - state.started_ns) / 1e6
+                    begun = (time.time() - psutil.Process().create_time()) * 1000 - ran
+                    print(f"stages: Python and imports {begun:.0f} ms, then "
+                          + ", ".join(f"{key} {spent:.0f}" for key, spent in state.timings_ms.items()), flush=True)
                 if not good(value):
                     failed.append(name)
                     print("   ", js("(()=>'window '+[innerWidth,innerHeight]+' screen '+[screen.width,screen.height]+"

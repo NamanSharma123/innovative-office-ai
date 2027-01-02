@@ -156,6 +156,10 @@ export class LiveDocument {
       if (last?.operation===operation && last.text===text && !last.done) last.done=resolve; else resolve(undefined); });
   }
   private running?: Action;
+  /** Asked to close, and the service has not answered yet. */
+  get closing(): boolean {
+    return this.running?.operation==='close' || this.queue.some(item=>item.operation==='close');
+  }
   /** True once the document has a file that Save can write to again. */
   hasFile = false;
   save() { this.send(this.hasFile ? 'savesame' : 'save'); }
@@ -334,6 +338,22 @@ export function openTemplate(tab: Tab, template: string, name: string): boolean 
 export function tellLive(kind: Kind, message: string) {
   const doc = documents.get(kind);
   if (doc) { doc.status = message; notify(); }
+}
+/**
+ * Starts a document in this editor: now if it is free, or as soon as the document that is being closed is gone. False if
+ * a document is open there and stays open. If closing fails, the editor is shown, which says why.
+ */
+export function whenFree(kind: Kind, start: () => void): boolean {
+  const doc = documents.get(kind);
+  if (!doc) { start(); return true; }
+  if (!doc.closing) return false;
+  const stop = subscribe(() => {
+    if (documents.get(kind)===doc && doc.closing) return;
+    stop();
+    if (!documents.has(kind)) start();
+    else window.location.hash = '#/' + kind;
+  });
+  return true;
 }
 export function leaveLive(doc: LiveDocument) {
   if (doc.busy) return;

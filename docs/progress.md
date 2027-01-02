@@ -6,7 +6,16 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](OFFLINE-DESKTOP-PREVIEW.md).
 
-## 2027-01-02: updating a Mac, seeing an update before installing it, and going back (local only)
+## 2027-01-02: results of 57780b5, and a file that waits for the one being closed (local only)
+
+- **Works on hosted computers:** both installation checks without a failure (Windows 53231080405, Ubuntu 53231080414), the service tests, the shared checks on all three systems, and every window part on Windows except the start. The new update panel passed its page tests on all three.
+- **Found in the application (Ubuntu, 53231080460, step `home-open`):** whoever closes a document and at once opens a file of the same kind from the dashboard was told to close the document first, although it was already closing. **Corrected:** the file now waits until the editor is free and then opens. The same for the file dialog and for templates. If closing fails, the editor is shown and nothing else is opened.
+- **Failed, Windows (53231156067):** File Explorer again did not select the file, so the kind of thread was not the cause; the follow-up in that check had a mistake of its own (the same file entered twice) and told nothing. It now tries three ways after a failure and prints what each one did. Cold starts 9.4, 5.5 and 5.1 s (limit 6 s); the check now prints the stages of a start. Memory growth over 30 visits 60.4 MB (limit 60; 33.9 MB in the run before); after collecting, nothing was kept (-11.5 MB).
+- **Ubuntu cold starts:** 2.5 s three times, 2.9 s in the run before. 20.01 stays open because of the 7.1 s once before.
+- **Verified on this Mac:** the page tests (274), type and style checks, the Python tests, and the settings steps in the real Mac window, with that step. **NOT RUN:** the correction and the new checks on Windows and Ubuntu, because they are not pushed.
+- **Ledger:** unchanged, 1878 of 2263.
+
+## 2027-01-02: updating a Mac, seeing an update before installing it, and going back (pushed as 8608056)
 
 - **Implemented:** `core/mac_update.py`: a verified update replaces the Mac application after it is closed, the replaced version is kept, and Settings offer to go back to it. A version that does not start is refused, or the old one is put back. Going back over a converted database uses the copy from before the conversion and keeps the newer one. Settings show version, size and the vendor's notes before installation, on all systems; the signed manifest may now hold `notes`.
 - **Works on this Mac, `scripts/qa/macos_update_cycle.py`, 18 checks, no failure:** the real builds of 31 December and 1 January (sealed again as 0.2.0) were exchanged and exchanged back in a disposable folder. Settings and documents stayed both ways, both versions opened the same data folder, and nothing was left beside them. Preparing took 65 s while other tests ran.

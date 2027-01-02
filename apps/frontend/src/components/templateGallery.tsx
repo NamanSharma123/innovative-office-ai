@@ -5,7 +5,7 @@ import { apiPost } from '../lib/api';
 import { computer } from '../lib/device';
 import { DOCUMENT_TYPES } from '../lib/catalog';
 import { create, useDrafts, type Kind } from '../lib/macDrafts';
-import { openTemplate } from '../lib/macLive';
+import { openTemplate, whenFree } from '../lib/macLive';
 import { CATEGORIES, OFFICE_TEMPLATES, templatePicture } from '../lib/officeTemplates';
 import { savePreferences, usePreferences } from '../lib/preferences';
 import { Section } from './ui';
@@ -25,13 +25,15 @@ const call = async (body: { operation: string; kind?: string; template?: string;
 export function useStartTemplate() {
   const { current } = useDrafts();
   return (kind: Kind, template: string, name: string): string => {
-    // An unfinished draft keeps its own tab.
-    if (current(kind).text) create(kind);
-    if (!openTemplate(current(kind), template, name)) {
+    if (!whenFree(kind, () => {
+      // An unfinished draft keeps its own tab.
+      if (current(kind).text) create(kind);
+      openTemplate(current(kind), template, name);
+      window.location.hash = `#/${kind}`;
+    })) {
       const editor = DOCUMENT_TYPES.find((type) => type.id === kind)?.name;
       return `A document is already open in ${editor}. Close it first, then use this template.`;
     }
-    window.location.hash = `#/${kind}`;
     return '';
   };
 }

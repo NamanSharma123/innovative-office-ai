@@ -14,6 +14,7 @@ from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 from core import app_settings, offline, signed
 from core.signed import SignedError
+from core.updates import verify_manifest
 
 KEY = Ed25519PrivateKey.generate()
 PUBLIC = KEY.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
@@ -157,3 +158,24 @@ def test_provisioned_defaults_apply_only_until_the_user_chooses(tmp_path: Path) 
     assert app_settings.load(data, application) == app_settings.AppSettings(theme="light")
     app_settings.save(data, app_settings.AppSettings(theme="dark"))
     assert app_settings.load(data, application).theme == "dark"
+
+
+@pytest.mark.parametrize("notes", [1, "x" * 4001, "a\x1b[31m", "a\u202eb"])
+def test_notes_are_short_plain_text(tmp_path: Path, notes: object) -> None:
+    source = sealed(tmp_path / "u.ioaimanifest", "update", {
+        "product": "innovative-office-ai", "version": "9.0.0", "sequence": 1, "min_version": "0.0.0", "notes": notes,
+        "files": [{"name": "a.zip", "size": 1, "sha256": "0" * 64}]})
+    assert refused(lambda: verify_manifest(source.read_bytes(), kind="update", installed_version="0.1.0",
+                                           highest_sequence=0)) == "malformed"
+
+
+def test_a_kept_update_says_what_it_is(tmp_path: Path) -> None:
+    """What Settings show before it is installed: version, size and the vendor's words."""
+    assert offline.staged_update(tmp_path / "data") is None
+    (tmp_path / "files").mkdir()
+    (tmp_path / "files" / "a.zip").write_bytes(b"12345")
+    offline.import_update(tmp_path / "data", sealed(tmp_path / "u.ioaimanifest", "update", {
+        "product": "innovative-office-ai", "version": "9.0.0", "sequence": 1, "min_version": "0.0.0",
+        "notes": "Faster.\nतेज़",
+        "files": [{"name": "a.zip", "size": 5, "sha256": hashlib.sha256(b"12345").hexdigest()}]}), "0.1.0")
+    assert offline.staged_update(tmp_path / "data") == {"version": "9.0.0", "size": 5, "notes": "Faster.\nतेज़"}

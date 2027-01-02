@@ -17,7 +17,6 @@ import pytest
 from test_offline_import import PUBLIC, refused, sealed
 
 from core import mac_update, offline, signed, update_install
-from core.updates import verify_manifest
 
 pytestmark = pytest.mark.skipif(sys.platform != "darwin", reason="NOT RUN: macOS only")
 NAME = "Office.app"
@@ -192,13 +191,3 @@ def test_only_an_installed_application_can_be_replaced(computer: Computer) -> No
     assert not mac_update.replaceable(Path("/Volumes/Innovative Office AI/Office.app"))
     assert not mac_update.replaceable(Path("/private/var/folders/x/AppTranslocation/1/d/Office.app"))
     assert not mac_update.replaceable(computer.data)
-
-
-@pytest.mark.parametrize("notes", [1, "x" * 4001, "a\x1b[31m", "a\u202eb"])
-def test_notes_are_short_plain_text(tmp_path: Path, notes: object, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(signed, "TRUSTED_KEYS", {"test": PUBLIC})
-    source = sealed(tmp_path / "u.ioaimanifest", "update", {
-        "product": "innovative-office-ai", "version": "9.0.0", "sequence": 1, "min_version": "0.0.0", "notes": notes,
-        "files": [{"name": "a.zip", "size": 1, "sha256": "0" * 64}]})
-    assert refused(lambda: verify_manifest(source.read_bytes(), kind="update", installed_version="0.1.0",
-                                           highest_sequence=0)) == "malformed"

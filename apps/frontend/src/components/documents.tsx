@@ -1,7 +1,7 @@
 import { formatSize } from '../lib/format';
 import { create, mac, useDrafts } from '../lib/macDrafts';
 import { FILES } from '../lib/device';
-import { openLive, useLive } from '../lib/macLive';
+import { openLive, whenFree } from '../lib/macLive';
 /** Real document actions. Buttons appear only when a supported LibreOffice installation was found. */
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
@@ -283,27 +283,25 @@ const LIVE_KINDS = { DOCX: 'writer', XLSX: 'sheets', PPTX: 'slides' } as const;
 /** Mac: opens a recent file in its editor. The service allows it only if the file is unchanged since this Mac saved it. */
 export function useReopen() {
   const { current } = useDrafts();
-  const { documents } = useLive('writer');
   return (item: RecentDocument): string => {
     const kind = LIVE_KINDS[fileType(item.name) as keyof typeof LIVE_KINDS];
-    if (documents.some((doc) => doc.kind === kind)) return 'Close the document that is open in that editor first, then open this one.';
-    if (current(kind).text) create(kind);
-    openLive(current(kind), true, undefined, item.id);
-    window.location.hash = `#/${kind}`;
-    return '';
+    return whenFree(kind, () => {
+      if (current(kind).text) create(kind);
+      openLive(current(kind), true, undefined, item.id);
+      window.location.hash = `#/${kind}`;
+    }) ? '' : 'Close the document that is open in that editor first, then open this one.';
   };
 }
 
 /** Mac: the system's own file dialog, for a file this Mac's editor saved. */
 export function useOpenSaved() {
   const { current } = useDrafts();
-  const { documents } = useLive('writer');
   return (kind: 'writer' | 'sheets' | 'slides'): string => {
-    if (documents.some((doc) => doc.kind === kind)) return 'Close the document that is open in that editor first, then open another.';
-    if (current(kind).text) create(kind);
-    openLive(current(kind), true);
-    window.location.hash = `#/${kind}`;
-    return '';
+    return whenFree(kind, () => {
+      if (current(kind).text) create(kind);
+      openLive(current(kind), true);
+      window.location.hash = `#/${kind}`;
+    }) ? '' : 'Close the document that is open in that editor first, then open another.';
   };
 }
 

@@ -94,13 +94,49 @@ class SystemServices(unittest.TestCase):
             if found and found[0]["chosen"]:
                 break
             time.sleep(0.5)
-        if found and not found[0]["chosen"]:  # only to learn more: does it work once the folder is open?
-            self.reveal(file)
-            time.sleep(3)
-            again = subprocess.run([*shell, SHOWN], capture_output=True, text=True, check=False).stdout  # noqa: S603
-            reply += f" and after asking again: {again}"
+        if found and not found[0]["chosen"]:
+            reply += self.other_ways(file, shell)
         self.assertEqual([Path(name) for item in found for name in item["chosen"]], [file],
                          f"File Explorer shows: {reply}")
+
+    def other_ways(self, file: Path, shell: list[str]) -> str:
+        """Only to learn more after a failure: whether asking again, or asking in another way, selects the file."""
+        import ctypes
+
+        from engine import windows_shell
+
+        place = {**os.environ, "IOAI_SHOWN": str(file.parent)}
+
+        def look(name: str) -> str:
+            time.sleep(4)
+            return f"\n{name}: " + subprocess.run([*shell, SHOWN], capture_output=True, text=True,  # noqa: S603
+                                                   check=False).stdout
+
+        def close() -> None:
+            subprocess.run([*shell, CLOSE], env=place, check=False)  # noqa: S603
+            time.sleep(2)
+
+        def apart() -> None:
+            """The folder and the file as two names."""
+            windows, address = ctypes.WinDLL("shell32"), ctypes.c_void_p
+            windows.ILCreateFromPathW.argtypes, windows.ILCreateFromPathW.restype = [ctypes.c_wchar_p], address
+            windows.ILFindLastID.argtypes, windows.ILFindLastID.restype = [address], address
+            windows.SHOpenFolderAndSelectItems.argtypes = [address, ctypes.c_uint, address, ctypes.c_uint32]
+            with windows_shell._com(windows_shell._ONE_THREAD):
+                folder = windows.ILCreateFromPathW(str(file.parent))
+                item = windows.ILCreateFromPathW(str(file))
+                child = (address * 1)(windows.ILFindLastID(item))
+                windows.SHOpenFolderAndSelectItems(folder, 1, child, 0)
+                time.sleep(2)
+
+        windows_shell.show_in_folder(file)
+        said = look("asked again")
+        close()
+        apart()
+        said += look("two names, and waiting")
+        close()
+        subprocess.Popen(f'explorer.exe /select,"{file}"')  # noqa: S603 - the test's own file
+        return said + look("command line")
 
     @unittest.skipUnless(sys.platform == "linux" and shutil.which("xdg-open"), "NOT RUN: Linux with xdg-open only")
     def test_the_file_manager_is_given_the_folder(self):
