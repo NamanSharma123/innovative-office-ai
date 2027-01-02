@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 from ioai_launcher import window_failure
-from ioai_launcher.__main__ import show_error
+from ioai_launcher.__main__ import HELP, error_text, show_error
 
 
 def raised_from(filename: str) -> BaseException:
@@ -45,3 +45,12 @@ def test_message_does_not_blame_webview2(monkeypatch: pytest.MonkeyPatch, capsys
     show_error(code)
     text = capsys.readouterr().err
     assert code in text and "WebView2" not in text
+
+
+@pytest.mark.parametrize("platform", ["win32", "darwin", "linux"])
+def test_a_failed_start_is_explained_in_plain_words(platform: str) -> None:
+    for code in (*HELP, "window_failed"):
+        heading, advice, last = error_text(code, platform).split("\n\n")
+        assert heading == "Innovative Office AI could not run." and last == f"Error code: {code}"
+        assert advice.endswith(".") and "_" not in advice
+    assert error_text("unexpected", platform).count("\n\n") == 1
