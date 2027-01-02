@@ -6,7 +6,17 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](OFFLINE-DESKTOP-PREVIEW.md).
 
-## 2027-01-02: why a worksheet is black on Windows, and results of 3663676 (local only)
+## 2027-01-02: worksheets are drawn on Windows; results of f88341f (local only)
+
+- **Works on hosted Windows:** the grid, its words and its lines are drawn, and a Writer page has no dark line round it any more, in the light and the dark theme. Seen in the pictures of the real window; the picture test passes for all three kinds (114 passed, 4 skipped).
+- **Works:** all other parts of the seven runs, among them the title bar buttons on Ubuntu, both installations and every speed limit except the next line.
+- **FAILED:** cold starts on Windows, 11.9, 9.3 and 6.4 s, limit 6 (without reading ahead 17.9, 6.3 and 6.4 s). 20.01 stays open.
+- **Found in these times:** reading the browser's files saves about 1.3 s of the page's time, but begun together with the application's own files it costs them the same. **Changed, NOT RUN on Windows:** it begins when the application's own files are loaded.
+- **Written, NOT RUN:** `scripts/qa/windows_frame.py` presses the title bar buttons and moves the pointer in the real Windows window, and times an animation (02.10, 02.11, 03.12).
+- **Not seen:** a chart on Windows in a picture.
+- **Ledger:** 38 rows more, 30 of them given back: 1901 of 2259 (Mac 650, Windows 620, Ubuntu 631).
+
+## 2027-01-02: why a worksheet is black on Windows, and results of 3663676 (pushed as f88341f)
 
 - **Cause found:** LibreOffice 26.8.3 sets the size of a drawing with a function that does nothing on Windows (`SalVirtualDevice::SetSizeUsingBuffer`). Writer and Impress set it again themselves, Calc does not, so a worksheet was drawn on one pixel. Read in the public source, and seen in the pinned `mergedlo.dll` itself: the function there only returns false.
 - **Implemented, NOT RUN on Windows:** before the engine starts, the editor sends the engine's three calls of that function to the one Writer and Impress use (`drawing_size` in `windows_office.hpp`). It changes this process's memory only, no file, and only if the function begins exactly as in the pinned engine; otherwise Sheets refuses to open instead of showing black. The exported names and first bytes were compared with the real library here. It is a change to how the engine runs and belongs in the independent review (ADR 0014).
@@ -18,7 +28,7 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 - **Still running when this was written:** the long Windows tests and the Windows installation.
 - **Ledger:** 6 rows more on Ubuntu: 1863 of 2259 (Mac 650, Windows 583, Ubuntu 630).
 
-## 2027-01-02: a start that fails explains itself (local only)
+## 2027-01-02: a start that fails explains itself (pushed as 6ab94ef)
 
 - **Implemented:** when the application cannot start, a system window says why in plain words and what to do, on the Mac, Windows and Ubuntu. Before, the Mac and Ubuntu said nothing.
 - **Verified on this Mac:** the system window was shown once; a new unit test; Python tests 267, 324 and 63 passed, with the system-specific ones skipped. **NOT RUN:** on Windows and Ubuntu, and in a packaged application.

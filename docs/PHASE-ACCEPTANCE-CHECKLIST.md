@@ -11,10 +11,10 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | Phase | Development checks | Passed / applicable | Coverage | Unverified |
 |---|---|---:|---:|---:|
 | 01 | Complete Offline Architecture | 79 / 81 | 97.5% | 2.5% |
-| 02 | Desktop UI And Dashboard | 120 / 132 | 90.9% | 9.1% |
-| 03 | Dynamic Ribbon And Toolbar | 160 / 162 | 98.8% | 1.2% |
+| 02 | Desktop UI And Dashboard | 125 / 132 | 94.7% | 5.3% |
+| 03 | Dynamic Ribbon And Toolbar | 161 / 162 | 99.4% | 0.6% |
 | 04 | Writer | 246 / 249 | 98.8% | 1.2% |
-| 05 | Sheets | 204 / 237 | 86.1% | 13.9% |
+| 05 | Sheets | 234 / 237 | 98.7% | 1.3% |
 | 06 | Slides | 127 / 129 | 98.4% | 1.6% |
 | 07 | PDF Studio | 75 / 75 | 100.0% | 0.0% |
 | 08 | Document OCR | 66 / 66 | 100.0% | 0.0% |
@@ -28,11 +28,11 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 16 | External Office File Compatibility | 30 / 105 | 28.6% | 71.4% |
 | 17 | Macro Execution | 3 / 63 | 4.8% | 95.2% |
 | 18 | Multi-User Data Isolation | 42 / 44 | 95.5% | 4.5% |
-| 19 | Security Verification | 66 / 81 | 81.5% | 18.5% |
-| 20 | Performance Optimization | 108 / 114 | 94.7% | 5.3% |
+| 19 | Security Verification | 67 / 81 | 82.7% | 17.3% |
+| 20 | Performance Optimization | 109 / 114 | 95.6% | 4.4% |
 | 21 | Complete Offline Installation | 90 / 103 | 87.4% | 12.6% |
 | 22 | Commercial Distribution | 83 / 111 | 74.8% | 25.2% |
-| All | All applicable target checks | 1863 / 2259 | 82.5% | 17.5% |
+| All | All applicable target checks | 1901 / 2259 | 84.2% | 15.8% |
 
 ## 01 · Complete Offline Architecture
 
@@ -74,15 +74,15 @@ Mac credits added 2026-12-30 are source-level development tests on Apple Silicon
 
 | ID | Operation | Mac | Windows | Ubuntu |
 |---|---|:---:|:---:|:---:|
-| 02.01 | Professional desktop appearance | ✓ | · | ✓ |
-| 02.02 | Modern productivity application layout | ✓ | · | ✓ |
+| 02.01 | Professional desktop appearance | ✓ | ✓ | ✓ |
+| 02.02 | Modern productivity application layout | ✓ | ✓ | ✓ |
 | 02.03 | Crystal White theme | ✓ | ✓ | ✓ |
 | 02.04 | Aurora Midnight theme | ✓ | ✓ | ✓ |
 | 02.05 | System appearance mode | ✓ | ✓ | ✓ |
-| 02.06 | Consistent visual hierarchy | ✓ | · | ✓ |
+| 02.06 | Consistent visual hierarchy | ✓ | ✓ | ✓ |
 | 02.07 | High-quality locally bundled SVG icons | ✓ | ✓ | ✓ |
-| 02.08 | Consistent typography | ✓ | · | ✓ |
-| 02.09 | Professional spacing | ✓ | · | ✓ |
+| 02.08 | Consistent typography | ✓ | ✓ | ✓ |
+| 02.09 | Professional spacing | ✓ | ✓ | ✓ |
 | 02.10 | Smooth animations | ✓ | · | ✓ |
 | 02.11 | Clear hover and selected states | ✓ | · | ✓ |
 | 02.12 | Responsive desktop layout | ✓ | ✓ | ✓ |
@@ -136,7 +136,7 @@ Mac credits of 2026-12-31 for phase 02 are UI rule tests, service tests and a to
 | 03.09 | Document search | ✓ | ✓ | ✓ |
 | 03.10 | Editing mode | ✓ | ✓ | ✓ |
 | 03.11 | Local export and sharing options | ✓ | ✓ | ✓ |
-| 03.12 | Window controls | ✓ | · | · |
+| 03.12 | Window controls | ✓ | · | ✓ |
 | 03.13 | File | ✓ | ✓ | ✓ |
 | 03.14 | Home | ✓ | ✓ | ✓ |
 | 03.15 | Insert | ✓ | ✓ | ✓ |
@@ -278,9 +278,9 @@ Windows credits for 02.12 and 06.35 are from run 53128230654: the window at 520 
 
 | ID | Operation | Mac | Windows | Ubuntu |
 |---|---|:---:|:---:|:---:|
-| 05.01 | Cell selection | ✓ | · | ✓ |
-| 05.02 | Multi-cell selection | ✓ | · | ✓ |
-| 05.03 | Cell editing | ✓ | · | ✓ |
+| 05.01 | Cell selection | ✓ | ✓ | ✓ |
+| 05.02 | Multi-cell selection | ✓ | ✓ | ✓ |
+| 05.03 | Cell editing | ✓ | ✓ | ✓ |
 | 05.04 | Formula bar | ✓ | ✓ | ✓ |
 | 05.05 | Name box | ✓ | ✓ | ✓ |
 | 05.06 | Row numbers | ✓ | ✓ | ✓ |
@@ -292,23 +292,23 @@ Windows credits for 02.12 and 06.35 are from run 53128230654: the window at 520 
 | 05.12 | Duplicate worksheet | ✓ | ✓ | ✓ |
 | 05.13 | Delete worksheet | ✓ | ✓ | ✓ |
 | 05.14 | Move worksheet | ✓ | ✓ | ✓ |
-| 05.15 | Freeze panes | ✓ | · | ✓ |
-| 05.16 | Split view | ✓ | · | ✓ |
-| 05.17 | Zoom | ✓ | · | ✓ |
-| 05.18 | Font formatting | ✓ | · | ✓ |
-| 05.19 | Cell background | ✓ | · | ✓ |
-| 05.20 | Borders | ✓ | · | ✓ |
-| 05.21 | Alignment | ✓ | · | ✓ |
-| 05.22 | Wrap text | ✓ | · | ✓ |
-| 05.23 | Merge and center | ✓ | · | ✓ |
-| 05.24 | Row height | ✓ | · | ✓ |
-| 05.25 | Column width | ✓ | · | ✓ |
-| 05.26 | AutoFit | ✓ | · | ✓ |
-| 05.27 | Number formats | ✓ | · | ✓ |
-| 05.28 | Currency | ✓ | · | ✓ |
-| 05.29 | Percentage | ✓ | · | ✓ |
-| 05.30 | Date and time | ✓ | · | ✓ |
-| 05.31 | Conditional formatting | ✓ | · | ✓ |
+| 05.15 | Freeze panes | ✓ | ✓ | ✓ |
+| 05.16 | Split view | ✓ | ✓ | ✓ |
+| 05.17 | Zoom | ✓ | ✓ | ✓ |
+| 05.18 | Font formatting | ✓ | ✓ | ✓ |
+| 05.19 | Cell background | ✓ | ✓ | ✓ |
+| 05.20 | Borders | ✓ | ✓ | ✓ |
+| 05.21 | Alignment | ✓ | ✓ | ✓ |
+| 05.22 | Wrap text | ✓ | ✓ | ✓ |
+| 05.23 | Merge and center | ✓ | ✓ | ✓ |
+| 05.24 | Row height | ✓ | ✓ | ✓ |
+| 05.25 | Column width | ✓ | ✓ | ✓ |
+| 05.26 | AutoFit | ✓ | ✓ | ✓ |
+| 05.27 | Number formats | ✓ | ✓ | ✓ |
+| 05.28 | Currency | ✓ | ✓ | ✓ |
+| 05.29 | Percentage | ✓ | ✓ | ✓ |
+| 05.30 | Date and time | ✓ | ✓ | ✓ |
+| 05.31 | Conditional formatting | ✓ | ✓ | ✓ |
 | 05.32 | SUM | ✓ | ✓ | ✓ |
 | 05.33 | AVERAGE | ✓ | ✓ | ✓ |
 | 05.34 | COUNT | ✓ | ✓ | ✓ |
@@ -343,16 +343,16 @@ Windows credits for 02.12 and 06.35 are from run 53128230654: the window at 520 
 | 05.63 | Pivot tables | ✓ | ✓ | ✓ |
 | 05.64 | Named ranges | ✓ | ✓ | ✓ |
 | 05.65 | Sheet protection | ✓ | ✓ | ✓ |
-| 05.66 | Bar chart | ✓ | · | ✓ |
-| 05.67 | Column chart | ✓ | · | ✓ |
-| 05.68 | Line chart | ✓ | · | ✓ |
-| 05.69 | Pie chart | ✓ | · | ✓ |
-| 05.70 | Area chart | ✓ | · | ✓ |
-| 05.71 | Scatter chart | ✓ | · | ✓ |
-| 05.72 | Chart titles | ✓ | · | ✓ |
-| 05.73 | Legends | ✓ | · | ✓ |
-| 05.74 | Data labels | ✓ | · | ✓ |
-| 05.75 | Chart styling | ✓ | · | ✓ |
+| 05.66 | Bar chart | ✓ | ✓ | ✓ |
+| 05.67 | Column chart | ✓ | ✓ | ✓ |
+| 05.68 | Line chart | ✓ | ✓ | ✓ |
+| 05.69 | Pie chart | ✓ | ✓ | ✓ |
+| 05.70 | Area chart | ✓ | ✓ | ✓ |
+| 05.71 | Scatter chart | ✓ | ✓ | ✓ |
+| 05.72 | Chart titles | ✓ | ✓ | ✓ |
+| 05.73 | Legends | ✓ | ✓ | ✓ |
+| 05.74 | Data labels | ✓ | ✓ | ✓ |
+| 05.75 | Chart styling | ✓ | ✓ | ✓ |
 | 05.76 | XLSX | ✓ | ✓ | ✓ |
 | 05.77 | ODS | ✓ | ✓ | ✓ |
 | 05.78 | CSV | ✓ | ✓ | ✓ |
@@ -851,7 +851,7 @@ Mac credits of 2026-12-31 for phase 18 use two separate home folders and keys un
 | 19.25 | Gatekeeper | · | n/a | n/a |
 | 19.26 | System Integrity Protection | ✓ | n/a | n/a |
 | 19.27 | Windows Defender | n/a | · | n/a |
-| 19.28 | System firewall | ✓ | · | ✓ |
+| 19.28 | System firewall | ✓ | ✓ | ✓ |
 | 19.29 | Operating system sandbox protections | ✓ | ✓ | ✓ |
 
 Mac credits in Phase 19 are development tests, not an independent security review. 19.13 was checked in the packaged app for PDF and OCR workers only. 19.20 and 19.21 cover the verification code with test keys; the product trusts no release key yet. 19.12, 19.14, 19.16, 19.22, 19.23, 19.26, 19.28 and 19.29 are covered by `tests/native/test_mac_package.py` and `tests/native/test_macos_shell.py`. Open on Mac: 19.01 (the model is written; owner approval and independent review are pending, see `security/threat-model/MAC-APPROVAL-SHEET.md`), 19.17 (macros stay off; running them needs a separate test machine), 19.24 (needs a legal review, prepared in `docs/legal/MAC-LICENSE-REVIEW.md`) and 19.25 (needs a Developer ID).
@@ -901,11 +901,13 @@ Windows and Ubuntu credits of 2027-01-01 in phases 01, 18 and 19 come from tests
 | 20.35 | Ordinary module navigation within 300 ms | ✓ | ✓ | ✓ |
 | 20.36 | Responsive typing and scrolling | ✓ | ✓ | ✓ |
 | 20.37 | No persistent unnecessary background CPU usage | ✓ | ✓ | ✓ |
-| 20.38 | No uncontrolled memory growth | ✓ | · | ✓ |
+| 20.38 | No uncontrolled memory growth | ✓ | ✓ | ✓ |
 
 Mac credits of 2026-12-31 for phase 20 were measured on one Apple M1 with 8 GB (numbers in `docs/benchmarks/baseline.md`). 20.01 is a start with the application's files dropped from the file cache, not a restart of the Mac; the very first start of a new copy took about 9 seconds while macOS checked it. 20.18 is the power figure of `top` at rest, not a battery run-down. 20.27: a worksheet draws only what is in view and long lists skip rows out of view. 20.30 to 20.32 are the job queue, its cancel and its progress; jobs in a separate process are Windows only. 20.36 was timed in the real window by script, not judged by a person.
 
 Credits of 2027-01-02 from b0f66e9 on Ubuntu: 10.16, 18.11 and 18.22 (run 53237953790: the locker's key was kept in a real GNOME Keyring, found again, and removed, and was in no file of the application; the keyring was already open, so its own question was not seen), 19.14 (run 53237953854: an open editor is under a system-call filter, holds no socket, and the same editor refuses to work without its walls), 22.16 (run 53237953947: going back to the earlier package, settings and files kept). The recovery copies' key on Ubuntu is still a private file, not in the keyring.
+
+Credits of 2027-01-02 from f88341f (run 53251848893, hosted Windows x64): 05.01 to 05.03, 05.15 to 05.31 and 05.66 to 05.75 are given back. They were taken back because every worksheet was black; its cause is corrected, the picture test now passes for a worksheet, and the picture of the real window shows the grid. Each row's own test passed again. No picture of a **chart** on Windows was looked at; those rows rest on the saved files. 02.01, 02.02, 02.06, 02.08 and 02.09 from six pictures of the real window in both themes. 20.38: within its limits in two runs one after the other, after an earlier failure. 19.28 from run 53251848953: Windows' firewall on for all networks, and the installed program works. 03.12 on Ubuntu from run 53251848904: its three title bar buttons. From 3663676 on Ubuntu (run 53249964650): 02.10, 02.11, 02.14, 03.01, 18.20 and 19.28.
 
 Credits of 2027-01-02 from ee87010: 14.17 on Windows (run 53235726214, File Explorer shows the folder with the file selected) and 21.51 on Ubuntu (run 53235726182: one script installs the program and everything it needs on a bare computer without a network, and the tools, editors and window then work with no setting made). **Taken back on Windows:** 05.01 to 05.03, 05.15 to 05.31 and 05.66 to 05.75, because the first pictures of the real Windows window show the worksheet area completely black. Those rows had been ticked from saved files and the state of buttons; nobody can see the cells they are about. Formulas and saved files are not affected. A Writer page has a black border there as well, so 02.01, 02.02, 02.06, 02.08 and 02.09 are not credited on Windows. 20.01 on Windows stays open (14.2, 5.8 and 5.4 s; reading the files ahead made no clear difference).
 

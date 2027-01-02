@@ -1,8 +1,9 @@
-"""Reads the files of Microsoft's WebView2 runtime into the system's file cache while the application itself starts.
+"""Reads the files of Microsoft's WebView2 runtime into the system's file cache while the window is made.
 
 After the computer was switched on, the window is there long before its page: Windows then reads the browser's large
-library in small pieces, when they are needed. Reading it once from start to end, at the same time as the application's
-own start, is quicker. Nothing is run, changed or kept, and nothing depends on it.
+library in small pieces, when they are needed. Reading it once from start to end should be quicker. Begun together with
+the application's own files it took from their time what it saved later, so it begins after them. Nothing is run,
+changed or kept, and nothing depends on it.
 """
 
 import logging

@@ -117,6 +117,9 @@ jobs:
         env:
           IOAI_PICTURES: ${{ runner.temp }}\pictures
         run: python -X utf8 scripts/qa/windows_editor_window.py $env:IOAI_TEST_OFFICE ${{ matrix.part }}
+      - name: Title bar, pointer and animation in the real window
+        if: matrix.part == 'tour'
+        run: python -X utf8 scripts/qa/windows_frame.py ${{ runner.temp }}\pictures
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always() && matrix.part != 'tests'
         with:

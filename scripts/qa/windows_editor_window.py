@@ -193,10 +193,10 @@ if __name__ == "__main__":
         from core.local_network import install
 
         install()
-        if "IOAI_PLAIN" not in os.environ:
+        if "IOAI_PLAIN" in os.environ:
             from ioai_launcher import ahead
 
-            ahead.begin()  # as ioai_launcher.__main__ does
+            ahead._begun.acquire()  # as if it had been done: this start goes without it
         os.environ["DJANGO_SETTINGS_MODULE"] = "config.settings.desktop"
         import django
 
