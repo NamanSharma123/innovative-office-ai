@@ -84,16 +84,16 @@ IOAI_TEST_BUNDLE="$IOAI_MAC_DIST/Innovative Office AI.app" \
   PYTHONPATH=apps/backend:apps/desktop:tests/native <python> -m pytest -q tests/native/test_mac*.py
 ```
 
-**Windows and Ubuntu** are tested by GitHub Actions after a push to `main`. The workflows in `.github/workflows/` also show the exact steps to build on those systems.
+**Windows and Ubuntu** are tested by GitHub Actions. There is one workflow, `.github/workflows/tests.yml`: each push to `main` gives one run named "Tests", with these parts as its jobs. The file also shows the exact steps to build on those systems.
 
-| Workflow | Shows |
+| Jobs | Show |
 |---|---|
-| Service tests, Office platform checks | Python and page tests |
-| Recognition and translation tests | OCR, translator, PDF speed, the Ubuntu window |
-| Editors on Windows / on Ubuntu | The real window and the editors. The last Windows run took 15 minutes |
-| Windows / Ubuntu installation without internet | Install, start, upgrade, remove |
+| Service, Shared checks | Python and page tests, the package, the plain window |
+| Recognition and translation | OCR, translator, PDF speed, the Ubuntu window |
+| Windows editors, Ubuntu editors | The real window and the editors, in parts |
+| Windows installation, Ubuntu installation | Install, start, upgrade, remove without internet |
 
-A new push stops most runs that are still going, so wait for them before pushing again.
+A new push stops the run that is still going, so wait for it to end before pushing again. A push that changes only `.md` files starts nothing.
 
 ## 5. What is left: 351 checks
 
@@ -144,7 +144,7 @@ A new push stops most runs that are still going, so wait for them before pushing
 2. Set up the project and run the tests of section 4. They should match the numbers there.
 3. Read the top three entries of [progress.md](docs/progress.md).
 4. Open the last runs on GitHub Actions and note what failed.
-5. Take the window that sometimes does not open (section 6): read the last runs, find Windows' number, then look for the cause.
+5. Take the window that sometimes does not open (section 6): read the last "Tests" run, find Windows' number, then look for the cause.
 6. Ask the owner about the decisions in section 5, the security review first.
 
 **After every task:** run the tests, credit or take back checks in the ledger, add an entry to `docs/progress.md` (what was built, what works, what was verified, what failed), commit to `main` locally, and ask the owner before pushing.

@@ -6,7 +6,13 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](platform/OFFLINE-DESKTOP-PREVIEW.md).
 
-## 2027-01-02: results of 53332ea, and a window that did not open (local only)
+## 2027-01-02: one workflow instead of eight
+
+- **Implemented, at the owner's request:** `.github/workflows/tests.yml` holds every job of the eight earlier workflow files, so a push gives one run. A comparison of the two showed the same settings and steps for all eleven jobs.
+- **Different now:** every job runs at each push, but nothing runs when only `.md` files change. The translation check on eight machines with different processors runs only when started by hand; the same check still runs on one machine at each push.
+- **Older entries** name the earlier workflows and files.
+
+## 2027-01-02: results of 53332ea, and a window that did not open
 
 - **Working on hosted Windows:** the lost result is corrected. Two runs of 40 PDF text jobs each ended well, and the PDF tools are within their limits (20.11).
 - **FAILED, cause not known:** twice the window did not open on hosted Windows. Once WebView2 reported a failure (`webview_guard_failed`, Office platform checks), once it gave no answer within 30 seconds (the third cold start). The code of the window had not changed in this push. Five of the seven runs passed.

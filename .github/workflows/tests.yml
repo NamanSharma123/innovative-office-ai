@@ -1,0 +1,661 @@
+name: Tests
+# One workflow for everything: each push to main gives one run, and each part of it is a job.
+# A skipped test is not a pass. Everything downloaded is a published file with a pinned SHA-256; the product itself
+# downloads nothing. A new push stops the run that is still going. Changes to documents alone start nothing.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  service:
+    name: 'Service: ${{ matrix.part.name }} (${{ matrix.os }})'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04]
+        part:
+          - name: general
+            paths: tests/unit tests/contract tests/integration tests/security
+          - name: engine
+            paths: tests/engine
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.14'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Build shared UI
+        working-directory: apps/frontend
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+      - name: Install hash-locked runtime and test tools
+        run: |
+          python -m pip install -q --require-hashes --only-binary=:all: -r requirements/build.lock
+          python -m pip install -q --require-hashes --no-build-isolation --only-binary=:all: --no-binary=proxy-tools -r requirements/runtime.lock
+          python -m pip install -q --require-hashes --only-binary=:all: -r requirements/test.lock -r requirements/dev.lock
+      - name: Let the parser container read the program files
+        if: runner.os == 'Windows'
+        run: python scripts/dev/grant_parser_runtime.py
+      - name: Say whether the parser container works here
+        if: runner.os == 'Windows' && matrix.part.name == 'engine'
+        continue-on-error: true
+        run: python -X utf8 scripts/dev/diagnose_parser_container.py
+      - name: Font used by the picture tests
+        if: runner.os == 'Linux'
+        run: sudo apt-get install -qq -y --no-install-recommends fonts-dejavu-core
+      # bash: Windows PowerShell started from PowerShell 7 inherits module folders it cannot use.
+      - name: Run the tests
+        shell: bash
+        run: python -m pytest -q -rA --tb=short --show-capture=no -p no:cacheprovider --durations=10 --continue-on-collection-errors ${{ matrix.part.paths }}
+  shared:
+    name: 'Shared checks (${{ matrix.os }})'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.14'
+      - name: Check launcher policy and installed application checks
+        run: python scripts/qa/portable_checks.py
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Install locked UI dependencies
+        working-directory: apps/frontend
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Build shared UI
+        working-directory: apps/frontend
+        run: npm run build
+      - name: Test shared UI
+        working-directory: apps/frontend
+        run: npm test
+      - name: Lint shared UI
+        working-directory: apps/frontend
+        run: npm run lint
+      - name: Install hash-locked desktop runtime in the disposable runner
+        run: |
+          python -m pip install --require-hashes --only-binary=:all: -r requirements/build.lock
+          python -m pip install --require-hashes --no-build-isolation --only-binary=:all: --no-binary=proxy-tools -r requirements/runtime.lock
+      - name: Verify service startup, bundled UI discovery, shutdown and restart
+        run: python scripts/qa/source_startup.py
+      - name: Set up native GTK and WebKit build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install --no-install-recommends -y libgirepository-2.0-dev libcairo2-dev gir1.2-gtk-3.0 gir1.2-webkit2-4.1 xvfb xauth dbus-x11
+          python -m pip install --require-hashes -r requirements/gtk-build.lock
+      - name: Install locked packaging tools
+        if: runner.os != 'macOS'
+        run: |
+          python -m pip install --require-hashes --only-binary=:all: -r requirements/packaging.lock
+      - name: Build native preview and check two disposable profiles
+        if: runner.os != 'macOS'
+        run: python scripts/packaging/desktop_preview.py
+      - name: Check native GTK Home, Formula Builder and Settings
+        if: runner.os == 'Linux'
+        timeout-minutes: 3
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: xvfb-run -a dbus-run-session -- python scripts/qa/preview_window.py
+      - name: Check native WebView2 Home, Formula Builder and Settings
+        if: runner.os == 'Windows'
+        timeout-minutes: 3
+        run: python scripts/qa/preview_window.py
+      - name: Check shared API contracts after packaging
+        run: |
+          python -m pip install --require-hashes --only-binary=:all: -r requirements/test.lock -r requirements/dev.lock
+          python -m pytest -q --tb=no tests/contract/test_api.py tests/contract/test_maintenance_api.py tests/security/test_bootstrap_cookie.py tests/security/test_log_redaction.py tests/engine/test_formulas.py tests/security/test_loopback_boundary.py tests/security/test_webview_policy.py tests/integration/test_loopback_http.py tests/integration/test_storage.py tests/integration/test_maintenance.py tests/integration/test_offline_startup.py
+      - name: Store reviewed developer archive only
+        if: runner.os != 'macOS'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: office-dev-${{ matrix.os }}
+          path: build/preview/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+  language-windows:
+    name: 'Recognition and translation (Windows)'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      IOAI_LANGUAGE_DATA: D:\language-files
+      IOAI_TRANSLATION_MODELS: D:\language-files
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.14'
+      - name: Install hash-locked runtime and test tools
+        run: |
+          python -m pip install -q --require-hashes --only-binary=:all: -r requirements/build.lock
+          python -m pip install -q --require-hashes --no-build-isolation --only-binary=:all: --no-binary=proxy-tools -r requirements/runtime.lock
+          python -m pip install -q --require-hashes --only-binary=:all: -r requirements/test.lock -r requirements/dev.lock
+      - name: Install the pinned Tesseract
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = Join-Path $env:RUNNER_TEMP 'tesseract-setup.exe'
+          Invoke-WebRequest 'https://github.com/UB-Mannheim/tesseract/releases/download/v5.4.0.20240606/tesseract-ocr-w64-setup-5.4.0.20240606.exe' -OutFile $setup
+          # The value the Windows Package Manager publishes for this version.
+          if ((Get-FileHash $setup -Algorithm SHA256).Hash -ne 'C885FFF6998E0608BA4BB8AB51436E1C6775C2BAFC2559A19B423E18678B60C9') { throw 'Not the published file' }
+          $done = Start-Process $setup -ArgumentList '/S' -Wait -PassThru
+          if ($done.ExitCode -ne 0) { throw "Setup ended with $($done.ExitCode)" }
+          & 'C:\Program Files\Tesseract-OCR\tesseract.exe' --version
+          Get-ChildItem 'C:\Program Files\Tesseract-OCR\tessdata\*.traineddata' | Select-Object Name, Length
+          Get-ChildItem C:\Windows\Fonts\Nirmala*, C:\Windows\Fonts\mangal* | Select-Object Name
+      - name: Keep the converted language files between runs
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: D:\language-files
+          key: language-files-${{ runner.os }}-${{ hashFiles('scripts/dev/fetch_language_files.py', 'apps/backend/engine/translate.py') }}
+      - name: Get the pinned language files
+        run: python -X utf8 scripts/dev/fetch_language_files.py D:\language-files
+      - name: Let the parser container read the program files
+        run: python scripts/dev/grant_parser_runtime.py
+      - name: Run the tests
+        shell: bash
+        run: python -X utf8 -m pytest -q -rA --tb=short --show-capture=no -p no:cacheprovider --durations=10 tests/engine/test_ocr.py tests/engine/test_ocr_pages.py tests/engine/test_ocr_service.py tests/engine/test_ocr_languages.py tests/engine/test_translate.py
+      # Alone and last of the tests: nothing may run beside it.
+      - name: Time PDF tools, recognition and translation
+        if: always()
+        shell: bash
+        run: python -X utf8 -m pytest -q -rs --tb=short --show-capture=no -p no:cacheprovider tests/engine/test_speed.py
+  language-ubuntu:
+    name: 'Recognition and translation (Ubuntu)'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      IOAI_LANGUAGE_DATA: /home/runner/language-files
+      IOAI_TRANSLATION_MODELS: /home/runner/language-files
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.14'
+      - name: Install hash-locked runtime and test tools
+        run: |
+          python -m pip install -q --require-hashes --only-binary=:all: -r requirements/build.lock
+          python -m pip install -q --require-hashes --no-build-isolation --only-binary=:all: --no-binary=proxy-tools -r requirements/runtime.lock
+          python -m pip install -q --require-hashes --only-binary=:all: -r requirements/test.lock -r requirements/dev.lock
+      # Ubuntu's own signed packages; `tesseract-ocr` brings English only, Hindi is the pinned file.
+      - name: Install Tesseract and the fonts of the test pages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -qq -y --no-install-recommends tesseract-ocr fonts-liberation fonts-lohit-deva fonts-dejavu-core
+          dpkg-query -W tesseract-ocr libtesseract5 tesseract-ocr-eng
+          # This runner image lets everybody write to /usr/share, and the product rightly refuses a program there.
+          # An installed Ubuntu has 755.
+          sudo chmod 755 /usr/share
+          namei -l /usr/lib/x86_64-linux-gnu/libtesseract.so.5 /usr/share/tesseract-ocr/5/tessdata/eng.traineddata
+          ls /usr/share/fonts/truetype/liberation /usr/share/fonts/truetype/lohit-devanagari
+      - name: Stop if the product does not accept this Tesseract
+        run: PYTHONPATH=apps/backend:apps/desktop python -c "from engine.ocr import find_tesseract; print(find_tesseract() or exit(1))"
+      - name: Keep the converted language files between runs
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: /home/runner/language-files
+          key: language-files-${{ runner.os }}-${{ hashFiles('scripts/dev/fetch_language_files.py', 'apps/backend/engine/translate.py') }}
+      - name: Get the pinned language files
+        run: python scripts/dev/fetch_language_files.py "$IOAI_LANGUAGE_DATA"
+      - name: Translate behind the walls with each processor path
+        if: always()
+        run: python scripts/dev/diagnose_linux_translation.py "$IOAI_TRANSLATION_MODELS"
+      - name: Run the tests
+        run: python -m pytest -q -rA --tb=short --show-capture=no -p no:cacheprovider --durations=10 tests/engine/test_ocr.py tests/engine/test_ocr_pages.py tests/engine/test_ocr_service.py tests/engine/test_ocr_languages.py tests/engine/test_translate.py tests/security/test_linux_worker.py tests/security/test_linux_recognition.py
+      # Alone and last of the tests: nothing may run beside it.
+      - name: Time PDF tools, recognition and translation
+        if: always()
+        run: python -m pytest -q -rs --tb=short --show-capture=no -p no:cacheprovider tests/engine/test_speed.py
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Build shared UI
+        working-directory: apps/frontend
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+      - name: Set up native GTK and WebKit
+        run: |
+          sudo apt-get install -qq --no-install-recommends -y libgirepository-2.0-dev libcairo2-dev gir1.2-gtk-3.0 gir1.2-webkit2-4.1 xvfb xauth dbus-x11 openbox gnome-keyring ufw libxtst6
+          python -m pip install -q --require-hashes -r requirements/gtk-build.lock
+      - name: Pick, work and save in the real window
+        timeout-minutes: 4
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: xvfb-run -a dbus-run-session -- python scripts/qa/linux_dialogs.py PDF picture locker document
+      - name: Keep the locker's key in the login keyring
+        if: always()
+        timeout-minutes: 3
+        env:
+          IOAI_TEST_KEYCHAIN: '1'
+        # A new keyring of this throwaway account, opened with a made-up password.
+        run: dbus-run-session -- sh -c 'printf "only for this test" | gnome-keyring-daemon --unlock --components=secrets > /dev/null && exec python -m pytest -q -rA --tb=short -p no:cacheprovider tests/engine/test_vault.py -k "real_keychain"'
+      - name: Title bar, icon, pointer, animation and High-DPI with the firewall on
+        if: always()
+        timeout-minutes: 6
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          sudo ufw --force enable
+          sudo ufw status verbose | tee /dev/stderr | grep -q 'Status: active'
+          xvfb-run -a -s "-screen 0 2880x1800x24" dbus-run-session -- sh -c 'openbox & exec python scripts/qa/linux_frame.py "$RUNNER_TEMP/frame"'
+      - name: Keep the pictures of the window
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ubuntu-frame-pictures
+          path: ${{ runner.temp }}/frame/
+          if-no-files-found: ignore
+          retention-days: 7
+  windows-editors:
+    name: 'Windows editors: engine'
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      IOAI_TEST_OFFICE: C:\ioai-office
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.14'
+      - name: Install hash-locked runtime and test tools
+        run: |
+          python -m pip install -q --require-hashes --only-binary=:all: -r requirements/build.lock
+          python -m pip install -q --require-hashes --no-build-isolation --only-binary=:all: --no-binary=proxy-tools -r requirements/runtime.lock
+          python -m pip install -q --require-hashes --only-binary=:all: -r requirements/test.lock -r requirements/dev.lock
+      - name: Look for an engine kept from an earlier run
+        id: kept
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: C:\ioai-office\office-engine
+          key: windows-office-engine-26.8.3
+      - name: Get the pinned office engine and build the editor's library
+        run: python -X utf8 scripts/dev/fetch_office_engine_windows.py $env:IOAI_TEST_OFFICE
+      - name: Keep the engine, also when a later step fails
+        if: steps.kept.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: C:\ioai-office\office-engine
+          key: windows-office-engine-26.8.3
+      - name: Let the container read the program files
+        run: python scripts/dev/grant_parser_runtime.py
+      - name: One document of each kind, open and closed in
+        run: python -X utf8 scripts/dev/diagnose_windows_office.py $env:IOAI_TEST_OFFICE ${{ runner.temp }}\pictures
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: windows-editor-pictures
+          path: ${{ runner.temp }}\pictures
+          if-no-files-found: ignore
+  windows-window:
+    name: 'Windows editors: ${{ matrix.part }}'
+    needs: windows-editors
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [tests, tour, live, commands, more, settings, perf, start]
+    env:
+      IOAI_TEST_OFFICE: C:\ioai-office
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.14'
+      - name: Install hash-locked runtime and test tools
+        run: |
+          python -m pip install -q --require-hashes --only-binary=:all: -r requirements/build.lock
+          python -m pip install -q --require-hashes --no-build-isolation --only-binary=:all: --no-binary=proxy-tools -r requirements/runtime.lock
+          python -m pip install -q --require-hashes --only-binary=:all: -r requirements/test.lock -r requirements/dev.lock
+      - name: Look for an engine kept from an earlier run
+        id: kept
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: C:\ioai-office\office-engine
+          key: windows-office-engine-26.8.3
+      - name: Get the pinned office engine and build the editor's library
+        run: python -X utf8 scripts/dev/fetch_office_engine_windows.py $env:IOAI_TEST_OFFICE
+      - name: Install the pinned Tesseract
+        if: matrix.part == 'more'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = Join-Path $env:RUNNER_TEMP 'tesseract-setup.exe'
+          Invoke-WebRequest 'https://github.com/UB-Mannheim/tesseract/releases/download/v5.4.0.20240606/tesseract-ocr-w64-setup-5.4.0.20240606.exe' -OutFile $setup
+          # The value the Windows Package Manager publishes for this version.
+          if ((Get-FileHash $setup -Algorithm SHA256).Hash -ne 'C885FFF6998E0608BA4BB8AB51436E1C6775C2BAFC2559A19B423E18678B60C9') { throw 'Not the published file' }
+          $done = Start-Process $setup -ArgumentList '/S' -Wait -PassThru
+          if ($done.ExitCode -ne 0) { throw "Setup ended with $($done.ExitCode)" }
+          & 'C:\Program Files\Tesseract-OCR\tesseract.exe' --version
+          Get-ChildItem 'C:\Program Files\Tesseract-OCR\tessdata\*.traineddata' | Select-Object Name, Length
+          Get-ChildItem C:\Windows\Fonts\Nirmala*, C:\Windows\Fonts\mangal* | Select-Object Name
+      - name: Let the container read the program files
+        run: python scripts/dev/grant_parser_runtime.py $env:IOAI_TEST_OFFICE
+      - name: Editor tests with the real engine
+        if: matrix.part == 'tests'
+        env:
+          PYTHONPATH: ${{ github.workspace }}\apps\backend;${{ github.workspace }}\apps\desktop
+        run: python -X utf8 -m pytest -q -rA --tb=short --show-capture=no -p no:cacheprovider --durations=10 tests/native/test_mac_live.py tests/native/test_mac_ribbon.py tests/native/test_mac_tools.py tests/native/test_mac_editor_rows.py tests/native/test_mac_workspace.py tests/native/test_mac_checkpoints.py tests/native/test_system_services.py tests/native/test_windows_editor_isolation.py tests/contract/test_windows_editor.py
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        if: matrix.part != 'tests'
+        with:
+          node-version: '24'
+      - name: Build the page
+        if: matrix.part != 'tests'
+        working-directory: apps/frontend
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+      - name: The editors in the real window
+        if: matrix.part != 'tests'
+        env:
+          IOAI_PICTURES: ${{ runner.temp }}\pictures
+        run: python -X utf8 scripts/qa/windows_editor_window.py $env:IOAI_TEST_OFFICE ${{ matrix.part }}
+      - name: Title bar, pointer and animation in the real window
+        if: matrix.part == 'tour'
+        run: python -X utf8 scripts/qa/windows_frame.py ${{ runner.temp }}\pictures
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always() && matrix.part != 'tests'
+        with:
+          name: windows-window-pictures-${{ matrix.part }}
+          path: ${{ runner.temp }}\pictures
+          if-no-files-found: ignore
+          retention-days: 7
+  ubuntu-editors:
+    name: 'Ubuntu editors: engine'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      IOAI_TEST_OFFICE: /home/runner/linux-office
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.14'
+      - name: Install hash-locked runtime and test tools
+        run: |
+          python -m pip install -q --require-hashes --only-binary=:all: -r requirements/build.lock
+          python -m pip install -q --require-hashes --no-build-isolation --only-binary=:all: --no-binary=proxy-tools -r requirements/runtime.lock
+          python -m pip install -q --require-hashes --only-binary=:all: -r requirements/test.lock -r requirements/dev.lock
+      - name: Install fonts
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -qq -y --no-install-recommends fontconfig fonts-liberation fonts-lohit-deva fonts-dejavu-core libxinerama1 libcups2t64 libnss3 libgl1 libenchant-2-2 hunspell-en-us hunspell-en-gb hunspell-hi xdg-utils
+      - name: Look for an engine kept from an earlier run
+        id: kept
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: /home/runner/linux-office/office-engine
+          key: linux-office-engine-26.8.3
+      - name: Get the pinned office engine and build the editor's library
+        run: |
+          python scripts/dev/fetch_office_engine.py "$IOAI_TEST_OFFICE"
+          ldd "$IOAI_TEST_OFFICE/office-engine/program/libmergedlo.so" | grep 'not found' && exit 1 || true
+      - name: Keep the engine, also when a later step fails
+        if: steps.kept.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: /home/runner/linux-office/office-engine
+          key: linux-office-engine-26.8.3
+      - name: One document, with the engine's own messages
+        run: python scripts/dev/diagnose_linux_office.py "$IOAI_TEST_OFFICE"
+      - name: Run the editor tests
+        env:
+          PYTHONPATH: ${{ github.workspace }}/apps/backend:${{ github.workspace }}/apps/desktop
+        run: python -m pytest -q -rA --tb=short --show-capture=no -p no:cacheprovider --durations=10 tests/native/test_mac_live.py tests/native/test_mac_ribbon.py tests/native/test_mac_tools.py tests/native/test_mac_editor_rows.py tests/native/test_mac_workspace.py tests/native/test_mac_checkpoints.py tests/native/test_system_services.py tests/native/test_linux_editor_isolation.py
+  ubuntu-window:
+    name: 'Ubuntu editors: ${{ matrix.part }}'
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [tour, live, commands, more, settings, perf, start]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.14'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Build shared UI
+        working-directory: apps/frontend
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+      - name: Set up GTK, WebKit, fonts and the hash-locked runtime
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -qq --no-install-recommends -y libgirepository-2.0-dev libcairo2-dev gir1.2-gtk-3.0 gir1.2-webkit2-4.1 xvfb xauth dbus-x11 openbox fonts-liberation fonts-lohit-deva fonts-dejavu-core libxinerama1 libcups2t64 libnss3 libenchant-2-2 hunspell-en-us hunspell-en-gb hunspell-hi libtesseract5 tesseract-ocr-eng gstreamer1.0-plugins-good
+          python -m pip install -q --require-hashes --only-binary=:all: -r requirements/build.lock
+          python -m pip install -q --require-hashes --no-build-isolation --only-binary=:all: --no-binary=proxy-tools -r requirements/runtime.lock
+          python -m pip install -q --require-hashes -r requirements/gtk-build.lock
+          # This runner image lets everybody write to /usr/share, and the product rightly refuses a recognition
+          # program there. An installed Ubuntu has 755.
+          sudo chmod 755 /usr/share
+      - name: Stop if the product does not accept this Tesseract
+        if: matrix.part == 'more'
+        run: PYTHONPATH=apps/backend:apps/desktop python -c "from engine.ocr import find_tesseract; print(find_tesseract() or exit(1))"
+      - name: Look for an engine kept from an earlier run
+        id: kept
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: /home/runner/linux-office/office-engine
+          key: linux-office-engine-26.8.3
+      - name: Get the pinned office engine and build the editor's library
+        run: python scripts/dev/fetch_office_engine.py /home/runner/linux-office
+      - name: Keep the engine, also when a later step fails
+        if: steps.kept.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: /home/runner/linux-office/office-engine
+          key: linux-office-engine-26.8.3
+      - name: Use the editors, settings, templates and print dialog in the real window
+        timeout-minutes: 8
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: xvfb-run -a -s "-screen 0 1440x900x24" dbus-run-session -- sh -c 'openbox & exec python scripts/qa/linux_editor_window.py /home/runner/linux-office "$RUNNER_TEMP/pictures" ${{ matrix.part }}' 
+      - name: Keep the pictures of the window
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ubuntu-editor-pictures-${{ matrix.part }}
+          path: ${{ runner.temp }}/pictures/
+          if-no-files-found: ignore
+          retention-days: 7
+  windows-install:
+    name: 'Windows installation without internet'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.14'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Build shared UI
+        working-directory: apps/frontend
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+      - name: Install the locked build tools
+        run: |
+          python -m pip install -q --require-hashes --only-binary=:all: -r requirements/build.lock
+          python -m pip install -q --require-hashes --no-build-isolation --only-binary=:all: --no-binary=proxy-tools -r requirements/runtime.lock
+          python -m pip install -q --require-hashes --only-binary=:all: -r requirements/packaging.lock
+      - name: Install the pinned Tesseract
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = Join-Path $env:RUNNER_TEMP 'tesseract-setup.exe'
+          Invoke-WebRequest 'https://github.com/UB-Mannheim/tesseract/releases/download/v5.4.0.20240606/tesseract-ocr-w64-setup-5.4.0.20240606.exe' -OutFile $setup
+          # The value the Windows Package Manager publishes for this version.
+          if ((Get-FileHash $setup -Algorithm SHA256).Hash -ne 'C885FFF6998E0608BA4BB8AB51436E1C6775C2BAFC2559A19B423E18678B60C9') { throw 'Not the published file' }
+          $done = Start-Process $setup -ArgumentList '/S' -Wait -PassThru
+          if ($done.ExitCode -ne 0) { throw "Setup ended with $($done.ExitCode)" }
+          & 'C:\Program Files\Tesseract-OCR\tesseract.exe' --version
+          Get-ChildItem 'C:\Program Files\Tesseract-OCR\tessdata\*.traineddata' | Select-Object Name, Length
+          Get-ChildItem C:\Windows\Fonts\Nirmala*, C:\Windows\Fonts\mangal* | Select-Object Name
+      - name: Keep the converted language files between runs
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: C:\ioai-languages
+          key: language-files-${{ runner.os }}-${{ hashFiles('scripts/dev/fetch_language_files.py', 'apps/backend/engine/translate.py') }}
+      - name: Get the pinned language files
+        run: python -X utf8 scripts/dev/fetch_language_files.py C:\ioai-languages
+      - name: Look for an engine kept from an earlier run
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: C:\ioai-office\office-engine
+          key: windows-office-engine-26.8.3
+      - name: Get the pinned office engine and build the editor's library
+        run: python -X utf8 scripts/dev/fetch_office_engine_windows.py C:\ioai-office
+      - name: Build the package and its setup program
+        env:
+          IOAI_PACKAGE_LANGUAGES: C:\ioai-languages
+          IOAI_PACKAGE_OFFICE: C:\ioai-office
+        run: python -X utf8 scripts/packaging/desktop_preview.py
+      - name: Install, use, repair, upgrade and remove it with every network closed to it
+        run: python -X utf8 scripts/qa/windows_offline_install.py build\preview\InnovativeOfficeAI-Setup "$env:RUNNER_TEMP\pictures"
+      # The setup folder itself is not stored: it is unsigned and holds other makers' programs.
+      - name: Keep the picture of the window and the setup's own record
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: windows-installation
+          path: ${{ runner.temp }}\pictures
+          if-no-files-found: ignore
+          retention-days: 7
+  ubuntu-install:
+    name: 'Ubuntu installation without internet'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.14'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Build shared UI
+        working-directory: apps/frontend
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+      - name: Install the locked build tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -qq --no-install-recommends -y libgirepository-2.0-dev libcairo2-dev gir1.2-gtk-3.0 gir1.2-webkit2-4.1 gir1.2-girepository-3.0 fonts-liberation dpkg-dev
+          python -m pip install -q --require-hashes --only-binary=:all: -r requirements/build.lock
+          python -m pip install -q --require-hashes --no-build-isolation --only-binary=:all: --no-binary=proxy-tools -r requirements/runtime.lock
+          python -m pip install -q --require-hashes -r requirements/gtk-build.lock
+          python -m pip install -q --require-hashes --only-binary=:all: -r requirements/packaging.lock
+      - name: Keep the converted language files between runs
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: /home/runner/language-files
+          key: language-files-${{ runner.os }}-${{ hashFiles('scripts/dev/fetch_language_files.py', 'apps/backend/engine/translate.py') }}
+      - name: Get the pinned language files
+        run: python scripts/dev/fetch_language_files.py /home/runner/language-files
+      - name: Look for an engine kept from an earlier run
+        id: kept
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: /home/runner/linux-office/office-engine
+          key: linux-office-engine-26.8.3
+      - name: Get the pinned office engine and build the editor's library
+        run: python scripts/dev/fetch_office_engine.py /home/runner/linux-office
+      - name: Keep the engine, also when a later step fails
+        if: steps.kept.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: /home/runner/linux-office/office-engine
+          key: linux-office-engine-26.8.3
+      - name: Build the package with the language files and the office engine
+        env:
+          IOAI_PACKAGE_LANGUAGES: /home/runner/language-files
+          IOAI_PACKAGE_OFFICE: /home/runner/linux-office
+        run: python scripts/packaging/desktop_preview.py
+      - name: Collect Ubuntu's packages for a computer without internet
+        run: python scripts/packaging/ubuntu_offline_kit.py build/preview/*.deb "$RUNNER_TEMP/kit"
+      - name: Install, use, upgrade and remove it on a bare Ubuntu without network
+        run: python scripts/qa/ubuntu_offline_install.py "$RUNNER_TEMP/kit" "$RUNNER_TEMP/pictures"
+      # The kit itself is not stored: it holds Ubuntu's packages and is unsigned.
+      - name: Keep the picture of the window
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ubuntu-window
+          path: ${{ runner.temp }}/pictures/
+          if-no-files-found: ignore
+          retention-days: 7
+  ubuntu-processors:
+    # Which processor a hosted machine has is chance, so this runs only when somebody starts the workflow by hand.
+    if: github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [1, 2, 3, 4, 5, 6, 7, 8]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.14'
+      - name: Install hash-locked runtime
+        run: |
+          python -m pip install -q --require-hashes --only-binary=:all: -r requirements/build.lock
+          python -m pip install -q --require-hashes --no-build-isolation --only-binary=:all: --no-binary=proxy-tools -r requirements/runtime.lock
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: /home/runner/language-files
+          key: language-files-${{ runner.os }}-${{ hashFiles('scripts/dev/fetch_language_files.py', 'apps/backend/engine/translate.py') }}
+      - run: python scripts/dev/fetch_language_files.py /home/runner/language-files
+      - name: Translate behind the walls with each processor path
+        run: python scripts/dev/diagnose_linux_translation.py /home/runner/language-files
