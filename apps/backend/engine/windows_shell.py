@@ -15,7 +15,7 @@ from typing import Any
 
 _FACTORY = uuid.UUID("7ab36653-1796-484b-bdfa-e74f1db7c1dc")
 _FACTORY_INTERFACE = uuid.UUID("8e018a9d-2415-4677-bf08-794ea61f94bb")
-_IN_PROCESS, _MULTITHREADED, _ONE_THREAD, _OTHER_MODE = 1, 0, 2, -2147417850  # RPC_E_CHANGED_MODE: already set up another way
+_IN_PROCESS, _MULTITHREADED, _ONE_THREAD, _OTHER_MODE = 1, 0, 2, -2147417850  # the last: already set up another way
 _ADDRESS = ctypes.c_void_p
 _GUESSES = 6
 
