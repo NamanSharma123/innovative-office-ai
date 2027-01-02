@@ -279,6 +279,10 @@ def write_build_info(internal: Path) -> None:
 
 
 def main() -> int:
+    # The app falls back to the old embedded editor when the private engine is missing, and says nothing about it.
+    print("NOTE: this package has the OLD Writer/Sheets/Slides editor (embedded LibreOffice window). It does not include\n"
+          "the new live editor and ribbon. For those, build with scripts/packaging/desktop_preview.py (see AI.md, section 4).",
+          file=sys.stderr, flush=True)
     options = argparse.ArgumentParser(description=__doc__)
     options.add_argument("--trusted-keys", type=Path, help="public keys to include; without it nothing can be imported")
     chosen = options.parse_args().trusted_keys

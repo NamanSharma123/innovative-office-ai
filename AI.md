@@ -74,6 +74,19 @@ export PYTHONPATH=apps/backend:apps/desktop
 
 Last result on the Mac, on 2 January 2027: 270, 324 and 63 Python tests passed. The skipped ones need Windows or Linux. Keep the clone outside Desktop, Documents and similar folders: the tests refuse to run there, to protect personal files.
 
+**Build the Windows app with the new editor.** Two scripts build a Windows package, and only one has the new live editor and ribbon. `scripts/packaging/build_alpha.py` gives the OLD editor (an embedded LibreOffice window with LibreOffice's own menu and toolbar): the app does not include the private engine, so it quietly falls back, with no error. `scripts/packaging/desktop_preview.py` gives the new editor, as on the Mac. It needs internet for the two fetch scripts, the Visual Studio C++ build tools (x64 compiler and a Windows SDK), Tesseract 5.4.0, and a Python environment with `requirements/runtime.lock` and `requirements/packaging.lock`. From the repository root, in PowerShell, with that environment active:
+
+```powershell
+git switch main; git pull --ff-only
+Push-Location apps\frontend; npm ci --ignore-scripts; npm run build; Pop-Location
+python -X utf8 scripts\dev\fetch_language_files.py C:\ioai-languages
+python -X utf8 scripts\dev\fetch_office_engine_windows.py C:\ioai-office
+$env:IOAI_PACKAGE_LANGUAGES = "C:\ioai-languages"; $env:IOAI_PACKAGE_OFFICE = "C:\ioai-office"
+python -X utf8 scripts\packaging\desktop_preview.py
+```
+
+Close the old app, then run `build\preview\InnovativeOfficeAI-Setup\InnovativeOfficeAI-Setup.exe` and open the newly installed app: a Desktop or Start Menu shortcut made for an earlier package still opens the old one. The new editor on Windows has so far been tested only on GitHub's hosted machines ([ADR 0014](docs/adr/0014-live-editor-on-windows-and-ubuntu.md)).
+
 **Build the Mac app.** Use a Python from python.org. With Homebrew's Python the build stops, because two extra libraries are not in the license list. This build also needs the packages of `requirements/packaging.lock`, Tesseract 5.5.3, the language files, the LibreOffice headers in `build/lo-test/include`, and an unused output folder:
 
 ```sh
