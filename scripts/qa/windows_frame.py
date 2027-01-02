@@ -20,6 +20,7 @@ sys.path[:0] = [str(ROOT / folder) for folder in ("apps/backend", "apps/desktop"
 UI = ROOT / "apps/frontend/dist"
 RESTORE, FRAME, BUTTONS, PRESS, RELEASE = 9, 9, 5, 2, 4
 ASK_ANIMATIONS, SET_ANIMATIONS = 0x1042, 0x1043
+BUTTON = "main .button-quiet:not(:disabled),main .button:not(:disabled)"
 
 
 class Visit:
@@ -84,9 +85,10 @@ class Visit:
         where = self.places()
         ratio = float(self.js("return String(devicePixelRatio)"))
         for name, chosen in (("a screen in the menu", self.shared.LINKS),
-                             ("a button", ".button-quiet:not(:disabled),.document-tile .button"),
+                             ("a button", BUTTON),
                              ("an action", ".action-row,.document-tile")):
-            self.js(f"document.querySelector('{chosen}')?.scrollIntoView({{block:'center'}})")
+            if chosen == BUTTON:
+                self.find_button()
             find = (f"const e=[...document.querySelectorAll('{chosen}')].find(e=>{{const r=e.getBoundingClientRect();"
                     "return r.width&&r.top>0&&r.bottom<innerHeight}); if(!e) return '';")
             spot = self.js(find + "const r=e.getBoundingClientRect(); return [r.x+r.width/2,r.y+r.height/2].join(' ')")
@@ -102,7 +104,25 @@ class Visit:
             under, after = self.js(find + "return String(e.matches(':hover'))"), self.js(find + self.shared.LOOK)
             self.check(f"{name} changes under the pointer", under == "true" and before != after,
                        f"{under} {before} -> {after}")
+            if chosen == BUTTON:
+                self.show("#/home")
         self.picture("frame-hover")
+
+    def show(self, screen: str) -> None:
+        self.js(f"location.hash='{screen}'; return ''")
+        time.sleep(1)
+
+    def find_button(self) -> None:
+        """Without the editor component Home has no button that works, so the first screen that has one is taken."""
+        links = "[...document.querySelectorAll('.sidebar a')]"
+        screens = self.js(f"return {links}.map(e=>e.getAttribute('href')).join(' ')")
+        for screen in screens.split():
+            self.show(screen)
+            if self.js(f"const e=document.querySelector('{BUTTON}'); if(!e) return '';"
+                       "e.scrollIntoView({block:'center'}); return e.innerText.trim()||'-'"):
+                time.sleep(0.5)
+                print("the button is on", screen, flush=True)
+                return
 
     def controls(self) -> None:
         for name, number, arrived in (("minimise", 0, self.user.IsIconic), ("maximise", 1, self.user.IsZoomed)):

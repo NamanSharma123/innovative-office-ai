@@ -29,10 +29,10 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 17 | Macro Execution | 3 / 63 | 4.8% | 95.2% |
 | 18 | Multi-User Data Isolation | 43 / 44 | 97.7% | 2.3% |
 | 19 | Security Verification | 68 / 81 | 84.0% | 16.0% |
-| 20 | Performance Optimization | 107 / 114 | 93.9% | 6.1% |
+| 20 | Performance Optimization | 109 / 114 | 95.6% | 4.4% |
 | 21 | Complete Offline Installation | 90 / 103 | 87.4% | 12.6% |
 | 22 | Commercial Distribution | 84 / 111 | 75.7% | 24.3% |
-| All | All applicable target checks | 1905 / 2259 | 84.3% | 15.7% |
+| All | All applicable target checks | 1907 / 2259 | 84.4% | 15.6% |
 
 ## 01 · Complete Offline Architecture
 
@@ -874,8 +874,8 @@ Windows and Ubuntu credits of 2027-01-01 in phases 01, 18 and 19 come from tests
 | 20.08 | Document saving | ✓ | ✓ | ✓ |
 | 20.09 | Tab switching | ✓ | ✓ | ✓ |
 | 20.10 | Large document handling | ✓ | ✓ | ✓ |
-| 20.11 | PDF processing | ✓ | · | ✓ |
-| 20.12 | OCR processing | ✓ | · | ✓ |
+| 20.11 | PDF processing | ✓ | ✓ | ✓ |
+| 20.12 | OCR processing | ✓ | ✓ | ✓ |
 | 20.13 | Translation speed | ✓ | ✓ | ✓ |
 | 20.14 | AI generation speed | ✓ | · | · |
 | 20.15 | Memory usage | ✓ | ✓ | ✓ |
@@ -1020,3 +1020,5 @@ Windows, 2027-01-01: the setup program installed on a hosted Windows computer wi
 Credits of 2027-01-01 for phase 22 are development evidence with **test keys made and thrown away by the tests**: licences, editions, updates and database checks (this Mac; run 53128230560 on Windows and Ubuntu). The product trusts no key, so it accepts no real licence or update. 22.10 and 22.15 have new tests that ran on this Mac only. 22.16 is the Windows installer putting the old copy back. 22.18 is the Ubuntu upgrade and removal. 22.21, 22.24 and 22.25 were seen in the real Mac window; 22.22, 22.28 and 22.32 in the Mac package, 22.22 also in the Ubuntu package. 22.33 to 22.37 are written in `docs/guides`, with names checked against the product but not yet read by a second person; 22.34 and 22.35 are open for Windows, where the setup was never run. 22.14, 22.16, 22.17 and 22.18 on the Mac (2027-01-02): `scripts/qa/macos_update_cycle.py` updated the real build of 31 December to that of 1 January, sealed again as 0.2.0, and went back, in a disposable folder with a throwaway key; the panel was seen by its page tests only, not in the packaged window. 22.20, 22.23, 22.26, 22.27, 22.29 to 22.31, and 22.08 and 22.09 stay open.
 
 Credits of 2027-01-02 from 6a97fcf: on Windows 02.10, 06.40 and 19.14 (run 53256960350) and 22.22 (run 53256960351, also seen in its picture); on Ubuntu 18.19 (run 53256960392). Not credited: 02.11 on Windows, because no button was on the visible part of the screen. Taken back on Windows: 20.12, because one of five recognised pages took 6.16 s, limit 6; and 20.11, because one PDF text job crashed (run 53256960392).
+
+Given back on 2027-01-02 from 9a65e70 (run 53260456737): 20.11 and 20.12 on Windows, all runs within their limits and 46 PDF text jobs without a crash. 20.01 on Windows stays open although run 53260456780 reported no problem: its first cold start (9.3 s) was not held to the limit.

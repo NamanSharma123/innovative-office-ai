@@ -6,14 +6,23 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](OFFLINE-DESKTOP-PREVIEW.md).
 
-## 2027-01-02: new Mac application built and installed (local only)
+## 2027-01-02: results of 9a65e70, and the read-ahead removed (local only)
+
+- **Working on hosted Windows:** 46 PDF text jobs in a row ended well, so the crash of 6a97fcf did not come back. Its cause is **still not known**; the exit code is now logged if it does. PDF tools and recognition are within their limits again (one page 2.83 s, limit 6).
+- **Cold starts on Windows:** without reading ahead 9.3, 5.3 and 5.3 s, with it 5.6, 5.3 and 5.5 s. The check reported no problem, but only because the first and slowest start was no longer held to the limit. This is **not** a pass: 20.01 stays open.
+- **Changed:** over seven runs, reading the browser's files ahead showed no clear gain and sometimes very slow starts (21.4 s). `ahead.py` is removed, and every cold start, the first one too, counts again.
+- **FAILED:** the hover check, because Home has no working button where the editor is not installed. It now goes to the first screen that has one. NOT RUN on Windows.
+- **Verified on this Mac:** Python tests, 267, 324 and 63 passed. The installed Mac application is not affected: the read-ahead ran on Windows only.
+- **Ledger:** 20.11 and 20.12 on Windows given back: 1907 of 2259.
+
+## 2027-01-02: new Mac application built and installed (pushed as 9a65e70)
 
 - **Implemented:** nothing new in the code. The ARM64 application was built from 8ac3aaf and replaced the one of 1 January in the user's Applications folder, at the user's request. The old one is kept under the name "Innovative Office AI (1 January)", and the database was copied first.
 - **Working:** the installed application opened its window; it listens on 127.0.0.1 only.
 - **Verified before installing, on the built application:** start, parser isolation (PDF and OCR) and clean shutdown; the native Mac tests, 145 passed, 2 skipped.
 - **NOT RUN:** the window tours on the installed application. It has a local ad-hoc signature only: no Developer ID, not notarised.
 
-## 2027-01-02: results of 6a97fcf, and a worker crash made visible (local only)
+## 2027-01-02: results of 6a97fcf, and a worker crash made visible (pushed as 8ac3aaf)
 
 - **Working on hosted Windows:** the editor keeps its walls (19.14), sound and video play in slides (06.40), entrance animations are drawn (02.10), and the program and its window carry the application's icon (22.22, seen in a picture). **On Ubuntu:** settings are kept in XDG_CONFIG_HOME (18.19).
 - **FAILED, Windows:** one PDF text job ended with `worker_crashed`; the cause is **not known**, because the exit code was not kept. One recognised page took 6.16 s, limit 6 (median 3.95). Cold starts took 13.7, 21.4 and 6.1 s, without reading ahead 6.5, 8.1 and 6.8 s, limit 6: 20.01 stays open. The hover check found no button on the visible part of Home, so 02.11 stays open.

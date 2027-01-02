@@ -109,8 +109,7 @@ class Notes:
     def __call__(self, name: str) -> None:
         if name == "dashboard":
             cold = "cold " if "IOAI_COLD" in os.environ else ""
-            plain = " without reading ahead" if "IOAI_PLAIN" in os.environ else ""
-            self.say(cold + "start to dashboard" + plain, (time.time() - psutil.Process().create_time()) * 1000, "ms")
+            self.say(cold + "start to dashboard", (time.time() - psutil.Process().create_time()) * 1000, "ms")
         elif name == "settled":
             if sys.platform == "win32":  # the engine's files are read once after the first screen; that is not rest
                 from ioai_launcher import prepared
@@ -178,18 +177,14 @@ def series(command: list[str], env: dict[str, str]) -> int:
         outputs.append(done.stdout)
         if done.returncode:
             problems.append(f"launch {number + 1} ended with {done.returncode}: {done.stderr[-300:]}")
-    # On Windows each cold start has a partner without the read-ahead, to see what it is worth. The very first one is
-    # slow for other reasons too, so the two take turns in going first.
-    pair: list[dict[str, str]] = [{}, {"IOAI_PLAIN": "1"}] if sys.platform == "win32" else [{}]
-    ways = [way for turn in range(COLD) for way in (pair[::-1] if turn % 2 == 0 else pair)]
-    for number, way in enumerate(ways):
+    for number in range(COLD):  # the first one counts as well: it is the slowest, and the one a person meets
         try:
             cold_files.forget()
         except OSError as error:
             print("NOT RUN, cold start:", error, flush=True)
             problems.append("no cold start was measured")
             break
-        done = subprocess.run(command, env={**env, **way, "IOAI_COLD": "1"}, capture_output=True, text=True,  # noqa: S603
+        done = subprocess.run(command, env={**env, "IOAI_COLD": "1"}, capture_output=True, text=True,  # noqa: S603
                               encoding="utf-8", errors="replace", timeout=240, check=False)
         print(done.stdout, flush=True)
         outputs.append(done.stdout)

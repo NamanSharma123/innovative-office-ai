@@ -24,7 +24,7 @@ from core import runtime
 from core.logging_config import log_event
 from engine.embed import registry as embed_registry
 from engine.embed.views import reset_manager
-from ioai_launcher import ahead, file_dialogs, prepared, webview_policy, window_failure, windows_editor
+from ioai_launcher import file_dialogs, prepared, webview_policy, window_failure, windows_editor
 from ioai_launcher.profile_dirs import ProfileDirectory, remove_stale_profiles
 from ioai_launcher.server import LocalServer, StartupError
 
@@ -245,7 +245,6 @@ def run_desktop(
     no command line option, environment variable or file reaches it.
     """
     state = ShellState(started_ns=time.perf_counter_ns())
-    ahead.begin()  # not sooner: it would compete with the application's own files for the disk
     webview_policy.harden_environment(os.environ)
     server = LocalServer(data_directory, ui_directory=ui_directory)
     try:

@@ -30,7 +30,7 @@ def check(engine: Path, folder: Path, mode: str) -> int:
 
     from core import document_views
     from engine import mac_documents, windows_bundle
-    from ioai_launcher import ahead, shell, windows_editor
+    from ioai_launcher import shell, windows_editor
 
     mac_documents.paths = lambda: windows_bundle.packaged(engine)
     steps = {
@@ -142,9 +142,7 @@ def check(engine: Path, folder: Path, mode: str) -> int:
                     ran = (time.perf_counter_ns() - state.started_ns) / 1e6
                     begun = (time.time() - psutil.Process().create_time()) * 1000 - ran
                     print(f"stages: Python and imports {begun:.0f} ms, then "
-                          + ", ".join(f"{key} {spent:.0f}" for key, spent in state.timings_ms.items())
-                          + (f"; read ahead {ahead.done[0] // 1024 ** 2} MB in {ahead.done[1]:.0f} ms" if ahead.done
-                             else "; nothing read ahead"), flush=True)
+                          + ", ".join(f"{key} {spent:.0f}" for key, spent in state.timings_ms.items()), flush=True)
                 if (mode == "tour" and name in shared.PICTURES) or not good(value):
                     try:
                         picture(f"{mode}-{name}")
@@ -193,10 +191,6 @@ if __name__ == "__main__":
         from core.local_network import install
 
         install()
-        if "IOAI_PLAIN" in os.environ:
-            from ioai_launcher import ahead
-
-            ahead._begun.acquire()  # as if it had been done: this start goes without it
         os.environ["DJANGO_SETTINGS_MODULE"] = "config.settings.desktop"
         import django
 
