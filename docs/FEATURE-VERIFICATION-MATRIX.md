@@ -272,6 +272,7 @@ Working is `PARTIAL` at most here: the runs were in the real window in developme
 
 | Scope | Implemented | Working in the real window or package | Verified |
 |---|---|---|---|
-| Locker opened with the login keyring (Ubuntu) | Yes | NOT RUN | No, tested with a stand-in only |
-| Icon, cache folder, going back to an earlier package (Ubuntu) | Yes | NOT RUN | No |
+| Locker opened with the login keyring (Ubuntu) | Yes | Service with a real GNOME Keyring; not in the window | Development test only |
+| Going back to an earlier package (Ubuntu) | Yes | Yes, in a bare container | Development test only |
+| Icon and cache folder (Ubuntu) | Yes | NOT RUN | No |
 | Worksheet area of Sheets (Windows) | Yes | No, drawn black | No, failed |

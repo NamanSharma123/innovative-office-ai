@@ -6,7 +6,16 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](OFFLINE-DESKTOP-PREVIEW.md).
 
-## 2027-01-02: the remaining small Ubuntu checks, and a black worksheet on Windows (local only)
+## 2027-01-02: results of b0f66e9, and the way to the black worksheet (local only)
+
+- **Works on hosted Ubuntu:** the locker with a real GNOME Keyring, the editor's walls and its refusal without them, going back to the earlier package, every window part, the installation.
+- **FAILED, my checks, not the application:** the new window check stopped before it opened a window (Django was not set up), and a test that only runs on Linux stood in a list that allows no skipped test and has no psutil. Both corrected; the window check is still NOT RUN.
+- **FAILED, Windows:** all seven ways to ask for a worksheet give black with one white pixel, also by part, at another size and with a zoom. The new picture test fails there for Writer and Sheets, as it should. Cold starts 9.5, 5.5 and 5.6 s, without reading ahead 5.7, 5.7 and 5.4 s. Memory growth 41.6 MB.
+- **Read in LibreOffice's public source:** Windows, unlike Linux, always draws with Skia, and there is no older way left to switch to. The cause is not in sight from reading.
+- **Written, NOT RUN:** `scripts/dev/trace_windows_sheet.py` follows the engine with the Windows debugger and prints the sizes, filled rectangles and clip areas of one worksheet. Writer's black surroundings are made transparent, checked here with a small program only.
+- **Ledger:** 5 rows more on Ubuntu: 1857 of 2263 (Mac 650, Windows 583, Ubuntu 624).
+
+## 2027-01-02: the remaining small Ubuntu checks, and a black worksheet on Windows (pushed as b0f66e9)
 
 - **Implemented for Ubuntu:** the locker can be opened with the person's login keyring (`core/secret_service.py`, freedesktop.org Secret Service over the session bus with GLib, no new dependency; off until turned on; without a keyring the password stays the only way). Temporary files lie in `XDG_CACHE_HOME`, not in `/tmp`. The window carries the application's icon and the name of its menu entry. `Install.sh --go-back` puts an earlier version back; without it an older kit does not replace a newer one.
 - **Checks written, NOT RUN:** `scripts/qa/linux_frame.py` (title bar buttons pressed by the X server, icon, hover and selection, an animation frame by frame, twice the scale, all with the firewall on), the locker against a real GNOME keyring, the editor's walls and its refusal without them, going back to the earlier package. They need Ubuntu, and nothing is pushed.

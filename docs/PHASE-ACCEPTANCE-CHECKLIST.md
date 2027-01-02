@@ -19,7 +19,7 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 07 | PDF Studio | 75 / 75 | 100.0% | 0.0% |
 | 08 | Document OCR | 66 / 66 | 100.0% | 0.0% |
 | 09 | Offline Translator | 48 / 48 | 100.0% | 0.0% |
-| 10 | Secure Locker | 41 / 46 | 89.1% | 10.9% |
+| 10 | Secure Locker | 42 / 46 | 91.3% | 8.7% |
 | 11 | Formula Builder | 45 / 45 | 100.0% | 0.0% |
 | 12 | Templates | 117 / 117 | 100.0% | 0.0% |
 | 13 | Autosave And Recovery | 48 / 48 | 100.0% | 0.0% |
@@ -27,12 +27,12 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 15 | Offline AI Assistant | 7 / 150 | 4.7% | 95.3% |
 | 16 | External Office File Compatibility | 30 / 105 | 28.6% | 71.4% |
 | 17 | Macro Execution | 3 / 63 | 4.8% | 95.2% |
-| 18 | Multi-User Data Isolation | 39 / 44 | 88.6% | 11.4% |
-| 19 | Security Verification | 64 / 81 | 79.0% | 21.0% |
+| 18 | Multi-User Data Isolation | 41 / 44 | 93.2% | 6.8% |
+| 19 | Security Verification | 65 / 81 | 80.2% | 19.8% |
 | 20 | Performance Optimization | 108 / 114 | 94.7% | 5.3% |
 | 21 | Complete Offline Installation | 90 / 103 | 87.4% | 12.6% |
-| 22 | Commercial Distribution | 82 / 111 | 73.9% | 26.1% |
-| All | All applicable target checks | 1852 / 2263 | 81.8% | 18.2% |
+| 22 | Commercial Distribution | 83 / 111 | 74.8% | 25.2% |
+| All | All applicable target checks | 1857 / 2263 | 82.1% | 17.9% |
 
 ## 01 · Complete Offline Architecture
 
@@ -535,7 +535,7 @@ Windows credits of 2027-01-01 for phase 09 (GitHub run 53099962849, hosted x64, 
 | 10.13 | Batch protection where supported | ✓ | ✓ | ✓ |
 | 10.14 | DPAPI or approved alternative | n/a | ✓ | · |
 | 10.15 | Keychain | ✓ | · | · |
-| 10.16 | Secret Service or approved alternative | n/a | · | · |
+| 10.16 | Secret Service or approved alternative | n/a | · | ✓ |
 
 Mac credits for 10.05 to 10.12 are development tests of the vault and its screen. 10.06 is advice only; the ten-character minimum is still the rule. 10.10: temporary files are readable only by the user and removed after success or failure; a computer that stops during "Save a copy" can leave a readable partial file in the chosen folder. 10.13 is several files added to the vault at once. 10.15 is opt-in opening of the vault, shown with a real Keychain item under a disposable name. On Mac 10.14 and 10.16 name other systems' key stores, so they became n/a on 2026-12-31 and the total fell by two.
 
@@ -805,7 +805,7 @@ Credits of 2027-01-01 for phase 16 (16.24 to 16.30, 16.32, 16.34, 16.35) are for
 | 18.08 | Private vault | ✓ | ✓ | ✓ |
 | 18.09 | User templates | ✓ | ✓ | ✓ |
 | 18.10 | Preferences | ✓ | ✓ | ✓ |
-| 18.11 | Credential storage | ✓ | ✓ | · |
+| 18.11 | Credential storage | ✓ | ✓ | ✓ |
 | 18.12 | LocalAppData | n/a | ✓ | n/a |
 | 18.13 | Restricted Windows permissions | n/a | ✓ | n/a |
 | 18.14 | Library/Application Support | ✓ | n/a | n/a |
@@ -816,7 +816,7 @@ Credits of 2027-01-01 for phase 16 (16.24 to 16.30, 16.32, 16.34, 16.35) are for
 | 18.19 | XDG_CONFIG_HOME | n/a | n/a | · |
 | 18.20 | XDG_CACHE_HOME | n/a | n/a | · |
 | 18.21 | Private application directories | n/a | n/a | ✓ |
-| 18.22 | Secret Service where appropriate | n/a | n/a | · |
+| 18.22 | Secret Service where appropriate | n/a | n/a | ✓ |
 
 Mac credits of 2026-12-31 for phase 18 use two separate home folders and keys under one login (`tests/security/test_mac_accounts.py`). A second real macOS account was NOT RUN.
 
@@ -837,7 +837,7 @@ Mac credits of 2026-12-31 for phase 18 use two separate home folders and keys un
 | 19.11 | External navigation denial | ✓ | ✓ | ✓ |
 | 19.12 | Restricted native bridge | ✓ | ✓ | ✓ |
 | 19.13 | Parser isolation | ✓ | ✓ | ✓ |
-| 19.14 | Editor isolation | ✓ | · | · |
+| 19.14 | Editor isolation | ✓ | · | ✓ |
 | 19.15 | Worker isolation | ✓ | ✓ | ✓ |
 | 19.16 | Network isolation | ✓ | ✓ | ✓ |
 | 19.17 | Macro isolation | · | · | · |
@@ -904,6 +904,8 @@ Windows and Ubuntu credits of 2027-01-01 in phases 01, 18 and 19 come from tests
 | 20.38 | No uncontrolled memory growth | ✓ | · | ✓ |
 
 Mac credits of 2026-12-31 for phase 20 were measured on one Apple M1 with 8 GB (numbers in `docs/benchmarks/baseline.md`). 20.01 is a start with the application's files dropped from the file cache, not a restart of the Mac; the very first start of a new copy took about 9 seconds while macOS checked it. 20.18 is the power figure of `top` at rest, not a battery run-down. 20.27: a worksheet draws only what is in view and long lists skip rows out of view. 20.30 to 20.32 are the job queue, its cancel and its progress; jobs in a separate process are Windows only. 20.36 was timed in the real window by script, not judged by a person.
+
+Credits of 2027-01-02 from b0f66e9 on Ubuntu: 10.16, 18.11 and 18.22 (run 53237953790: the locker's key was kept in a real GNOME Keyring, found again, and removed, and was in no file of the application; the keyring was already open, so its own question was not seen), 19.14 (run 53237953854: an open editor is under a system-call filter, holds no socket, and the same editor refuses to work without its walls), 22.16 (run 53237953947: going back to the earlier package, settings and files kept). The recovery copies' key on Ubuntu is still a private file, not in the keyring.
 
 Credits of 2027-01-02 from ee87010: 14.17 on Windows (run 53235726214, File Explorer shows the folder with the file selected) and 21.51 on Ubuntu (run 53235726182: one script installs the program and everything it needs on a bare computer without a network, and the tools, editors and window then work with no setting made). **Taken back on Windows:** 05.01 to 05.03, 05.15 to 05.31 and 05.66 to 05.75, because the first pictures of the real Windows window show the worksheet area completely black. Those rows had been ticked from saved files and the state of buttons; nobody can see the cells they are about. Formulas and saved files are not affected. A Writer page has a black border there as well, so 02.01, 02.02, 02.06, 02.08 and 02.09 are not credited on Windows. 20.01 on Windows stays open (14.2, 5.8 and 5.4 s; reading the files ahead made no clear difference).
 
@@ -988,7 +990,7 @@ Windows, 2027-01-01: the setup program installed on a hosted Windows computer wi
 | 22.13 | Integrity verification | ✓ | ✓ | ✓ |
 | 22.14 | Update preview | ✓ | ✓ | ✓ |
 | 22.15 | Backup before upgrade | ✓ | ✓ | ✓ |
-| 22.16 | Rollback | ✓ | ✓ | · |
+| 22.16 | Rollback | ✓ | ✓ | ✓ |
 | 22.17 | Preserve user settings | ✓ | ✓ | ✓ |
 | 22.18 | Preserve documents | ✓ | ✓ | ✓ |
 | 22.19 | Database migration checks | ✓ | ✓ | ✓ |

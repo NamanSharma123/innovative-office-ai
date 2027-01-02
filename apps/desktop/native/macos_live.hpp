@@ -309,6 +309,9 @@ static int interactive(LibreOfficeKitDocument* doc, const std::string& base, int
         const int scale = op=="sharp" ? 2 : 1;
         pixels.assign(size_t(width)*scale*height*scale*4,0);
         api->paintTile(doc,pixels.data(),width*scale,height*scale,across,op=="peek"?down:offset,tw,th);
+#ifdef _WIN32
+        if (kind==0) clear_surroundings(pixels,width*scale);
+#endif
         const int parts=api->getParts(doc), part=api->getPart(doc);
         std::string headers;
         if (kind == 1) {

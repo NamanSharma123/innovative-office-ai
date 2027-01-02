@@ -164,6 +164,9 @@ int main(int argc, char **argv) {
     std::vector<unsigned char> pixels(960 * height * 4);
     api->paintTile(doc, pixels.data(), 960, height, 0, 0, kind == 2 ? w : 12808,
                    kind == 2 ? h : kind == 1 ? 9606 : 16408);
+#ifdef _WIN32
+    if (kind == 0) clear_surroundings(pixels, 960);
+#endif
 #if defined(_WIN32) && defined(IOAI_DIAGNOSIS)
     // On Windows a worksheet is drawn black. Which request draws it? Counted: pixels that are not black.
     if (kind == 1) {

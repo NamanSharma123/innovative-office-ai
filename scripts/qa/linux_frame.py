@@ -286,6 +286,14 @@ def visit(scale: int, pictures: Path) -> int:
 
 def main() -> int:
     if sys.argv[1] == "--visit":
+        from core.local_network import install
+
+        install()
+        os.environ["DJANGO_SETTINGS_MODULE"] = "config.settings.desktop"
+        import django
+
+        django.setup()
+        os.umask(0o077)
         return visit(int(sys.argv[2]), Path(sys.argv[3]))
     pictures = Path(sys.argv[1]).resolve()
     pictures.mkdir(parents=True, exist_ok=True)

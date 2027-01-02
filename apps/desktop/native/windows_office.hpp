@@ -13,6 +13,9 @@
 static std::atomic<unsigned long long> deadline{0};
 // Ends the process if one request takes too long, as alarm(2) does.
 static void alarm(unsigned seconds) {
+#ifdef IOAI_DIAGNOSIS
+    seconds *= 15;  // a debugger takes its time
+#endif
     static std::once_flag once;
     deadline = seconds ? GetTickCount64() + seconds * 1000ULL : 0;
     std::call_once(once, [] {
@@ -84,6 +87,16 @@ static void usleep(unsigned microseconds) {
     for (auto now = GetTickCount64(); now < end; now = GetTickCount64()) {
         if (!SetTimer(engine_thread::window, engine_thread::PAUSE, static_cast<UINT>(end - now), nullptr)) leave(18);
         engine_thread::wait();
+    }
+}
+// The engine leaves the surroundings of a Writer page unpainted, and its Windows drawing gives those as black. The page
+// shows its own colour there. Cleared from each side of a line up to the first pixel that is not pure black.
+static void clear_surroundings(std::vector<unsigned char>& pixels, int width) {
+    const auto black = [](const unsigned char* at) { return !at[0] && !at[1] && !at[2] && at[3] == 255; };
+    for (size_t line = 0; line + size_t(width) * 4 <= pixels.size(); line += size_t(width) * 4) {
+        unsigned char *from = pixels.data() + line, *to = from + (size_t(width) - 1) * 4;
+        for (; from <= to && black(from); from += 4) from[3] = 0;
+        for (; to > from && black(to); to -= 4) to[3] = 0;
     }
 }
 #ifdef IOAI_DIAGNOSIS
