@@ -20,7 +20,7 @@ import './editorPanels.css';
 export type View = {side:''|'navigation'|'spelling'|'citations'; dialog:''|'preview'|'equation'|'link'|'rule'|'validation'|'pivot'|'filter'|'chart'|'master'; split:boolean; ruler:boolean;
   set:(change:Partial<Omit<View,'set'>>)=>void};
 const fonts = ['Liberation Serif','Liberation Sans','Arial','Times New Roman','Georgia','Helvetica','Courier New','Verdana','Kohinoor Devanagari'];
-const keys = ['Enter','Backspace','Delete','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Escape','Home','End'];
+const keys = ['Enter','Tab','Backspace','Delete','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Escape','Home','End'];
 const shortcuts: Record<string,string> = { a:'all', b:'bold', i:'italic', u:'underline', z:'undo', s:'save', x:'cut', c:'copy' };
 const picture = (png: string) => 'data:image/png;base64,' + png;
 
@@ -316,8 +316,10 @@ function Tile({doc, zoom, builder, pen, view}: {view: View; pen: Pen; doc: LiveD
               else doc.send(e.shiftKey && shortcut==='undo'?'redo':shortcut);
             } else if (keys.includes(key)) {
               e.preventDefault();
+              if (key==='Tab' && e.shiftKey) return; // the engine has no back-tab: keep focus on the page instead of leaving it
               if (sheets && cell) {
-                if (key==='Escape') setCell('');
+                if (key==='Tab') doc.send('key','Tab'); // saves the typed value, then moves one cell right
+                else if (key==='Escape') setCell('');
                 else if (key==='Backspace') setCell(cell.slice(0,-1));
                 else commit();
               } else doc.send('key',key);

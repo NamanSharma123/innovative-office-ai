@@ -562,6 +562,16 @@ test('print preview shows the pages before anything is printed',async()=>{
   expect(send).not.toHaveBeenCalledWith('print');
 });
 
+test('Sheets: Tab keeps the focus on the page and is sent to the engine, Shift+Tab only keeps the focus',()=>{
+  render(<Editor kind="sheets"/>);
+  const box=screen.getByLabelText('LibreOffice keyboard input');
+  expect(fireEvent.keyDown(box,{key:'Tab'})).toBe(false);
+  expect(send).toHaveBeenLastCalledWith('key','Tab');
+  send.mockClear();
+  expect(fireEvent.keyDown(box,{key:'Tab',shiftKey:true})).toBe(false);
+  expect(send).not.toHaveBeenCalled();
+});
+
 test('Sheets: the name box goes to a cell, and rejects other text',()=>{
   render(<Editor kind="sheets"/>);
   const box=screen.getByLabelText('Name box');

@@ -237,3 +237,22 @@ test('a file waits for the document that is being closed, and is refused while o
   expect(start).toHaveBeenCalledTimes(1);
   expect(opened()).toBeUndefined();
 });
+
+test('the last read after a command fetches the picture again, so early typing is not left blank',async()=>{
+  vi.useFakeTimers();
+  vi.stubGlobal('devicePixelRatio',1);
+  post.mockResolvedValue(values({geometry:Array(15).fill(1),png:'EARLY',selection:{}}));
+  expect(openTemplate({kind:'writer',text:'',format:'plain',page:0} as Tab,'project-report','Report')).toBe(true);
+  const {result}=renderHook(()=>useLive('writer'));
+  const doc=result.current.doc as LiveDocument;
+  await vi.advanceTimersByTimeAsync(0);
+  doc.send('text','Hello');
+  await vi.advanceTimersByTimeAsync(0);
+  expect(doc.png).toBe('EARLY');
+  post.mockResolvedValue(values({geometry:Array(15).fill(1),png:'LATE',selection:{}}));
+  await vi.advanceTimersByTimeAsync(4000);
+  const ops=bodies().map(b=>b.operation);
+  expect(ops.slice(ops.indexOf('text')+1).filter(o=>o!=='checkpoint')).toEqual(['selection','selection','view']);
+  expect(doc.png).toBe('LATE');
+  vi.unstubAllGlobals();
+});

@@ -94,13 +94,16 @@ export class LiveDocument {
       try {
         // On a high-density screen the same moment also fetches the picture at twice the size.
         const sharp = window.devicePixelRatio>1 && read===0;
-        const body={kind:this.kind,operation:sharp?'sharp':'selection',document:this.id};
+        // The last read also fetches the picture: typing that began while the page was still loading is drawn a moment
+        // after the answer that carried the first picture, which would otherwise stay blank.
+        const settled = read===READS.length-1;
+        const body={kind:this.kind,operation:sharp?'sharp':settled?'view':'selection',document:this.id};
         const {data}=await apiPost('/api/v1/macos/live/',valid,{body,timeoutMs:5000});
         if (data.selection && this.revision===version && documents.get(this.kind)===this) {
           if (read+1<READS.length) this.refreshSelection(read+1);
           else this.stale=false;
           this.selection=data.selection;
-          if (sharp && data.png) {
+          if ((sharp || settled) && data.png) {
             this.png=data.png;
             if (this.kind==='slides') this.thumbnails.set(this.geometry[4] ?? 0,data.png);
           }
