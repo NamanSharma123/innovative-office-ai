@@ -6,7 +6,13 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](OFFLINE-DESKTOP-PREVIEW.md).
 
-## 2027-01-02: results of 9a65e70, and the read-ahead removed (local only)
+## 2027-01-02: handover page for the next developer (local only)
+
+- **Implemented:** `AI.md` in the project's root: what the product is, its rules, its parts, how to set it up and test it, what is open and who each part waits for. `docs/HANDOFF.md` points to it. Its links and its numbers were checked against the project and the ledger.
+- **Results of 9a65e70:** every other part of the seven runs passed; only the Windows hover check failed.
+- **NOT RUN:** nobody has set the project up from a fresh clone with this page.
+
+## 2027-01-02: results of 9a65e70, and the read-ahead removed (pushed as 51e207b)
 
 - **Working on hosted Windows:** 46 PDF text jobs in a row ended well, so the crash of 6a97fcf did not come back. Its cause is **still not known**; the exit code is now logged if it does. PDF tools and recognition are within their limits again (one page 2.83 s, limit 6).
 - **Cold starts on Windows:** without reading ahead 9.3, 5.3 and 5.3 s, with it 5.6, 5.3 and 5.5 s. The check reported no problem, but only because the first and slowest start was no longer held to the limit. This is **not** a pass: 20.01 stays open.

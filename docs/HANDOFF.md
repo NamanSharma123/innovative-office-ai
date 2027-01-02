@@ -1,4 +1,6 @@
 # Handoff: features and security blockers
+**Old page (8 December 2026, Windows only). Start with [AI.md](../AI.md).**
+
 As of 2026-12-08, branch `feature/office-protection`. Everything below comes from one Windows 11 development computer. The per-feature record is [FEATURE-VERIFICATION-MATRIX.md](FEATURE-VERIFICATION-MATRIX.md); where this page and the matrix differ, the matrix wins.
 
 ## Position
