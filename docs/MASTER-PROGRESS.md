@@ -32,7 +32,7 @@ Observed action to UI condition in seconds with approximately 200 ms polling res
 
 ## Operational limits
 
-Use synthetic data and keep backups outside application folders. Use [desktop instructions](OFFLINE-DESKTOP-PREVIEW.md) and [native acceptance](testing/native-platform-acceptance.md). Local screenshots, synthetic files and logs are kept out of the public branch. The build host has separate copies of the two model packs. A DMG by itself does not install AI weights.
+Use synthetic data and keep backups outside application folders. Use [desktop instructions](platform/OFFLINE-DESKTOP-PREVIEW.md) and [native acceptance](testing/native-platform-acceptance.md). Local screenshots, synthetic files and logs are kept out of the public branch. The build host has separate copies of the two model packs. A DMG by itself does not install AI weights.
 
 ## Suite update and setup evidence
 

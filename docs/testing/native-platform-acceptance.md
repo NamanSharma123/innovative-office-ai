@@ -43,7 +43,7 @@ passing these prerequisites cannot establish release readiness.
 | Target | Implementation before acceptance | Native tests and evidence |
 |---|---|---|
 | Windows x64 | Preserve restricted existing editor; finish secure existing-file opening and release installer | Installed multi-document, all module/PDF/editor/recovery tests, second user, firewall/DNS/SMB capture, upgrade/rollback/uninstall; `scripts/check.ps1` |
-| macOS ARM64 | Build new self-contained app; persistent isolated interactive LOK host, keyboard/IME, editor commands and secure open/import | `docs/macos-final-native.md`, `tests.native.test_mac_workspace`, native shell/parser tests, GUI and round-trip checks; prove no sibling or system engine needed |
+| macOS ARM64 | Build new self-contained app; persistent isolated interactive LOK host, keyboard/IME, editor commands and secure open/import | `docs/platform/macos-final-native.md`, `tests.native.test_mac_workspace`, native shell/parser tests, GUI and round-trip checks; prove no sibling or system engine needed |
 | macOS Intel | Native x64 runtime and pinned engine/OCR payloads plus adapters; do not reuse ARM64 artifacts or count Rosetta as Intel hardware | Same installed acceptance on Intel hardware |
 | Ubuntu/Debian x64 | Native WebKitGTK shell, credential delivery, namespace/seccomp isolation, LOK host, offline DEB with runtime dependencies | Real native window and protected workers, protocol and resource checks, signed offline installer; no external office window |
 

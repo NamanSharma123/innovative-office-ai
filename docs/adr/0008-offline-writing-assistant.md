@@ -150,5 +150,5 @@ Decision (owner, 2026-12-09): Qwen3.5-0.8B is built as the optional **Lite** add
   folders; Uninstall removes the installation folder as before. Lite alone is a valid install.
 - **Not done / not verified:** real Lite inference inside the container and in the installed window (NOT RUN: about 1.1 GB
   free, the admission check declines, correctly); Lite under an 8 GB workload with a browser; repeated runs and worker
-  clean-up for Lite; a Hindi reader's review. See `docs/collaborator-ai-acceptance.md` for the procedure on a larger
+  clean-up for Lite; a Hindi reader's review. See `docs/testing/collaborator-ai-acceptance.md` for the procedure on a larger
   computer.

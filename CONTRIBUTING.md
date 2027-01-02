@@ -6,11 +6,11 @@ This is a private, proprietary repository. Contribute only if Innovative AI Solu
 
 ## Before you start
 - Set up with [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
-- Read [docs/HANDOFF.md](docs/HANDOFF.md) and the parts of [docs/specs/PRODUCT-CONTRACT.md](docs/specs/PRODUCT-CONTRACT.md) that apply (line map: `docs/specs/INDEX.md`). The contract and its addenda control.
+- Read [AI.md](AI.md) and the parts of [docs/specs/PRODUCT-CONTRACT.md](docs/specs/PRODUCT-CONTRACT.md) that apply (line map: `docs/specs/INDEX.md`). The contract and its addenda control.
 
 ## Workflow
-- Work on a branch from `develop`; open a pull request into `develop`. No force pushes to shared branches.
-- One bounded change per pull request, with its tests.
+- There is one branch, `main`. Commit locally; push only after the owner has agreed to those commits. Never force a push.
+- One bounded change per commit, with its tests.
 - Run `.\scripts\check.ps1` and report each result as PASS, FAIL or NOT RUN. A skipped test is not a pass.
 - Update the feature matrix, `docs/progress.md` and `docs/tasks.md` when a feature's state changes. Implemented, Working and Verified are separate: never infer one from another.
 

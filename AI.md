@@ -136,7 +136,7 @@ A new push stops most runs that are still going, so wait for them before pushing
 - **A landscape Writer document** is saved without the `landscape` mark in DOCX. The page size itself is right.
 - **Charts on Windows** pass their tests, but nobody has looked at one in a picture.
 - **Undone tests on real machines:** printers, several monitors, screen readers, Hindi typing with a real keyboard, Windows 10 and 11 on a person's computer.
-- **Older documents in `docs/`** describe earlier states. [HANDOFF.md](docs/HANDOFF.md) is from 8 December 2026 and covers Windows only.
+- **Old plans** are in `docs/archive/` and are not up to date. Some dated pages elsewhere in `docs/` also describe earlier states.
 
 ## 7. The first day
 
@@ -153,6 +153,7 @@ A new push stops most runs that are still going, so wait for them before pushing
 
 | Question | File |
 |---|---|
+| What is each folder and document for? | [docs/README.md](docs/README.md), [scripts/README.md](scripts/README.md), [apps/README.md](apps/README.md), [tests/README.md](tests/README.md) |
 | What exactly is open? | [PHASE-ACCEPTANCE-CHECKLIST.md](docs/PHASE-ACCEPTANCE-CHECKLIST.md): a dot means open |
 | What happened, and why? | [progress.md](docs/progress.md), newest first |
 | Is a feature built, working, verified? | [FEATURE-VERIFICATION-MATRIX.md](docs/FEATURE-VERIFICATION-MATRIX.md) |

@@ -3,7 +3,7 @@
 > Draft for the owner's review. **The reporting contact below must be filled in before collaborators are added.**
 
 ## Status
-Unsigned internal alpha. No release is supported, and no independent security assessment, VAPT or certification has been done. Known open items: [docs/HANDOFF.md](docs/HANDOFF.md).
+Unsigned internal alpha. No release is supported, and no independent security assessment, VAPT or certification has been done. Known open items: [AI.md](AI.md), sections 5 and 6, and the [blocker register](docs/BLOCKER-REGISTER.md).
 
 ## Reporting a problem
 Report privately to: **[owner to fill in: name and e-mail address]**.

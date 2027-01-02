@@ -7,7 +7,7 @@ supported because Python runs there.
 
 States: "available" (an adapter exists and is used), "not_implemented" (planned, nothing exists), "blocked" (an
 architecture decision or an operating-system limit prevents the planned approach: see `reason`). "available" says
-the code exists on that platform; whether it was tested there is recorded only in docs/PLATFORM-VERIFICATION-MATRIX.md.
+the code exists on that platform; whether it was tested there is recorded only in docs/platform/PLATFORM-VERIFICATION-MATRIX.md.
 """
 
 import platform

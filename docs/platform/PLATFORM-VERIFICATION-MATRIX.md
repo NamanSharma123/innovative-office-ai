@@ -1,8 +1,8 @@
 # Platform verification matrix (2026-12-18)
 
-See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 app, Windows per-user setup, Ubuntu DEB, phase checklist and remaining release gates. Use synthetic documents only.
+See the [offline development record](../MASTER-PROGRESS.md) for the updated ARM64 app, Windows per-user setup, Ubuntu DEB, phase checklist and remaining release gates. Use synthetic documents only.
 
-The [2026-12-29 Apple Silicon results](macos-final-native.md) supersede the historical ARM64 column below. The native application runs on one development Mac. No platform support declaration changes. The 2026-12-30 ARM64 development app passed installed startup with its own embedded engine on one Mac. See the [native checks and remaining gaps](macos-final-native.md#self-contained-development-build-on-apple-silicon). See [installed smoke gate and outstanding native checks](testing/native-platform-acceptance.md). The Linux environment probe lacked WebKitGTK and could not create a bubblewrap network namespace; no Linux capability has been enabled.
+The [2026-12-29 Apple Silicon results](macos-final-native.md) supersede the historical ARM64 column below. The native application runs on one development Mac. No platform support declaration changes. The 2026-12-30 ARM64 development app passed installed startup with its own embedded engine on one Mac. See the [native checks and remaining gaps](macos-final-native.md#self-contained-development-build-on-apple-silicon). See [installed smoke gate and outstanding native checks](../testing/native-platform-acceptance.md). The Linux environment probe lacked WebKitGTK and could not create a bubblewrap network namespace; no Linux capability has been enabled.
 
 Per capability and platform, three independent statuses (as in FEATURE-VERIFICATION-MATRIX.md): **I**mplemented (code exists
 for that platform), **W**orking (run in the actual native application on that platform), **V**erified (tests plus acceptance

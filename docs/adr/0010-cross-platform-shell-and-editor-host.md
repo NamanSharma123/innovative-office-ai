@@ -1,6 +1,6 @@
 # ADR 0010: Cross-platform window, credential delivery and editor host (DRAFT, needs owner and security decisions)
 
-Status: D1 **APPROVED by the owner 2026-12-18 and implemented server side** (`core/runtime.py`, `core/views.launch`, middleware; tests TEST-SEC-30..; no shell calls it yet). D2: owner approved a **time-boxed LibreOfficeKit feasibility spike only** (`docs/spikes/LOK-FEASIBILITY.md`). D3 proposed. The capability table is `core/platform_support.py`. Contract: Windows,
+Status: D1 **APPROVED by the owner 2026-12-18 and implemented server side** (`core/runtime.py`, `core/views.launch`, middleware; tests TEST-SEC-30..; no shell calls it yet). D2: owner approved a **time-boxed LibreOfficeKit feasibility spike only** (`docs/archive/LOK-FEASIBILITY.md`). D3 proposed. The capability table is `core/platform_support.py`. Contract: Windows,
 Ubuntu/Debian and macOS (Intel, Apple Silicon); no Electron, Tauri or Rust; editing inside the application window.
 
 ## Problem
@@ -37,7 +37,7 @@ macOS: App Sandbox profile via `sandbox-exec`-style profile or XPC helper, netwo
 Parsers of untrusted files stay refused on a platform until its sandbox exists (already the behaviour).
 
 ## Consequences
-Platforms become "supported" only through the matrix in `docs/PLATFORM-VERIFICATION-MATRIX.md` (native installed acceptance).
+Platforms become "supported" only through the matrix in `docs/platform/PLATFORM-VERIFICATION-MATRIX.md` (native installed acceptance).
 
 ## Integration note (2026-12-18): two credential mechanisms, one rule
 

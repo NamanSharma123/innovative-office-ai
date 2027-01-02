@@ -26,7 +26,7 @@ Before deployment test a disconnected clean computer for each platform, two real
 
 ## Current offline development builds
 
-The [evidence ledger](MASTER-PROGRESS.md) identifies the package revisions. Preserve original documents, back up critical data and quit before switching versions. Development media is restricted to synthetic files. Do not bypass OS security controls to run an unsigned package.
+The [evidence ledger](../MASTER-PROGRESS.md) identifies the package revisions. Preserve original documents, back up critical data and quit before switching versions. Development media is restricted to synthetic files. Do not bypass OS security controls to run an unsigned package.
 
 ### Mac ARM64
 

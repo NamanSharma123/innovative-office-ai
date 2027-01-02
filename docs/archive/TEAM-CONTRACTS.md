@@ -28,7 +28,7 @@ push or merge to `main` without the owner's approval; one pull request per branc
 - Shared (UI, API, jobs, validators, licensing, tests under `tests/unit|contract|e2e`): maintainers; any port change here needs review from the Windows owner.
 - Windows only: `engine/embed/windows.py`, `engine/isolation.py`, `jobs/appcontainer.py`, `security/IoaiEngineFirewall.ps1`, `scripts/packaging/alpha|media`: Windows owner.
 - Per platform: `*_macos.py`, `*_linux.py`, `scripts/packaging/macos|linux`: that platform's owner.
-- `docs/platform/*`, `docs/PLATFORM-VERIFICATION-MATRIX.md`: each owner updates only their own platform column.
+- `docs/platform/*`, `docs/platform/PLATFORM-VERIFICATION-MATRIX.md`: each owner updates only their own platform column.
 
 ## Per-platform start instructions
 **Windows x64**: Python 3.14, Node, `uv`; `scripts\check.ps1`; run the app `D:\...\installed-<date>\app\InnovativeOfficeAI.exe`; pytest basetemp on a drive whose
