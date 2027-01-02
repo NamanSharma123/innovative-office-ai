@@ -256,3 +256,15 @@ test('the last read after a command fetches the picture again, so early typing i
   expect(doc.png).toBe('LATE');
   vi.unstubAllGlobals();
 });
+
+test('a slow first start says why it takes long, and does not overwrite an answer that arrived',async()=>{
+  vi.useFakeTimers();
+  let release:(v:unknown)=>void=()=>undefined;
+  post.mockReturnValue(new Promise(resolve=>{release=resolve;}));
+  const doc=new LiveDocument({kind:'sheets',text:'',format:'plain',page:0} as Tab,false);
+  await vi.advanceTimersByTimeAsync(9000);
+  expect(doc.status).toMatch(/first start after installing/);
+  release({data:{result:'ok',document:'a'.repeat(32),geometry:Array(15).fill(1),png:'AAAA',selection:{}}});
+  await vi.advanceTimersByTimeAsync(0);
+  expect(doc.status).toBe('');
+});

@@ -187,6 +187,13 @@ export class LiveDocument {
     this.emptySlide = !tab.text && !resume && !restore && !template;
     this.startData = template ? {template,format:'plain',page:0,text:''} : restore ? {document:restore,format:'plain',page:0,text:'',...(version ? { version } : {})} : { format: tab.format, page: resume ? 0 : tab.page, text: resume ? ending : tab.text, ...(recent ? { recent } : {}) };
     this.status = 'Opening LibreOffice…';
+    // Checking the office engine takes minutes on the very first start after an install, while the antivirus scans its files.
+    window.setTimeout(()=>{
+      if (!this.id && this.status==='Opening LibreOffice…') {
+        this.status = 'Still opening LibreOffice… The first start after installing checks the office engine and can take a few minutes. Later starts are quick.';
+        notify();
+      }
+    },8000);
     this.send(restore ? 'restore' : resume ? 'resume' : 'start');
   }
   send(operation: string, text = '', ...coords: number[]) {
