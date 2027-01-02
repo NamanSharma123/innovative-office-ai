@@ -8,22 +8,23 @@ from __future__ import annotations
 import ctypes
 import uuid
 from collections.abc import Callable, Iterable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
 _FACTORY = uuid.UUID("7ab36653-1796-484b-bdfa-e74f1db7c1dc")
 _FACTORY_INTERFACE = uuid.UUID("8e018a9d-2415-4677-bf08-794ea61f94bb")
-_IN_PROCESS, _MULTITHREADED, _OTHER_MODE = 1, 0, -2147417850  # RPC_E_CHANGED_MODE: already set up another way
+_IN_PROCESS, _MULTITHREADED, _ONE_THREAD, _OTHER_MODE = 1, 0, 2, -2147417850  # RPC_E_CHANGED_MODE: already set up another way
 _ADDRESS = ctypes.c_void_p
 _GUESSES = 6
 
 
 @contextmanager
-def _com() -> Iterator[Any]:
+def _com(mode: int = _MULTITHREADED) -> Iterator[Any]:
     ole = ctypes.WinDLL("ole32")  # type: ignore[attr-defined,unused-ignore]
     ole.CoTaskMemFree.argtypes, ole.CoTaskMemFree.restype = [_ADDRESS], None
-    started = ctypes.c_long(ole.CoInitializeEx(None, _MULTITHREADED)).value
+    started = ctypes.c_long(ole.CoInitializeEx(None, mode)).value
     if started < 0 and started != _OTHER_MODE:
         raise OSError("Windows services are not available")
     try:
@@ -53,8 +54,17 @@ def _made(thing: Any, slot: int, types: tuple[Any, ...] = (), values: tuple[Any,
 
 
 def show_in_folder(path: Path) -> None:
-    """File Explorer with the file selected. The name is never part of a command line."""
-    with _com():
+    """File Explorer with the file selected. The name is never part of a command line.
+
+    On a thread of its own, set up the way the shell's functions expect: on a thread for many, Windows opened the folder
+    but did not select the file.
+    """
+    with ThreadPoolExecutor(1) as alone:
+        alone.submit(_show, path).result()
+
+
+def _show(path: Path) -> None:
+    with _com(_ONE_THREAD):
         shell = ctypes.WinDLL("shell32")  # type: ignore[attr-defined,unused-ignore]
         shell.ILCreateFromPathW.argtypes, shell.ILCreateFromPathW.restype = [ctypes.c_wchar_p], _ADDRESS
         shell.ILFree.argtypes, shell.ILFree.restype = [_ADDRESS], None

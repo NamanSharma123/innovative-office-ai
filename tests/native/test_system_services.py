@@ -94,6 +94,11 @@ class SystemServices(unittest.TestCase):
             if found and found[0]["chosen"]:
                 break
             time.sleep(0.5)
+        if found and not found[0]["chosen"]:  # only to learn more: does it work once the folder is open?
+            self.reveal(file)
+            time.sleep(3)
+            again = subprocess.run([*shell, SHOWN], capture_output=True, text=True, check=False).stdout  # noqa: S603
+            reply += f" and after asking again: {again}"
         self.assertEqual([Path(name) for item in found for name in item["chosen"]], [file],
                          f"File Explorer shows: {reply}")
 
