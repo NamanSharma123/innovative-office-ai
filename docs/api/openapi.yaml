@@ -1219,6 +1219,26 @@ paths:
               schema:
                 $ref: '#/components/schemas/Remove'
           description: ''
+  /api/v1/offline/update/back/:
+    post:
+      operationId: offline_update_back_create
+      tags:
+      - offline
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Scheduled'
+        required: true
+      security:
+      - launchToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Scheduled'
+          description: ''
   /api/v1/offline/update/install/:
     post:
       operationId: offline_update_install_create
@@ -2774,23 +2794,34 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Model'
-        staged_update:
+        version:
           type: string
+        staged_update:
+          allOf:
+          - $ref: '#/components/schemas/Update'
           nullable: true
         update_can_install:
           type: boolean
         update_scheduled:
           type: string
           nullable: true
+        going_back:
+          type: boolean
+        previous_version:
+          type: string
+          nullable: true
       required:
       - editions
+      - going_back
       - installation_id
       - keys_configured
       - license
       - models
+      - previous_version
       - staged_update
       - update_can_install
       - update_scheduled
+      - version
     OpenResult:
       type: object
       properties:
@@ -3437,6 +3468,19 @@ components:
       - stopped
       - task
       - user
+    Update:
+      type: object
+      properties:
+        version:
+          type: string
+        size:
+          type: integer
+        notes:
+          type: string
+      required:
+      - notes
+      - size
+      - version
     VaultImportResult:
       type: object
       properties:

@@ -45,3 +45,11 @@ and installs it after being closed, using the installer of the current copy; an 
 files are not protected by the signature while they wait. Running `Install.ps1 -Upgrade` by hand installs whatever
 version the user chooses, older ones included.
 Model packs are verified and stored; no inference engine is included.
+
+## Updates on a Mac (`core/mac_update.py`)
+
+- The signed manifest may hold `notes`: plain text, at most 4000 characters. Settings show the version, the size and the notes before anything is installed, on every system.
+- The package is one zip, made with `ditto -c -k --keepParent`, holding the `.app`. It must have the same bundle identifier, the version of the manifest, a whole seal and no link that leads out of it.
+- The coming version is started once without a window and with an empty profile before the application is closed, and once more in its final place. If it does not start, nothing is changed, or the version before it is put back.
+- The replaced version is kept in `offline/previous` of the data folder, one at a time, about 1.1 GB. Settings offer to go back to it. If the newer version converted the database, the copy from before the conversion is used and the newer one is kept in `database-of-newer-version-<time>`; tasks listed since then are then not shown.
+- An application that runs from the disk image, or in a folder this person may not change, cannot be replaced.

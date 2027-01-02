@@ -35,6 +35,8 @@ On Windows, the package's `Install.ps1` takes `-Provision defaults.json`. The fi
 
 Licences, updates and model packs are signed files brought on local media. **This build trusts no signing key, so it accepts none of them**, and nothing in it is limited by a licence. Opening your documents, recovery and unlocking files never depend on one.
 
+When a build with a key accepts an update, Settings show its version, size and notes before it is installed. On a Mac the replaced version is kept, and Settings offer to go back to it. Documents and settings stay both ways.
+
 To upgrade today, install the newer package. Before it changes its database, the application keeps a copy named `before-migration-…` in the data folder's `db` folder. It refuses a database written by a newer version and leaves it unchanged.
 
 ## Backup

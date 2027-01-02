@@ -193,12 +193,14 @@ def import_update(data: Path, source: Path, version: str) -> Manifest:
     return manifest
 
 
-def staged_update(data: Path) -> str | None:
+def staged_update(data: Path) -> dict[str, Any] | None:
+    """What the kept update says about itself: version, size in bytes and notes. Signature checked on each reading."""
     try:
         content = (_folder(data) / "updates" / ("update" + MANIFEST_SUFFIX)).read_bytes()
         body = signed.verify(content, "update")
-        return str(body["version"])
-    except (OSError, SignedError, KeyError):
+        return {"version": str(body["version"]), "size": sum(int(item["size"]) for item in body["files"]),
+                "notes": str(body.get("notes", ""))}
+    except (OSError, SignedError, KeyError, TypeError, ValueError):
         return None
 
 

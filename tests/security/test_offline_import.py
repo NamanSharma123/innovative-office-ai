@@ -119,7 +119,7 @@ def test_update_is_staged_once_and_never_rolled_back(tmp_path: Path) -> None:
     data = tmp_path / "data"
     first = package(tmp_path / "u1", "update", 5)
     offline.import_update(data, first, "0.1.0")
-    assert offline.staged_update(data) == "9.0.0"
+    assert (offline.staged_update(data) or {})["version"] == "9.0.0"
     assert refused(lambda: offline.import_update(data, first, "0.1.0")) == "not_newer"
     older = package(tmp_path / "u0", "update", 4, "10.0.0")
     assert refused(lambda: offline.import_update(data, older, "0.1.0")) == "not_newer"
@@ -129,7 +129,7 @@ def test_update_is_staged_once_and_never_rolled_back(tmp_path: Path) -> None:
     (tmp_path / "u2" / "files" / "part.bin").write_bytes(b"data")
     (tmp_path / "u2" / "files" / "extra.dll").write_bytes(b"x")
     assert refused(lambda: offline.import_update(data, changed, "0.1.0")) == "files_differ"
-    assert not list((data / "offline").glob("staging-*")) and offline.staged_update(data) == "9.0.0"
+    assert not list((data / "offline").glob("staging-*")) and (offline.staged_update(data) or {})["version"] == "9.0.0"
 
 
 def test_model_packs_need_the_licence_feature(tmp_path: Path) -> None:

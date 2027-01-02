@@ -8,7 +8,13 @@ from django.urls import URLPattern, URLResolver, path
 from core import ui_assets
 from core.document_views import DocumentPickView
 from core.locker_views import LockerPickView, LockerRunView
-from core.offline_views import ModelRemoveView, OfflineImportView, OfflineStateView, UpdateInstallView
+from core.offline_views import (
+    ModelRemoveView,
+    OfflineImportView,
+    OfflineStateView,
+    UpdateBackView,
+    UpdateInstallView,
+)
 from core.vault_views import (
     VaultCreateView,
     VaultExportView,
@@ -199,6 +205,7 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("api/v1/offline/", OfflineStateView.as_view(), name="offline"),
     path("api/v1/offline/import/", OfflineImportView.as_view(), name="offline-import"),
     path("api/v1/offline/update/install/", UpdateInstallView.as_view(), name="offline-update-install"),
+    path("api/v1/offline/update/back/", UpdateBackView.as_view(), name="offline-update-back"),
     path("api/v1/offline/models/remove/", ModelRemoveView.as_view(), name="offline-model-remove"),
     path("api/v1/macros/policy/", MacroPolicyView.as_view(), name="macros-policy"),
     path("api/v1/engine/", EngineView.as_view(), name="engine"),

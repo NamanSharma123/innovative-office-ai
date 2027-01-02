@@ -2,7 +2,8 @@
 
 The signed package holds one file: the release archive. Everything is verified again immediately before use, the archive
 is unpacked beside it, and the installer of the CURRENT installation (not one from the package) replaces the program
-once this process has ended. That installer restores the old copy if anything fails.
+once this process has ended. That installer restores the old copy if anything fails. On a Mac core/mac_update.py does
+the same, and keeps the replaced version so that the person can go back to it.
 
 Limit: the unpacked files wait in the user's own data folder until the application is closed. Someone who can change
 them there can equally change a per-user installation directly, so this adds no new privilege, but the signature does
@@ -18,7 +19,7 @@ import zipfile
 from collections.abc import Callable
 from pathlib import Path
 
-from core import offline, signed
+from core import mac_update, offline, signed
 from core.signed import SignedError
 from core.updates import Manifest, verify_files, verify_manifest
 from engine.netguard import system_directory
@@ -28,10 +29,13 @@ INSTALLER = "Install.ps1"
 LOG_NAME = "update.log"
 MAX_UNPACKED_BYTES = 4 * 1024**3
 _scheduled: str | None = None
+_going_back = False
 
 
 def installed_root() -> Path | None:
     """The folder the running program was installed into, or None (run from source, or copied by hand)."""
+    if sys.platform == "darwin":
+        return mac_update.installed_bundle()
     if sys.platform != "win32" or not getattr(sys, "frozen", False):
         return None
     root = Path(sys.executable).resolve().parent.parent
@@ -40,7 +44,7 @@ def installed_root() -> Path | None:
 
 def elevated() -> bool:
     if sys.platform != "win32":
-        return False
+        return hasattr(os, "geteuid") and os.geteuid() == 0
     import ctypes
 
     return bool(ctypes.windll.shell32.IsUserAnAdmin())
@@ -48,6 +52,35 @@ def elevated() -> bool:
 
 def scheduled() -> str | None:
     return _scheduled
+
+
+def going_back() -> bool:
+    return _going_back
+
+
+def previous_version(data: Path, version: str) -> str | None:
+    """The version that `go_back` would bring back. Only a Mac keeps one."""
+    kept = mac_update.previous(data, offline._read_state(data), version)
+    return kept.version if kept else None
+
+
+def go_back(data: Path, version: str, *, mac_launcher: Callable[[list[str], Path], None] = mac_update.launch) -> str:
+    """Prepares the return to the kept version when this process ends. Returns that version."""
+    global _scheduled, _going_back
+    if _scheduled is not None:
+        raise SignedError("update_scheduled")
+    installed = installed_root()
+    kept = mac_update.previous(data, offline._read_state(data), version)
+    if installed is None or kept is None:
+        raise SignedError("no_previous")
+    if elevated():
+        raise SignedError("elevated")
+    older = mac_update.older_database(data, kept)
+    mac_update.check_coming(kept.bundle, installed, kept.version)
+    mac_launcher(mac_update.arguments(os.getpid(), installed, kept.bundle, None, data, older),
+                 data / "offline" / LOG_NAME)
+    _scheduled, _going_back = kept.version, True
+    return kept.version
 
 
 def ready_update(data: Path, version: str) -> Manifest:
@@ -123,7 +156,26 @@ def launch(script: str) -> None:
     )
 
 
-def schedule(data: Path, version: str, *, launcher: Callable[[str], None] = launch) -> str:
+def _schedule_mac(data: Path, version: str, installed: Path, manifest: Manifest,
+                  launcher: Callable[[list[str], Path], None]) -> str:
+    coming_version = ".".join(str(part) for part in manifest.version)
+    updates = data / "offline" / "updates"
+    unpacked = updates / "unpacked"
+    try:
+        coming = mac_update.unpack(updates / "files" / manifest.files[0][0], unpacked, MAX_UNPACKED_BYTES)
+        mac_update.check_coming(coming, installed, coming_version)
+        kept = mac_update.record(data, version)
+    except BaseException:
+        shutil.rmtree(unpacked, ignore_errors=True)
+        raise
+    offline._write_state(data, {**offline._read_state(data), "previous": kept})
+    launcher(mac_update.arguments(os.getpid(), installed, coming, mac_update.kept_bundle(data, installed), data, None),
+             data / "offline" / LOG_NAME)
+    return coming_version
+
+
+def schedule(data: Path, version: str, *, launcher: Callable[[str], None] = launch,
+             mac_launcher: Callable[[list[str], Path], None] = mac_update.launch) -> str:
     """Prepares the update to install when this process ends. Returns its version."""
     global _scheduled
     root = installed_root()
@@ -137,6 +189,9 @@ def schedule(data: Path, version: str, *, launcher: Callable[[str], None] = laun
     if not signed.TRUSTED_KEYS:
         raise SignedError("unknown_key")
     manifest = ready_update(data, version)
+    if root.suffix == ".app":
+        _scheduled = _schedule_mac(data, version, root, manifest, mac_launcher)
+        return _scheduled
     updates = data / "offline" / "updates"
     unpacked = updates / "unpacked"
     package = unpack(updates / "files" / manifest.files[0][0], unpacked)

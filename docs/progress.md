@@ -6,7 +6,16 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](OFFLINE-DESKTOP-PREVIEW.md).
 
-## 2027-01-02: results of 6ffdc3a, and a correction of the build step (local only)
+## 2027-01-02: updating a Mac, seeing an update before installing it, and going back (local only)
+
+- **Implemented:** `core/mac_update.py`: a verified update replaces the Mac application after it is closed, the replaced version is kept, and Settings offer to go back to it. A version that does not start is refused, or the old one is put back. Going back over a converted database uses the copy from before the conversion and keeps the newer one. Settings show version, size and the vendor's notes before installation, on all systems; the signed manifest may now hold `notes`.
+- **Works on this Mac, `scripts/qa/macos_update_cycle.py`, 18 checks, no failure:** the real builds of 31 December and 1 January (sealed again as 0.2.0) were exchanged and exchanged back in a disposable folder. Settings and documents stayed both ways, both versions opened the same data folder, and nothing was left beside them. Preparing took 65 s while other tests ran.
+- **Verified:** 12 new security tests with small sealed applications and the real script (one that does not start, in the package and in its place; a changed, wrong or foreign application; a link that leads out; a converted database); the page tests; the API description.
+- **NOT RUN:** the whole way inside the packaged application's own window. It trusts no signing key, so it accepts no update, and the installed build does not hold this code yet.
+- **Results of ca78b48 on hosted Windows (53228876372):** the correction works: the smaller engine draws and exports all three kinds closed in, in 1.6 to 2.2 s. First Writer document 4.9 s (limit 8 s), Sheets 1.5 s, Slides 1.7 s. Every part of the editor window passed except the cold start: 9.0, 5.7 and 5.3 s (limit 6 s). The long engine tests, with the File Explorer check, were still running when this was written.
+- **Ledger:** 5 rows more: 1878 of 2263 (Mac 650, Windows 612, Ubuntu 616).
+
+## 2027-01-02: results of 6ffdc3a, and a correction of the build step (pushed as ca78b48)
 
 - **Works on hosted Windows (run 53223706963):** the installed program takes 1253 MB instead of 1993 MB (limit 1536 MB). Installed, it exports a document of each kind with the smaller engine, closed in, and passed every other step of the installation check.
 - **Works on hosted Ubuntu:** the whole installation check (53223707042, 1291 MB) and all seven parts of the editor window (53223707020). Cold starts 2.9, 2.8 and 2.8 s; 20.01 stays open, because the run before had 7.1 s and the cause is not known.

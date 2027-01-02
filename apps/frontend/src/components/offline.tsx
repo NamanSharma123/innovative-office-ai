@@ -10,9 +10,12 @@ export interface OfflineState {
   license: { state: string; customer: string | null; edition: string | null; expires: string | null; features: string[] };
   models: { id: string; name: string; task: string; languages: string[]; ram_mb: number; license: string;
     version: string; enough_memory: boolean }[];
-  staged_update: string | null;
+  version: string;
+  staged_update: { version: string; size: number; notes: string } | null;
   update_can_install: boolean;
   update_scheduled: string | null;
+  going_back: boolean;
+  previous_version: string | null;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
@@ -43,6 +46,10 @@ export const OFFLINE_ERRORS: Record<string, string> = {
   package_too_large: 'The package is larger than this application accepts.',
   unsupported_type: 'Choose a file of the expected type, stored on this computer.',
   import_failed: 'The file could not be read or stored.',
+  does_not_start: 'The other version does not start on this Mac. Nothing was changed.',
+  no_previous: 'No earlier version is kept on this computer.',
+  no_older_database: 'The earlier version cannot read the present data, and no older copy of it was found. Nothing was changed.',
+  database_unavailable: 'The application data could not be read. Nothing was changed.',
   no_update: 'There is no kept update to install.',
   not_installable: 'This update does not contain a program package. Nothing was changed.',
   not_installed_copy: 'Updates can only be installed into a copy set up by the installer.',
@@ -120,9 +127,11 @@ export function LicencePanel({ connected }: { connected: boolean }) {
           ['Expires', license.state === 'valid' && (license.expires ?? 'Never')],
           ['Includes', names(license.features)],
           ['Installation ID', state.installation_id],
-          ['Verified update', state.staged_update && (state.update_scheduled
-            ? `${state.staged_update} (installs when you close the application)`
-            : `${state.staged_update} (not installed)`)],
+          ['Installed version', state.version],
+          ['Verified update', state.staged_update && (state.update_scheduled && !state.going_back
+            ? `${state.staged_update.version} (installs when you close the application)`
+            : `${state.staged_update.version} (not installed)`)],
+          ['Going back', state.going_back && `Version ${state.update_scheduled} returns when you close the application`],
         ] as const).filter(([, value]) => value).map(([name, value]) => (
           <div key={name}><dt>{name}</dt><dd className="break-all">{value}</dd></div>
         ))}
@@ -144,19 +153,48 @@ export function LicencePanel({ connected }: { connected: boolean }) {
           onClick={() => void importFile('update', 'Update verified and kept.')}>
           Import update
         </button>
-        {state.staged_update && state.update_can_install && !state.update_scheduled && (
+      </div>
+      {state.staged_update && !state.update_scheduled && (
+        <section aria-label="Update preview" className="space-y-2">
+          <h3>Before you install version {state.staged_update.version}</h3>
+          <p>
+            It replaces version {state.version}. The package is {megabytes(state.staged_update.size)} MB. Your documents
+            and settings stay.
+          </p>
+          <p className="whitespace-pre-wrap break-words">
+            {state.staged_update.notes || 'The package does not say what is new.'}
+          </p>
+          {state.update_can_install ? (
+            <button type="button" className="button-quiet" disabled={busy}
+              onClick={() => void act(async () => {
+                await apiPost('/api/v1/offline/update/install/', isScheduled,
+                  { body: { confirm: true }, timeoutMs: DIALOG_MS });
+                return 'Ready. Close the application to install the update, then start it again.';
+              })}>Install when I close the application</button>
+          ) : <p className="text-muted">{OFFLINE_ERRORS.not_installed_copy}</p>}
+        </section>
+      )}
+      {state.previous_version && !state.update_scheduled && (
+        <section aria-label="Earlier version" className="space-y-2">
+          <p>
+            Version {state.previous_version} is kept on this computer. Documents and settings stay when you go back. If
+            version {state.version} changed the list of earlier tasks, the list from before the update returns.
+          </p>
           <button type="button" className="button-quiet" disabled={busy}
             onClick={() => void act(async () => {
-              await apiPost('/api/v1/offline/update/install/', isScheduled,
+              await apiPost('/api/v1/offline/update/back/', isScheduled,
                 { body: { confirm: true }, timeoutMs: DIALOG_MS });
-              return 'Ready. Close the application to install the update, then start it again.';
-            })}>Install when I close the application</button>
-        )}
-      </div>
+              return 'Ready. Close the application to go back, then start it again.';
+            })}>Go back to version {state.previous_version} when I close the application</button>
+        </section>
+      )}
       <p role="status" className="status-note">{busy ? 'Working' : message}</p>
     </div>
   );
 }
+
+// A package is never shown as 0 MB.
+const megabytes = (bytes: number) => Math.max(1, Math.round(bytes / 1024 ** 2));
 
 const TASK_NAMES: Record<string, string> = { translation: 'Translation', assistant: 'Writing assistant' };
 

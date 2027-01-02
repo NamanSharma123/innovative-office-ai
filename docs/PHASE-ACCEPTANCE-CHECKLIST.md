@@ -29,10 +29,10 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 17 | Macro Execution | 3 / 63 | 4.8% | 95.2% |
 | 18 | Multi-User Data Isolation | 39 / 44 | 88.6% | 11.4% |
 | 19 | Security Verification | 64 / 81 | 79.0% | 21.0% |
-| 20 | Performance Optimization | 107 / 114 | 93.9% | 6.1% |
+| 20 | Performance Optimization | 108 / 114 | 94.7% | 5.3% |
 | 21 | Complete Offline Installation | 89 / 103 | 86.4% | 13.6% |
-| 22 | Commercial Distribution | 76 / 111 | 68.5% | 31.5% |
-| All | All applicable target checks | 1873 / 2263 | 82.8% | 17.2% |
+| 22 | Commercial Distribution | 80 / 111 | 72.1% | 27.9% |
+| All | All applicable target checks | 1878 / 2263 | 83.0% | 17.0% |
 
 ## 01 · Complete Offline Architecture
 
@@ -867,7 +867,7 @@ Windows and Ubuntu credits of 2027-01-01 in phases 01, 18 and 19 come from tests
 | 20.01 | Cold startup | ✓ | · | · |
 | 20.02 | Warm startup | ✓ | ✓ | ✓ |
 | 20.03 | Time to interactive dashboard | ✓ | ✓ | ✓ |
-| 20.04 | Writer readiness | ✓ | · | ✓ |
+| 20.04 | Writer readiness | ✓ | ✓ | ✓ |
 | 20.05 | Sheets readiness | ✓ | ✓ | ✓ |
 | 20.06 | Slides readiness | ✓ | ✓ | ✓ |
 | 20.07 | Document opening | ✓ | ✓ | ✓ |
@@ -905,7 +905,7 @@ Windows and Ubuntu credits of 2027-01-01 in phases 01, 18 and 19 come from tests
 
 Mac credits of 2026-12-31 for phase 20 were measured on one Apple M1 with 8 GB (numbers in `docs/benchmarks/baseline.md`). 20.01 is a start with the application's files dropped from the file cache, not a restart of the Mac; the very first start of a new copy took about 9 seconds while macOS checked it. 20.18 is the power figure of `top` at rest, not a battery run-down. 20.27: a worksheet draws only what is in view and long lists skip rows out of view. 20.30 to 20.32 are the job queue, its cancel and its progress; jobs in a separate process are Windows only. 20.36 was timed in the real window by script, not judged by a person.
 
-Credits of 2027-01-01 from e916bea: 07.23 and 20.23 on Windows and Ubuntu (runs 53167410950, 53167411105, 53167411154), and 20.01, 20.04, 20.07, 20.19, 20.20 and 20.24 on Ubuntu (53167411105), all on hosted computers. On Windows 20.04 and 20.07 **failed** their limits (8.0 s and 6.7 s; limits 8 s and 4 s). 20.17 on Ubuntu: 1291 MB installed (53167411006); on Windows it **failed** with 1993 MB (53167411012; limit 1536 MB). From e88eb20 on Ubuntu (53170835702): 07.13, 20.26, 20.27, 20.28, 20.29 and 20.32. The same on Windows, with 20.07 (3.2 s), 20.19 and 20.20 (53170835791); there 20.01 and 20.04 **failed** again. From 4aaa2f9: 18.12, 22.17, 22.18 on Windows (53174591713); 18.18 (the program, not the preview window, which has its own folder), 18.21, 21.49, 22.17 on Ubuntu (53174591735); 09.15 and 18.09 on both and 14.17 on Ubuntu, with a program in place of the file manager (53174592110, 53174591708). 20.01 on Ubuntu is **taken back**: one of three cold starts took 7.1 s there (limit 6 s), after 2.6 s in an earlier run. From 6ffdc3a: 20.17 on Windows, 1253 MB installed (53223706963). Its three cold starts on Ubuntu took at most 2.9 s, but 20.01 stays open there after the 7.1 s before.
+Credits of 2027-01-01 from e916bea: 07.23 and 20.23 on Windows and Ubuntu (runs 53167410950, 53167411105, 53167411154), and 20.01, 20.04, 20.07, 20.19, 20.20 and 20.24 on Ubuntu (53167411105), all on hosted computers. On Windows 20.04 and 20.07 **failed** their limits (8.0 s and 6.7 s; limits 8 s and 4 s). 20.17 on Ubuntu: 1291 MB installed (53167411006); on Windows it **failed** with 1993 MB (53167411012; limit 1536 MB). From e88eb20 on Ubuntu (53170835702): 07.13, 20.26, 20.27, 20.28, 20.29 and 20.32. The same on Windows, with 20.07 (3.2 s), 20.19 and 20.20 (53170835791); there 20.01 and 20.04 **failed** again. From 4aaa2f9: 18.12, 22.17, 22.18 on Windows (53174591713); 18.18 (the program, not the preview window, which has its own folder), 18.21, 21.49, 22.17 on Ubuntu (53174591735); 09.15 and 18.09 on both and 14.17 on Ubuntu, with a program in place of the file manager (53174592110, 53174591708). 20.01 on Ubuntu is **taken back**: one of three cold starts took 7.1 s there (limit 6 s), after 2.6 s in an earlier run. From 6ffdc3a: 20.17 on Windows, 1253 MB installed (53223706963). Its three cold starts on Ubuntu took at most 2.9 s, but 20.01 stays open there after the 7.1 s before. From ca78b48: 20.04 on Windows, 4.9 s with the smaller engine and 6.8 s in the run before (53228876372); its cold starts took 9.0, 5.7 and 5.3 s, so 20.01 **failed** again.
 
 ## 21 · Complete Offline Installation
 
@@ -984,11 +984,11 @@ Windows, 2027-01-01: the setup program installed on a hosted Windows computer wi
 | 22.11 | Signed offline updates | ✓ | ✓ | ✓ |
 | 22.12 | Version verification | ✓ | ✓ | ✓ |
 | 22.13 | Integrity verification | ✓ | ✓ | ✓ |
-| 22.14 | Update preview | · | · | · |
+| 22.14 | Update preview | ✓ | · | · |
 | 22.15 | Backup before upgrade | ✓ | ✓ | ✓ |
-| 22.16 | Rollback | · | ✓ | · |
-| 22.17 | Preserve user settings | · | ✓ | ✓ |
-| 22.18 | Preserve documents | · | ✓ | ✓ |
+| 22.16 | Rollback | ✓ | ✓ | · |
+| 22.17 | Preserve user settings | ✓ | ✓ | ✓ |
+| 22.18 | Preserve documents | ✓ | ✓ | ✓ |
 | 22.19 | Database migration checks | ✓ | ✓ | ✓ |
 | 22.20 | Original branding | · | · | · |
 | 22.21 | Product logo | ✓ | ✓ | ✓ |
@@ -1009,4 +1009,4 @@ Windows, 2027-01-01: the setup program installed on a hosted Windows computer wi
 | 22.36 | Troubleshooting guide | ✓ | ✓ | ✓ |
 | 22.37 | Release notes | ✓ | ✓ | ✓ |
 
-Credits of 2027-01-01 for phase 22 are development evidence with **test keys made and thrown away by the tests**: licences, editions, updates and database checks (this Mac; run 53128230560 on Windows and Ubuntu). The product trusts no key, so it accepts no real licence or update. 22.10 and 22.15 have new tests that ran on this Mac only. 22.16 is the Windows installer putting the old copy back. 22.18 is the Ubuntu upgrade and removal. 22.21, 22.24 and 22.25 were seen in the real Mac window; 22.22, 22.28 and 22.32 in the Mac package, 22.22 also in the Ubuntu package. 22.33 to 22.37 are written in `docs/guides`, with names checked against the product but not yet read by a second person; 22.34 and 22.35 are open for Windows, where the setup was never run. 22.14, 22.17, 22.20, 22.23, 22.26, 22.27, 22.29 to 22.31, and 22.08 and 22.09 stay open.
+Credits of 2027-01-01 for phase 22 are development evidence with **test keys made and thrown away by the tests**: licences, editions, updates and database checks (this Mac; run 53128230560 on Windows and Ubuntu). The product trusts no key, so it accepts no real licence or update. 22.10 and 22.15 have new tests that ran on this Mac only. 22.16 is the Windows installer putting the old copy back. 22.18 is the Ubuntu upgrade and removal. 22.21, 22.24 and 22.25 were seen in the real Mac window; 22.22, 22.28 and 22.32 in the Mac package, 22.22 also in the Ubuntu package. 22.33 to 22.37 are written in `docs/guides`, with names checked against the product but not yet read by a second person; 22.34 and 22.35 are open for Windows, where the setup was never run. 22.14, 22.16, 22.17 and 22.18 on the Mac (2027-01-02): `scripts/qa/macos_update_cycle.py` updated the real build of 31 December to that of 1 January, sealed again as 0.2.0, and went back, in a disposable folder with a throwaway key; the panel was seen by its page tests only, not in the packaged window. 22.20, 22.23, 22.26, 22.27, 22.29 to 22.31, and 22.08 and 22.09 stay open.

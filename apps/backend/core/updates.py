@@ -23,6 +23,7 @@ _NAME = re.compile(rf"{_PART}(?:/{_PART}){{0,10}}")
 _HASH = re.compile(r"[0-9a-f]{64}")
 _ID = re.compile(r"[a-z0-9][a-z0-9-]{0,60}")
 TASKS = ("translation", "assistant")
+MAX_NOTES = 4000
 
 
 @dataclass(frozen=True)
@@ -32,6 +33,7 @@ class Manifest:
     sequence: int
     files: tuple[tuple[str, int, str], ...]
     model: dict[str, Any] | None = None
+    notes: str = ""
 
 
 def _model(value: Any) -> dict[str, Any]:
@@ -42,6 +44,13 @@ def _model(value: Any) -> dict[str, Any]:
     if not (isinstance(value["id"], str) and _ID.fullmatch(value["id"]) and value["task"] in TASKS
             and type(value["ram_mb"]) is int and 0 < value["ram_mb"] <= 1_000_000 and len(texts) <= 22
             and all(isinstance(item, str) and 0 < len(item) <= 100 and item.isprintable() for item in texts)):
+        raise SignedError("malformed")
+    return value
+
+
+def _notes(value: Any) -> str:
+    """What the vendor says about an update, shown before it is installed. Plain text only."""
+    if not isinstance(value, str) or len(value) > MAX_NOTES or not value.replace("\n", "").isprintable():
         raise SignedError("malformed")
     return value
 
@@ -59,7 +68,7 @@ def verify_manifest(
 ) -> Manifest:
     """`kind` is "update" or "model-pack"; it is part of what was signed."""
     body = verify(data, kind, keys)
-    extra = {"model"} if kind == "model-pack" else set()
+    extra = {"model"} if kind == "model-pack" else {"notes"} & set(body)
     if set(body) != {"product", "version", "sequence", "min_version", "files"} | extra:
         raise SignedError("malformed")
     if body["product"] != PRODUCT:
@@ -83,8 +92,8 @@ def verify_manifest(
         listed.append((name, size, digest))
     if len({name.lower() for name, _, _ in listed}) != len(listed):
         raise SignedError("malformed")
-    model = _model(body["model"]) if extra else None
-    return Manifest(kind, version, sequence, tuple(listed), model)
+    model = _model(body["model"]) if "model" in extra else None
+    return Manifest(kind, version, sequence, tuple(listed), model, _notes(body["notes"]) if "notes" in extra else "")
 
 
 def verify_files(manifest: Manifest, folder: Path) -> None:

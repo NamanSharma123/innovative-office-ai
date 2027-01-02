@@ -39,15 +39,24 @@ class ModelSerializer(serializers.Serializer[Any]):
     enough_memory = serializers.BooleanField()
 
 
+class UpdateSerializer(serializers.Serializer[Any]):
+    version = serializers.CharField()
+    size = serializers.IntegerField()
+    notes = serializers.CharField(allow_blank=True)
+
+
 class OfflineStateSerializer(serializers.Serializer[Any]):
     installation_id = serializers.CharField()
     keys_configured = serializers.BooleanField()
     editions = serializers.DictField(child=serializers.ListField(child=serializers.CharField()))
     license = LicenseStateSerializer()
     models = ModelSerializer(many=True)
-    staged_update = serializers.CharField(allow_null=True)
+    version = serializers.CharField()
+    staged_update = UpdateSerializer(allow_null=True)
     update_can_install = serializers.BooleanField()
     update_scheduled = serializers.CharField(allow_null=True)
+    going_back = serializers.BooleanField()
+    previous_version = serializers.CharField(allow_null=True)
 
 
 class ImportSerializer(serializers.Serializer[Any]):
@@ -74,10 +83,10 @@ def _data() -> Path:
     return Path(settings.IOAI_DATA_DIR)
 
 
-def _newer(version: str | None) -> str | None:
+def _newer(update: dict[str, Any] | None) -> dict[str, Any] | None:
     """A kept update is only offered while it is newer than this program, for example not after installing it."""
     try:
-        return version if version and version_tuple(version) > version_tuple(__version__) else None
+        return update if update and version_tuple(update["version"]) > version_tuple(__version__) else None
     except SignedError:
         return None
 
@@ -100,9 +109,12 @@ def state(data: Path) -> dict[str, Any]:
         "models": [
             {**model, "enough_memory": model["ram_mb"] <= available} for model in offline.installed_models(data)
         ],
+        "version": __version__,
         "staged_update": _newer(offline.staged_update(data)),
         "update_can_install": update_install.installed_root() is not None,
         "update_scheduled": update_install.scheduled(),
+        "going_back": update_install.going_back(),
+        "previous_version": update_install.previous_version(data, __version__),
     }
 
 
@@ -160,6 +172,9 @@ class OfflineImportView(GenericAPIView[Any]):
 class UpdateInstallView(GenericAPIView[Any]):
     serializer_class = ScheduledSerializer
 
+    def prepare(self, data: Path, version: str) -> str:
+        return update_install.schedule(data, version)
+
     def post(self, request: Request) -> Any:
         payload = InstallUpdateSerializer(data=request.data)
         if not payload.is_valid() or not payload.validated_data["confirm"]:
@@ -168,7 +183,7 @@ class UpdateInstallView(GenericAPIView[Any]):
         if not document_views.dialog_lock.acquire(blocking=False):
             return error_response(request._request, 429)
         try:
-            version = update_install.schedule(_data(), __version__)
+            version = self.prepare(_data(), __version__)
         except SignedError as error:
             log_event(logger, "update_install_refused", logging.WARNING, error_code=error.code)
             return reason_response(request._request, 422, error.code)
@@ -178,6 +193,11 @@ class UpdateInstallView(GenericAPIView[Any]):
             document_views.dialog_lock.release()
         log_event(logger, "update_scheduled")
         return Response({"version": version})
+
+
+class UpdateBackView(UpdateInstallView):
+    def prepare(self, data: Path, version: str) -> str:
+        return update_install.go_back(data, version)
 
 
 class ModelRemoveView(GenericAPIView[Any]):
