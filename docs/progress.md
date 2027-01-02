@@ -6,6 +6,14 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](OFFLINE-DESKTOP-PREVIEW.md).
 
+## 2027-01-02: the installed Mac application did not start after a shutdown (local only)
+
+- **FAILED, in real use:** the Mac was shut down at 08:50 with three documents open. Afterwards the application ended at once with `private_storage_unavailable`, every time, and showed the person nothing. The editors' working folders had stayed in the data folder's `tmp`; the engine's font cache in them has links and is readable by others, which the check of private folders refuses. Linux uses the same code and font cache, so it is probably affected as well (not tried).
+- **Done on this Mac:** the three folders were moved aside, not deleted, to `InnovativeOfficeAI-set-aside-2027-01-02` beside the data folder. The application then started. The encrypted recovery copies were not touched.
+- **Implemented:** at the start, holding the lock of the data folder, the application removes the editors' left-over folders before that check. Anything else that others can read still stops it.
+- **Verified on this Mac:** two new tests, and the Python tests. **NOT RUN:** in the packaged application; the installed build does not hold this correction.
+- **Open:** a start that fails says nothing to the person on the Mac.
+
 ## 2027-01-02: results of b0f66e9, and the way to the black worksheet (local only)
 
 - **Works on hosted Ubuntu:** the locker with a real GNOME Keyring, the editor's walls and its refusal without them, going back to the earlier package, every window part, the installation.

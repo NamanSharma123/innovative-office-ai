@@ -24,6 +24,7 @@ from engine.protection_setup import ProtectionSetup
 from engine.service import EngineService
 from engine.translate_service import TranslateService
 from ioai_launcher.profile_dirs import try_lock
+from ioai_launcher.run_temp import remove_editor_leftovers
 from jobs import database, views
 from jobs.kinds import database_backup_kind
 from jobs.manager import JobManager, default_process_workers
@@ -70,6 +71,8 @@ class Storage:
             handle.close()
             raise InstanceRunning
         self._lock_handle = handle
+        if left := remove_editor_leftovers(self.data_directory / "tmp"):
+            log_event(logger, "editor_leftovers_removed", count=left)
         folders = {
             name: ensure_private_directory(self.data_directory / name, check_contents=True)
             for name in ("db", "tmp", "backups")

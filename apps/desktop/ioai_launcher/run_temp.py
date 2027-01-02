@@ -49,6 +49,24 @@ def remove_leftovers(parent: Path) -> int:
     return removed
 
 
+def remove_editor_leftovers(folder: Path) -> int:
+    """Removes the editors' working folders from a data folder's `tmp`. Call it only while holding that folder's
+    instance lock: then no running copy owns them.
+
+    A computer that was switched off with documents open leaves them. The engine's font cache in them has links and is
+    readable by others, which the check of private folders refuses: the application could not start again until someone
+    removed them by hand. Unsaved work is not here but in the encrypted recovery copies.
+    """
+    if folder.is_symlink() or folder.is_junction() or not folder.is_dir():
+        return 0
+    removed = 0
+    for entry in list(folder.iterdir()):
+        if _EARLIER.match(entry.name) and entry.is_dir() and not entry.is_symlink() and not entry.is_junction():
+            shutil.rmtree(entry, ignore_errors=True)
+            removed += not entry.exists()
+    return removed
+
+
 def open_run_folder(parent: Path) -> Path:
     folder = parent / f"run-{os.getpid()}-{secrets.token_hex(8)}"
     folder.mkdir(mode=0o700)
