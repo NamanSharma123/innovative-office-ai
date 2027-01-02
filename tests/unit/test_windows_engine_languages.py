@@ -45,14 +45,16 @@ def test_the_smaller_copy_leaves_the_original_alone(tmp_path: Path) -> None:
 
 
 def test_only_the_published_files_are_made_smaller(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    engine, raw = tmp_path / "engine", tmp_path / "raw"
-    raw.mkdir()
+    engine, left = tmp_path / "engine", tmp_path / "engine-smaller"
+    left.mkdir()
+    (left / "half").write_text("a step that was stopped")
     for name in NEEDED + OTHERS:
         (engine / name).parent.mkdir(parents=True, exist_ok=True)
         (engine / name).write_text(name)
     before = linux_bundle.identity(engine)
-    windows.make_smaller(engine, raw)
+    windows.make_smaller(engine)
     assert linux_bundle.identity(engine) == before  # not the published checksum: left as it is, and refused later
     monkeypatch.setattr(windows, "COMPLETE", before)
-    windows.make_smaller(engine, raw)
+    windows.make_smaller(engine)
     assert {path.relative_to(engine).as_posix() for path in engine.rglob("*") if path.is_file()} == set(NEEDED)
+    assert [path.name for path in tmp_path.iterdir()] == ["engine"]

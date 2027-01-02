@@ -58,11 +58,16 @@ def copy_smaller(engine: Path, target: Path) -> None:
     shutil.copytree(engine, target, ignore=unneeded)
 
 
-def make_smaller(engine: Path, raw: Path) -> None:
-    """Takes the other languages out, but only from the files exactly as they were published."""
+def make_smaller(engine: Path) -> None:
+    """Takes the other languages out, but only from the files exactly as they were published.
+
+    The copy is made beside the engine, never in a folder of `tempfile`: on Windows that one is closed to all others,
+    files made there stay closed after they are moved, and the editor's container cannot load them.
+    """
     if linux_bundle.identity(engine) != COMPLETE:
         return
-    smaller = raw / "smaller"
+    smaller = engine.with_name(f"{engine.name}-smaller")
+    shutil.rmtree(smaller, ignore_errors=True)  # left by a step that was stopped
     copy_smaller(engine, smaller)
     shutil.rmtree(engine)
     smaller.rename(engine)
@@ -108,7 +113,7 @@ def main() -> int:
             shutil.rmtree(engine, ignore_errors=True)
             fresh.rename(engine)
         print("engine holds", sorted(path.name for path in engine.iterdir()))
-        make_smaller(engine, raw)
+        make_smaller(engine)
         found = linux_bundle.identity(engine)
         print("office engine", found, "pinned" if found == windows_bundle.IDENTITY else "NOT the pinned files",
               flush=True)

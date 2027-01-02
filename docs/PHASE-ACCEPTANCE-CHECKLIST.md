@@ -29,10 +29,10 @@ Evidence sources are listed in [Master progress](MASTER-PROGRESS.md). The item n
 | 17 | Macro Execution | 3 / 63 | 4.8% | 95.2% |
 | 18 | Multi-User Data Isolation | 39 / 44 | 88.6% | 11.4% |
 | 19 | Security Verification | 64 / 81 | 79.0% | 21.0% |
-| 20 | Performance Optimization | 106 / 114 | 93.0% | 7.0% |
+| 20 | Performance Optimization | 107 / 114 | 93.9% | 6.1% |
 | 21 | Complete Offline Installation | 89 / 103 | 86.4% | 13.6% |
 | 22 | Commercial Distribution | 76 / 111 | 68.5% | 31.5% |
-| All | All applicable target checks | 1872 / 2263 | 82.7% | 17.3% |
+| All | All applicable target checks | 1873 / 2263 | 82.8% | 17.2% |
 
 ## 01 · Complete Offline Architecture
 
@@ -880,7 +880,7 @@ Windows and Ubuntu credits of 2027-01-01 in phases 01, 18 and 19 come from tests
 | 20.14 | AI generation speed | ✓ | · | · |
 | 20.15 | Memory usage | ✓ | ✓ | ✓ |
 | 20.16 | CPU usage | ✓ | ✓ | ✓ |
-| 20.17 | Disk usage | ✓ | · | ✓ |
+| 20.17 | Disk usage | ✓ | ✓ | ✓ |
 | 20.18 | Battery impact | ✓ | · | · |
 | 20.19 | Lazy initialization | ✓ | ✓ | ✓ |
 | 20.20 | Deferred module loading | ✓ | ✓ | ✓ |
@@ -905,7 +905,7 @@ Windows and Ubuntu credits of 2027-01-01 in phases 01, 18 and 19 come from tests
 
 Mac credits of 2026-12-31 for phase 20 were measured on one Apple M1 with 8 GB (numbers in `docs/benchmarks/baseline.md`). 20.01 is a start with the application's files dropped from the file cache, not a restart of the Mac; the very first start of a new copy took about 9 seconds while macOS checked it. 20.18 is the power figure of `top` at rest, not a battery run-down. 20.27: a worksheet draws only what is in view and long lists skip rows out of view. 20.30 to 20.32 are the job queue, its cancel and its progress; jobs in a separate process are Windows only. 20.36 was timed in the real window by script, not judged by a person.
 
-Credits of 2027-01-01 from e916bea: 07.23 and 20.23 on Windows and Ubuntu (runs 53167410950, 53167411105, 53167411154), and 20.01, 20.04, 20.07, 20.19, 20.20 and 20.24 on Ubuntu (53167411105), all on hosted computers. On Windows 20.04 and 20.07 **failed** their limits (8.0 s and 6.7 s; limits 8 s and 4 s). 20.17 on Ubuntu: 1291 MB installed (53167411006); on Windows it **failed** with 1993 MB (53167411012; limit 1536 MB). From e88eb20 on Ubuntu (53170835702): 07.13, 20.26, 20.27, 20.28, 20.29 and 20.32. The same on Windows, with 20.07 (3.2 s), 20.19 and 20.20 (53170835791); there 20.01 and 20.04 **failed** again. From 4aaa2f9: 18.12, 22.17, 22.18 on Windows (53174591713); 18.18 (the program, not the preview window, which has its own folder), 18.21, 21.49, 22.17 on Ubuntu (53174591735); 09.15 and 18.09 on both and 14.17 on Ubuntu, with a program in place of the file manager (53174592110, 53174591708). 20.01 on Ubuntu is **taken back**: one of three cold starts took 7.1 s there (limit 6 s), after 2.6 s in an earlier run.
+Credits of 2027-01-01 from e916bea: 07.23 and 20.23 on Windows and Ubuntu (runs 53167410950, 53167411105, 53167411154), and 20.01, 20.04, 20.07, 20.19, 20.20 and 20.24 on Ubuntu (53167411105), all on hosted computers. On Windows 20.04 and 20.07 **failed** their limits (8.0 s and 6.7 s; limits 8 s and 4 s). 20.17 on Ubuntu: 1291 MB installed (53167411006); on Windows it **failed** with 1993 MB (53167411012; limit 1536 MB). From e88eb20 on Ubuntu (53170835702): 07.13, 20.26, 20.27, 20.28, 20.29 and 20.32. The same on Windows, with 20.07 (3.2 s), 20.19 and 20.20 (53170835791); there 20.01 and 20.04 **failed** again. From 4aaa2f9: 18.12, 22.17, 22.18 on Windows (53174591713); 18.18 (the program, not the preview window, which has its own folder), 18.21, 21.49, 22.17 on Ubuntu (53174591735); 09.15 and 18.09 on both and 14.17 on Ubuntu, with a program in place of the file manager (53174592110, 53174591708). 20.01 on Ubuntu is **taken back**: one of three cold starts took 7.1 s there (limit 6 s), after 2.6 s in an earlier run. From 6ffdc3a: 20.17 on Windows, 1253 MB installed (53223706963). Its three cold starts on Ubuntu took at most 2.9 s, but 20.01 stays open there after the 7.1 s before.
 
 ## 21 · Complete Offline Installation
 

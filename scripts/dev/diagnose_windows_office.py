@@ -148,6 +148,11 @@ def main() -> int:
     passed = {way: [attempt(way, folder, index, pictures) for index in range(3)]
               for way in ("open", "windows-allowed", "closed")}
     print(passed, os.cpu_count(), "processors")
+    if not all(passed["closed"]):
+        library = folder / windows_bundle.ENGINE / "program" / "mergedlo.dll"
+        system = Path(os.environ["SYSTEMROOT"]) / "System32" / "icacls.exe"
+        print(subprocess.run([str(system), str(library)], capture_output=True, text=True,  # noqa: S603
+                             errors="replace", check=False, timeout=60).stdout, flush=True)
     costs(folder)
     return 0 if all(passed["closed"]) else 1
 

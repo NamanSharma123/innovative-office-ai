@@ -6,7 +6,17 @@ See the [offline development record](MASTER-PROGRESS.md) for the updated ARM64 a
 
 **Offline development previews.** Windows x64 and Ubuntu 24.04 x64 produced unsigned archives and passed native Home to Settings source navigation with clean shutdown. The installed ARM64 Mac app and the two frozen preview executables passed two-profile restart checks. See [deployment scope](OFFLINE-DESKTOP-PREVIEW.md).
 
-## 2027-01-02: the smaller Windows office engine is switched on (local only), and results of 4aaa2f9
+## 2027-01-02: results of 6ffdc3a, and a correction of the build step (local only)
+
+- **Works on hosted Windows (run 53223706963):** the installed program takes 1253 MB instead of 1993 MB (limit 1536 MB). Installed, it exports a document of each kind with the smaller engine, closed in, and passed every other step of the installation check.
+- **Works on hosted Ubuntu:** the whole installation check (53223707042, 1291 MB) and all seven parts of the editor window (53223707020). Cold starts 2.9, 2.8 and 2.8 s; 20.01 stays open, because the run before had 7.1 s and the cause is not known.
+- **Firewall query on Windows:** passed again, in 48 s. Why it ran into its limit once is still not known.
+- **Failed, Windows editors (53223707013):** closed in, the engine's library could not be loaded (code 4); open, it worked. The build step made the smaller copy in a temporary folder that Windows keeps closed to others, and the files very probably kept those rights when they were moved. The installed program is not affected: its setup copies the files anew.
+- **Corrected, not yet seen on Windows:** the copy is made beside the engine. If it fails again, the check prints the rights of that library.
+- **NOT RUN because of that failure:** all parts of the Windows editor window, the long Windows engine tests, and the File Explorer check (14.17). **NOT RUN:** the shared checks on GitHub's Mac; no computer was free for them.
+- **Ledger:** 1 row more (20.17 on Windows): 1873 of 2263 (Mac 646, Windows 611, Ubuntu 616).
+
+## 2027-01-02: the smaller Windows office engine is switched on (pushed as 6ffdc3a), and results of 4aaa2f9
 
 - **Measured on hosted Windows (run 53174592110, job `editors`):** without the unused languages the engine takes 771 MB instead of 1510 MB, and is ready 0.6 s after its library is loaded instead of 4.0 s and more. Closed in, one document of each kind is written, read back and exported in 2.0 to 2.2 s instead of 4.9 to 5.3 s. All three kinds worked. So the many languages were what made every opening slow.
 - **Implemented:** the build step takes the other languages out, only if the files are exactly the published ones, and stops if the result does not have the pinned checksum. The product now accepts only the smaller engine. No file of LibreOffice is changed.
